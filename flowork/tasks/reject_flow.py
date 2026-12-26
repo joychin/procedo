@@ -106,14 +106,16 @@ class RejectMixin:
         if instance.state == InstanceState.PAUSED.value:
             raise TaskNotAvailableError("实例已暂停，恢复后才可驳回")
         if variables:
-            # input 契约边界：驳回携带的 variables 同为任务提交侧输出
-            from flowork.definitions.contract import input_schema_of, validate_input_contract
+            # 写入口共用闸：保留词拒收 + input 契约边界——驳回携带的 variables
+            # 同为任务提交侧输出
+            from flowork.definitions.contract import check_variable_write, input_schema_of
 
-            schema = input_schema_of(instance)
-            if schema:
-                merged = dict(instance.variables)
-                merged.update(variables)
-                validate_input_contract(schema, merged, boundary="task_output")
+            check_variable_write(
+                variables,
+                {**instance.variables, **variables},
+                input_schema_of(instance),
+                boundary="task_output",
+            )
             instance.variables.update(variables)
         kernel = self._engine.kernel_for(ctx)
         token = ctx.session.get(_TokenRow, task.token_id)

@@ -10,7 +10,12 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from flowork.definitions.contract import InputContractError
+from flowork.definitions.contract import (
+    InputContractError,
+    assert_no_reserved_keys,
+    input_schema_of,
+    validate_input_contract,
+)
 from flowork.engine.ops import CommandContext
 from flowork.errors import InstanceNotFoundError
 from flowork.persistence.orm import ProcessInstanceRow, VariableHistoryRow
@@ -23,8 +28,6 @@ __all__ = ["VariableActionsMixin", "VariableChangeInfo"]
 
 # 终态不可写（循 pause 惯例以 InstanceNotFoundError 拒；/v2 批再评估 409 语义）
 _TERMINAL_STATES = TERMINAL_INSTANCE_STATES
-# 求值上下文保留标识符（expr/context 注入），外部写入一律拒绝
-_RESERVED_KEYS = frozenset({"initiator", "task"})
 _MAX_UPDATES_BYTES = 256 * 1024
 
 
@@ -51,12 +54,12 @@ def _type_matches(expected: str, value: Any) -> bool:
 
 
 def _validate_external_updates(instance: ProcessInstanceRow, updates: dict[str, Any]) -> None:
-    """三道保险之二：白名单（声明 ∪ input schema 属性 ∪ 既有键）+ 类型 + 契约 + 尺寸。"""
-    from flowork.definitions.contract import input_schema_of, validate_input_contract
+    """三道保险之二：白名单（声明 ∪ input schema 属性 ∪ 既有键）+ 类型 + 契约 + 尺寸。
 
-    reserved = _RESERVED_KEYS & set(updates)
-    if reserved:
-        raise InputContractError(f"保留标识符不可写入：{sorted(reserved)}")
+    保留词拒收走写入口共用闸（``assert_no_reserved_keys``，清单单源 expr.catalog），
+    先于其余检查——与发起/任务提交/消息载荷入口同一谓词。
+    """
+    assert_no_reserved_keys(updates, boundary="external_update")
     size = len(json.dumps(updates, ensure_ascii=False, default=str).encode())
     if size > _MAX_UPDATES_BYTES:
         raise InputContractError(f"updates 序列化超限（>256KB）：{size} 字节")

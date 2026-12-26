@@ -250,8 +250,8 @@ def resolve_wait(engine: ProcessEngine, instance_id: str, waits: dict[str, dict[
         node = kernel.definition_of(ctx.session, instance).node(node_code)
         assert node is not None
         if control["result"] == "matched" and control.get("payload") is not None:
-            # 载荷与消息路径同语义：output_mappings（缺省全量合并）+ 契约边界
-            from flowork.definitions.contract import validate_input_contract
+            # 载荷与消息路径同语义：output_mappings（缺省全量合并）+ 写入口共用闸
+            from flowork.definitions.contract import check_variable_write
 
             write = resolve_payload_write(
                 engine.config,
@@ -260,11 +260,10 @@ def resolve_wait(engine: ProcessEngine, instance_id: str, waits: dict[str, dict[
                 node_code,
                 instance=instance,
             )
-            merged = dict(instance.variables)
-            merged.update(write)
-            validate_input_contract(
+            check_variable_write(
+                write,
+                {**instance.variables, **write},
                 (_json.loads(instance.definition_snapshot) or {}).get("input"),
-                merged,
                 boundary="node_output",
             )
             instance.variables.update(write)

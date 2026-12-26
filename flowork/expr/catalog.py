@@ -77,7 +77,7 @@ IDENTIFIER_CATALOG: tuple[IdentifierEntry, ...] = (
         type="subject",
         label="发起人",
         positions=ALL_POSITIONS,
-        note="保留标识符；显式声明同名变量时以声明为准",
+        note="保留标识符；不可声明为变量、不可经任何写入口写入（设计期与运行期双拦）",
     ),
     IdentifierEntry(
         name="instance",

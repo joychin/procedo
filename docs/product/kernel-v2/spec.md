@@ -206,6 +206,7 @@ node_registry.register("http_request", HttpRequestSpec, HttpRequestBehavior,
 **v2 改造（◐）**：新增顶层 `input` 字段，值为 **JSON Schema**（2020-12，由 pydantic 模型生成）。它**不是**元数据，是强制契约：
 
 - 发起实例时、人工任务提交 output 时、节点输出映射时，三处边界按 schema 校验，不合格**直接拒绝**（报错不入库）；
+- **保留标识符不可写**【v2.3，2026-12-26】：求值上下文注入的十个保留标识符（§4.3 目录）同名变量会遮蔽注入值，故变量写入口——发起变量、任务提交（同意/驳回）携带的变量、消息载荷合并、外部改值——**无论有无契约**一律先拒收（`InputContractError`，业务失败），写入口共用同一判断（`definitions.contract.assert_no_reserved_keys`，清单单源 `expr.catalog`），只查本次写入的键；声明位（`variables` 段 / input 契约字段 / 映射目标名）设计期 ERROR；
 - `variables[]` 保留（设计器体验不变），但 `validate` 会检查两者矛盾（input 里没有的变量出现在 variables 里→警告）；
 - 例子见 3.3 的完整图纸。
 

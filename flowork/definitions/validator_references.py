@@ -39,6 +39,20 @@ RESERVED_IDENTIFIERS = reserved_identifiers()
 RESERVED_POSITIONS = {entry.name: entry.positions for entry in identifier_entries()}
 
 
+def _mapping_targets(definition: ProcessDefinition) -> list[tuple[str, str]]:
+    """全部映射目标位 ``(位置标签, 目标名)``：节点输入/输出映射 + 消息启动输入映射。"""
+    targets: list[tuple[str, str]] = []
+    for node in definition.nodes:
+        for field in ("input_mappings", "output_mappings"):
+            mappings = getattr(node, field, None)
+            if isinstance(mappings, dict):
+                targets.extend((f"{node.code}.{field}.{target}", target) for target in mappings)
+    for decl in definition.start_on_message:
+        prefix = f"start_on_message[{decl.name}].input_mappings"
+        targets.extend((f"{prefix}.{target}", target) for target in decl.input_mappings)
+    return targets
+
+
 def check_variable_references(
     definition: ProcessDefinition,
     error: IssueFn,
@@ -49,7 +63,8 @@ def check_variable_references(
     """变量引用与函数调用（全位点单轨 CEL；空声明不再豁免）。
 
     - 保留字声明（expr.catalog：initiator/now/task）→ ERROR（求值上下文冲突），
-      variables 段与 input 契约 properties 同查（input 字段同名会遮蔽引擎注入）；
+      variables 段、input 契约 properties 与映射目标名同查（input 字段/映射目标
+      同名会遮蔽引擎注入）；
     - 公式引用未声明变量 → ERROR（静态检查，K8s CRD 体验）——图纸零声明时
       同样检查：引用非保留标识符即 unknown ERROR（此前的「空声明整体跳过」
       让无 variables 段的图纸把引用错误全部推迟到运行期）；
@@ -81,6 +96,16 @@ def check_variable_references(
                 + "、".join(f"{entry.name}={entry.label}" for entry in identifier_entries())
                 + "，由引擎注入），不可作为 input 契约字段——同名会遮蔽引擎注入值",
                 node=prop,
+            )
+    # 映射目标同样是变量声明位：子流程输入/输出映射、等待节点输出映射、
+    # 消息启动的输入映射——目标名为保留词即写入时遮蔽引擎注入值
+    for where, target in _mapping_targets(definition):
+        if target in RESERVED_IDENTIFIERS:
+            error(
+                "mapping.reserved_name",
+                f"{target} 为求值保留标识符（由引擎注入），不可作为映射目标"
+                "——写入会遮蔽引擎注入值；请换一个变量名",
+                node=where,
             )
     signatures: dict[str, tuple[int, str]] | None = None
     if expression_functions is not None:

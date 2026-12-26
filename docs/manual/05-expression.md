@@ -36,8 +36,10 @@ evaluate_formula_value(
 ## 内置词汇目录
 
 公式里除了你声明的流程变量，还有一批引擎注入的**保留标识符**——不用声明、
-拿起来就用（也不许声明同名变量，`variables` 段与 input 契约字段同查，
-设计期 ERROR——同名会遮蔽引擎注入值）。完整目录可以用 API 枚举：
+拿起来就用。它们不许声明成同名变量（`variables` 段、input 契约字段、映射
+目标名三处同查，设计期 ERROR），也不许经任何写入口写入（发起变量、办理
+同意/驳回携带的变量、等待节点回调载荷、`update_variables` 运行期一律拒收
+`InputContractError`）——同名变量会遮蔽引擎注入值。完整目录可以用 API 枚举：
 
 ```python
 from flowork.api import identifier_entries, engine_functions, port_function_entries

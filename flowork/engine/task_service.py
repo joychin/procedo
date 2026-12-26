@@ -177,14 +177,16 @@ class TaskService(
         if task.assignee == "":
             raise TaskNotAvailableError("候选任务需先 claim 认领")
         if variables:
-            # input 契约边界②：任务提交 output 后变量全集仍须满足契约
-            from flowork.definitions.contract import input_schema_of, validate_input_contract
+            # 写入口共用闸：保留词拒收 + input 契约边界②（任务提交 output 后
+            # 变量全集仍须满足契约）
+            from flowork.definitions.contract import check_variable_write, input_schema_of
 
-            schema = input_schema_of(instance)
-            if schema:
-                merged = dict(instance.variables)
-                merged.update(variables)
-                validate_input_contract(schema, merged, boundary="task_output")
+            check_variable_write(
+                variables,
+                {**instance.variables, **variables},
+                input_schema_of(instance),
+                boundary="task_output",
+            )
             instance.variables.update(variables)
         kernel = self._engine.kernel_for(ctx)
         from flowork.persistence.orm import TokenRow

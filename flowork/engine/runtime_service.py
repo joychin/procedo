@@ -140,10 +140,10 @@ class RuntimeService(InstanceLifecycleMixin, IncidentMixin, VariableActionsMixin
         else:
             snapshot = self._engine.repository.get_definition_json(code, major, revision)
             definition = self._engine.repository.get_definition(code, major, revision)
-        # input 契约边界①：发起时按 schema 拒收（报错不入库）
-        from flowork.definitions.contract import validate_input_contract
+        # 写入口共用闸：保留词拒收 + input 契约边界①；子流程/消息启动同经此发起
+        from flowork.definitions.contract import check_variable_write
 
-        validate_input_contract(definition.input, dict(variables or {}), boundary="start")
+        check_variable_write(variables or {}, variables or {}, definition.input, boundary="start")
         instance = _Row(
             id=instance_id or uuid.uuid4().hex,
             definition_code=code,

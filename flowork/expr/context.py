@@ -30,7 +30,10 @@ def expression_context(
 ) -> dict[str, Any]:
     """构造求值上下文副本：变量 + 保留标识符（initiator/instance/now + 可选 task/prev_task）。
 
-    显式同名变量优先（setdefault）：声明了保留词同名变量时不覆盖。
+    保留标识符经 setdefault 注入——变量里已有同名键时不覆盖。该顺序如今
+    不可达：保留词既不可声明（设计期 validator）也不可写入（运行时写入口
+    共用闸 ``definitions.contract.assert_no_reserved_keys``），此处仅为带历史
+    同名键的存量实例保持原行为。
     ``now`` **引擎位点必须显式传入**（``EngineConfig.now``——时钟统一：
     FakeClock 下条件求值、任务时限与路由审计同源）；缺省墙钟仅供无引擎的
     装配面（dry-run 静态预检、web 公式试算——「试算此刻」语义）。

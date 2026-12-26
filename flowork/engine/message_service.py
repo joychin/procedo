@@ -234,7 +234,7 @@ class MessageService:
         mappings：右侧表达式于消息上下文（payload.*+now）求值，缺键
         None；未声明全量合并兜底。映射求值错＝技术故障（publish 失败不落库）。
         """
-        from flowork.definitions.contract import validate_input_contract
+        from flowork.definitions.contract import check_variable_write
         from flowork.engine.message_query import resolve_payload_write
         from flowork.persistence.orm import ProcessInstanceRow
 
@@ -245,10 +245,11 @@ class MessageService:
         if instance is not None:
             # touch 先于载荷合并：变量留痕 before 快照须在写入前留存
             ctx.touch(instance)
-            merged = dict(instance.variables)
-            merged.update(write)
             schema = (json.loads(instance.definition_snapshot) or {}).get("input")
-            validate_input_contract(schema, merged, boundary="node_output")
+            # 写入口共用闸：载荷键来自外部系统，保留词一律拒收
+            check_variable_write(
+                write, {**instance.variables, **write}, schema, boundary="node_output"
+            )
             instance.variables.update(write)
         subscription.state = "matched"
         subscription.message_id = message_id  # 防重定格（只按 message_id 判）
