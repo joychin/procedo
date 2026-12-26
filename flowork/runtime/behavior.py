@@ -74,10 +74,12 @@ class NodeBehavior:
     # 模拟试跑恒 stub（绝不执行），报告据此列 stub 清单。kind 知识住在行为里。
     performs_external_work: bool = False
 
-    # 本类节点完结＝人工/业务进展（撤回下游闸门判据②；user_task/call_activity）。
-    # 穿透型节点（branch/cc_task/start/end）即使即时完结也不算进展——
-    # kind 知识住在行为里，引擎核心不得出现 kind 集合分支。
-    counts_as_progress: bool = False
+    # 本类节点重走不产生新的对外副作用（穿透型：start/end/branch/cc_task）——
+    # 撤回下游闸门据此放行：下游已完结令牌只允许落在这些节点上；其余节点
+    # （人工办理/子流程/系统动作/等待）已完结即拦撤回，重走会重复其对外动作
+    # （二次付款、重新等待已消费的回调）。白名单缺省 False＝新节点类型落在
+    # 安全一侧。kind 知识住在行为里，引擎核心不得出现 kind 集合分支。
+    replay_safe: bool = False
 
     def __init__(self, spec: FlowNode) -> None:
         self.spec = spec

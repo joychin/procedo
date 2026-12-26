@@ -55,6 +55,8 @@ class StartBehavior(NodeBehavior):
     "修改后重新提交"任务，完成后流程重新从 start 路由（变量可改，分支随之变化）。
     """
 
+    replay_safe = True  # 重走只重新路由
+
     def on_enter(self, ctx: NodeContext) -> None:
         assert isinstance(ctx, RuntimeNodeContext)
         if ctx.token is not None and ctx.token.reject_flag:
@@ -76,6 +78,8 @@ class StartBehavior(NodeBehavior):
 
 class EndBehavior(NodeBehavior):
     """结束节点：进入即完成实例。"""
+
+    replay_safe = True
 
     def on_enter(self, ctx: NodeContext) -> None:
         assert isinstance(ctx, RuntimeNodeContext)
@@ -125,9 +129,11 @@ class ServiceTaskBehavior(NodeBehavior):
 
 
 class CallActivityBehavior(NodeBehavior):
-    """子流程节点（完整数据映射在 M5；M1 占位：同步启动子实例并等待）。"""
+    """子流程节点（完整数据映射在 M5；M1 占位：同步启动子实例并等待）。
 
-    counts_as_progress = True  # 子流程完结＝进展（撤回闸门判据②）
+    子实例已跑过＝对外事实（其内部动作不可撤销），不声明 replay_safe——
+    下游已完结即拦撤回。
+    """
 
     def on_enter(self, ctx: NodeContext) -> None:
         from flowork.engine.subprocess_support import start_sub_process
@@ -147,7 +153,13 @@ class CallActivityBehavior(NodeBehavior):
 
 
 class CcTaskBehavior(NodeBehavior):
-    """传阅节点：进入即生成传阅件并完成（另提供已读接口）。"""
+    """传阅节点：进入即生成传阅件并完成（另提供已读接口）。
+
+    replay_safe：传阅件重做一次只是多一条通知，代价小于让人无法撤回——
+    刻意放行（穿透型）。
+    """
+
+    replay_safe = True
 
     def on_enter(self, ctx: NodeContext) -> None:
         from flowork.engine.cc_support import create_cc_items

@@ -118,7 +118,7 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 
 ## 扩展点
 
-- **自定义节点**：`FlowNode` 子类（Spec）+ `NodeBehavior` 子类 + `config.node_registry.register(kind, spec, behavior)`。
+- **自定义节点**：`FlowNode` 子类（Spec）+ `NodeBehavior` 子类 + `config.node_registry.register(kind, spec, behavior)`。行为契约标志：`owns_pending_tasks`（名下有待办）/`performs_external_work`（模拟恒 stub）/`advances_on_message`（消息命中即推进）/**`replay_safe`**（重走无新对外副作用；未声明的节点完结后，其上游不可撤回——缺省拦，新节点类型落在安全一侧）。
 - **声明式钩子**：节点 `hooks={"on_exit": {"handler": "name", "params": {...}}}` + `engine.register_handler("name", fn)`。
 - **表达式函数（全位点 CEL 词汇）**：经 `ExpressionFunctions` 端口注册（必须带 FunctionSignature 签名，纯读闭包无 ctx）；一行挂官方词汇：`config.expression_functions = contrib.cel_vocabulary(org)`（manager_of/users_with_role/users_in_org/has_role——四词汇；`manager_of` 为纯人语义：人→部门主管、`org:`→部门负责人，查无返回 None）。取人/传阅/改派+升级/连线条件/子流程映射共用同一注册面。
 - **判断面事实**：公式可用 `now`/`prev_task`/`node("code")`（引擎注入，词汇目录见 spec §4.3/C.4，权威在 `expr/catalog.py`）。

@@ -221,11 +221,17 @@ class TaskReworkMixin:
     ) -> None:
         """撤回下游闸门。
 
-        本节点正向可达的下游存在**人工进展** → 拒绝撤回（提示改用驳回）——
-        否则撤回等于一次没有驳回留痕的隐式整体驳回。进展判据两条：
+        本节点正向可达的下游已有**进展** → 拒绝撤回（提示改用驳回）——
+        否则撤回等于一次没有驳回留痕的隐式整体驳回，或让下游把已发生的
+        对外动作重做一遍。进展判据两条：
         ① 下游存在表决行（表决行口径——协办/咨询/自动
-        通过不算进展；branch/cc/service 不产生任务历史天然只统计人工办理）；
-        ② 下游**工作节点**（行为契约 counts_as_progress）存在已完结令牌。
+        通过不算进展）；
+        ② 下游存在已完结令牌，且其节点行为**未声明** replay_safe。判据②是
+        白名单：只有 start/end/branch/cc_task 这类穿透型节点的即时完结不拦
+        （pilot leave 实证：branch 即刻完结曾误拦）；人工办理、子流程、系统
+        动作、等待已完结一律拦——重走会二次付款、重新等待已消费的回调。
+        缺省拦＝新节点类型落在安全一侧。判据保守方向：不评条件，未命中
+        分支上的进展同样拦截。
         """
         from sqlalchemy import select
 
@@ -251,12 +257,6 @@ class TaskReworkMixin:
         ):
             progressed.append(f"节点 {row.activity_code} 由 {row.assignee} 办理（{row.outcome}）")
         if not progressed:
-            # 判据②：下游**工作节点**（行为契约 counts_as_progress——
-            # user_task/call_activity）存在已完结令牌——穿透节点（branch/cc_task/
-            # start/end）的即时完结**不拦**，对齐穿透型节点不拦的行业口径（pilot
-            # leave 实证：branch 即刻完结曾误拦）；判据②同时覆盖「节点整体完成
-            # （含出口自动通过）」的进展。判据保守方向：不评条件，未命中分支上的
-            # 人工进展同样拦截。行业零实现，flowork 首创。
             for token in kernel.tokens(ctx.session, instance.id):
                 if token.state != _State.FINISHED.value or token.activity_code not in codes:
                     continue
@@ -264,9 +264,11 @@ class TaskReworkMixin:
                 if node is None:
                     continue
                 behavior_cls = kernel.registry.behavior_cls(node.kind)
-                if getattr(behavior_cls, "counts_as_progress", False):
-                    progressed.append(f"节点 {token.activity_code} 已完结（令牌）")
+                if not getattr(behavior_cls, "replay_safe", False):
+                    progressed.append(f"节点 {token.activity_code} 已完结（重走有副作用）")
         if progressed:
             raise TaskNotAvailableError(
-                "下游已办理，不可撤回；请使用驳回（已产生进展：" + "；".join(progressed[:3]) + "）"
+                "下游已办理或已执行，不可撤回；请使用驳回（已产生进展："
+                + "；".join(progressed[:3])
+                + "）"
             )

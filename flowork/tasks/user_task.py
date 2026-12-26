@@ -23,7 +23,8 @@ class UserTaskBehavior(NodeBehavior):
     """人工审批节点：进入时解析参与者并生成待办；完成判定走会签计数。"""
 
     owns_pending_tasks = True  # 名下有待办域（D4 出口不可达兜卫适用）
-    counts_as_progress = True  # 人工办理完结＝进展（撤回闸门判据②）
+    # 不声明 replay_safe：人工办理完结＝进展，下游已完结即拦撤回
+    # （表决行另有判据①，覆盖节点整体未完结但已有人表决的形态）
 
     def on_enter(self, ctx: NodeContext) -> None:
         assert isinstance(ctx, RuntimeNodeContext)
