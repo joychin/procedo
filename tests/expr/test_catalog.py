@@ -78,6 +78,8 @@ def test_contrib_vocabulary_signatures_carry_labels():
     labels = {name: registered.signature.label for name, registered in table.items()}
     assert labels == {
         "manager_of": "取上级",
+        "manager_chain": "取多级上级链",
+        "manager_at": "取第 N 级上级",
         "users_with_role": "按角色取人",
         "users_in_org": "按部门取人",
         "has_role": "判断角色成员",

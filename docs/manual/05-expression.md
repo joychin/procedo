@@ -150,9 +150,9 @@ engine.task.complete(claimed.id, actor="u_fin1")
 
 ## 组织目录与词汇插件
 
-上面用到的 `manager_of` / `users_with_role` / `users_in_org` / `has_role` 四个函数
-**不在内核里**——内核不内置组织模型。它们来自官方词汇插件 `contrib.cel_vocabulary`，
-需要配一个组织目录才有数据：
+上面用到的 `manager_of` / `manager_chain` / `manager_at` / `users_with_role` /
+`users_in_org` / `has_role` 六个函数**不在内核里**——内核不内置组织模型。它们来自
+官方词汇插件 `contrib.cel_vocabulary`，需要配一个组织目录才有数据：
 
 ```python
 from flowork import contrib
@@ -183,6 +183,19 @@ admins: [u_admin]
 - `delegations` 段是**委托**：窗口期内 `u_bob` 的待办解析给 `u_dave` 代办
   （单跳、不递归、撤销留痕）——上面例子中 `manager_of(u_zhang)` 落到 `u_dave`
   就是它的效果。
+- `manager_of` 只取一级上级。要多级（「请假三天以上须二级领导审批」）用
+  `manager_chain` / `manager_at`：它们沿目录的 `manager_of` 逐级上溯，自指与
+  成环按组织顶端截断。设组织链是 `u_e → u_m1 → u_m2 → u_ceo`：
+
+  | 写法 | 含义 | 结果 |
+  |---|---|---|
+  | `manager_chain(initiator, 2)` | 第 1~2 级上级（列表，可做会签名单） | `['u_m1', 'u_m2']` |
+  | `manager_chain(initiator, -1)` | 一直取到顶层 | `['u_m1', 'u_m2', 'u_ceo']` |
+  | `manager_at(initiator, 2)` | 只要第 2 级；链不够长得 `null`（查无传播） | `'u_m2'` |
+
+  起点须是人：`manager_chain('org:d_eng', 2)` 设计期就拦下，要从部门负责人
+  起步写 `manager_at(manager_of('org:d_eng'), 1)`；层数写 0（或给 `manager_at`
+  负数）是技术故障，不会静默返回空。
 - 生产环境一般不用 YAML 静态目录，而是实现 `OrgDirectoryLike` 协议对接自己的
   组织系统，或用 DB 版 `DirectoryStore`（第 10 章）。协议里**引擎内核消费四个
   方法**：`is_member`（候选组归属判定）/ `snapshot`（办理人身份定格）/

@@ -93,6 +93,8 @@ def test_org_directory_installs_default_vocabulary(monkeypatch: pytest.MonkeyPat
         runtime = client.get("/api/runtime").json()
         assert runtime["vocabulary_functions"] == [
             "has_role",
+            "manager_at",
+            "manager_chain",
             "manager_of",
             "users_in_org",
             "users_with_role",
