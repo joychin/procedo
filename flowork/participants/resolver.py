@@ -1,7 +1,7 @@
 """参与者解析管线（单轨 CEL，位点统一）。
 
-管线：手动选人覆盖 → CEL 公式求值 → 委托替换 → 去重策略（自动通过）
-→ 无参与者兜底。产出 ``ParticipantResolution(todo, skipped)``：
+管线：手动选人覆盖 → CEL 公式求值 → 去重策略（自动通过）→ 发起人席位移交
+→ 委托替换 → 无参与者兜底。产出 ``ParticipantResolution(todo, skipped)``：
 skipped 为策略命中者（记 auto_pass 历史并计入同意数）。
 
 assignee/assignees 每项为 **CEL 表达式**：字面人写字符串字面量 ``'u_a'``，
@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from flowork.engine.kernel import EngineExecutionError, NoParticipantError, ParticipantLimitError
 from flowork.expr.cel import FormulaError, evaluate_formula_value, references_identifier
 from flowork.expr.context import expression_context
+from flowork.participants.seat_handoff import hand_off_originator_seat
 
 if TYPE_CHECKING:
     from flowork.definitions.builtin import UserTaskSpec
@@ -110,14 +111,20 @@ def resolve_participants(
     ctx: RuntimeNodeContext,
     spec: UserTaskSpec,
     functions: Functions | None = None,
+    *,
+    org: CoreOrgDirectory | None = None,
 ) -> ParticipantResolution:
-    """完整解析管线（单轨 CEL；委托与兜底由 resolve_with_delegation/调用方叠加）。"""
+    """完整解析管线（单轨 CEL；委托与兜底由 resolve_with_delegation/调用方叠加）。
+
+    ``org`` 供发起人席位移交取上级；未配置目录而节点声明了该策略时在此报错。
+    """
     manual = (ctx.token.manual_participants or {}).get(spec.code) if ctx.token else None
     if manual:
         return ParticipantResolution(todo=_dedupe(manual))
 
     pool = _evaluate_expressions(ctx, spec, functions)
     todo, skipped = _apply_strategies(ctx, spec, pool)
+    todo = hand_off_originator_seat(ctx, spec, todo, org)
     return ParticipantResolution(todo=_dedupe(todo), skipped=_dedupe(skipped))
 
 
@@ -232,7 +239,7 @@ def resolve_with_delegation(
     functions: Functions | None = None,
 ) -> tuple[ParticipantResolution, dict[str, str]]:
     """解析 + 委托替换（供行为层使用）。"""
-    resolution = resolve_participants(ctx, spec, functions)
+    resolution = resolve_participants(ctx, spec, functions, org=org)
     todo, mapping = _delegation_replace(resolution.todo, org, now=ctx.kernel.config.now())
     return ParticipantResolution(todo=todo, skipped=resolution.skipped), mapping
 

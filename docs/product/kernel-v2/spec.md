@@ -127,7 +127,7 @@
 |---|---|---|
 | start | 起点，一个图一个 | 无 |
 | end | 终点，令牌到这里消失；全消失则实例完成 | 无 |
-| user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
+| user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；originator_to_manager（发起人在名单里时席位交给其上级——**换人**不是跳过：名单原位顶替、上级真办这一票；上级查无或已在名单＝席位撤销，全空走无参与者兜底；与 auto_pass_originator 设计期互斥；需目录 manager_of，取不到＝技术故障、不静默放行成自批；只动指派名单，候选槽不走【2026-12-26】）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
 | service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2） |
 | call_activity | 子流程：调起另一个流程定义当一个节点用 | process_code；binding【v2.3 第十一批】（latest 缺省=运行期解析最新版，目标未发布 deploy 仅 WARNING；deployment=部署时必须已发布，ERROR——Zeebe bindingType 同义；**两值都不锁运行期版本【第二十轮明示，审计 D6-a】**：进入节点时恒解析最新 published，父流程长跑期间子定义发新 major 会静默切版——长跑锁定场景需宿主自管版本引用）；**multi_instance【v2.3 第十三批 A9】**（subjects 取人表达式＝每人一子实例，parent_index 记迭代序；input_mappings 按子求值注入 `subject`；completion 公式注入 child_total/completed/failed 只做提前收工；output collect＝index 对齐聚合 null 占位，空集合＝立即完成）｜is_synchronous（同步等它跑完/异步不管）；input_mappings/output_mappings（变量进出映射） |
 | cc_task | 传阅：给人看一眼，不卡流程 | recipients（接收人列表，支持表达式）；advance_policy 恒 any |
@@ -424,7 +424,7 @@ git 里的 YAML/JSON 文件      ← 编辑态事实来源：人和 AI 只改这
 
 **`user:` 前缀的地位（诚实口径）**：前缀**在部分路径上互认**、并非全局归一——
 - 互认（已实现）：候选判定（`tasks/candidates.py::person_key` 剥前缀比对，认领守卫与候选查询维度共用）、目录 `manager_of`（两种物化都剥）；
-- **不互认**（原样字符串比较）：委托替换、`auto_pass_originator`、`handled_assignees`、认领后的 `assignee` 比对。
+- **不互认**（原样字符串比较）：委托替换、`auto_pass_originator`、`originator_to_manager`、`handled_assignees`、认领后的 `assignee` 比对。
 
 因此混写（同一人在不同字段一半带前缀一半不带）在互认路径上看着正常、在不互认路径上静默错过（如发起人自动通过失效）。**推荐一律裸 id**；要全库归一需在引擎各比较点统一走 `person_key`，属独立批次。
 

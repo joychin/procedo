@@ -66,6 +66,18 @@ def check_variables_and_org(
                 "多人会签请改用 assignees 表达式，候选认领请移除 multi_instance",
                 node=node.code,
             )
+        # 节点是 FlowNode 扩展袋：未传的字段不在袋上，一律 getattr 取
+        if getattr(node, "auto_pass_originator", False) and getattr(
+            node, "originator_to_manager", False
+        ):
+            # 发起人这一席「跳过（计一票同意）」与「交给上级（换人）」语义相反，
+            # 同时声明时生效的只会是前者——另一条静默失效
+            error(
+                "user_task.originator_policy_conflict",
+                f"节点 {node.code} 同时声明 auto_pass_originator 与 originator_to_manager："
+                "发起人这一席是「跳过」还是「交给上级」只能选一个",
+                node=node.code,
+            )
 
     for variable in definition.variables:
         if variable.searchable and variable.type not in ("string", "number", "boolean"):
@@ -132,6 +144,14 @@ def check_variables_and_org(
                 warning(
                     "participant.group_without_directory",
                     f"图纸使用组主体 {prefixed} 而组织目录未配置：组待办将无人能认领"
+                    "（配置 EngineConfig.org）",
+                    node=node.code,
+                )
+            if node.kind == KIND_USER_TASK and getattr(node, "originator_to_manager", False):
+                warning(
+                    "user_task.originator_to_manager_without_org",
+                    f"节点 {node.code} 声明 originator_to_manager（发起人席位移交上级）"
+                    "而组织目录未配置：运行期取不到上级，节点进入时出技术故障"
                     "（配置 EngineConfig.org）",
                     node=node.code,
                 )

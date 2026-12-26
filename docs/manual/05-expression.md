@@ -148,6 +148,20 @@ engine.task.complete(claimed.id, actor="u_fin1")
 `no_participant_policy`：`raise`（挂起+故障单，缺省）或 `to_admins`
 （交给目录的 admin 角色兜底）。
 
+**发起人自己出现在审批名单里怎么办**——四种处理，都是节点上的开关：
+
+| 想要的效果 | 写法 | 发起人那一席 |
+|---|---|---|
+| 自己批自己不管 | 什么都不配 | 照常建待办 |
+| 不让人自批，直接跳过 | `auto_pass_originator: true` | 跳过并计一票同意 |
+| 不让人自批，交给上级办 | `originator_to_manager: true` | 换成上级，上级真办这一票 |
+| 走过一遍的人不再批 | `auto_pass_previous` / `auto_pass_participated` | 跳过并计一票同意 |
+
+`originator_to_manager` 在名单里**原位顶替**（发起人排第几棒，上级就接第几棒，
+串行会签照旧）；上级查无或已经在名单里，这一席就撤销——名单因此全空时走上面
+的兜底。它需要组织目录能取上级（`manager_of`），没配目录的话发布时有 WARNING、
+运行期是技术故障，不会悄悄变成发起人自批。
+
 ## 组织目录与词汇插件
 
 上面用到的 `manager_of` / `manager_chain` / `manager_at` / `users_with_role` /

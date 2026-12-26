@@ -123,6 +123,9 @@ class UserTaskSpec(FlowNode):
     auto_pass_originator: bool = False
     auto_pass_previous: bool = False
     auto_pass_participated: bool = False
+    # 发起人席位移交：发起人在名单里时，这一席交给其上级（换人，不是跳过）；
+    # 与 auto_pass_originator 互斥（设计期拦）；只动指派名单，候选槽不走
+    originator_to_manager: bool = False
     no_participant_policy: str = "raise"  # raise / to_admins
     timeout: TimeoutPolicy | None = None
     # 超时动作列表（多级预警/改派/升级/自动通过·驳回），

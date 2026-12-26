@@ -26,6 +26,7 @@ const FIELD_LABELS: Record<string, string> = {
   auto_pass_originator: '发起人自动通过',
   auto_pass_previous: '上一步办理人自动通过',
   auto_pass_participated: '曾参与人自动通过',
+  originator_to_manager: '发起人席位交给上级',
   no_participant_policy: '无参与者策略',
   timeout: '超时策略',
   due_minutes: '超时时间(分钟)',

@@ -81,6 +81,7 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
                     "assignees",
                     "candidate_users",
                     "candidate_groups",
+                    "originator_to_manager",
                     "no_participant_policy",
                 ],
             },

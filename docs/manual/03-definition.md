@@ -173,6 +173,7 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 | `auto_pass_originator` | bool | 可选 | `false` | 发起人自己是办理人时自动通过 |
 | `auto_pass_previous` | bool | 可选 | `false` | 上一站办理人再次遇到时自动通过 |
 | `auto_pass_participated` | bool | 可选 | `false` | 本节点已办过的人（重回合）自动通过 |
+| `originator_to_manager` | bool | 可选 | `false` | 发起人在办理人名单里时，这一席交给其上级（**换人**，不是跳过）；与 `auto_pass_originator` 互斥；上级查无或已在名单＝该席位撤销；需要组织目录（含 `manager_of`） |
 | `no_participant_policy` | str | 可选 | `"raise"` | 取人解析为空：`raise`（挂起+故障单）/ `to_admins`（目录 admin 兜底） |
 | `deadlines` | 列表 | 可选 | `[]` | 超时动作（子字段见下表；上限 8 条，超出＝ERROR） |
 | `timeout` | 对象 | 可选 | 无 | **旧形态**单条超时（`{due_minutes, strategy}`）——新图请用 `deadlines`；两处都配时 deadlines 优先。旧形态仅 `notify` / `auto_approve` / `auto_reject` 三种策略生效，其余取值不报错但超时不动作（设计期 WARNING `user_task.timeout.strategy_ineffective` 提示） |
@@ -384,9 +385,11 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `structure.node.unreachable` | WARNING | 不可达节点（从 start 走不到——常是删线漏了半截） |
 | `flow.endpoint.missing` | ERROR | 连线端点节点不存在 |
 | `condition.variable.unknown` | ERROR | 条件引用未声明变量 |
-| `variables.reserved_name` / `input.reserved_name` | ERROR | 变量声明或 input 契约字段用了保留标识符（同名会遮蔽引擎注入） |
+| `variables.reserved_name` / `input.reserved_name` / `mapping.reserved_name` | ERROR | 变量声明、input 契约字段或映射目标名用了保留标识符（同名会遮蔽引擎注入） |
 | `participant.group_in_subjects` | ERROR | 人员位写了组引用 `role:` / `org:`——组只属于候选槽 |
 | `user_task.exit.misplaced` | ERROR | 会签出口公式写在节点顶层（应写在 `multi_instance` 里） |
+| `user_task.originator_policy_conflict` | ERROR | 同时声明 `auto_pass_originator` 与 `originator_to_manager`（发起人那一席是跳过还是换人只能选一） |
+| `user_task.originator_to_manager_without_org` | WARNING | 声明了 `originator_to_manager` 但组织目录未配置（运行期取不到上级＝技术故障） |
 | `node.field.unknown` | WARNING | 节点声明外字段（拼错的键被扩展袋静默收下——就地改名，或放 `properties`） |
 | `user_task.deadlines.too_many` | ERROR | 超时动作超过 8 条 |
 | `user_task.deadline.reassign_to_missing` / `escalate_to_missing` | ERROR | reassign/escalate 动作没带目标 |
