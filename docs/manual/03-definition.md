@@ -17,7 +17,9 @@
 另一个装载性质：**顶层与嵌套配置对象对未知字段报错**（拼写错误当场拦下），
 但**节点对未知字段是收进扩展袋**（保留往返无损、引擎不解释）——所以把配置
 写错位置（比如会签出口写在节点顶层）不会报错、只会静默不生效，校验器为此
-专门设了 `user_task.exit.misplaced` 这类规则兜底。
+设了 `user_task.exit.misplaced` 拦已知单点、`node.field.unknown`（WARNING）
+点名全部声明外字段：拼错的键从「静默失效」变「发布期留痕」，宿主自定义
+数据请放 `properties`（声明字段，不触发）。
 
 ## 两种写法，同一种东西
 
@@ -385,6 +387,7 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `variables.reserved_name` / `input.reserved_name` | ERROR | 变量声明或 input 契约字段用了保留标识符（同名会遮蔽引擎注入） |
 | `participant.group_in_subjects` | ERROR | 人员位写了组引用 `role:` / `org:`——组只属于候选槽 |
 | `user_task.exit.misplaced` | ERROR | 会签出口公式写在节点顶层（应写在 `multi_instance` 里） |
+| `node.field.unknown` | WARNING | 节点声明外字段（拼错的键被扩展袋静默收下——就地改名，或放 `properties`） |
 | `user_task.deadlines.too_many` | ERROR | 超时动作超过 8 条 |
 | `user_task.deadline.reassign_to_missing` / `escalate_to_missing` | ERROR | reassign/escalate 动作没带目标 |
 | `wait.mode.required` | ERROR | 等待节点既没 message 也没 timeout |
@@ -401,8 +404,8 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 
 - 「必填」分三层：装载必填（缺了读不进来）、校验必填（ERROR 拦发布）、
   事实必填（WARNING/运行期才爆）——每张表都标了层。
-- 顶层结构与嵌套配置对象对未知字段报错；节点未知字段进扩展袋（写错位置
-  静默不生效，靠校验规则兜底）。
+- 顶层结构与嵌套配置对象对未知字段报错；节点未知字段进扩展袋
+  （`node.field.unknown` WARNING 点名——拼错的键从静默失效变发布期留痕）。
 - 人工节点的取人四槽 + 会签 + 驳回目标 + 超时是配置密度最高的地方；
   wait 双缺、escalate 无目标、平行重边这些都是设计期硬拦。
 - 并行靠多无条件出边；汇聚语义在目标节点的 advance_policy；入边集合变化＝

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from flowork.definitions.definition import ProcessDefinition
     from flowork.runtime.registry import NodeRegistry
 
-__all__ = ["check_structure"]
+__all__ = ["check_node_fields", "check_structure"]
 
 IssueFn = Callable[..., None]
 
@@ -126,3 +126,37 @@ def check_structure(
                     f"请放进 multi_instance",
                     node=node.code,
                 )
+
+
+def check_node_fields(
+    definition: ProcessDefinition,
+    registry: NodeRegistry,
+    warning: IssueFn,
+) -> None:
+    """节点未知字段 lint。
+
+    ``FlowNode`` 为模板往返与宿主扩展保留 ``extra="allow"``（``properties``
+    是官方扩展袋），代价是拼错的键会被扩展袋静默收下——行为层按声明字段
+    读取，未知键零信号失效。三档形态里两档此前完全无信号：可选带缺省
+    字段拼错（route_mode/advance_policy…）＝语义静默漂移；字段挂错 kind
+    （deadlines 写上 service_task）＝静默忽略；必配字段拼错由
+    ``user_task.no_participant`` 等既有规则兜底，但报的是「槽位为空」、
+    点不到拼错的键。本规则补齐精确信号：点名键、就地改名；宿主自定义
+    数据放 properties（声明字段，不触发）。
+    节点对象只装了基类袋（FlowBuilder 不带 registry 构建，全部 kind 字段
+    落袋）时不误报：键属于本 kind spec 的声明字段即放行。
+    """
+    for node in definition.nodes:
+        if node.kind not in registry:
+            continue  # node.kind.unregistered 已拦，不叠加噪音
+        declared = set(registry.spec_cls(node.kind).model_fields)
+        extras = node.model_extra or {}
+        for key in sorted(extras):
+            if key in declared:
+                continue
+            warning(
+                "node.field.unknown",
+                f"未声明的字段 {key!r}：会被扩展袋静默收下、行为层读不到"
+                "（多为拼写错误；宿主自定义数据请放 properties）",
+                node=node.code,
+            )

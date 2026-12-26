@@ -24,6 +24,7 @@ from flowork.definitions.validator_references import check_variable_references
 from flowork.definitions.validator_rules import (
     check_advance_policy,
     check_branch_rules,
+    check_node_fields,
     check_structure,
     check_variables_and_org,
     check_wait_nodes,
@@ -101,6 +102,7 @@ def validate_definition(
 
     check_variables_and_org(definition, error, warning, org_configured=org_configured)
     check_structure(definition, registry, error, warning)
+    check_node_fields(definition, registry, warning)
     check_graph_lints(definition, warning)
     check_branch_rules(definition, error, warning)
     check_advance_policy(definition, warning)

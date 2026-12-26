@@ -1,7 +1,7 @@
 """结构类校验规则（validator 编排件的规则组一，入口 validate_definition 不变）。
 
 变量声明 / 组主体 / 唯一性 / kind 注册 / start-end 结构 / 端点存在 /
-出入边完备 / 可达性 / 分支规则 / 开始条件 / 超时动作。
+出入边完备 / 可达性 / 未知字段 / 分支规则 / 开始条件 / 超时动作。
 规则函数统一接 ``(definition, registry, error, warning[, org_configured])``。
 """
 
@@ -22,12 +22,18 @@ if TYPE_CHECKING:
 __all__ = [
     "check_advance_policy",
     "check_branch_rules",
+    "check_node_fields",
     "check_structure",
     "check_variables_and_org",
     "check_wait_nodes",
 ]
 
-from flowork.definitions.validator_structure import check_structure as check_structure
+from flowork.definitions.validator_structure import (
+    check_node_fields as check_node_fields,
+)
+from flowork.definitions.validator_structure import (
+    check_structure as check_structure,
+)
 from flowork.definitions.validator_wait_rules import check_wait_nodes as check_wait_nodes
 
 IssueFn = Callable[..., None]

@@ -22,6 +22,14 @@ def error_rules(definition: ProcessDefinition, registry) -> set[str]:
     }
 
 
+def warning_rules(definition: ProcessDefinition, registry) -> set[str]:
+    return {
+        issue.rule
+        for issue in validate_definition(definition, registry)
+        if issue.level == IssueLevel.WARNING
+    }
+
+
 def test_examples_are_valid(registry, examples_dir):
     from flowork.definitions.definition import load_definition_file
 
@@ -602,6 +610,151 @@ def test_exit_formula_inside_multi_instance_passes(registry):
         .build(registry)
     )
     assert "user_task.exit.misplaced" not in error_rules(definition, registry)
+
+
+# —— 节点未知字段 lint（2026-12-26 静默故障对拍走查：FlowNode extra="allow"
+# —— 把拼错的键静默收进扩展袋、行为层零信号失效——user_task.exit.misplaced
+# —— 是它的单点先例，本规则推广到全集）——
+
+
+def _unknown_field_issues(definition: ProcessDefinition, registry):
+    return [
+        issue
+        for issue in validate_definition(definition, registry)
+        if issue.rule == "node.field.unknown"
+    ]
+
+
+def test_unknown_node_field_warns(registry):
+    """assignee 拼成 assignes → WARNING 点名该键（经 JSON 往返仍在袋里）。"""
+    from flowork.definitions.definition import dump_definition, load_definition
+
+    bagged = (
+        FlowBuilder("u1")
+        .start()
+        .user_task("a", assignee="'u_a'")
+        .end()
+        .connect("start", "a")
+        .connect("a", "end")
+        .build()  # 不带 registry：节点是基类袋
+    )
+    data = dump_definition(bagged)
+    data["nodes"][1]["assignes"] = data["nodes"][1].pop("assignee")
+    definition = load_definition(data, registry)
+    issues = _unknown_field_issues(definition, registry)
+    assert len(issues) == 1
+    assert issues[0].node == "a" and "assignes" in issues[0].message
+
+
+def test_optional_default_field_typo_warns(registry):
+    """branch 的 route_mode 拼错 → 「语义静默漂移」形态被点名（此前零信号）。"""
+    from flowork.definitions.definition import dump_definition, load_definition
+
+    built = (
+        FlowBuilder("u2")
+        .start()
+        .user_task("a", assignee="'u_a'")
+        .branch("gate")
+        .user_task("big", assignee="'u_b'")
+        .user_task("small", assignee="'u_s'")
+        .end()
+        .connect("start", "a")
+        .connect("a", "gate")
+        .flow("gate", "big", condition="amount > 100")
+        .flow("gate", "small", default=True)
+        .connect("big", "end")
+        .connect("small", "end")
+        .build(registry)
+    )
+    data = dump_definition(built)
+    gate = next(n for n in data["nodes"] if n["code"] == "gate")
+    gate["route_mod"] = gate.pop("route_mode")
+    definition = load_definition(data, registry)
+    issues = _unknown_field_issues(definition, registry)
+    assert len(issues) == 1 and "route_mod" in issues[0].message
+
+
+def test_wrong_kind_field_warns(registry):
+    """deadlines 写上 service_task（仅 user_task 声明）→ 错 kind 形态被点名。"""
+    from flowork.definitions.definition import dump_definition, load_definition
+
+    built = (
+        FlowBuilder("u3")
+        .start()
+        .service_task("job", action="noop")
+        .end()
+        .connect("start", "job")
+        .connect("job", "end")
+        .build(registry)
+    )
+    data = dump_definition(built)
+    data["nodes"][1]["deadlines"] = [{"after_minutes": 5, "action": "notify"}]
+    definition = load_definition(data, registry)
+    issues = _unknown_field_issues(definition, registry)
+    assert len(issues) == 1 and "deadlines" in issues[0].message
+
+
+def test_registryless_builder_bag_not_flagged(registry):
+    """FlowBuilder 不带 registry 构建的基类袋不误报：键属于本 kind spec
+    的声明字段即放行（同 P1-15 健壮性形态，回归钉子）。"""
+    definition = (
+        FlowBuilder("u4")
+        .start()
+        .user_task("a", assignee="'u_a'", multi_instance={"mode": "parallel"})
+        .end()
+        .connect("start", "a")
+        .connect("a", "end")
+        .build()
+    )
+    assert "node.field.unknown" not in warning_rules(definition, registry)
+
+
+def test_declared_and_properties_silent(registry):
+    """properties / hooks 是声明字段，不触发未知字段告警。"""
+    definition = (
+        FlowBuilder("u5")
+        .start()
+        .user_task(
+            "a",
+            assignee="'u_a'",
+            properties={"ui": {"x": 1}},
+            hooks={"on_enter": {"handler": "noop", "params": {}}},
+        )
+        .end()
+        .connect("start", "a")
+        .connect("a", "end")
+        .build(registry)
+    )
+    assert "node.field.unknown" not in warning_rules(definition, registry)
+
+
+def test_unregistered_kind_skips_unknown_field(registry):
+    """未注册 kind 不叠加未知字段告警（node.kind.unregistered 已拦）。"""
+    definition = (
+        FlowBuilder("u6")
+        .start()
+        .node("a", kind="robot", foo=1)
+        .end()
+        .connect("start", "a")
+        .connect("a", "end")
+        .build()
+    )
+    rules = validate_definition(definition, registry)
+    assert "node.kind.unregistered" in {i.rule for i in rules if i.level == IssueLevel.ERROR}
+    assert "node.field.unknown" not in {i.rule for i in rules}
+
+
+def test_examples_have_no_unknown_node_fields(registry, examples_dir):
+    """误报守卫：examples 全部定义模板的节点顶层都是声明字段（随模板演进保干净）。"""
+    import json
+
+    from flowork.definitions.definition import load_definition_file
+
+    for path in sorted(examples_dir.glob("*.json")):
+        if "nodes" not in json.loads(path.read_text(encoding="utf-8")):
+            continue  # 演练剧本/场景脚本与定义模板同目录，无 nodes 不是定义
+        definition = load_definition_file(path, registry)
+        assert _unknown_field_issues(definition, registry) == [], path.name
 
 
 # —— 健壮性收口（code-review 2026-10 P1-14/P1-15）——
