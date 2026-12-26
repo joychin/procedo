@@ -65,18 +65,21 @@ FEATURES: dict[str, tuple[str, ...]] = {
         "ops.complete_assist",
         "ops.add_countersigner",
         "ops.withdraw",
+        "ops.withdraw_replay_guard",
         "ops.cc_read",
     ),
     "participant": (
         "participant.assignee_literal",
         "participant.assignees_list",
         "participant.expression_manager_of",
+        "participant.expression_manager_chain",
         "participant.expression_users_with_role",
         "participant.originator",
         "participant.candidate_users",
         "participant.candidate_groups",
         "participant.delegation",
         "participant.auto_pass_originator",
+        "participant.originator_to_manager",
         "participant.no_participant_to_admins",
         # —— 混用世界族（找人 × CEL × 环境变量）——
         "participant.expression_mixed",
@@ -103,6 +106,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
         "deadline.instance_cancel",
         "deadline.instance_terminate",
         "deadline.due_at",
+        "deadline.tick_limit",
     ),
     "contract": (
         "contract.start_boundary",
@@ -113,6 +117,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
     ),
     "variables": (
         "variables.external_update",
+        "variables.reserved_write_guard",
         "variables.reroute_pending_branch",
         "variables.terminal_guard",
         "variables.history",
