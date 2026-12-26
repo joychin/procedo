@@ -940,3 +940,52 @@ record.name＝模块全路径 / worker dead-letter 发声。⑤ integration.md �
 等级纪律表（DEBUG 命令追踪 / WARNING 可恢复（锁重试·部署告警·Job 失败） /
 ERROR 带堆栈（钩子失败·故障单记录失败））、structlog（ProcessorFormatter）与
 loguru（InterceptHandler）互通配方及不直发的原因。**1303 测试全绿，五道门全过。**
+
+**全仓 review 修复批（2026-11-23/24，13 提交 bca8be9→8e03bff 含升版 0.2.0；1318 全绿五道门全过，
+CI 四 job 全绿；本条为 2026-12-26 补记）**：
+① 四 P1——内存库并发命令互相提交/回滚半成品→`persistence/db.py` `_ConnectionGuard`
+连接级串行化（RLock；**两个池深坑**：池 checkout 事件里抛错＝作废共享连接、`:memory:` 下次
+拿到全新空库，守卫只阻塞不抛；GC/分离归还路径跳过 checkin 事件，锁释放须绑 checkin+reset
+双事件）；run_virtual 失败留痕自锁→回滚后另起短命令补留痕；并发 deploy 冲突→409＋
+`tests/test_rest_error_mapping.py` 24 错误类状态契约（导出集与期望表集合相等，新增错误类
+不登记即红）；PG 冒烟夹具补 amount 变量声明。② P2/P3——GitHub Actions 三 job（gates.yml：
+五道门+randomized 双 Python 3.11/3.12｜postgres service 跑 needs_postgres｜pip-audit）；依赖
+升级清零已知漏洞；REST 错误兜底统一体+身份字段/布尔过滤形状守卫；needs_http 真服务器
+冒烟；EngineConfig 构造期校验（history_level/时钟契约）+池参数透传+默认库警告；
+on_event→lifespan；注释坐标清零。③ CI 首跑抓到 3.11 缺陷——celpy 每次构造 Environment
+无条件 `sys.setrecursionlimit(2500)`，求值窗口改 max(当前,6000)+finally 恢复。
+④ 升版 0.2.0（pyproject/锁文件/designer 同步）+应用元数据版本单源包根。
+
+**jeecg miniflow 对拍批（2026-12-26，1 提交 b0c0768；1325 全绿五道门全过；本条为同日补记）**：
+对拍 jeecg-lowcode-miniflow 的 build_flows.py（规格驱动批量建简流的脚本）——对方是「客户端
+翻译+防雷层」（对方 API 的静默故障雷区：拼错键被白名单丢弃/显示名≠存储值/日期格式/部署
+三阶段脱节），flowork 是引擎本体、这类失败结构性不存在。坐实唯一真缺口＝防御不对称：
+表达式层（值写错）有全套静态检查，结构层（字段名写错）零检查——FlowNode extra="allow"
+是有意保留（模板往返无损），节点字段拼错静默进扩展袋。修法＝validator 规则
+`node.field.unknown` WARNING（不入 strict）：键∉本 kind spec 声明字段即点名，指路「改名或放
+properties」；误报三道防线（registry-less builder 基类袋放行/未注册 kind 不叠加/examples
+模板干净键守卫）。手册 03 同步。不值得借：通知节点（事件即通知面）/定时触发（调度域）/
+postdeploy 补丁。
+
+**gflow 对拍批（2026-12-26，对拍 rulego/gflow-engine 三轮+修复落地；7 提交 a44993b→b2d1221；
+1390 全绿五道门全过）**：
+报告 docs_research/gflow对拍分析-2026-12-26.md（本地留档）。方法三轮＝逐语义对比（结论
+「无严重缺陷」）→拿对方防护清单反查（立刻挖出两缺陷）→给自己的结论挑错（更正五处）；
+教训＝逐项对比只能发现「偏离自身设计」的错，对标 review 直接从防护清单反查开始。
+**两个缺陷**：① 保留词可经四个运行时入口写进变量（发起参数/同意/驳回/等待节点回调载荷
+全量合并），「同名变量优先」装配规则（setdefault）让其覆盖引擎注入事实——办理人夹带会签
+计数可一人过两票会签；修法＝写入口共用闸 `definitions/contract.py::assert_no_reserved_keys /
+check_variable_write`（五入口共用，清单单源 expr.catalog.reserved_identifiers，只查本次写入
+键；外部改值原靠白名单间接拦八个→显式拒收）+映射目标名用保留词设计期 ERROR
+`mapping.reserved_name`。② 撤回闸门对「下游已对外动作」失明（只认人工进展）：下游付款已
+执行仍可撤回→二次付款；等待节点被回调唤醒后撤回→重新等待而原回调重发判重复，实例无
+待办卡死；修法＝判据倒成白名单 `NodeBehavior.replay_safe`（start/end/branch/cc_task 声明，
+新节点类型缺省拦；counts_as_progress 退役）；抄送定案放行（传阅件是只追加的通知，重做再
+发一次、旧件保留，与驳回重报同模型；拦则等于有传阅就撤不了）。**三项借鉴**：多级上级取人词汇 manager_chain/manager_at（防环、层数非法＝技术故障）；
+到期扫描排序次键 (run_at,id)+`tick(limit=)`+CLI `--limit`；发起人席位移交上级
+`originator_to_manager`（与 auto_pass_originator 互斥、取不到上级＝技术故障，住
+participants/seat_handoff.py）。
+未做：执行标识（等自动重试）、动作前置拦截（先有消费方）、tick 返回失败计数（改公开返回
+类型）。特性矩阵登记五项（套件层黑盒 tests/suite/test_boundary_guards.py）。两处行为变化：
+等待节点全量合并的载荷顶层键撞保留词→拒收；自定义节点未声明 replay_safe→上游不可撤回。
+范围变更已记《本期建设边界》backlog（2026-12-26 增补）。
