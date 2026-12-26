@@ -101,7 +101,8 @@ FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
    多副本部署安全：tick 内逐 Job CAS 认领（条件 UPDATE），同一 Job 只会被
    一个副本执行。
 2. **独立 tick worker**：cron/systemd 周期调用 `flowork tick --db flowork.db`，
-   与 web 进程解耦（同一认领机制保证不重复）。
+   与 web 进程解耦（同一认领机制保证不重复）。`--limit N` 封顶单轮执行数
+   （积压时余量留给下一轮——给有执行时限的定时任务用）。
 3. **嵌入式**：`engine.jobs.start(interval_seconds=30)`（APScheduler），随进程
    `engine.jobs.stop()`。
 

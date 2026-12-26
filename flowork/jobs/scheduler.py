@@ -49,8 +49,16 @@ class JobScheduler(DeadlineStrategiesMixin):
 
     # —— 推进 ——
 
-    def tick(self, *, now: datetime | None = None) -> int:
-        """执行全部到期 Job，返回实际执行数量（含进入 dead-letter 的）。"""
+    def tick(self, *, now: datetime | None = None, limit: int | None = None) -> int:
+        """执行到期 Job，返回本次实际执行数量（含进入 dead-letter 的）。
+
+        到期序＝(run_at, id)：并列时刻（会签/并行任务的 due 相同是常态）次序
+        确定，同一份积压的执行序可复现。``limit``＝本轮最多执行多少个到期
+        Job（缺省不限）——积压时（如实例解冻后一批定时同时到期）封顶单轮
+        工作量，余量留给下一轮 tick；须为正整数。
+        """
+        if limit is not None and limit <= 0:
+            raise ValueError(f"limit 须为正整数或 None，收到 {limit!r}")
         moment = now or self._engine.config.now()
 
         def _collect(ctx: CommandContext) -> list[str]:
@@ -68,8 +76,10 @@ class JobScheduler(DeadlineStrategiesMixin):
                     JobRow.job_kind != "worker",  # worker 类由外部领取-汇报面执行
                     JobRow.instance_id.not_in(frozen_ids),
                 )
-                .order_by(JobRow.run_at)
+                .order_by(JobRow.run_at, JobRow.id)
             )
+            if limit is not None:
+                stmt = stmt.limit(limit)
             return list(ctx.session.scalars(stmt))
 
         due: list[str] = self._engine.execute(_collect)

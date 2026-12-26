@@ -104,7 +104,7 @@ engine.close()
 
 ## Jobs（超时与外部执行）
 
-`engine.jobs.tick()` 推进到期 Job（测试/外部定时器）；`start(interval_seconds)/stop()` APScheduler 后台轮询；`requeue(job_id)` 人工重派 dead-letter Job。
+`engine.jobs.tick(*, limit=None)` 推进到期 Job（测试/外部定时器）：到期序＝`(run_at, id)`（并列时刻次序确定），`limit=N` 封顶单轮执行数——积压时（如实例解冻后一批定时同时到期）余量留给下一轮，须为正整数；`start(interval_seconds)/stop()` APScheduler 后台轮询；`requeue(job_id)` 人工重派 dead-letter Job。
 超时配置在节点上（v2.2 列表形态，同一节点最多 8 条）：`deadlines=[TaskDeadline(after_minutes=60, action="notify"|"reassign"|"escalate"|"auto_approve"|"auto_reject", reassign_to=..., escalate_to=...)]`。`reassign_to` 与 `escalate_to` 都是 **CEL 表达式**（fire 时求值，可用 `task.assignee`），且**都必填**——引擎不含「上级」概念（spec §5.5），科层组织写法 `escalate_to="manager_of(task.assignee)"`；escalate 额外记 `task_escalated` 事件。缺目标＝设计期 ERROR（不再拖到触发时出故障单）。
 
 Worker 面（service_task mode=worker，`engine.worker_jobs`）：

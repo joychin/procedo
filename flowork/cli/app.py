@@ -47,10 +47,17 @@ def init(db: str = typer.Option("flowork.db", help="SQLite 文件路径或数据
 
 
 @app.command()
-def tick(db: str = typer.Option("flowork.db", help="SQLite 文件路径或数据库 URL")) -> None:
-    """执行全部到期超时 Job（外部定时器形态：cron/systemd 周期调用）。"""
+def tick(
+    db: str = typer.Option("flowork.db", help="SQLite 文件路径或数据库 URL"),
+    limit: int = typer.Option(
+        None, help="本轮最多执行的到期 Job 数（缺省不限；积压时余量留给下一轮）"
+    ),
+) -> None:
+    """执行到期超时 Job（外部定时器形态：cron/systemd 周期调用）。"""
+    if limit is not None and limit <= 0:
+        raise typer.BadParameter("须为正整数", param_hint="--limit")
     engine = ProcessEngine(EngineConfig(db_file=db))
-    processed = engine.jobs.tick()
+    processed = engine.jobs.tick(limit=limit)
     console.print(f"[green]✓[/green] 本次执行 {processed} 个到期 Job（重试/死信见 wf_job）")
     engine.close()
 
