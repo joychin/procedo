@@ -155,8 +155,9 @@ class CallActivityBehavior(NodeBehavior):
 class CcTaskBehavior(NodeBehavior):
     """传阅节点：进入即生成传阅件并完成（另提供已读接口）。
 
-    replay_safe：传阅件重做一次只是多一条通知，代价小于让人无法撤回——
-    刻意放行（穿透型）。
+    replay_safe：传阅件是只追加的通知，撤回重做会再发一次、旧件保留（与
+    驳回重报同一模型）；传阅紧跟被通报的那一步审批，拦则等于有传阅就
+    撤不了——定案放行（穿透型）。
     """
 
     replay_safe = True

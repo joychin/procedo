@@ -172,6 +172,45 @@ def test_transparent_downstream_nodes_do_not_block(middle: str):
     assert (revived.activity_code, revived.assignee) == ("p", "u_p")
 
 
+def test_cc_downstream_withdraw_redo_notifies_again():
+    """抄送放行的定案（gflow 对拍分析-2026-12-26 遗留的未拍项）。
+
+    传阅件是只追加的通知：撤回重做会再发一次、旧件保留不删——与驳回重报
+    同一模型；传阅紧跟被通报的那一步审批，拦则等于有传阅就撤不了，故不拦。
+    """
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("wd_cc_redo")
+        .start()
+        .user_task("p", assignee="'u_p'")
+        .cc_task("notify", recipients=["'u_x'"])
+        .user_task("q", assignee="'u_q'")
+        .end()
+        .flow("start", "p")
+        .flow("p", "notify")
+        .flow("notify", "q")
+        .flow("q", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("wd_cc_redo", start_user="u_s")
+
+    def cc_ids() -> list[str]:
+        items = engine.task.list_cc_tasks(recipient="u_x", instance_id=instance_id)
+        assert {c.activity_code for c in items} == {"notify"}
+        return [c.id for c in items]
+
+    engine.task.complete(_ready(engine, instance_id, "u_p").id, actor="u_p")
+    (sent,) = cc_ids()
+
+    revived = engine.task.withdraw(_history_id(engine, instance_id, "u_p"), actor="u_p")
+    assert cc_ids() == [sent]  # 已发出的通知撤不回
+
+    engine.task.complete(revived.id, actor="u_p")
+    assert len(cc_ids()) == 2 and sent in cc_ids()  # 重做＝再发一次，旧件保留
+    names = [e.event_name for e in engine.history.events(instance_id, limit=200)]
+    assert names.count("cc_created") == 2
+
+
 # ---------- ⑤ 自定义节点缺省落在安全一侧，显式声明才放行 ----------
 
 
