@@ -60,6 +60,8 @@ class CommandContext:
     # 模拟实例的事件静默（record_event 直通丢弃——不投 outbox，
     # 杜绝订阅方对试跑做出真实反应；route_decision 行不受影响=报告数据源）
     suppress_events: bool = False
+    # 嵌套命令失败延迟落库的故障单：(实例 id 清单, 错误)——外层提交后独立事务记录
+    deferred_incidents: list[tuple[list[str], Exception]] = field(default_factory=list)
 
     def touch(self, instance: ProcessInstanceRow) -> None:
         """写命令统一守卫：触碰实例行（updated_at），提交时触发 version 乐观锁。
@@ -189,12 +191,24 @@ def _record_incidents(
         logger.exception("Incident 记录失败")
 
 
+def _flush_deferred_incidents(engine: ProcessEngine, ctx: CommandContext) -> None:
+    """嵌套命令失败留下的故障单：外层已提交，各以独立事务落库（失败不掩蔽命令结果）。"""
+    for instance_ids, error in ctx.deferred_incidents:
+        try:
+            engine.runtime._record_incident(instance_ids, error)
+        except Exception:
+            logger.exception("Incident 记录失败")
+
+
 def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> T:
     active = _ACTIVE_COMMAND.get()
     if active is not None and active.engine is engine:
-        # 嵌套命令：复用外层会话与事务。内存库单连接下另开会话，关闭时会把
-        # 外层已 flush 未提交的行提前提交/回滚（半提交实例根因）。
-        return command(active)
+        # 嵌套命令：复用外层会话与事务，自带存档点（失败只回滚自己，见
+        # nested_command）。内存库单连接下另开会话，关闭时会把外层已 flush
+        # 未提交的行提前提交/回滚（半提交实例根因）。
+        from flowork.engine.nested_command import run_nested
+
+        return run_nested(active, command)
     session = engine.session_factory()
     ctx = CommandContext(engine=engine, session=session, events=[])
     scope_token = bind_active_session(engine, session)
@@ -207,12 +221,13 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
                 _sync_variable_index(ctx)
                 _sync_variable_history(ctx)
                 _flush_history(ctx)
-            return result
         finally:
             # 事务结束即恢复：故障单/补写等后续引擎调用必须走独立事务；
             # 目录等只读子系统也回到「自开会话」模式
             _ACTIVE_COMMAND.reset(token)
             reset_active_session(scope_token)
+        _flush_deferred_incidents(engine, ctx)  # 命令已提交：嵌套失败补落故障单
+        return result
     except EngineExecutionError as error:
         _record_incidents(engine, ctx, error)  # 回滚后以独立事务记录 Incident
         raise
@@ -244,7 +259,9 @@ def execute_command(engine: ProcessEngine, command: Callable[[CommandContext], T
     """
     active = _ACTIVE_COMMAND.get()
     if active is not None and active.engine is engine:
-        return command(active)
+        from flowork.engine.nested_command import run_nested
+
+        return run_nested(active, command)
     started = time.perf_counter()  # Metrics 拦截器（默认仅记录调试日志）
     attempts = max(1, engine.config.lock_retries)
     last_error: Exception | None = None

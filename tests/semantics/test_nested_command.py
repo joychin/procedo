@@ -126,3 +126,137 @@ def test_directory_write_inside_command_rolls_back_with_command(
     assert engine.history.instances(include_simulated=True) == []
     assert store.users_with_role("finance") == []
     engine.close()
+
+
+# —— R1：嵌套写命令失败只回滚自己 ——
+
+
+def _two_flow_setup(
+    engine: ProcessEngine, *, swallow: bool = True
+) -> tuple[list[str], list[str]]:
+    """victim 流程（待办 b → 会炸的 service）与 caller 流程（handler 里嵌套办理）。"""
+    victim_tasks: list[str] = []
+    caught: list[str] = []
+
+    def boom(ctx, params):  # type: ignore[no-untyped-def]
+        raise RuntimeError("boom")
+
+    def caller(ctx, params):  # type: ignore[no-untyped-def]
+        if not swallow:
+            engine.task.complete(victim_tasks[0], actor="u_b")
+            return
+        try:
+            engine.task.complete(victim_tasks[0], actor="u_b")
+        except FloworkError as error:
+            caught.append(type(error).__name__)
+
+    engine.register_handler("boom", boom)
+    engine.register_handler("caller", caller)
+    engine.repository.deploy(
+        FlowBuilder("victim")
+        .start()
+        .user_task("b", assignee="'u_b'")
+        .service_task("s2", action="boom")
+        .end()
+        .connect("start", "b")
+        .connect("b", "s2")
+        .connect("s2", "end")
+        .build()
+    )
+    engine.repository.deploy(
+        FlowBuilder("caller")
+        .start()
+        .service_task("s", action="caller")
+        .end()
+        .connect("start", "s")
+        .connect("s", "end")
+        .build()
+    )
+    return victim_tasks, caught
+
+
+def test_nested_write_failure_rolls_back_only_itself(
+    engine_factory: Callable[[], ProcessEngine],
+) -> None:
+    """嵌套办理失败且外层吞错：这一票不记、待办保留、相关实例挂起+故障单，
+    外层命令照常提交。修前三者全错（票记成同意/待办消失/无故障单）。"""
+    engine = engine_factory()
+    victim_tasks, caught = _two_flow_setup(engine)
+    vb = engine.runtime.start_process("victim", start_user="u_v")
+    victim_tasks.append(engine.task.list_tasks(instance_id=vb)[0].id)
+    va = engine.runtime.start_process("caller", start_user="u_c")
+
+    assert caught == ["EngineExecutionError"]
+    assert engine.runtime.get_instance(va).state == "completed"  # 外层不受影响
+    assert engine.runtime.get_instance(vb).state == "suspended"
+    assert [t.assignee for t in engine.task.list_tasks(instance_id=vb)] == ["u_b"]
+    assert engine.history.task_history(instance_id=vb) == []
+    incidents = engine.runtime.list_incidents(instance_id=vb)
+    assert [row["state"] for row in incidents] == ["open"]
+    engine.close()
+
+
+def test_nested_failure_propagated_records_single_incident(
+    engine_factory: Callable[[], ProcessEngine],
+) -> None:
+    """嵌套失败不吞：外层整体失败；受害实例的故障单恰好一条（嵌套侧与外层不重复）。"""
+    engine = engine_factory()
+    victim_tasks, caught = _two_flow_setup(engine, swallow=False)
+    vb = engine.runtime.start_process("victim", start_user="u_v")
+    victim_tasks.append(engine.task.list_tasks(instance_id=vb)[0].id)
+    with pytest.raises(FloworkError):
+        engine.runtime.start_process("caller", start_user="u_c")
+    assert caught == []
+    incidents = engine.runtime.list_incidents()
+    assert [row["state"] for row in incidents] == ["open", "open"]  # 受害实例 + 外层孤儿
+    assert [row["instance_id"] for row in incidents].count(vb) == 1
+    engine.close()
+
+
+def test_outer_failure_after_nested_success_leaves_nothing(
+    engine_factory: Callable[[], ProcessEngine],
+) -> None:
+    """嵌套写成功、外层随后失败：零残留。
+
+    守存档点的实现细节：外层命令在嵌套之前只读过时，pysqlite 传统事务模式下
+    直接 RELEASE SAVEPOINT 会把嵌套写入提前提交——本测试在「只读在前」的形态
+    上抓这个回退。
+    """
+    engine = engine_factory()
+    victim_tasks: list[str] = []
+
+    def nested_then_fail(ctx, params):  # type: ignore[no-untyped-def]
+        engine.task.complete(victim_tasks[0], actor="u_b")  # 嵌套写成功
+        raise RuntimeError("outer fails afterwards")
+
+    engine.register_handler("outer_fail", nested_then_fail)
+    engine.repository.deploy(
+        FlowBuilder("victim")
+        .start()
+        .user_task("b", assignee="'u_b'")
+        .service_task("s2", action="noop")
+        .end()
+        .connect("start", "b")
+        .connect("b", "s2")
+        .connect("s2", "end")
+        .build()
+    )
+    engine.repository.deploy(
+        FlowBuilder("outer_fail")
+        .start()
+        .service_task("s", action="outer_fail")
+        .end()
+        .connect("start", "s")
+        .connect("s", "end")
+        .build()
+    )
+    engine.register_handler("noop", lambda ctx, params: None)
+    vb = engine.runtime.start_process("victim", start_user="u_v")
+    victim_tasks.append(engine.task.list_tasks(instance_id=vb)[0].id)
+    with pytest.raises(FloworkError):
+        engine.runtime.start_process("outer_fail", start_user="u_c")
+
+    assert [i.id for i in engine.history.instances(include_simulated=True)] == [vb]
+    assert [t.assignee for t in engine.task.list_tasks(instance_id=vb)] == ["u_b"]
+    assert engine.history.task_history(instance_id=vb) == []
+    engine.close()
