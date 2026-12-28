@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from flowork.directory.common import DirectoryError, _validate_code
 from flowork.directory.orm import OrgUnitRow, OrgUserRow, RoleAssignmentRow, RoleRow
-from flowork.directory.read_scope import read_session
+from flowork.directory.read_scope import read_session, write_session
 
 _MAX_DEPTH = 1000
 
@@ -45,7 +45,7 @@ class RoleDirectoryMixin:
         from flowork.directory.audit import record_audit
 
         _validate_code("角色", code)
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             if session.get(RoleRow, code) is not None:
                 raise DirectoryError(f"角色 {code!r} 已存在")
             if default_scope_org_unit is not None:
@@ -72,7 +72,7 @@ class RoleDirectoryMixin:
     ) -> None:
         from flowork.directory.audit import record_audit
 
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             role = session.get(RoleRow, role_code)
             if role is None:
                 raise DirectoryError(f"角色 {role_code!r} 不存在")

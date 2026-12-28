@@ -17,7 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
+from flowork.api import DirectoryStore, EngineConfig, FlowBuilder, ProcessEngine
+from flowork.errors import FloworkError
 
 
 def _engine(kind: str, tmp_path: Path) -> ProcessEngine:
@@ -64,4 +65,64 @@ def test_read_apis_inside_command_see_in_flight_instance(
     # 命令内读到在途实例（无变量＝空字典，不是「实例不存在」）
     assert seen[0] == {}
     assert seen[1] == [] and seen[2] == []
+    engine.close()
+
+
+# —— R3：命令内做目录写 ——
+
+
+def _dir_flow() -> object:
+    return (
+        FlowBuilder("dirwrite")
+        .start()
+        .service_task("s", action="writer")
+        .end()
+        .connect("start", "s")
+        .connect("s", "end")
+        .build()
+    )
+
+
+def test_directory_write_inside_command_succeeds_and_joins_transaction(
+    engine_factory: Callable[[], ProcessEngine],
+) -> None:
+    """handler 里做目录写：成功路径照常（修前文件库必然 database is locked）。"""
+    engine = engine_factory()
+    store = DirectoryStore(engine.session_factory)
+    store.create_user("u_b")
+    inside: list[list[str]] = []
+
+    def writer(ctx, params):  # type: ignore[no-untyped-def]
+        store.create_role("finance", name="财务")
+        store.assign_role("u_b", "finance")
+        inside.append(store.users_with_role("finance"))  # 命令内读得到刚写的人
+
+    engine.register_handler("writer", writer)
+    engine.repository.deploy(_dir_flow())
+    iid = engine.runtime.start_process("dirwrite", start_user="u")
+    assert engine.runtime.get_instance(iid).state == "completed"
+    assert inside == [["u_b"]]
+    assert store.users_with_role("finance") == ["u_b"]
+    engine.close()
+
+
+def test_directory_write_inside_command_rolls_back_with_command(
+    engine_factory: Callable[[], ProcessEngine],
+) -> None:
+    """handler 写目录后抛错：外层失败后实例与目录写都不留（修前内存库实例残留）。"""
+    engine = engine_factory()
+    store = DirectoryStore(engine.session_factory)
+    store.create_user("u_b")
+
+    def writer(ctx, params):  # type: ignore[no-untyped-def]
+        store.create_role("finance", name="财务")
+        store.assign_role("u_b", "finance")
+        raise RuntimeError("boom-after-directory-write")
+
+    engine.register_handler("writer", writer)
+    engine.repository.deploy(_dir_flow())
+    with pytest.raises(FloworkError):
+        engine.runtime.start_process("dirwrite", start_user="u")
+    assert engine.history.instances(include_simulated=True) == []
+    assert store.users_with_role("finance") == []
     engine.close()

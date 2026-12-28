@@ -21,6 +21,7 @@ from flowork.directory.common import DirectoryError, _validate_code
 from flowork.directory.delegation import DelegationDirectoryMixin
 from flowork.directory.orm import OrgUnitRow, OrgUserRow
 from flowork.directory.queries import ReadDirectoryMixin
+from flowork.directory.read_scope import write_session
 
 __all__ = ["DirectoryError", "DirectoryStore", "OrgUnitInfo", "UserInfo"]
 
@@ -73,7 +74,7 @@ class DirectoryStore(ReadDirectoryMixin, DelegationDirectoryMixin):
         acted_by: str = "system",
     ) -> OrgUnitInfo:
         _validate_code("部门", code)
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             if session.get(OrgUnitRow, code) is not None:
                 raise DirectoryError(f"部门 {code!r} 已存在")
             path = f"/{code}"
@@ -108,7 +109,7 @@ class DirectoryStore(ReadDirectoryMixin, DelegationDirectoryMixin):
         parent_code: str | None,
         acted_by: str = "system",
     ) -> OrgUnitInfo:
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             unit = self._unit(session, code)
             if parent_code is not None:
                 if parent_code == code:
@@ -134,7 +135,7 @@ class DirectoryStore(ReadDirectoryMixin, DelegationDirectoryMixin):
         manager_user_id: str | None,
         acted_by: str = "system",
     ) -> None:
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             self._unit(session, code).manager_user_id = manager_user_id
             record_audit(
                 session,
@@ -146,7 +147,7 @@ class DirectoryStore(ReadDirectoryMixin, DelegationDirectoryMixin):
         self._write_done()
 
     def delete_org_unit(self, code: str, *, acted_by: str = "system") -> None:
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             self._unit(session, code)
             children = session.scalars(
                 select(OrgUnitRow).where(OrgUnitRow.parent_code == code)
@@ -176,7 +177,7 @@ class DirectoryStore(ReadDirectoryMixin, DelegationDirectoryMixin):
         acted_by: str = "system",
     ) -> UserInfo:
         _validate_code("用户", user_id)
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             if session.get(OrgUserRow, user_id) is not None:
                 raise DirectoryError(f"用户 {user_id!r} 已存在")
             if org_unit_code is not None:
@@ -195,7 +196,7 @@ class DirectoryStore(ReadDirectoryMixin, DelegationDirectoryMixin):
         return UserInfo(user_id, name, org_unit_code, status)
 
     def set_user_status(self, user_id: str, status: str, *, acted_by: str = "system") -> None:
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             self._user(session, user_id).status = status
             record_audit(
                 session, "user.set_status", f"user:{user_id}", {"status": status}, acted_by=acted_by

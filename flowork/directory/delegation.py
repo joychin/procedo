@@ -17,7 +17,7 @@ from flowork.clock import utc_now
 from flowork.directory.audit import record_audit
 from flowork.directory.common import DirectoryError
 from flowork.directory.orm import DelegationRow, OrgUserRow
-from flowork.directory.read_scope import read_session
+from flowork.directory.read_scope import read_session, write_session
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ class DelegationDirectoryMixin:
             raise DirectoryError("委托人与受托人不能是同一人")
         if since is not None and until is not None and since > until:
             raise DirectoryError("委托窗口起点晚于终点")
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             self._user(session, delegate_from)
             self._user(session, delegate_to)
             row = DelegationRow(
@@ -86,7 +86,7 @@ class DelegationDirectoryMixin:
         self, delegate_from: str, delegate_to: str, *, acted_by: str = "system"
     ) -> int:
         """撤销该方向最新一条未撤销委托（置 revoked_at 留痕）；返回撤销条数。"""
-        with self._factory() as session, session.begin():
+        with write_session(self._factory) as session:
             row = session.scalars(
                 select(DelegationRow)
                 .where(
