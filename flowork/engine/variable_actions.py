@@ -127,12 +127,21 @@ class VariableActionsMixin:
         return result
 
     def variables_of(self, instance_id: str) -> dict[str, Any]:
-        """实例变量值全集（只读，含运行期键；不进命令管线）。"""
-        with self._engine.session_factory() as session:
-            instance = session.get(ProcessInstanceRow, instance_id)
+        """实例变量值全集（只读，含运行期键）。
+
+        走命令管线（2026-12-28 修复后复查 R4）：命令内调用复用当前命令会话，
+        能读到在途实例。修前自开会话——内存库下把外层命令搞挂，文件库下对
+        正在处理的实例报「实例不存在」。
+        """
+
+        def _command(ctx: CommandContext) -> dict[str, Any]:
+            instance = ctx.session.get(ProcessInstanceRow, instance_id)
             if instance is None:
                 raise InstanceNotFoundError(f"实例不存在：{instance_id}")
             return dict(instance.variables or {})
+
+        result: dict[str, Any] = self._engine.execute(_command)
+        return result
 
     def variable_history(
         self,

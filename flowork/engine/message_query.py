@@ -120,8 +120,14 @@ def waiting(
     name: str | None = None,
     correlation_key: str | None = None,
 ) -> list[dict[str, Any]]:
-    """等待实例反查（open 订阅）：谁在等什么、等了多久——运维刚需面。"""
-    with engine.session_factory() as session:
+    """等待实例反查（open 订阅）：谁在等什么、等了多久——运维刚需面。
+
+    走命令管线（2026-12-28 修复后复查 R4）：命令内调用复用当前命令会话。
+    修前自开会话——内存库下关闭时的 ROLLBACK 抹掉外层已 flush 的行（外层
+    命令重试到 LockConflictError），文件库下读不到在途实例。
+    """
+
+    def _command(ctx: CommandContext) -> list[dict[str, Any]]:
         stmt = (
             select(MessageSubscriptionRow, ProcessInstanceRow)
             .where(
@@ -144,8 +150,10 @@ def waiting(
                 "business_key": instance.business_key,
                 "waited_since": row.created_at.isoformat() if row.created_at else None,
             }
-            for row, instance in session.execute(stmt).all()
+            for row, instance in ctx.session.execute(stmt).all()
         ]
+
+    return engine.execute(_command)
 
 
 def list_messages(
@@ -164,10 +172,12 @@ def list_messages(
     ——open=在等 / matched=已消费定格）。correlation_key 前缀匹配；kind 收窄
     单源；state 仅对 subscription 源生效。分页为内存归并切片（两侧各取
     offset+limit+1 行上界，调用方照 list_jobs 惯例传 limit+1 探测 has_more）。
+    走命令管线（2026-12-28 修复后复查 R4）：命令内调用复用当前命令会话。
     """
     take = offset + limit + 1
-    rows: list[dict[str, Any]] = []
-    with engine.session_factory() as session:
+
+    def _command(ctx: CommandContext) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
         if kind in (None, "buffer"):
             buf_stmt = select(MessageBufferRow).order_by(MessageBufferRow.received_at.desc())
             if name is not None:
@@ -186,7 +196,7 @@ def list_messages(
                     "payload": row.payload,
                     "occurred_at": row.received_at.isoformat() if row.received_at else None,
                 }
-                for row in session.scalars(buf_stmt.limit(take))
+                for row in ctx.session.scalars(buf_stmt.limit(take))
             )
         if kind in (None, "subscription"):
             sub_stmt = select(MessageSubscriptionRow).order_by(
@@ -212,10 +222,12 @@ def list_messages(
                     "state": row.state,
                     "occurred_at": row.created_at.isoformat() if row.created_at else None,
                 }
-                for row in session.scalars(sub_stmt.limit(take))
+                for row in ctx.session.scalars(sub_stmt.limit(take))
             )
-    rows.sort(key=lambda item: item["occurred_at"] or "", reverse=True)
-    return rows
+        rows.sort(key=lambda item: item["occurred_at"] or "", reverse=True)
+        return rows
+
+    return engine.execute(_command)
 
 
 def _receipt_of(ctx: CommandContext, subscription: _SubRow, *, duplicate: bool) -> dict[str, Any]:
