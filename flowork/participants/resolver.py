@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from flowork.engine.kernel import EngineExecutionError, NoParticipantError, ParticipantLimitError
 from flowork.expr.cel import FormulaError, evaluate_formula_value, references_identifier
 from flowork.expr.context import expression_context
-from flowork.participants.seat_handoff import hand_off_originator_seat
+from flowork.participants.roster import dedupe as _dedupe
 
 if TYPE_CHECKING:
     from flowork.definitions.builtin import UserTaskSpec
@@ -122,22 +122,9 @@ def resolve_participants(
     if manual:
         return ParticipantResolution(todo=_dedupe(manual))
 
-    pool = _evaluate_expressions(ctx, spec, functions)
-    todo, skipped = _apply_strategies(ctx, spec, pool)
-    todo = hand_off_originator_seat(spec, todo, org, start_user=ctx.instance.start_user)
-    return ParticipantResolution(todo=_dedupe(todo), skipped=_dedupe(skipped))
+    from flowork.participants.roster import evaluated_roster
 
-
-def _evaluate_expressions(
-    ctx: RuntimeNodeContext,
-    spec: UserTaskSpec,
-    functions: Functions | None,
-) -> list[str]:
-    """解析管线内用：assignee/assignees 表达式 → 人池（错误消息带节点码）。"""
-    expressions = ([spec.assignee] if spec.assignee else []) + list(spec.assignees)
-    return resolve_expression_list(
-        ctx, expressions, label=spec.code, what="取人", functions=functions
-    )
+    return evaluated_roster(ctx, spec, functions, org=org)
 
 
 def resolve_expression_list(
@@ -191,27 +178,6 @@ def resolve_candidate_subjects(
     )
 
 
-def _apply_strategies(
-    ctx: RuntimeNodeContext, spec: UserTaskSpec, pool: list[str]
-) -> tuple[list[str], list[str]]:
-    """按策略把池中人员分流为 skipped（自动通过）与 todo。"""
-    originator = ctx.instance.start_user
-    handled_anywhere = _handled_anywhere(ctx)
-    source_handlers = _handlers_of(ctx, _source_activity(ctx)) if spec.auto_pass_previous else set()
-
-    todo: list[str] = []
-    skipped: list[str] = []
-    for user in pool:
-        is_originator = spec.auto_pass_originator and user == originator
-        is_previous = spec.auto_pass_previous and user in source_handlers
-        is_participated = spec.auto_pass_participated and user in handled_anywhere
-        if is_originator or is_previous or is_participated:
-            skipped.append(user)
-        else:
-            todo.append(user)
-    return todo, skipped
-
-
 def delegation_replace(
     todo: list[str], org: CoreOrgDirectory, *, now: datetime | None
 ) -> tuple[list[str], dict[str, str]]:
@@ -252,47 +218,3 @@ def fallback_when_empty(
     if spec.no_participant_policy == "to_admins" and org.admins:
         return ParticipantResolution(todo=list(org.admins))
     raise NoParticipantError(f"审批节点 {spec.code}（{spec.name or spec.code}）没有可用参与者")
-
-
-def _handlers_of(ctx: RuntimeNodeContext, activity_code: str) -> set[str]:
-    """上一站**表决过**的人（表决行口径：协办/咨询/
-    转办/自动通过都不算——跳过＝计同意票，成员资格必须严格）。"""
-    from sqlalchemy import select
-
-    from flowork.persistence.orm import TaskHistoryRow
-    from flowork.tasks.vote import vote_criteria
-
-    if not activity_code:
-        return set()
-    rows = ctx.session.scalars(
-        select(TaskHistoryRow).where(
-            TaskHistoryRow.instance_id == ctx.instance.id,
-            TaskHistoryRow.activity_code == activity_code,
-            *vote_criteria(),
-        )
-    )
-    return {row.assignee for row in rows}
-
-
-def _handled_anywhere(ctx: RuntimeNodeContext) -> set[str]:
-    """实例内**表决过**的人（表决行口径，同 _handlers_of）。"""
-    from sqlalchemy import select
-
-    from flowork.persistence.orm import TaskHistoryRow
-    from flowork.tasks.vote import vote_criteria
-
-    rows = ctx.session.scalars(
-        select(TaskHistoryRow).where(
-            TaskHistoryRow.instance_id == ctx.instance.id,
-            *vote_criteria(),
-        )
-    )
-    return {row.assignee for row in rows}
-
-
-def _source_activity(ctx: RuntimeNodeContext) -> str:
-    return ctx.token.source_activity_code or "" if ctx.token else ""
-
-
-def _dedupe(items: list[str]) -> list[str]:
-    return list(dict.fromkeys(item for item in items if item))

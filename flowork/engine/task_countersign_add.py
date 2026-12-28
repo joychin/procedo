@@ -89,46 +89,42 @@ class TaskCountersignAddMixin:
         ctx.touch(instance)
         node = kernel.definition_of(ctx.session, instance).node(task.activity_code)
         base_participants: list[str] = []
+        base_seats = 0
+        org = self._engine.config.org
         if isinstance(node, UserTaskSpec):
-            # 名单口径对齐：节点表达式先解析为具体人（manual_participants 存人，不存表达式原文）
+            # 名单与分母都走创建同一条管线（2026-12-28 修复后复查 K4-R）：
+            # 求值 → 自动通过策略分流 → 发起人席位移交 → 委托替换。修前只做
+            # 「求值 + 席位移交」，漏了策略分流：与 auto_pass_participated/
+            # previous 组合时，被策略跳过的人（创建时计入分母并预投同意票）
+            # 在加签时被换座/弃座，分母少 1，一票即全员出口。
+            from flowork.engine.context import RuntimeNodeContext
             from flowork.expr.context import expression_functions_of
-            from flowork.participants.resolver import resolve_subjects
-            from flowork.tasks.facts import attach_node, instance_facts, with_prev_task
+            from flowork.participants.resolver import delegation_replace
+            from flowork.participants.roster import dedupe, evaluated_roster
 
-            expressions = ([node.assignee] if node.assignee else []) + list(node.assignees)
-            base_participants = resolve_subjects(
-                expressions,
-                with_prev_task(ctx.session, instance.id, instance.variables or {}),
-                instance.start_user,
-                attach_node(expression_functions_of(self._engine.config), ctx.session, instance.id),
-                label=task.activity_code,
-                instance=instance_facts(instance),
-                now=self._engine.config.now(),
+            node_ctx = RuntimeNodeContext(kernel, ctx.session, instance, node, token)
+            resolution = evaluated_roster(
+                node_ctx, node, expression_functions_of(self._engine.config), org=org
             )
-            # 发起人席位移交与创建同口径（全仓 review 2026-12-28 K4）：上级已在
-            # 名单时创建撤掉发起人席，加签少这一步会让分母虚高、全员同意也出口不可达
-            from flowork.participants.seat_handoff import hand_off_originator_seat
-
-            base_participants = hand_off_originator_seat(
-                node,
-                base_participants,
-                self._engine.config.org,
-                start_user=instance.start_user,
-            )
+            # 存下来的名单＝现时求值的人名（原始人名，委托替换前；复活时按当时
+            # 策略/委托再替换）。跳过的席位也在名单里——创建时它们同样占席。
+            base_participants = [*resolution.todo, *resolution.skipped]
+            # 席位＝自动通过席（预投同意票）+ 委托替换去重后的待办席（创建口径）
+            base_seats = len(resolution.skipped)
+            todo_names = resolution.todo
+            if org is not None and todo_names:
+                todo_names, _delegation = delegation_replace(
+                    todo_names, org, now=self._engine.config.now()
+                )
+            base_seats += len(dedupe(todo_names))
         existing = list((token.manual_participants or {}).get(task.activity_code, []))
         merged = list(dict.fromkeys([*base_participants, *existing, *users]))
-        # 分母与创建同口径（D3 现时求值保留）：基名单补上创建同款的委托替换——
-        # 有委托的会签创建时已「替换+去重」，按原始名单算会让 item_count 虚高、
-        # 全票/缺省出口永远差一票（多智能体对打 FINDINGS #3，2026-12-28）。
-        # 存下来的名单仍是原始人名（复活时按当时的策略/委托再替换）。
-        counted_base = base_participants
-        org = self._engine.config.org
-        if org is not None and base_participants:
-            from flowork.participants.resolver import delegation_replace
+        # 已加签人＝名单外的人（名单内的人已有席位，不重复计）。用人的身份键
+        # 比对，user: 前缀与裸 id 视同一人。
+        from flowork.tasks.candidates import person_key
 
-            counted_base, _delegation = delegation_replace(
-                base_participants, org, now=self._engine.config.now()
-            )
+        base_names = {person_key(name) for name in base_participants}
+        added = [user for user in [*existing, *users] if person_key(user) not in base_names]
         # 规模护栏：加签是调用方请求——超限拒绝整笔（回滚），实例不挂起；
         # limit 缺省 None＝不设防（内核不替宿主选数值）
         limit = self._engine.config.max_participants
@@ -138,7 +134,7 @@ class TaskCountersignAddMixin:
                 "（EngineConfig.max_participants）——拒绝而非截断"
             )
         token.manual_participants[task.activity_code] = merged
-        token.item_count = len(dict.fromkeys([*counted_base, *existing, *users]))
+        token.item_count = base_seats + len(list(dict.fromkeys(added)))
         ctx.session.flush()
         # kernel 复用上方实例：重复
         # kernel_for 会重解析定义 JSON，且后续往 Kernel 加实例内状态即踩坑
