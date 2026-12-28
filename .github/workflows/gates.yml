@@ -37,6 +37,42 @@ jobs:
       - name: Tests (randomized, 30 iterations)
         run: uv run pytest -m randomized
 
+  http:
+    # 真服务器冒烟（needs_http 默认排除；review X2：此前 CI 永不执行）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --frozen
+
+      - name: Tests (needs_http)
+        run: uv run pytest -m needs_http
+
+  designer:
+    # 设计器随源码分发（嵌入前须能构建）——tsc/lock 漂移在 CI 暴露（review X9）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: designer/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: designer
+
+      - name: Build (tsc + vite)
+        run: npm run build
+        working-directory: designer
+
   postgres:
     # PG 冒烟：dialect/流程/并发/迁移通道（needs_postgres 默认排除，CI 显式开门）
     runs-on: ubuntu-latest
