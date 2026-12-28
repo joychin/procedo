@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from flowork.directory.common import DirectoryError, _like_prefix
 from flowork.directory.orm import OrgUnitRow, OrgUserRow
+from flowork.directory.read_scope import read_session
 from flowork.directory.roles import RoleDirectoryMixin
 from flowork.participants.org_directory import split_group
 
@@ -94,7 +95,7 @@ class ReadDirectoryMixin(RoleDirectoryMixin):
     def user_exists(self, user_id: str) -> bool:
 
         def produce() -> bool:
-            with self._factory() as session:
+            with read_session(self._factory) as session:
                 return session.get(OrgUserRow, user_id) is not None
 
         return self._read(("user_exists", user_id), produce)
@@ -121,7 +122,7 @@ class ReadDirectoryMixin(RoleDirectoryMixin):
 
     def department_of(self, user_id: str) -> str | None:
         def produce() -> str | None:
-            with self._factory() as session:
+            with read_session(self._factory) as session:
                 user = session.get(OrgUserRow, user_id)
                 return user.org_unit_code if user else None
 
@@ -129,7 +130,7 @@ class ReadDirectoryMixin(RoleDirectoryMixin):
 
     def department_head(self, department: str) -> str | None:
         def produce() -> str | None:
-            with self._factory() as session:
+            with read_session(self._factory) as session:
                 unit = session.get(OrgUnitRow, department)
                 return unit.manager_user_id if unit else None
 
@@ -137,7 +138,7 @@ class ReadDirectoryMixin(RoleDirectoryMixin):
 
     def parent_department(self, department: str) -> str | None:
         def produce() -> str | None:
-            with self._factory() as session:
+            with read_session(self._factory) as session:
                 unit = session.get(OrgUnitRow, department)
                 return unit.parent_code if unit else None
 
@@ -145,7 +146,7 @@ class ReadDirectoryMixin(RoleDirectoryMixin):
 
     def users_in_department(self, department: str, *, recursive: bool = False) -> list[str]:
         def produce() -> list[str]:
-            with self._factory() as session:
+            with read_session(self._factory) as session:
                 unit = session.get(OrgUnitRow, department)
                 if unit is None:
                     raise DirectoryError(f"部门 {department!r} 不存在")

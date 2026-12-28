@@ -17,6 +17,7 @@ from flowork.clock import utc_now
 from flowork.directory.audit import record_audit
 from flowork.directory.common import DirectoryError
 from flowork.directory.orm import DelegationRow, OrgUserRow
+from flowork.directory.read_scope import read_session
 
 
 @dataclass(frozen=True)
@@ -119,7 +120,7 @@ class DelegationDirectoryMixin:
         漏掉（表现为「委托没生效」）。下推后命中的至多一行，无截断面。
         """
         moment = when or utc_now()
-        with self._factory() as session:
+        with read_session(self._factory) as session:
             row = session.scalars(
                 select(DelegationRow)
                 .where(
@@ -136,7 +137,7 @@ class DelegationDirectoryMixin:
     def delegations_of(self, user_id: str) -> list[DelegationInfo]:
         """该用户全部委托（含已撤销，倒序）——管理/展示查询面（按人取全，
         截断会让管理面看不见旧委托）。"""
-        with self._factory() as session:
+        with read_session(self._factory) as session:
             rows = session.scalars(
                 select(DelegationRow)
                 .where(DelegationRow.delegate_from == user_id)

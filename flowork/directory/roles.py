@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from flowork.directory.common import DirectoryError, _validate_code
 from flowork.directory.orm import OrgUnitRow, OrgUserRow, RoleAssignmentRow, RoleRow
+from flowork.directory.read_scope import read_session
 
 _MAX_DEPTH = 1000
 
@@ -108,7 +109,7 @@ class RoleDirectoryMixin:
     # —— 读 ——
 
     def users_with_role(self, role: str, *, within: str | None = None) -> list[str]:
-        with self._factory() as session:
+        with read_session(self._factory) as session:
             role_row = session.get(RoleRow, role)
             if role_row is None:
                 return []

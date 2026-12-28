@@ -18,6 +18,7 @@ from sqlalchemy.orm.exc import ObjectDeletedError
 from flowork.engine.kernel import EngineExecutionError
 from flowork.errors import FloworkError, TaskNotAvailableError
 from flowork.persistence.orm import EventOutboxRow
+from flowork.persistence.session_scope import bind_active_session, reset_active_session
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -136,7 +137,7 @@ def _sync_variable_history(ctx: CommandContext) -> None:
                 )
             )
             changes.append({"name": name, "old": old, "new": new})
-        if changes and ctx.write_source == "external_update":
+        if changes and ctx.write_source == "external_update" and not instance.simulated:
             ctx.events.append(
                 (
                     DomainEvent.VARIABLES_UPDATED,
@@ -196,6 +197,7 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
         return command(active)
     session = engine.session_factory()
     ctx = CommandContext(engine=engine, session=session, events=[])
+    scope_token = bind_active_session(engine, session)
     token = _ACTIVE_COMMAND.set(ctx)
     try:
         try:
@@ -207,8 +209,10 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
                 _flush_history(ctx)
             return result
         finally:
-            # 事务结束即恢复：故障单/补写等后续引擎调用必须走独立事务
+            # 事务结束即恢复：故障单/补写等后续引擎调用必须走独立事务；
+            # 目录等只读子系统也回到「自开会话」模式
             _ACTIVE_COMMAND.reset(token)
+            reset_active_session(scope_token)
     except EngineExecutionError as error:
         _record_incidents(engine, ctx, error)  # 回滚后以独立事务记录 Incident
         raise
