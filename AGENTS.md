@@ -1190,3 +1190,20 @@ skip / 非 suspended resume 不再落 500；deploy target_major 形状守卫 + `
 `warnings`、`reject_task` 补 variables、resolve 动作词表、list 死档收窄；
 ③ `a6add9f` todo_center/SKILL——候选池查询补 `assignee=""`（他人已认领不再进
 「我的待办」、本人不重复），金额非数值 422。tests 1453→1463，五道门全过。
+
+**全仓 review 批 4（2026-12-28 深夜，测试与 CI）**：
+① `23bf4f6` 测试有效性收紧——declared_hooks 断言路由真选中 big（原只断言
+completed）；CEL 错误截断改单元级（原断言藏在 `if status==422` 里）；branch_reject
+否决回退精确断言（原 `or []` 会把空待办卡死判绿）；simulation_clock 断言主任务+
+咨询任务都在等；
+② `e97147d` 迁移漂移真检测——alembic autogenerate `compare_metadata` 对 head
+断言空差（原测试是当前 metadata 对当前 metadata 的自证循环）；旧库指引改
+`stamp 0001_baseline` 后 `upgrade head`（直接 `stamp head` 会跳过 0002–0008 补列）；
+③ `052a10d` CI 补 `needs_http` 真服务器 job 与 designer（`npm ci` + `npm run build`）
+job——此前两档测试永不进 CI；
+④ `148ae54` 版本多源守卫（designer package/lock 跟随 `flowork.__version__`；
+版本元组比较单源 `tests/version_tuple.py`；README 1463）；
+⑤ `f8e9e57`+`4d3e3a5` todo_center 惰性 app（import 不再建引擎）+ tmp_path 夹具 +
+契约 5（`body.actor` 不可冒充登录身份）；
+⑥ `c3b0525` 删除失效 gateway 迁移脚本 + 注释坐标清理（PG 时钟/audit 头/
+designer 计划排练面注记）。tests 1463→1466，五道门全过。
