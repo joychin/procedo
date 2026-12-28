@@ -1109,3 +1109,27 @@ SKILL 错误表 8 异常可导入/四文档互链全通，结论「修完 P0P1 �
 这次完成**（首次断在这一步）、业务表逐字照抄蓝图（claim_no/instance_id UNIQUE）、
 动作表守卫加码（动作不在 available_actions 集合即拒）、SKILL×14/todo_center×16 阅读。
 1420 全绿五道门全过。
+
+**REST 运维面收尾批（2026-12-28 晚，多智能体对打遗留清单分档后落地）**：
+按最新定位（AI 当集成者、Python 进程内为主；REST 留给非 Python 宿主旁挂、MCP
+冻结）把对打剩余 10 条该修项分三档，只修值得修的（用户令「该修的修掉」）：
+① REST 补 `POST /v2/incidents/{id}/resolve`（五动作，词表路由层 422 收敛；此前只有
+MCP 能处置故障单）与 `POST /v2/definitions/validate`（只校验不发布）；deploy 响应
+新增 `warnings`（ERROR 照旧 422）——REST 发布通道此前看不到任何设计期/部署期告警。
+校验口径单源 `RepositoryValidationMixin.pre_deploy_issues`（设计时 + 部署期 L3/L4，
+与 deploy 事务内两道校验同入参同严格度）。
+② `claim/unclaim` 认领人改读 `X-Flowork-Actor`（`body.user`/`body.actor` 兼容、
+全缺 422 指路）——全站唯一两处不读身份头收口。
+③ 测试账本 oracle 补策略自动通过：`assert_vote_ledger` 旧文案漏了创建时
+`approve_count=len(skipped)`（归档行 outcome=auto_pass、事件 reason=strategy），
+改「表决行 + 策略自动通过 − 撤票」；对打串行会签实例判例转绿
+（tests/suite/test_ledger_strategy_auto_pass.py）。
+④ **MCP 裁定：冻结 19 工具不再扩、不与 REST 合并**——两者共享同一服务层
+（flowork.api），协议（stdio JSON-RPC vs HTTP/ASGI）与进程模型不同，合并会让
+依赖互相传染；工具描述补 skip 手术范围/孤儿故障单关闭路径/消息缺键口径/
+deploy 先 validate_spec 四条边界。
+⑤ 文档收口：手册 07/08、API.md、integration.md、SKILL.md、spec §12/§13 同步；
+发起口与修改口闸门不对称成文（start 只过 input 契约）。**明确不做**（新方向下
+不划算）：MCP terminate、Job 面四件、业务故障改 4xx、两种自动通过记法统一
+（只修测试 oracle）。tests +11（REST 运维面 10 + 账本 1，均先红后绿）；
+1431 全绿，五道门全过。
