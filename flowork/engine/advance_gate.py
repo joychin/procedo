@@ -52,6 +52,8 @@ class AdvanceGateMixin:
             instance: ProcessInstanceRow,
             definition: ProcessDefinition,
             code: str,
+            *,
+            actor: str | None = None,
         ) -> None: ...
 
     def _take_flow(

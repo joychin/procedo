@@ -198,21 +198,27 @@ class TokenRecordsMixin:
         instance: ProcessInstanceRow,
         definition: ProcessDefinition,
         code: str,
+        *,
+        actor: str | None = None,
     ) -> None:
         """任一到达即开始后取消竞速臂（判据＝``graph.racing_basin``，语义详彼处）。
 
         不限一跳（长臂漏取消会让完结节点被迟到到达二次激活
         重跑）、也不越别的汇合域；直接前驱恒计入（与旧语义一致）。
+
+        归因（第三十二轮）：竞速收尾由哪条动作触发就记谁——任务办理触发取
+        命令上下文的 ``write_actor``（办理人；超时策略＝system:timeout）；
+        没有发起人的自动推进（如发起链直通）退回 system。修前一律 system，
+        撤回/取消类事件的归因丢失。
         """
         from flowork.definitions.graph import racing_basin
 
+        command_ctx = getattr(self, "command_ctx", None)
+        effective = actor or getattr(command_ctx, "write_actor", None) or "system"
         racing = racing_basin(definition, code) - {code}
         for token in self.tokens(session, instance.id, states=(TokenState.UNFINISHED.value,)):
             if token.activity_code in racing:
-                # actor 不传＝记 system（口径：
-                # 竞速取消是引擎自动语义，非任何人的动作；actor 穿透需改
-                # kernel._advance 全链签名，随重排刀再议）
-                self.cancel_token(session, token, cause="racing")
+                self.cancel_token(session, token, cause="racing", actor=effective)
 
     def _notify_cancel(self, session: Session, token: TokenRow) -> None:
         """行为取消钩子（registry 中介，无行为/节点缺失时静默跳过）。"""

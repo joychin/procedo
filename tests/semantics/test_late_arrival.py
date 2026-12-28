@@ -130,3 +130,46 @@ def test_parallel_sibling_not_reaching_join_survives(engine: ProcessEngine):
         row for row in engine.history.task_history(instance_id) if row.activity_code == "e"
     ]
     assert [row.outcome for row in e_history] == ["cancelled"]
+
+
+def test_racing_cancel_is_attributed_to_the_completer(engine: ProcessEngine) -> None:
+    """竞速收尾归因到触发它的办理人（第三十二轮）：修前 cancel_racing_arms
+    不传 actor，被取消臂的 task_cancelled/node_cancelled 与已办行一律记 system。"""
+    definition = (
+        FlowBuilder("race_actor")
+        .start()
+        .user_task("b", assignee="'u_b'")
+        .user_task("c1", assignee="'u_c1'")
+        .user_task("e", assignee="'u_e'")
+        .end()
+        .connect("start", "b")
+        .connect("start", "c1")
+        .connect("b", "e")
+        .connect("c1", "e")
+        .connect("e", "end")
+        .build()
+    )
+    engine.repository.deploy(definition)
+    instance_id = engine.runtime.start_process("race_actor", start_user="u_s")
+    engine.task.complete(task_of(engine, instance_id, "u_b").id, actor="u_b")
+
+    events = engine.history.events(instance_id)
+    node_cancelled = [
+        e.payload
+        for e in events
+        if e.event_name == "node_cancelled" and e.payload.get("activity_code") == "c1"
+    ]
+    assert [(p["by"], p["actor"]) for p in node_cancelled] == [("racing", "u_b")]
+    task_cancelled = [
+        e.payload
+        for e in events
+        if e.event_name == "task_cancelled" and e.payload.get("activity_code") == "c1"
+    ]
+    assert [p["actor"] for p in task_cancelled] == ["u_b"]
+    c1_rows = [
+        row
+        for row in engine.history.task_history(instance_id)
+        if row.activity_code == "c1" and row.outcome == "cancelled"
+    ]
+    assert [row.acted_by for row in c1_rows] == ["u_b"]
+    engine.close()
