@@ -1043,3 +1043,33 @@ available_actions 不反映咨询软挂起、REST 无故障单处置端点/MCP �
 只读 body.user、消息启动载荷缺键 500、预期内业务故障统一 500、deploy 响应无 WARNING
 且无只校验端点）。终局五道门全绿（ruff check/format、mypy、lint-imports；pytest
 junit 1390 通过、0 失败）。
+
+**多智能体对打修复批（2026-12-28，对打 FINDINGS 三个真缺陷+一条设计定案；
+3 提交 ae78b7a/02e5c48/b951782；HEAD 1404 全绿五道门全过）**：
+① 出口不可达兜底与触发票同事务——修前守卫在投票命令内抛错致整笔回滚（投票人
+500、任务回 ready、票与理由零留痕，故障单文案却用回滚前数字）；守卫拆
+`engine/exit_guard.py`（task_records.py 守行数红线），有命令上下文时同事务挂起+
+开故障单，无上下文/模拟实例保持抛错；处置口径成文（resolve skip 或 cancel/fail；
+resume 对卡死节点不适用——恢复路径无上下文，守卫抛错命令回滚）。
+② deploy 与 validate() 同入参——修前 `assert_valid(definition, node_registry)` 不传
+表达式函数注册表与目录配置，未注册函数、参数个数不符的定义经 REST 与 MCP 的
+deploy 均 200，运行期才挂起并留孤儿故障单；新增
+`RepositoryValidationMixin.assert_deployable`（入参单源），「谓词误用取人位发布期
+拦」自此在 deploy 面兑现；运行期闸门「须返回人或人列表」改由声明返回 users、
+实际返回布尔的宿主函数继续覆盖；assert_valid 保留给不依赖引擎配置的结构级检查
+（测试夹具体检、随机生成闸）。
+③ 加签分母与可办名单同口径——修前 `_add_countersigner` 按表达式原始名单算
+item_count，有委托的会签（创建时替换+去重）一加签分母虚高（3→5，实际 4 人），
+全票/缺省出口永远差一票、全员同意后照样出口不可达；现时求出的基名单补创建同款
+的委托替换（D3「加签时刻现时求值」保留，存下名单仍为原始人名、复活时再替换）；
+`_delegation_replace` 转公开 `delegation_replace`。
+④ 加签人与门槛设计定案（spec §5.1/手册 06/exit.bare_threshold 告警文案）：出口
+公式说了算——全票/相对出口下加签人是必要票；绝对门槛下门槛达成时尚未投票的
+加签人被自动通过归档（加签≠必审），要必审用相对式出口、只要意见用 consult。
+spec 附录补第二十二轮。**并行会话共享索引事故（入档）**：b951782 与并行「动作
+表」批的 bc26da2 在同一工作区几乎同时提交——对方 `git commit` 把本会话已
+`git add` 的加签修复一并带走，本会话基于旧 HEAD 构造的提交又盖掉对方修复，对方
+以 886caf7 补回；HEAD 内容正确（两边修复俱在），但 bc26da2/b951782/886caf7 三个
+提交的说明与内容不对应（均未推送，是否整理待用户定）。纪律修订：并行会话在场
+时**不往共享索引 add**——改用临时索引（GIT_INDEX_FILE）+ commit-tree + 带旧值
+校验的 update-ref 提交；五道门在「只含本次暂存集」的临时工作树里跑。
