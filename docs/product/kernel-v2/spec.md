@@ -1124,3 +1124,42 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
 ### C.6 错误与 DTO
 
 异常四族：定义类（DefinitionError：UnknownNodeKind / InvalidDefinitionData / 校验失败）／运行类（handler、求值异常）／冲突类（LockConflictError / DuplicateStartError / TaskNotAvailableError）／插件类（插件自定义）。每族映射 REST `error.code`。对外 DTO：TaskInfo / TaskHistoryInfo / InstanceInfo / EventInfo（✓ 已有）＋【v2】JobInfo / IncidentInfo / DefinitionInfo / 搜索请求响应（filter+sort+cursor）。
+
+### 第三十二轮（2026-12-28，修复后复查第二批——「把问题都修掉」）
+
+来源：全仓 review 修复批落地后的复查清单全量清账（用户逐项拍板；MCP 一项明确
+「当然要保持一致」）。范围跨内核/传输/设计器/测试资产四处。
+
+1. **MCP 与 REST 三面同构补齐**：19→21 工具，补 `cancel_instance` / `terminate_instance`
+   （§13 已同步；冻结裁定由用户修订为「与 REST 一致优先于工具数冻结」）。
+2. **待办三过滤维开放**（§12 已改注）：`list_tasks` 扩 `flow_code` / `priority` /
+   `due_before`，REST tasks/search、MCP list_my_tasks、CLI `task list` 三面透传；
+   `priority` 补节点声明面 `UserTaskSpec.priority`（0–100，缺省 50）——此前只有
+   字段与默认值、无任何写入口。
+3. **独立进程装配第四钩子**：`FLOWORK_SETUP` 增 `org(db_file) -> CoreOrgDirectory`，
+   在词汇解析前调用（DB 版目录 + 默认词汇组合可用）；优先级 显式参数 > FLOWORK_ORG >
+   setup.org。
+4. **历史时刻与排序收口**：已办行/变量血缘行的 `created_at` 改走 `config.now()`
+   （修前列默认墙钟）；历史行 id 改引擎可排序串（同事件 id 形）——冻结钟/虚拟钟下
+   `ORDER BY created_at, id` 仍保插入序；variable_history 查询补 id 次键。
+5. **竞速收尾归因**：`cancel_racing_arms` 取命令上下文 `write_actor`（任务办理＝
+   办理人、超时策略＝system:timeout），无发起人的自动推进才记 system。
+6. **内存库连接守卫重做（B11）**：RLock+双事件释放 → 显式计数租约（checkout 压栈、
+   reset 弹栈、记录 GC 时租约 __del__ 兜底）——修前嵌套会话会把锁提前放掉（串行化
+   失效）、属主线程死亡不自动释放（挂死他人）。
+7. **模拟虚拟时钟接入引擎时钟（B14）**：ContextVar 感知的 now 包装装到
+   `EngineConfig.now`，只在本上下文生效；simulate 与 scenario 两个驱动入口全程在
+   上下文中，推钟后新建的定时器/审计时刻按虚拟「现在」计（修前按墙钟，长序列到期
+   顺序错乱）。
+8. **随机结构词汇扩参**：random_gen 8→13 类块（新增候选认领 / 咨询 / 协办 / 加签 /
+   委托），执行计划与 runner 同步扩动作；120 迭代随机套件全绿。
+9. **设计器三点 + REST 响应模型**：readonly 审计面加载最新发布版（无发布版回退草稿，
+   顶栏徽标）；样式全部作用域化到 `.flowork-designer`（宿主页不污染，守卫测试）；
+   依赖声明改 peerDependencies（宿主提供 React/ReactFlow）；REST 端点补
+   response_model（`contrib/rest/_responses.py`；自由形状响应保持 dict 并注明）。
+10. **长尾**：`trace_instance`/`events`/`task_history` limit 参数化（缺省全量）；
+    `runtime.list_instances` 并入 `history.instances`（薄别名）；start_on_message
+    声明按定义行 id 缓存；`_binary_op_count` 口径修正（比较/三元计入、一元号不计，
+    拆 expr/cel_guard.py）；演练台 withdraw 进词表 + `--history-limit` 可调。
+11. **环境**：仓库根目录 db 残留清场（8 文件移到 /tmp 备份，不删）；conftest 启动
+    守卫生效（无残留时普通 `uv run pytest` 即可）。

@@ -82,13 +82,13 @@ engine.close()
 
 | 方法 | 说明 |
 |---|---|
-| `events(instance_id=None, limit=200, offset=0)` | 事件 outbox（`ORDER BY (occurred_at, id)`＝事件全序；id 为可排序串——同命令内按发射顺序；offset 分页） |
-| `task_history(instance_id=None, assignee=None, limit=200)` | 已办（append-only；按人/全局最近优先，指定实例时按时间线升序） |
+| `events(instance_id=None, limit=200, offset=0)` | 事件 outbox（`ORDER BY (occurred_at, id)`＝事件全序；id 为可排序串——同命令内按发射顺序；offset 分页；`limit=None` 取全量） |
+| `task_history(instance_id=None, assignee=None, limit=200)` | 已办（append-only；按人/全局最近优先，指定实例时按时间线升序；`limit=None` 取全量） |
 | `paged_tasks(*, assignee, instance_id, offset, limit) -> Page` | 已办分页 |
-| `instances(*, state=None, definition_code=None, limit=100)` | 实例列表 |
+| `instances(*, state=None, definition_code=None, major=None, revision=None, limit=100, offset=0) -> list[InstanceInfo]` | 实例列表（默认隔离模拟实例；`limit=None` 取全量）。`runtime.list_instances` 为兼容别名——单源实现已并入本方法（2026-12-28 双 API 合并） |
 | `tokens(instance_id)` | 令牌轨迹 |
 | `route_decisions(instance_id)` | 路由决策审计（F3）：逐条件边 result、selected 激活连线、求值快照 |
-| `trace_instance(instance_id) -> list[TraceEntry]` | 令牌+已办+事件合并时间线（审批轨迹页） |
+| `trace_instance(instance_id, *, limit=None) -> list[TraceEntry]` | 令牌+已办+事件合并时间线（审批轨迹页）；`limit`＝每类来源取数上限，缺省全量（修前 200 硬顶静默截断） |
 | `archive_instance(instance_id) -> dict` | 完结实例归档导出（JSON） |
 
 ## Messages（等待与唤醒，`engine.messages`）

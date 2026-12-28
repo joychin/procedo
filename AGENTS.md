@@ -1261,3 +1261,39 @@ kind 分支守卫扩 `x.kind in <集合>`/match-case 且清单接注册表单源
 integration 认领人优先级、SKILL 候选池写法、AGENTS 篇数、spec 附录第三十一轮。
 **tests 1467→1660 全绿，五道门全过**；PG 冒烟 21 例、needs_http、randomized、
 设计器构建、依赖审计同绿。
+
+**修复后复查第二批（2026-12-28 深夜，用户「把问题都修掉」全量清账；十二提交
+`e583ec5`→`52ee905`+收口）**：上一轮复查清单里的挂账与长尾全部落地：
+① **MCP 三面同构（19→21）**：补 `cancel_instance`/`terminate_instance`（用户拍板
+「当然要保持一致」——一致性优先于工具数冻结；实例组工具拆 tools_instances.py），
+工具快照/矩阵/文档/AGENTS 冻结注记同步修订。
+② **list_tasks 三过滤维**（spec §12 后置项兑现）：flow_code/priority/due_before
+内核扩参 + REST/MCP/CLI 三面透传 + 守卫矩阵；顺带补 `UserTaskSpec.priority`
+（0–100，此前只有字段与默认 50、无写入口——过滤器本会形同虚设）。
+③ **FLOWORK_SETUP 第四钩子 org(db_file)**：DB 版目录 + 默认词汇进独立进程
+（修前只有 YAML 一条路）；优先级 显式参数 > FLOWORK_ORG > setup.org。
+④ **历史时刻与排序**：已办行/血缘行 created_at 改走 config.now；历史行 id 改引擎
+可排序串（同事件 id 形）——冻结钟下 ORDER BY created_at,id 仍保插入序（全量套件
+七个走查抓到 uuid 随机次键）；variable_history 补 id 次键。
+⑤ **竞速收尾归因**：cancel_racing_arms 取命令上下文 write_actor（办理人／
+system:timeout），无发起人才记 system。
+⑥ **B11 内存库连接守卫重做**：RLock+checkin/reset 双事件 → 显式计数租约
+（checkout 压栈、reset 弹栈——实测每次归还恰触发一次 reset、checkin 只在连接代理
+引用计数归零时触发；记录 GC 时租约 __del__ 兜底）。
+⑦ **B14 虚拟时钟接入 config.now**：ContextVar 感知的 now 包装（只在本上下文
+生效，跨线程不串），simulate 与 scenario 两入口全程；推钟后新建定时器/审计时刻
+按虚拟「现在」计。
+⑧ **random_gen 词汇 8→13 类块**（候选/咨询/协办/加签/委托；120 迭代全绿，
+200 种子覆盖计数确认真实生成）。
+⑨ **设计器三点 + REST 响应模型**：readonly 审计面取最新发布版（无发布版回退草稿+徽标）、
+样式全量作用域化到 .flowork-designer（守卫测试）、依赖改 peerDependencies；REST 补
+response_model（contrib/rest/_responses.py，自由形状保持 dict 注明）。
+⑩ **长尾**：trace_instance/events/task_history limit 参数化（缺省全量，修前 200
+硬顶）；runtime.list_instances 并入 history.instances（薄别名）；start_on_message
+声明按定义行缓存；_binary_op_count 口径修正（比较/三元计入、一元号不计，拆
+expr/cel_guard.py）；演练台 withdraw 进词表 + --history-limit 可调。
+⑪ **环境**：根目录 8 个 db 残留移到 /tmp 备份（不删）；conftest 启动守卫生效，
+普通 uv run pytest 直接可跑。
+**tests 1660→1702 全绿，五道门全过**；needs_http/needs_postgres/设计器构建/依赖审计/
+短浸泡同绿。randomized 复验中偶发失败（10 个哈希种子 ×120 迭代挂 2 轮，单跑不复现），
+当时未定性——根因与修复见下一条。
