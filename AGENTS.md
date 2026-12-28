@@ -1233,3 +1233,31 @@ designer 计划排练面注记）。tests 1463→1466，五道门全过。
 新特性延伸）。tests 1466→1467，五道门全过。**批 6 明确未做（留专门批）**：B11
 连接守卫租约重设计、B14 虚拟时钟注入 `config.now`、random_gen 词汇扩参
 （candidate/consult/assist/加签/委托）、根目录 DB 残留的 conftest 隔离。
+
+**修复后复查批（2026-12-28 深夜，全仓 review 批 0–6 落地后的复查；依据 `docs_research/全仓review-2026-12-28.md` 第十节）**：
+四路复查（主会话探针 + 内核/传输/文档/测试）坐实 9 个缺陷、其中 3 个是修复批自己带出来的，
+七提交 `e59b6e1`→`33f153d` 落地：
+① **命令内再进引擎统一**（规则写进手册 10 与 integration）：R4 三个自开会话只读接口
+（variables_of/waiting/list_messages）改走命令管线；R3 目录写加入当前命令事务
+（`directory/read_scope.write_session` + `persistence/savepoint.py`——实证 pysqlite 传统
+事务模式下「外层只读过」时 RELEASE SAVEPOINT 会提交整个事务，故存档点前按需补 BEGIN）；
+R1 嵌套写命令＝独立原子单元（存档点执行，失败只回滚自己、事件缓冲截掉回滚区间、触及实例
+在外层提交后以独立事务记故障单并挂起；**SQLite 特例**：外层尚未写过时的只读嵌套不开存档点——
+否则读快照被钉住，WAL 下并发写者一提交，外层随后的写即 SQLITE_BUSY_SNAPSHOT，实证并发
+同幂等键竞态 4 线程全挂）；R2 变量归因在嵌套边界分段结算（命令尾结算拆
+`engine/command_tail.py`，ops.py 232 行）。
+② **加签分母回归（K4-R）**：新建 `participants/roster.py`（求值→策略分流→席位移交，
+创建与加签共用；resolver 298→220），分母按席位计数（自动通过席+委托替换去重后的待办席+
+名单外已加签人数）——修前漏策略分流，与 auto_pass_participated/previous 组合时一票即全员出口。
+③ **传输面守卫补全**：`tests/test_rest_input_guard_matrix.py`（92 字段/坏形状用例 + AST 完整性
+守卫——路由新字段未进矩阵即红）修齐 signal/complete/jobs/transfer/definitions 五族裸 500 与
+str() 静默强转（数字只收整数/数值、文本字段对象即 422）；MCP 同口径（`contrib/mcp/_args.py`
++ `tests/test_mcp_input_guard_matrix.py` + `call_tool_result` 非业务异常兜底 InternalError）；
+`InstanceStateError` 上公开面（97→98）；instances/paged_tasks 降序次键改 id.desc() 同向。
+④ **守卫与小项**：投影守卫认相对 import 与 importlib/`__import__`（自检两族用例）；
+kind 分支守卫扩 `x.kind in <集合>`/match-case 且清单接注册表单源；CEL 截断阈值 1000→400；
+`tests/conftest.py` 根目录 db 残留 fail-fast（`FLOWORK_TEST_ALLOW_ROOT_DB=1` 放行）。
+⑤ 文档：手册 06/11/12 调度默认改事实（设计器 web 缺省关、REST 独立进程缺省开）、
+integration 认领人优先级、SKILL 候选池写法、AGENTS 篇数、spec 附录第三十一轮。
+**tests 1467→1660 全绿，五道门全过**；PG 冒烟 21 例、needs_http、randomized、
+设计器构建、依赖审计同绿。
