@@ -32,9 +32,21 @@ _ASSIGNED_ACTIONS = [
     "unclaim",
 ]
 
+# 咨询软挂起中被拦的动作＝入口经 _claim_task_action 咽喉的全集（含候选任务的
+# claim；complete_assist/complete_consult 不经咽喉，不受持有影响）。持有判定与
+# 错误文案单源在 engine/task_consult.assert_no_open_consults（守卫侧）；本集合
+# 只服务「报告什么」。来源：多智能体对打（2026-12-28）发现②——修前动作表对
+# 咨询中的主任务照列 complete，实发 TaskNotAvailableError（409）误导消费方。
+_CONSULT_HELD_BLOCKED = frozenset(_ASSIGNED_ACTIONS) | {"claim"}
 
-def allowed_actions(task: TaskRow) -> list[str]:
-    """活表任务当前可做的动作（服务端算完的「状态×类型×认领态」三判定）。"""
+
+def allowed_actions(task: TaskRow, *, consult_held: bool = False) -> list[str]:
+    """活表任务当前可做的动作（服务端算完的「状态×类型×认领态」三判定）。
+
+    ``consult_held=True``＝该任务所在链有未交回的咨询意见：被咽喉拦截的动作
+    从可用集剔除（持有中的已认领主任务收敛为空集）。持有与否由查询面经
+    ``engine.task_consult.consult_held_roots`` 判定（与守卫同一谓词）。
+    """
     if task.state != "ready":
         return []
     if task.task_type == "assist":
@@ -42,8 +54,12 @@ def allowed_actions(task: TaskRow) -> list[str]:
     if task.task_type == "consult":
         return ["complete_consult"]  # 咨询意见任务：只交回意见
     if task.assignee == "":
-        return ["claim"]  # 候选任务：先认领（complete 须 assignee 已固定）
-    return list(_ASSIGNED_ACTIONS)
+        actions: list[str] = ["claim"]  # 候选任务：先认领（complete 须 assignee 已固定）
+    else:
+        actions = list(_ASSIGNED_ACTIONS)
+    if consult_held:
+        return [a for a in actions if a not in _CONSULT_HELD_BLOCKED]
+    return actions
 
 
 def assert_action_allowed(action: str, task: TaskRow) -> None:

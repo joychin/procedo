@@ -48,8 +48,13 @@ class TaskService(
 
     def get_task(self, task_id: str) -> TaskInfo | None:
         def _command(ctx: CommandContext) -> Any:
+            from flowork.engine.task_consult import consult_held_roots
+
             task = ctx.session.get(TaskRow, task_id)
-            return self._task_info(task) if task else None
+            if task is None:
+                return None
+            held = consult_held_roots(ctx.session, [task])
+            return self._task_info(task, consult_held=(task.root_task_id or task.id) in held)
 
         result: TaskInfo | None = self._engine.execute(_command)
         return result
@@ -100,7 +105,14 @@ class TaskService(
             if candidate:
                 claimable = set(candidate_task_ids(ctx.session, candidate, self._engine.config.org))
                 rows = [row for row in rows if row.id in claimable]
-            return [self._task_info(row) for row in rows]
+            # 动作表反映咨询软挂起（同 instance 批量一次查询，与守卫同一谓词）
+            from flowork.engine.task_consult import consult_held_roots
+
+            held_roots = consult_held_roots(ctx.session, rows)
+            return [
+                self._task_info(row, consult_held=(row.root_task_id or row.id) in held_roots)
+                for row in rows
+            ]
 
         result: list[TaskInfo] = self._engine.execute(_command)
         return result

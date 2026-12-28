@@ -218,7 +218,7 @@ class TaskOpsMixin:
         self._emit_task_event(ctx, DomainEvent.TASK_CREATED, new_task, operator)
         return new_task
 
-    def _task_info(self, task: TaskRow) -> TaskInfo:
+    def _task_info(self, task: TaskRow, *, consult_held: bool = False) -> TaskInfo:
         return TaskInfo(
             id=task.id,
             instance_id=task.instance_id,
@@ -232,7 +232,7 @@ class TaskOpsMixin:
             priority=task.priority,
             due_at=task.due_at,
             created_at=task.created_at,
-            available_actions=allowed_actions(task),
+            available_actions=allowed_actions(task, consult_held=consult_held),
         )
 
     def _emit_task_event(

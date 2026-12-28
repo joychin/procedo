@@ -212,13 +212,14 @@ def _apply_strategies(
     return todo, skipped
 
 
-def _delegation_replace(
+def delegation_replace(
     todo: list[str], org: CoreOrgDirectory, *, now: datetime | None
 ) -> tuple[list[str], dict[str, str]]:
     """委托替换：返回（替换后待办人, 委托人→受托人映射）。
 
     now＝引擎统一时钟：窗口判定与同时刻的路由/
     时限/审计同源，修复前走墙钟（FakeClock 下委托生效/失效与其他位点分叉）。
+    加签算分母时同走本函数（与创建同口径，见 task_countersign_add）。
     """
     replaced: list[str] = []
     mapping: dict[str, str] = {}
@@ -240,7 +241,7 @@ def resolve_with_delegation(
 ) -> tuple[ParticipantResolution, dict[str, str]]:
     """解析 + 委托替换（供行为层使用）。"""
     resolution = resolve_participants(ctx, spec, functions, org=org)
-    todo, mapping = _delegation_replace(resolution.todo, org, now=ctx.kernel.config.now())
+    todo, mapping = delegation_replace(resolution.todo, org, now=ctx.kernel.config.now())
     return ParticipantResolution(todo=todo, skipped=resolution.skipped), mapping
 
 

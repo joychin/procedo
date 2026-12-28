@@ -118,7 +118,8 @@ def check_condition_legality(
             warning(
                 "exit.bare_threshold",
                 f"出口公式 {where} 用裸数字门槛与 task.<计数> 比较——实际解析人数"
-                "不足时会静默挂起（运行期已兜底为故障单）；建议改相对式："
+                "不足时会静默挂起（运行期已兜底为故障单）；门槛先到时尚未投票的加签人"
+                "会被自动通过（加签≠必审）；建议改相对式："
                 "task.approve_count >= task.item_count（全票）或 "
                 "task.approve_count * 100 >= task.item_count * N（比例）",
                 flow=where,

@@ -107,6 +107,18 @@ class TaskCountersignAddMixin:
             )
         existing = list((token.manual_participants or {}).get(task.activity_code, []))
         merged = list(dict.fromkeys([*base_participants, *existing, *users]))
+        # 分母与创建同口径（D3 现时求值保留）：基名单补上创建同款的委托替换——
+        # 有委托的会签创建时已「替换+去重」，按原始名单算会让 item_count 虚高、
+        # 全票/缺省出口永远差一票（多智能体对打 FINDINGS #3，2026-12-28）。
+        # 存下来的名单仍是原始人名（复活时按当时的委托再替换）。
+        counted_base = base_participants
+        org = self._engine.config.org
+        if org is not None and base_participants:
+            from flowork.participants.resolver import delegation_replace
+
+            counted_base, _delegation = delegation_replace(
+                base_participants, org, now=self._engine.config.now()
+            )
         # 规模护栏：加签是调用方请求——超限拒绝整笔（回滚），实例不挂起；
         # limit 缺省 None＝不设防（内核不替宿主选数值）
         limit = self._engine.config.max_participants
@@ -116,7 +128,7 @@ class TaskCountersignAddMixin:
                 "（EngineConfig.max_participants）——拒绝而非截断"
             )
         token.manual_participants[task.activity_code] = merged
-        token.item_count = len(merged)
+        token.item_count = len(dict.fromkeys([*counted_base, *existing, *users]))
         ctx.session.flush()
         # kernel 复用上方实例：重复
         # kernel_for 会重解析定义 JSON，且后续往 Kernel 加实例内状态即踩坑
