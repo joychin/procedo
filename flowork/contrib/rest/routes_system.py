@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import math
 import time
 from typing import Any
 
@@ -17,10 +16,13 @@ from flowork.contrib.rest._common import (
     dict_of,
     dump,
     encode_offset,
+    float_or_none,
     int_or_none,
     page_payload,
     page_request,
+    str_list,
     str_or_none,
+    text_of,
 )
 
 __all__ = ["register_system_routes"]
@@ -33,18 +35,18 @@ _RESOLVE_ACTIONS = ("resume", "cancel", "retry", "skip", "fail")
 _JOB_STATES = ("scheduled", "running", "done", "dead_letter")
 
 
-def _int_field(body: dict[str, Any], key: str, default: int, lo: int, hi: int) -> int:
-    """整型入参归一（max="abc" int() 裸炸 500、max=-5 领走全部）。"""
-    raw = body.get(key)
-    if raw is None:
+def _bounded_int(value: Any, default: int, lo: int, hi: int, name: str) -> int:
+    """整型入参归一（2026-12-28 修复后复查 S4–S6）：严格整数＋界。
+
+    修前 ``int()`` 收下 "10" 字符串与 2.9（静默截断），1e400 则 OverflowError
+    裸 500；现与 int_or_none 同口径——非 int 一律 422。
+    """
+    number = int_or_none(value, name)
+    if number is None:
         return default
-    try:
-        value = int(raw)
-    except (TypeError, ValueError) as exc:
-        raise RestRequestError(f"body.{key} 不合法：{raw!r}") from exc
-    if not lo <= value <= hi:
-        raise RestRequestError(f"body.{key} 越界（{lo}~{hi}）：{value}")
-    return value
+    if not lo <= number <= hi:
+        raise RestRequestError(f"{name} 越界（{lo}~{hi}）：{number}")
+    return number
 
 
 def _claim_json(claim: JobClaim) -> dict[str, Any]:
@@ -114,34 +116,34 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
     @app.post("/v2/jobs/activate")
     async def activate(body: dict[str, Any]) -> dict[str, Any]:
         """长轮询领活：request_timeout 秒内无活则轮询等待（上限 30s，0=立即返回）。"""
-        job_types = body.get("job_types")
-        if not isinstance(job_types, list) or not job_types:
-            raise RestRequestError("body.job_types 必填（非空列表）")
-        worker_id = body.get("worker_id")
+        job_types = str_list(body.get("job_types"), "body.job_types")
+        worker_id = text_of(body.get("worker_id"), "body.worker_id")
         if not worker_id:
             raise RestRequestError("body.worker_id 必填")
-        try:
-            timeout = min(float(body.get("request_timeout") or 0.0), _MAX_POLL_SECONDS)
-        except (TypeError, ValueError) as exc:
-            raise RestRequestError(
-                f"request_timeout 不合法：{body.get('request_timeout')!r}"
-            ) from exc
-        if not math.isfinite(timeout):
-            # NaN/inf：min(nan, 30)=nan，monotonic()>=nan 恒 False
-            # ——while 永不退出，每请求占死一个线程池线程（请求级 DoS）
-            raise RestRequestError(f"request_timeout 不合法：{body.get('request_timeout')!r}")
+        # float_or_none 已拒 NaN/inf（修前 min(nan,30)=nan → while 永不退出、
+        # 每请求占死一个线程池线程的请求级 DoS）
+        timeout = min(
+            float_or_none(body.get("request_timeout"), "body.request_timeout") or 0.0,
+            _MAX_POLL_SECONDS,
+        )
+        max_claims = _bounded_int(body.get("max"), 10, 1, 1000, "body.max")
+        visibility = _bounded_int(
+            body.get("visibility_timeout_seconds"),
+            300,
+            1,
+            86_400,
+            "body.visibility_timeout_seconds",
+        )
         deadline = time.monotonic() + timeout
         while True:
             # 同步写命令移线程池：activate_jobs 走 engine.execute（写事务），
             # SQLite 锁竞争时在事件循环线程上会卡死全部 /v2 请求（review T7）
             claims = await run_in_threadpool(
                 worker_jobs.activate_jobs,
-                [str(t) for t in job_types],
-                worker_id=str(worker_id),
-                max=_int_field(body, "max", default=10, lo=1, hi=1000),
-                visibility_timeout_seconds=_int_field(
-                    body, "visibility_timeout_seconds", default=300, lo=1, hi=86_400
-                ),
+                job_types,
+                worker_id=worker_id,
+                max=max_claims,
+                visibility_timeout_seconds=visibility,
             )
             if claims or time.monotonic() >= deadline:
                 return {"jobs": [_claim_json(claim) for claim in claims]}
@@ -149,33 +151,23 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/jobs/{job_id}/complete")
     def complete_job(job_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        # 形状守卫（修复后复查 S4）：output 传数组/字符串修前直达 dict(output) 裸 500
+        output = None if body.get("output") is None else dict_of(body.get("output"), "body.output")
         worker_jobs.complete_job(
-            job_id, worker_id=str(body.get("worker_id") or ""), output=body.get("output")
+            job_id, worker_id=text_of(body.get("worker_id"), "body.worker_id"), output=output
         )
         return {"job_id": job_id, "state": "done"}
 
     @app.post("/v2/jobs/{job_id}/fail")
     def fail_job(job_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        retries: int | None = None
-        if body.get("retries") is not None:
-            try:
-                retries = int(body["retries"])
-            except (TypeError, ValueError) as exc:
-                raise RestRequestError(f"body.retries 不合法：{body.get('retries')!r}") from exc
-        backoff: float | None = None
-        if body.get("backoff_seconds") is not None:
-            try:
-                backoff = float(body["backoff_seconds"])
-            except (TypeError, ValueError) as exc:
-                raise RestRequestError(
-                    f"body.backoff_seconds 不合法：{body.get('backoff_seconds')!r}"
-                ) from exc
+        # 形状守卫（修复后复查 S7/S8）：修前 retries 收下 "3"/2.9、1e400 的
+        # retries/backoff_seconds 裸 500（int() 的 OverflowError、timedelta(inf)）
         state = worker_jobs.fail_job(
             job_id,
-            worker_id=str(body.get("worker_id") or ""),
-            error=str(body.get("error") or ""),
-            retries=retries,
-            backoff_seconds=backoff,
+            worker_id=text_of(body.get("worker_id"), "body.worker_id"),
+            error=text_of(body.get("error"), "body.error"),
+            retries=int_or_none(body.get("retries"), "body.retries"),
+            backoff_seconds=float_or_none(body.get("backoff_seconds"), "body.backoff_seconds"),
         )
         return {"job_id": job_id, "state": state}
 
@@ -219,7 +211,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         前驱/同节点上仍在办的待办（by=incident:skip）；首节点失败产生的孤儿
         故障单（实例未落库）只有 resume/retry 能关。
         """
-        action = str(body.get("action") or "resume")
+        action = str_or_none(body.get("action"), "body.action") or "resume"
         if action not in _RESOLVE_ACTIONS:
             raise RestRequestError(
                 f"body.action 不合法：{action!r}（可选 {', '.join(_RESOLVE_ACTIONS)}）"

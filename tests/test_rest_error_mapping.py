@@ -38,6 +38,7 @@ EXPECTED: dict[str, int] = {
     "DuplicateStartError": 409,
     "InputContractError": 422,
     "InstanceNotFoundError": 404,
+    "InstanceStateError": 409,
     "InvalidDefinition": 422,
     "InvalidDefinitionData": 422,
     "JobStateError": 409,

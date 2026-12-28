@@ -17,6 +17,7 @@ from flowork.contrib.rest._common import (
     page_request,
     str_list,
     str_or_none,
+    text_of,
 )
 
 __all__ = ["register_task_routes"]
@@ -27,11 +28,9 @@ def _claimant(request: Request, body: dict[str, Any]) -> str:
 
     body.user 是 claim/unclaim 的历史写法（兼容保留）；三者全缺 422 指路。
     """
-    user = (
-        str(body.get("actor") or "")
-        or request.headers.get(ACTOR_HEADER)
-        or str(body.get("user") or "")
-    )
+    actor = str_or_none(body.get("actor"), "body.actor")
+    legacy_user = str_or_none(body.get("user"), "body.user")
+    user = actor or request.headers.get(ACTOR_HEADER) or legacy_user
     if not user:
         raise RestRequestError(
             f"未识别认领人：请传 {ACTOR_HEADER} 头或 body.actor（兼容字段 body.user 亦可）"
@@ -106,9 +105,11 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             task.complete(
                 task_id,
                 actor_of(request, body),
-                comment=str(body.get("comment") or ""),
+                comment=text_of(body.get("comment"), "body.comment"),
                 variables=variables,
-                idempotency_key=body.get("idempotency_key"),
+                # 形状守卫（2026-12-28 修复后复查 S2/S3）：修前对象直推 SQL 裸 500、
+                # 数字被静默收下当幂等键
+                idempotency_key=str_or_none(body.get("idempotency_key"), "body.idempotency_key"),
             )
         )
 
@@ -121,7 +122,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             task.reject(
                 task_id,
                 actor_of(request, body),
-                comment=str(body.get("comment") or ""),
+                comment=text_of(body.get("comment"), "body.comment"),
                 target=str_or_none(body.get("target"), "body.target"),
                 variables=variables,
             )
@@ -129,7 +130,8 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/tasks/{task_id}/transfer")
     def transfer(request: Request, task_id: str, body: dict[str, Any]) -> Any:
-        to_user = str(body.get("to_user") or "")
+        # 修前 str() 强转：to_user 传对象会 200 并把办理人落库成 "{'dept': 'x'}"
+        to_user = str_or_none(body.get("to_user"), "body.to_user") or ""
         if not to_user:
             # 缺 to_user 曾 200 成功并产出 assignee="" 且无候选关联的
             # 孤儿任务（claim/unclaim/complete 全路被拒、无故障单）——入口拦 422
@@ -139,7 +141,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 task_id,
                 to_user,
                 actor_of(request, body),
-                comment=str(body.get("comment") or ""),
+                comment=text_of(body.get("comment"), "body.comment"),
             )
         )
 
@@ -150,14 +152,16 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             task_id,
             users,
             actor_of(request, body),
-            comment=str(body.get("comment") or ""),
+            comment=text_of(body.get("comment"), "body.comment"),
         )
         return [dump(row) for row in rows]
 
     @app.post("/v2/tasks/{task_id}/complete_assist")
     def complete_assist(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         task.complete_assist(
-            task_id, actor_of(request, body), comment=str(body.get("comment") or "")
+            task_id,
+            actor_of(request, body),
+            comment=text_of(body.get("comment"), "body.comment"),
         )
         return {"task_id": task_id, "completed": True}
 
@@ -175,17 +179,21 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             task_id,
             users,
             actor_of(request, body),
-            comment=str(body.get("comment") or ""),
+            comment=text_of(body.get("comment"), "body.comment"),
         )
         return [dump(row) for row in rows]
 
     @app.post("/v2/tasks/{task_id}/complete_consult")
     def complete_consult(request: Request, task_id: str, body: dict[str, Any]) -> Any:
+        # opinion 词表在路由层收敛（修前 str() 强转：123 被包成 "123" 落 409）
+        opinion = str_or_none(body.get("opinion"), "body.opinion") or "agree"
+        if opinion not in ("agree", "reject"):
+            raise RestRequestError("body.opinion 不合法：可选 agree/reject 或 null")
         task.complete_consult(
             task_id,
             actor_of(request, body),
-            opinion=str(body.get("opinion") or "agree"),
-            comment=str(body.get("comment") or ""),
+            opinion=opinion,
+            comment=text_of(body.get("comment"), "body.comment"),
         )
         return {"task_id": task_id, "completed": True}
 
@@ -196,7 +204,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             task_id,
             users,
             actor_of(request, body),
-            comment=str(body.get("comment") or ""),
+            comment=text_of(body.get("comment"), "body.comment"),
         )
         return [dump(row) for row in rows]
 
@@ -206,6 +214,6 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             task.withdraw(
                 task_id,
                 actor_of(request, body),
-                comment=str(body.get("comment") or ""),
+                comment=text_of(body.get("comment"), "body.comment"),
             )
         )

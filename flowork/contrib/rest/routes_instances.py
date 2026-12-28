@@ -19,6 +19,7 @@ from flowork.contrib.rest._common import (
     page_request,
     reuse_of,
     str_or_none,
+    text_of,
 )
 
 __all__ = ["register_instance_routes", "signal_waiting_instance"]
@@ -95,7 +96,11 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
         method = getattr(runtime, f"{action}_process")
 
         def handler(request: Request, instance_id: str, body: dict[str, Any]) -> dict[str, Any]:
-            method(instance_id, actor=actor_of(request, body), reason=str(body.get("reason") or ""))
+            method(
+                instance_id,
+                actor=actor_of(request, body),
+                reason=text_of(body.get("reason"), "body.reason"),
+            )
             return {"instance_id": instance_id, "action": action}
 
         app.post(f"/v2/instances/{{instance_id}}/{action}")(handler)
@@ -123,7 +128,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 instance_id,
                 updates,
                 actor=actor_of(request, body),
-                reason=str(body.get("reason") or ""),
+                reason=text_of(body.get("reason"), "body.reason"),
             )
         except NotFoundError as exc:
             # 终态/暂停拒绝以 InstanceNotFoundError 表达（variable_actions 挂账）：
@@ -157,23 +162,29 @@ def signal_waiting_instance(
 ) -> dict[str, Any]:
     """实例级 signal：按本实例 open 订阅的 (name, key) 同步关联，回执核验防串单。"""
     runtime = engine.runtime
+    # 形状守卫（2026-12-28 修复后复查 S1）：payload 传数组/字符串、message_id
+    # 传对象在修前直达内核裸 500（dict(payload or {}) 炸、SQL 绑定错）——
+    # 与同能力的 messages/publish 同口径先 422。
+    name = str_or_none(body.get("name"), "body.name")
+    correlation_key = str_or_none(body.get("correlation_key"), "body.correlation_key")
+    payload = None if body.get("payload") is None else dict_of(body.get("payload"), "body.payload")
+    message_id = str_or_none(body.get("message_id"), "body.message_id")
     runtime.get_instance(instance_id)  # 不存在 → InstanceNotFoundError（404）
-    name = body.get("name")
     if not name:
         # 缺必填字段是 422 语义（修前 404+NotFoundError 误导
         # 「实例/订阅不存在」——同文件 start_instance 缺 code 即 422）
         raise RestRequestError("body.name 必填（等待的消息名）")
     subscriptions = [
-        row for row in engine.messages.waiting(name=str(name)) if row["instance_id"] == instance_id
+        row for row in engine.messages.waiting(name=name) if row["instance_id"] == instance_id
     ]
     if not subscriptions:
         raise NotFoundError(f"实例 {instance_id} 没有等待消息 {name!r} 的 open 订阅")
-    key = str(body.get("correlation_key") or subscriptions[0]["correlation_key"] or "")
+    key = correlation_key or subscriptions[0]["correlation_key"] or ""
     receipt = engine.messages.correlate_message(
-        str(name),
+        name,
         correlation_key=key,
-        payload=body.get("payload"),
-        message_id=body.get("message_id"),
+        payload=payload,
+        message_id=message_id,
         instance_id=instance_id,  # 实例定向（防串单）：只消费本实例的订阅
     )
     if receipt is None or receipt.get("instance_id") != instance_id:

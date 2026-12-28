@@ -16,6 +16,8 @@ from flowork.contrib.rest._common import (
     int_or_none,
     page_payload,
     page_request,
+    str_or_none,
+    text_of,
 )
 
 __all__ = ["register_definition_routes"]
@@ -41,11 +43,12 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
     @app.post("/v2/definitions/search")
     def definitions_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
+        # 形状守卫（修复后复查）：修前 str()/原样比较——数组/对象静默空列表
         rows = repository.list_definitions(
-            code_prefix=str(flt.get("code_prefix") or ""),
+            code_prefix=str_or_none(flt.get("code_prefix"), "filter.code_prefix") or "",
             latest_only=bool_or(flt.get("latest_only"), "filter.latest_only", True),
         )
-        status = flt.get("status")
+        status = str_or_none(flt.get("status"), "filter.status")
         if status:
             rows = [row for row in rows if row.get("status") == status]
         offset, limit = page_request(body.get("page"))
@@ -83,8 +86,8 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
             definition,
             published_by=actor_of(request, body),
             target_major=int_or_none(body.get("target_major"), "body.target_major"),
-            force_major_reason=str(body.get("force_major_reason") or ""),
-            allow_minor_reason=str(body.get("allow_minor_reason") or ""),
+            force_major_reason=text_of(body.get("force_major_reason"), "body.force_major_reason"),
+            allow_minor_reason=text_of(body.get("allow_minor_reason"), "body.allow_minor_reason"),
         )
         return {
             "code": definition.code,
@@ -99,6 +102,8 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
     @app.post("/v2/definitions/{code}/retire")
     def retire(request: Request, code: str, body: dict[str, Any]) -> dict[str, Any]:
         retired = repository.retire(
-            code, actor=actor_of(request, body), reason=str(body.get("reason") or "")
+            code,
+            actor=actor_of(request, body),
+            reason=text_of(body.get("reason"), "body.reason"),
         )
         return {"code": code, "retired": retired}

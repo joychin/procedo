@@ -77,15 +77,15 @@ def test_activate_bad_numeric_fields_422(env):
 
 
 def test_fail_job_bad_retries_422(env):
+    """retries 形状守卫：修前数值归一（"3" 收下→404/409）；修复后复查改为严格
+    整数——字符串/小数/1e400 一律 422（int_or_none 同口径）。"""
     client, _ = env
     body = client.post(
         "/v2/jobs/activate", json={"job_types": ["x"], "worker_id": "w", "request_timeout": 0}
     )
     assert body.status_code == 200
     fake = client.post("/v2/jobs/fake/fail", json={"worker_id": "w", "retries": "3"})
-    assert fake.status_code in (404, 409), (
-        f"数值已归一（修前 retries='3' 裸比较 500）：{fake.status_code}"
-    )
+    assert fake.status_code == 422, fake.text
 
 
 def test_validation_error_unified_body(env):

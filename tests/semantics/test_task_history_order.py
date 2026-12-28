@@ -67,6 +67,17 @@ def test_same_timestamp_rows_break_ties_in_key_direction() -> None:
     engine.task.complete(first.id, actor="u_a")
     second = engine.task.list_tasks(instance_id=ids[0])[0]
     engine.task.complete(second.id, actor="u_a")
+    # 历史行的 created_at 是列默认墙钟（冻结钟管不到，挂账），手工拉平到同刻再看次键
+    from sqlalchemy import update
+
+    from flowork.persistence.orm import TaskHistoryRow
+
+    with engine.session_factory() as session, session.begin():
+        session.execute(
+            update(TaskHistoryRow)
+            .where(TaskHistoryRow.instance_id == ids[0])
+            .values(created_at=fixed)
+        )
     page = engine.history.paged_tasks(assignee="u_a")
     assert len(page.items) == 2
     assert [row.id for row in page.items] == sorted([row.id for row in page.items], reverse=True)

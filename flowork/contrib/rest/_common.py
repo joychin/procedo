@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import math
 from dataclasses import asdict, is_dataclass
 from typing import Any, Literal, cast
 
@@ -31,6 +32,7 @@ __all__ = [
     "dump",
     "encode_offset",
     "error_payload",
+    "float_or_none",
     "int_or_none",
     "issue_payload",
     "page_payload",
@@ -39,6 +41,7 @@ __all__ = [
     "status_of",
     "str_list",
     "str_or_none",
+    "text_of",
 ]
 
 ACTOR_HEADER = "X-Flowork-Actor"
@@ -62,8 +65,12 @@ class RestConflictError(FloworkError):
 
 
 def actor_of(request: Request, body: dict[str, Any] | None = None) -> str:
-    """操作者归因：body.actor > X-Flowork-Actor 头 > 缺省 rest（鉴权归宿主）。"""
-    override = str((body or {}).get("actor") or "")
+    """操作者归因：body.actor > X-Flowork-Actor 头 > 缺省 rest（鉴权归宿主）。
+
+    body.actor 形状在路由层收敛（2026-12-28 修复后复查）：修前 ``str()`` 强转，
+    对象会被记成 ``"{'a': 1}"`` 这样的假操作者写进审计链。
+    """
+    override = str_or_none((body or {}).get("actor"), "body.actor") or ""
     if override:
         return override
     return request.headers.get(ACTOR_HEADER) or DEFAULT_ACTOR
@@ -86,6 +93,31 @@ def str_or_none(value: Any, name: str) -> str | None:
     if isinstance(value, bool) or not isinstance(value, str):
         raise RestRequestError(f"{name} 须为字符串或 null，收到 {type(value).__name__}")
     return value
+
+
+def text_of(value: Any, name: str) -> str:
+    """文本入参：字符串或 null（其余 422，null 归一空串）。
+
+    修前 comment/reason/to_user/worker_id/opinion 等一律 ``str()`` 强转——对象
+    落库成 ``"{'dept': 'x'}"`` 这样的假值（to_user 会变成假办理人）。
+    """
+    text = str_or_none(value, name)
+    return "" if text is None else text
+
+
+def float_or_none(value: Any, name: str) -> float | None:
+    """数值入参：int/float 或 null（其余 422）；NaN/inf 一律 422。
+
+    修前 fail 的 ``float("inf")`` 会让内核 ``timedelta(seconds=inf)`` 溢出裸 500。
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise RestRequestError(f"{name} 须为数值或 null，收到 {type(value).__name__}")
+    number = float(value)
+    if not math.isfinite(number):
+        raise RestRequestError(f"{name} 不合法：{value!r}")
+    return number
 
 
 def bool_or(value: Any, name: str, default: bool) -> bool:
