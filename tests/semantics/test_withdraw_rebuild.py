@@ -102,3 +102,28 @@ def test_countersign_denominator_counts_the_rebuilt_tokens_own_roster() -> None:
         "finished",
     ]
     engine.close()
+
+
+def test_withdraw_on_paused_instance_names_the_real_reason() -> None:
+    """暂停只是冻结（恢复后可撤）：拒绝理由不得说成「实例已结束」。
+
+    来源：随机动作风暴的动作序列——实例暂停期间两次撤回，日志一律记「实例已结束，
+    不可撤回」，紧接着恢复实例后撤回即成功，措辞与事实矛盾、误导排障。
+    """
+    import pytest
+
+    from flowork.api import FloworkError
+
+    engine = _engine()
+    iid = engine.runtime.start_process("dw", start_user="u0")
+    engine.task.complete(_tasks(engine, iid, "quick")[0].id, actor="u1")
+    engine.runtime.pause_process(iid, actor="admin")
+    row = engine.history.task_history(iid, limit=100)[0]
+
+    with pytest.raises(FloworkError, match="暂停或挂起"):
+        engine.task.withdraw(row.task_id, actor="u1")
+
+    engine.runtime.resume_process(iid, actor="admin")
+    engine.task.withdraw(row.task_id, actor="u1")  # 恢复后同一票可撤
+    assert len(_live(engine, iid, "quick")) == 1
+    engine.close()

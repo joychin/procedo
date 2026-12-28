@@ -11,7 +11,7 @@ from flowork.engine.ops import CommandContext
 from flowork.errors import TaskNotAvailableError
 from flowork.events.domain import DomainEvent
 from flowork.persistence.orm import TaskHistoryRow, TokenRow
-from flowork.runtime.lifecycle import InstanceState, TokenState
+from flowork.runtime.lifecycle import FROZEN_INSTANCE_STATES, InstanceState, TokenState
 from flowork.tasks.models import TaskInfo
 
 if TYPE_CHECKING:
@@ -86,6 +86,9 @@ class TaskReworkMixin:
             )
         instance = self._instance(ctx, history.instance_id)
         if instance.state != InstanceState.RUNNING.value:
+            if instance.state in FROZEN_INSTANCE_STATES:
+                # 暂停/挂起只是冻结（恢复后可撤），措辞不得说成「已结束」
+                raise TaskNotAvailableError("实例已暂停或挂起，恢复后才可撤回")
             raise TaskNotAvailableError("实例已结束，不可撤回")
         ctx.touch(instance)
         kernel = self._engine.kernel_for(ctx)
