@@ -331,7 +331,18 @@ async function showEvidence(){
 }
 </script></body></html>"""
 
-app = create_app()
+
+def __getattr__(name: str) -> Any:
+    """``uvicorn examples.todo_center.todo_center:app`` 的惰性默认应用。
+
+    import 本模块不建引擎/临时库——测试 import 时不再多建一个实例。
+    """
+    if name == "app":
+        application = create_app()
+        globals()["app"] = application
+        return application
+    raise AttributeError(name)
+
 
 if __name__ == "__main__":
     import uvicorn

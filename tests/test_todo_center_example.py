@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import importlib.util
-import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -24,9 +24,10 @@ def _load_module():
 
 
 @pytest.fixture
-def client() -> TestClient:
+def client(tmp_path: Path) -> Iterator[TestClient]:
     module = _load_module()
-    return TestClient(module.create_app(tempfile.mkdtemp()))
+    with TestClient(module.create_app(str(tmp_path))) as test_client:
+        yield test_client
 
 
 def _submit(client: TestClient, amount: float = 800, applicant: str = "u_zhang") -> str:
@@ -117,6 +118,21 @@ def test_pool_excludes_tasks_claimed_by_others(client: TestClient):
     # 本人自己的待办只出现一条（assigned + pool 不重复）
     fin1 = client.get("/api/todos?as=u_fin1").json()["items"]
     assert [item["task_id"] for item in fin1].count(task_id) == 1
+
+
+def test_contract5_actor_from_login_not_body(client: TestClient):
+    """契约5：actor 取自登录态——body.actor 不能冒充他人办理。"""
+    instance_id = _submit(client)
+    task = _manager_task(client, instance_id)
+    resp = client.post(
+        f"/api/todos/{task['task_id']}/complete?as=u_zhang",
+        json={"actor": "u_bob"},
+    )
+    assert resp.status_code == 403
+    # 任务仍在 u_bob 名下（没有被 body.actor 冒充办掉）
+    assert any(
+        i["task_id"] == task["task_id"] for i in client.get("/api/todos?as=u_bob").json()["items"]
+    )
 
 
 def test_contract6_mismatched_actor_forbidden(client: TestClient):
