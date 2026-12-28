@@ -348,4 +348,4 @@ if __name__ == "__main__":
     import uvicorn
 
     print("待办中心参考实现 → http://127.0.0.1:8021 （身份按钮即演示登录）")
-    uvicorn.run(app, host="127.0.0.1", port=8021)
+    uvicorn.run(create_app(), host="127.0.0.1", port=8021)
