@@ -186,6 +186,10 @@ class TokenRecordsMixin:
             },
             token.instance_id,
         )
+        # 撤回/驳回取消下游 call_activity 令牌：子实例跟随结算（review K5）
+        from flowork.engine.token_children import cancel_child_instances
+
+        cancel_child_instances(self, session, token, actor=actor, cause=cause)
 
     def cancel_racing_arms(
         self,
