@@ -1073,3 +1073,14 @@ spec 附录补第二十二轮。**并行会话共享索引事故（入档）**�
 提交的说明与内容不对应（均未推送，是否整理待用户定）。纪律修订：并行会话在场
 时**不往共享索引 add**——改用临时索引（GIT_INDEX_FILE）+ commit-tree + 带旧值
 校验的 update-ref 提交；五道门在「只含本次暂存集」的临时工作树里跑。
+
+**冷启动对打二跑批（2026-12-28，最新仓库+SKILL.md 复测；基于 64ce575）**：
+opencode+deepseek-flash 只给公开材料（SKILL.md 被读 10 次、todo_center 参考实现
+读 5 次）约 4 分钟建成报销审批 Web 应用——上轮三跤（validate_definition 少传
+registry / ValidateIssue 无 .code / get_task None）0 复现、真实 WARNING 0 条、
+收尾清单执行（git 提交+EVIDENCE.md）；唯一新缺口已修：
+`validate_definition` 入参形状守卫——收 dict 等非 ProcessDefinition 时抛
+`InvalidDefinitionData` 指路（「JSON 规格先 load_definition(spec, registry)；
+已有 ProcessDefinition 别先 model_dump()」），不再漏规则层裸 AttributeError；
+回归 tests/semantics/test_validator_input_shape.py 三例。两轮产物存档
+out/coldstart-2026-12-28/（round1+round2）。

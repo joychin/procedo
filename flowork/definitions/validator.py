@@ -1,7 +1,8 @@
 """设计时校验器（编排器）：结构 / 可达性 / 条件分支 / 开始条件 / 参与者 / kind 注册。
 
-不抛异常：返回 ``list[ValidateIssue]``，由调用方（CLI/发布服务）决定渲染与拦截；
-存在 ERROR 级问题时禁止发布（``assert_valid``）。
+校验本身不抛异常：返回 ``list[ValidateIssue]``，由调用方（CLI/发布服务）决定渲染与拦截；
+存在 ERROR 级问题时禁止发布（``assert_valid``）。入参不是 ProcessDefinition 时抛
+``InvalidDefinitionData`` 指路（详见 ``validate_definition``）。
 规则实现拆至 validator_rules.py（结构类）、validator_conditions.py（条件/语义类）、
 validator_references.py（变量引用细查）与 validator_graph.py（图级 lint），
 入口函数与 issue 类型不变。
@@ -84,6 +85,10 @@ def validate_definition(
 ) -> list[ValidateIssue]:
     """执行全部设计时校验，返回问题列表（ERROR + WARNING）。
 
+    入参形状守卫：``definition`` 必须是 ``ProcessDefinition``（``load_definition`` /
+    ``load_definition_file`` 的返回值）。收到 dict 等其它类型时抛
+    ``InvalidDefinitionData`` 指路——不把规则层深处的裸 ``AttributeError`` 漏给调用方。
+
     Args:
         org_configured: 调用方是否知道组织目录已配置。
             None＝未知（跳过组主体检查）；False＝确知未配置——图纸使用
@@ -92,6 +97,16 @@ def validate_definition(
             None＝未配置——公式调用的非内建函数仅 WARNING（无法静态核对）；
             提供时未注册/参数个数不符为 ERROR。
     """
+    from flowork.definitions.definition import InvalidDefinitionData, ProcessDefinition
+
+    if not isinstance(definition, ProcessDefinition):
+        raise InvalidDefinitionData(
+            "validate_definition 期望 ProcessDefinition（load_definition / load_definition_file "
+            f"的返回值），收到 {type(definition).__name__}——若是 JSON 规格请先 "
+            "load_definition(spec, registry)；若已有 ProcessDefinition 请直接传对象，"
+            "不要先 model_dump()"
+        )
+
     issues: list[ValidateIssue] = []
 
     def error(rule: str, message: str, **where: str) -> None:
