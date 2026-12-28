@@ -84,7 +84,7 @@ R4 拓扑规则看**入边集合**：往中间插节点会改掉后继节点的�
 
 **Q：超时配了但一直没触发？**
 超时是 Job，要有东西驱动 `tick`：单进程确认 `engine.jobs.start()` 开了
-（web 形态默认开）；多副本确认有独立 worker 在跑 `flowork tick`。
+（REST 独立进程缺省开，`FLOWORK_JOBS=off` 可关；设计器 web 进程缺省关，需 `FLOWORK_JOBS=on`）；多副本确认有独立 worker 在跑 `flowork tick`。
 另外**暂停期间定时器冻结**（顺延不丢弃），实例在 paused 状态下超时不触发
 是设计行为。
 

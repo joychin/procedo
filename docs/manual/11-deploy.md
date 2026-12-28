@@ -37,7 +37,7 @@ FLOWORK_DB=postgresql+psycopg://user:pw@host/flowork uv run uvicorn flowork.cont
 **不需要任何分布式锁组件**。并发语义的测试证据矩阵与细节见
 `docs/integration.md` 的「并发模型」节。
 
-超时驱动记得配：单进程用 `engine.jobs.start()`（web 形态默认开），
+超时驱动记得配：单进程用 `engine.jobs.start()`（REST 独立进程缺省开，`FLOWORK_JOBS=off` 可关；设计器 web 进程缺省关，`FLOWORK_JOBS=on` 才开），
 多副本部署跑一个独立 worker（`uv run flowork tick` 挂 cron / systemd）。
 
 ## CLI 速查

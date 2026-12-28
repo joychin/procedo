@@ -71,7 +71,7 @@ designer/          流程设计器前端（React Flow + zustand + Vite；详见 
 
 ## 设计文档（只读，改敏感区前先读）
 
-- 仓库内：`docs/product/engine-v1/`（产品 v1 范围权威，11 篇）、`docs/product/kernel-v2/spec.md`（内核 v2 范围权威）、
+- 仓库内：`docs/product/engine-v1/`（产品 v1 范围权威，12 个 md（00–11））、`docs/product/kernel-v2/spec.md`（内核 v2 范围权威）、
   `docs/API.md`（四服务 API 参考）、`docs/integration.md`（集成部署：表结构/超时调度/运维）。
 - 仓库外（同级目录，**不在本仓库内**）：边界（范围权威）→ 实施规划 → 命名规范 →
   节点抽象与扩展设计 → AI友好设计 → 主流流程引擎借鉴分析；
@@ -83,7 +83,7 @@ M0–M6 全部完成（headless 内核完结）：153 个测试、mypy strict �
 单实例强化（M6 后）：写命令统一 `CommandContext.touch`（乐观锁全覆盖）、Job 调度 CAS
 原子认领（多副本 tick 恰一次）、web 内置调度（`FLOWORK_JOBS`/`FLOWORK_JOB_INTERVAL`）+
 `flowork tick` 独立 worker、时间戳统一 naive UTC（`flowork.clock`）；236 个测试。
-产品 v1（进行中，2026-10-03 定稿，范围权威 `docs/product/engine-v1/`，11 篇）：独立部署流程引擎——
+产品 v1（进行中，2026-10-03 定稿，范围权威 `docs/product/engine-v1/`，12 个 md（00–11））：独立部署流程引擎——
 REST+MCP 双开放、目录（组织/角色/用户/Agent 映射，M-A）与权限（凭证/scope/RBAC，M-A）两支柱、
 三面同构（Console/REST+MCP/Skill+CLI）、运行时开放面与数据契约 business_object（M-B）、
 任务页+CLI+docker（M-C）。原二期项（FastAPI 服务层、pyflow-mcp、组织适配器、消息推送、UI）

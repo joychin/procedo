@@ -1057,6 +1057,15 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 2. **kind 分支守卫扩形**：单引号、字面量在左、`in (...)`/`not in (...)` 形态均纳入扫描——引擎核心零 kind 分支铁律的扫描面补齐。
 3. **账本覆盖延伸**：wait 消息命中与候选认领两条确定性走查接入 `assert_instance_ledger`（票数/已办对账/终态契约）。
 
+### 第三十一轮（2026-12-28，修复后复查批——命令内再进引擎 / 加签分母 / 传输面守卫）
+
+来源：全仓 review 批 0–6 落地后的复查（docs_research/全仓review-2026-12-28.md 第十节）。
+
+1. **命令内再调用引擎（统一规则）**：命令内（handler、声明式钩子）调任何引擎入口都复用当前命令会话——`runtime.variables_of` / `messages.waiting` / `messages.list_messages` 改走命令管线（修前自开会话：内存库把外层命令挂死、文件库对在途实例报不存在）；目录写（`DirectoryStore`）加入当前命令事务并包一层存档点（修前内存库半提交、文件库必然 `database is locked`）。**嵌套写命令＝独立原子单元**：存档点执行，失败只回滚这次调用、事件缓冲截掉回滚区间、触及的实例在外层提交后以独立事务记故障单并挂起（外层可捕获异常继续；外层整体失败只记外层错误、不重复）——修前嵌套失败被吞会留下半提交（票记成同意、待办消失、无故障单）。**变量归因在嵌套边界分段结算**（外层段按外层归因、嵌套段按嵌套归因，并恢复外层归因与事件静默标志）——修前整条命令被嵌套的归因覆盖。SQLite 边界：外层尚未写过时的只读嵌套（引擎内部定义查询）不开存档点（避免钉住读快照导致 WAL 下并发写者冲突）；pysqlite 传统事务模式下存档点前按需补 BEGIN（否则外层只读过时 RELEASE 会提交整个事务）。
+2. **加签分母（K4-R）**：加签重算分母走创建同一条名单管线「求值 → 自动通过策略分流 → 发起人席位移交 → 委托替换」（`participants/roster.evaluated_roster`，创建与加签共用）；分母＝自动通过席 + 委托替换去重后的待办席 + 名单外的已加签人数（按席位计数，不再按人名并集）。修前漏了策略分流：与 `auto_pass_participated` / `auto_pass_previous` 组合时被策略跳过的人被换座/弃座，分母少 1，加签人一票即全员出口。§5.1「与创建同管线」条款由本条兑现。
+3. **传输面入参守卫（REST + MCP）**：REST 四个路由文件的全部请求体字段进表驱动矩阵（`tests/test_rest_input_guard_matrix.py`，AST 完整性守卫——新字段未进矩阵即红）；数字字段严格整数/数值（字符串、小数、1e400/inf 一律 422）、文本字段不再 `str()` 强转（对象一律 422——修前 `to_user` 传对象落库成假办理人）；`complete_consult` 的 opinion 词表在路由层收敛（非字符串不再落 409）。MCP 同口径（`contrib/mcp/_args.py`，19 工具读参位点全接入，矩阵 `tests/test_mcp_input_guard_matrix.py`），`call_tool_result` 非业务异常兜底为 `isError=True`＋`InternalError` 统一体（内部细节只进服务端日志）。
+4. **小项**：`InstanceStateError` 入公开面（REST 409 语义）；`instances`/`paged_tasks` 降序排序次键改 `id.desc()` 同向；文档修正：手册 06/11/12 的调度默认（设计器 web 缺省关、REST 独立进程缺省开）、integration 认领人优先级、SKILL 候选池写法、AGENTS 篇数。
+
 ## 附录 C：类型清单（须提前定义的全集）
 
 原则：**跨边界的类型提前定，业务语义类型不进内核**（Money/TicketPriority 之类由插件用 JSON Schema format 扩展表达）。五条边界：图纸↔引擎、表达式↔变量、函数↔校验器、API/事件↔外部、数据库↔代码。

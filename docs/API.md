@@ -157,7 +157,13 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   写工具 `actor` 必填（裸 id，无缺省）；三个查询工具带 limit/offset 分页
   （返回 `{items,total,offset,limit}`）。【2026-12-28 契约面批】`validate_spec` 与
   deploy 同口径（设计时 + 部署期 L3/L4），deploy 响应附 `warnings`；`reject_task`
-  支持 `variables`；`resolve_incident` 直调也校验动作词表。
+  支持 `variables`；`resolve_incident` 直调也校验动作词表。【修复后复查】全部
+  入参字段接形状守卫（`contrib/mcp/_args.py`）：文本/ID 传对象、对象字段传数组、
+  整数传字符串/小数一律 `McpToolError`（isError=True）；非业务异常也走同一通道
+  （`InternalError`，内部细节只进服务端日志）。REST 面同口径：四个路由文件的
+  请求体字段全部进表驱动矩阵（`tests/test_rest_input_guard_matrix.py`），坏形状
+  一律 422——数字字段只收整数/数值（字符串与小数不再静默收下），文本字段不再
+  `str()` 强转（`to_user`/`comment`/`reason`/`actor` 等传对象即 422）。
 
 两个传输面共享同一服务层（`flowork.api`），按协议与进程模型分居两个子包、**不合并**：
 REST 是 HTTP/ASGI（宿主可挂载），MCP 是 stdio JSON-RPC（独立进程）；合并会让 REST
