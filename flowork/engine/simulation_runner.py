@@ -82,14 +82,14 @@ def drive_simulation(
             notes.append(f"待决策：控制面未提供决策的待办停在 {nodes}（机器人已被决策清单禁用）")
             return notes, advanced
         if pending:  # 机器人全通过（基座语义）
-            # 协办/咨询先办：主任务在咨询未完时被拦（软挂起），顺序错了会假卡
+            # 协办/咨询先办；每轮只办一个（会签出口会 auto_pass 其余，陈旧 id 已删）
             pending.sort(key=lambda item: 0 if item[1] in ("consult", "assist") else 1)
-            for task_id, task_type, assignee in pending:
-                try:
-                    _robot_act(engine, task_id, task_type, assignee)
-                except FloworkError as exc:
-                    notes.append(f"模拟停在待办 {task_id}：{exc}")
-                    return notes, advanced
+            task_id, task_type, assignee = pending[0]
+            try:
+                _robot_act(engine, task_id, task_type, assignee)
+            except FloworkError as exc:
+                notes.append(f"模拟停在待办 {task_id}：{exc}")
+                return notes, advanced
             continue
         try:
             resolved = resolve_wait(engine, instance_id, controls.waits)
