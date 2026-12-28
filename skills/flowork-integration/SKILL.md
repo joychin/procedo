@@ -75,6 +75,35 @@ engine.repository.deploy(load_definition_file("flows/expense.json", create_regis
 - 变量必须先在顶层 `variables` 声明才能在公式里用；`input` 是启动入参契约（JSON Schema），不符直接拒。
 - 未知字段会被点名（`node.field.unknown` WARNING）——字段拼错不是静默的。
 
+## 业务数据怎么摆（参考蓝图）
+
+业务单据建在你自己的库里，流程状态归引擎，两边**只靠 `instance_id` 关联**。参考建表语句：
+
+```sql
+CREATE TABLE claims (
+  id          INTEGER PRIMARY KEY,
+  claim_no    TEXT UNIQUE NOT NULL,           -- 业务单号：唯一性归业务库（UNIQUE 约束）
+  applicant   TEXT NOT NULL,                  -- 人＝裸 id，与 flowork 主体同一命名空间
+  amount      REAL NOT NULL,
+  reason      TEXT NOT NULL,
+  instance_id TEXT UNIQUE,                    -- 与引擎实例一对一（唯一索引）
+  status      TEXT NOT NULL DEFAULT 'draft',  -- 冗余投影列：只放粗粒度业务结论
+  created_at  TEXT NOT NULL
+);
+```
+
+四条纪律（每条都有真实翻车案例）：
+
+1. **单据本体在业务库，流程变量只放路由判断需要的字段**（金额、部门这类进条件的）。
+   变量是流程的「判断输入」，不是业务档案——把整张单塞进变量，改单据就得动引擎。
+2. **两边只靠 `instance_id` 一对一关联**，别自造第二关联键。
+3. **「现在轮到谁、办没办」永远查引擎**（`list_tasks` / `task_history`），不要在业务表
+   冗余办理人状态——双写必漂移。`status` 投影列只放粗结论（draft/approved/rejected），
+   由引擎终态驱动更新（终态查询或终态事件）。
+4. **业务唯一性归业务库，请求幂等归引擎，两道闸都要有**：单号唯一用 `UNIQUE` 约束；
+   「同一请求别开两个实例」用 `start_process(idempotency_key=..., reuse=...)`。
+   引擎管不了「同一笔费用别报两次」，你的表管得了。
+
 ## CEL 表达式三条铁律
 
 1. **人名/组名字符串要包 CEL 引号**：`"'u_fin1'"`、`"'role:finance'"`（组引用放 `candidate_groups`）。裸名＝发布期 ERROR（`expression.variable.unknown`），错误消息会把可用保留词列给你。
