@@ -93,6 +93,7 @@ EXPECTED_SURFACE = frozenset(
         "engine_functions",
         "evaluate_condition",
         "evaluate_formula_value",
+        "export_mermaid",
         "expression_functions_of",
         "find_pending_task",
         "identifier_entries",

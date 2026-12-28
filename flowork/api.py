@@ -34,6 +34,7 @@ from flowork.definitions.definition import (
     load_definition_file,
 )
 from flowork.definitions.dry_run import simulate_route
+from flowork.definitions.mermaid import export_mermaid
 from flowork.definitions.node import FlowNode, MultiInstance
 from flowork.definitions.semantic_diff import semantic_diff
 from flowork.definitions.validator import (
@@ -229,6 +230,7 @@ __all__ = [
     "engine_functions",
     "evaluate_condition",
     "evaluate_formula_value",
+    "export_mermaid",
     "expression_functions_of",
     "find_pending_task",
     "identifier_entries",

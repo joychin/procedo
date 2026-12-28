@@ -145,6 +145,35 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
 6. **办事的人≠被指派的人一律 403**——引擎按设计不做这个校验（见下方安全前置条件），
    你的应用必须拦。
 
+## 流程图怎么看（轻=Mermaid，重=designer 源码嵌入）
+
+**轻选项——Mermaid 文本导出（零依赖，默认先用这个）**：
+
+```bash
+uv run flowork graph flows/expense.json     # 直接输出 flowchart 文本
+```
+
+或代码里 `export_mermaid(definition)`（`from flowork.api import`）拿到文本，粘进任何
+Mermaid 渲染器（GitHub Markdown 原生渲染）。形状：start/end 圆角、branch 菱形、
+条件边带公式标签、缺省边虚线、多实例/候选池有标注。**它是只读投影**——改图必须改
+定义 JSON，Mermaid 不可回导。
+
+**重选项——designer 源码嵌入（要交互审图/实例审计/模拟时才上）**：
+
+designer（React Flow 画布：流程图、实例令牌链、时间线、路由决策、模拟）按
+**源码分发**——仓库 `designer/` 目录就是全部源码，直接拷进你的应用改造（它是给
+开发者改的，不是装的黑盒）。接法两步：
+
+1. 后端把设计器 API 面挂进你的 FastAPI：
+   `from flowork.contrib.web import register_designer_routes; register_designer_routes(app, engine)`
+   （与你装配好的引擎同源——自定义函数/节点全跟着走）；
+2. 前端 `mountFloworkDesigner('#el', { apiBase: '/api', mode: 'readonly', definitionCode: 'expense_claim' })`
+   （`designer/src/embed.tsx`；`readonly` 是缺省安全态）。
+
+三条边界须知（`register_designer_routes` docstring 同文）：设计器的**模拟实例写宿主库**，
+不想要就传一个内存引擎给它；CORS 与鉴权归宿主中间件；前端要自己 `npm run build:lib`
+或直接以 Vite 源码方式集成。
+
 ## 错误处理表
 
 | 异常 | 含义 | 应用怎么接 |
