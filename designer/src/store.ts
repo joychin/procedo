@@ -120,7 +120,7 @@ type StoreActions = {
   setRightTab: (tab: RightTab) => void
   applySpecJson: (json: string) => boolean
   validateNow: (deploy?: boolean) => Promise<void>
-  saveNow: () => Promise<void>
+  saveNow: () => Promise<boolean>
   publish: () => Promise<void>
   setPublishOpen: (open: boolean) => void
   loadPublishDiff: () => Promise<void>
@@ -632,15 +632,15 @@ export const useStore = create<Store>((set, get) => ({
 
   async saveNow() {
     const { spec, defInfo, saveState } = get()
-    if (!spec || !defInfo) return
-    if (designerConfig.readonly()) return // 只读审计无保存路径（防快捷键绕过隐藏按钮）
-    if (saveState === 'saving') return // 在途防重（review P1-2）：Ctrl+S 绕过按钮 disabled，
+    if (!spec || !defInfo) return false
+    if (designerConfig.readonly()) return false // 只读审计无保存路径（防快捷键绕过隐藏按钮）
+    if (saveState === 'saving') return false // 在途防重（review P1-2）：Ctrl+S 绕过按钮 disabled，
     // 两次并发保存各携不同 spec，旧响应后到会把 dirty:false 写回——新改动静默丢失
     if (defInfo.source === 'local') {
       // 浏览器本地会话没有落盘通道：导出是唯一出口，别给「已保存」的假象
       await get().exportSpec()
       set({ dirty: false })
-      return
+      return true
     }
     set({ saveState: 'saving' })
     try {
@@ -654,7 +654,7 @@ export const useStore = create<Store>((set, get) => ({
         }))
         // 列表页的卡片读的是目录清单（名字/更新时间都在文件里）——不刷会停在旧名
         await reloadListing(set)
-        return
+        return true
       }
       const saved = await api.saveDraft(defInfo.code, spec)
       set((s) => ({
@@ -662,6 +662,7 @@ export const useStore = create<Store>((set, get) => ({
         dirty: false,
         defInfo: s.defInfo ? { ...s.defInfo, draftVersion: saved.version, name: spec.name || s.defInfo.name } : null,
       }))
+      return true
     } catch (err) {
       set({ saveState: 'error' })
       const payload = (err as { payload?: { issues?: unknown } }).payload
@@ -671,6 +672,7 @@ export const useStore = create<Store>((set, get) => ({
       } else {
         get().showToast(`保存失败:${err instanceof Error ? err.message : String(err)}`)
       }
+      return false
     }
   },
 

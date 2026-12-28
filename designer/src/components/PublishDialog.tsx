@@ -54,9 +54,20 @@ export function PublishDialog() {
       : '1.1'
 
   const publishNow = async () => {
+    // 发布的是服务端草稿：本地/文件来源没有「服务端这份」可发
+    // （2026-12-28 全仓 review P0-4：本地来源保存只导出，发布却发库里的同 code 旧草稿）
+    if (defInfo.source !== 'db') {
+      useStore.getState().showToast('仅数据库来源的定义可在设计器发布（文件来源请走 CI deploy）')
+      return
+    }
     setPublishing(true)
     try {
-      await useStore.getState().saveNow()
+      const saved = await useStore.getState().saveNow()
+      if (!saved) {
+        // 保存失败/在途时发布＝把上一版草稿发出去——绝不允许
+        useStore.getState().showToast('保存未成功，已取消发布')
+        return
+      }
       const result = await api.publish(defInfo.code)
       setVerdict(result)
       useStore.setState((s) => ({
@@ -78,8 +89,9 @@ export function PublishDialog() {
       } else {
         useStore.getState().showToast(`发布失败:${err instanceof Error ? err.message : String(err)}`)
       }
+    } finally {
+      setPublishing(false)
     }
-    setPublishing(false)
   }
 
   const close = () => {

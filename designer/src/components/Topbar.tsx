@@ -117,8 +117,9 @@ export function Topbar() {
               导出
             </button>
           )}
-          {/* 发布只存在于数据库形态：文件形态下进生产的那一步是 CI/CD 的 deploy */}
-          {runtime.source === 'db' && (
+          {/* 发布只存在于数据库形态：文件形态下进生产的那一步是 CI/CD 的 deploy；
+              本地打开的 JSON（source=local）没有服务端草稿可发，同样不给入口 */}
+          {runtime.source === 'db' && defInfo.source === 'db' && (
             <button className="btn btn-primary" onClick={() => setPublishOpen(true)}>
               {defInfo.publishedVersion != null ? `发布 v${defInfo.publishedVersion + 1}` : '发布 v1'}
             </button>
