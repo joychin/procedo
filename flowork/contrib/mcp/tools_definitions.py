@@ -11,6 +11,7 @@ from flowork.api import (
     load_definition,
     simulate_route,
 )
+from flowork.contrib.mcp._args import dict_or_none, text, text_or_none
 from flowork.contrib.mcp.catalog import McpToolError, ToolSpec, page_window, require_actor
 
 __all__ = ["definition_tools"]
@@ -59,7 +60,7 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
 
     def dry_run(args: dict[str, Any]) -> Any:
         definition = _load(engine, args.get("spec"))
-        return _plain(simulate_route(definition, dict(args.get("variables") or {})))
+        return _plain(simulate_route(definition, dict_or_none(args, "variables") or {}))
 
     def deploy(args: dict[str, Any]) -> Any:
         definition = _load(engine, args.get("spec"))
@@ -73,8 +74,8 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
             definition,
             published_by=require_actor(args),
             target_major=target_major,
-            force_major_reason=str(args.get("force_major_reason") or ""),
-            allow_minor_reason=str(args.get("allow_minor_reason") or ""),
+            force_major_reason=text(args, "force_major_reason"),
+            allow_minor_reason=text(args, "allow_minor_reason"),
         )
         warnings = [
             {
@@ -90,15 +91,13 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
         return {"code": definition.code, **_plain(verdict), "warnings": warnings}
 
     def definition_drift(args: dict[str, Any]) -> Any:
-        directory = args.get("directory")
-        if not directory:
-            raise InvalidDefinitionData("directory 必填（定义 JSON 所在目录）")
+        directory = text(args, "directory", required=True)
         from pathlib import Path
 
-        if not Path(str(directory)).is_dir():
+        if not Path(directory).is_dir():
             # 修前目录不存在静默空对账——拼错路径得到误导性报告
             raise McpToolError(f"目录不存在：{directory}")
-        return repository.definition_drift(str(directory))
+        return repository.definition_drift(directory)
 
     def list_definitions(args: dict[str, Any]) -> Any:
         latest_only = args.get("latest_only", True)
@@ -106,7 +105,7 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
             # 修前 "false"（字符串）被 bool() 翻转成 True，与意图相反
             raise McpToolError(f"latest_only 必须是布尔值：{latest_only!r}")
         rows = repository.list_definitions(
-            code_prefix=str(args.get("code_prefix") or ""),
+            code_prefix=text_or_none(args, "code_prefix") or "",
             latest_only=latest_only,
         )
         return page_window(args, rows)

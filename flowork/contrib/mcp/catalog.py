@@ -39,10 +39,10 @@ class McpConflictError(FloworkError):
 def require_actor(args: dict[str, Any]) -> str:
     """写工具 actor 必填（openface 设计「写工具 actor 必填入参」承诺；
     修前缺省 "mcp" 使审计归因退化为常量）。"""
-    actor = str(args.get("actor") or "")
-    if not actor:
-        raise McpToolError("actor 必填（裸 id——写操作归因不留缺省）")
-    return actor
+    raw = args.get("actor")
+    if isinstance(raw, bool) or not isinstance(raw, str) or not raw:
+        raise McpToolError("actor 必填（非空字符串，裸 id——写操作归因不留缺省）")
+    return raw
 
 
 def page_window(args: dict[str, Any], rows: list[Any]) -> dict[str, Any]:

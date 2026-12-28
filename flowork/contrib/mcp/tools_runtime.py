@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal, cast
 
 from flowork.api import NotFoundError, ProcessEngine
+from flowork.contrib.mcp._args import dict_or_none, int_or_none, text, text_or_none
 from flowork.contrib.mcp.catalog import (
     McpConflictError,
     McpToolError,
@@ -19,21 +20,24 @@ __all__ = ["runtime_tools"]
 def _signal_instance(engine: ProcessEngine, instance_id: str, args: dict[str, Any]) -> Any:
     """实例级 signal：按本实例 open 订阅关联 + 回执核验（与 REST /v2 同语义；
     三面互不复用代码，故在此重复实现——跨插件 import 会被公开面纪律拦）。"""
+    # 形状守卫（2026-12-28 修复后复查 M1）：payload/message_id/name/
+    # correlation_key 修前直达内核（dict(payload) 炸、SQL 绑定错）
+    name = text(args, "name", required=True)
+    correlation_key = text_or_none(args, "correlation_key")
+    payload = dict_or_none(args, "payload")
+    message_id = text_or_none(args, "message_id")
     engine.runtime.get_instance(instance_id)  # 不存在 → InstanceNotFoundError
-    name = args.get("name")
-    if not name:
-        raise McpToolError("name 必填（等待的消息名）")
     subscriptions = [
-        row for row in engine.messages.waiting(name=str(name)) if row["instance_id"] == instance_id
+        row for row in engine.messages.waiting(name=name) if row["instance_id"] == instance_id
     ]
     if not subscriptions:
         raise NotFoundError(f"实例 {instance_id} 没有等待消息 {name!r} 的 open 订阅")
-    key = str(args.get("correlation_key") or subscriptions[0]["correlation_key"] or "")
+    key = correlation_key or subscriptions[0]["correlation_key"] or ""
     receipt = engine.messages.correlate_message(
-        str(name),
+        name,
         correlation_key=key,
-        payload=args.get("payload"),
-        message_id=args.get("message_id"),
+        payload=payload,
+        message_id=message_id,
         instance_id=instance_id,  # 实例定向（防串单，与 REST /v2 同语义）
     )
     if receipt is None or receipt.get("instance_id") != instance_id:
@@ -49,28 +53,26 @@ def runtime_tools(engine: ProcessEngine) -> list[ToolSpec]:
     messages = engine.messages
 
     def start_instance(args: dict[str, Any]) -> Any:
-        code = args.get("code")
-        if not code:
-            raise McpToolError("code 必填（流程定义编码）")
-        reuse = str(args.get("reuse") or "reject")
+        code = text(args, "code", required=True)
+        reuse = text_or_none(args, "reuse") or "reject"
         if reuse not in ("reject", "return_existing", "allow_duplicate"):
             raise McpToolError(f"reuse 不合法：{reuse!r}（参数错误非不存在）")
         actor = require_actor(args)
         return {
             "instance_id": runtime.start_process(
-                str(code),
-                start_user=str(args.get("start_user") or actor),
-                variables=args.get("variables"),
-                business_key=args.get("business_key"),
-                major=args.get("major"),
-                revision=args.get("revision"),
-                idempotency_key=args.get("idempotency_key"),
+                code,
+                start_user=text_or_none(args, "start_user") or actor,
+                variables=dict_or_none(args, "variables"),
+                business_key=text_or_none(args, "business_key"),
+                major=int_or_none(args, "major"),
+                revision=int_or_none(args, "revision"),
+                idempotency_key=text_or_none(args, "idempotency_key"),
                 reuse=cast("Literal['reject', 'return_existing', 'allow_duplicate']", reuse),
             )
         }
 
     def query_instance(args: dict[str, Any]) -> Any:
-        instance_id = str(args.get("instance_id") or "")
+        instance_id = text(args, "instance_id", required=True)
         instance = runtime.get_instance(instance_id)
         return {
             "instance": instance.model_dump(mode="json"),
@@ -78,21 +80,17 @@ def runtime_tools(engine: ProcessEngine) -> list[ToolSpec]:
         }
 
     def signal_instance(args: dict[str, Any]) -> Any:
-        return _signal_instance(engine, str(args.get("instance_id") or ""), args)
+        return _signal_instance(engine, text(args, "instance_id", required=True), args)
 
     def pause_instance(args: dict[str, Any]) -> Any:
-        instance_id = str(args.get("instance_id") or "")
-        runtime.pause_process(
-            instance_id, require_actor(args), reason=str(args.get("reason") or "")
-        )
+        instance_id = text(args, "instance_id", required=True)
+        runtime.pause_process(instance_id, require_actor(args), reason=text(args, "reason"))
         # state 读回而非硬编码（与实际终态一致）
         return {"instance_id": instance_id, "state": runtime.get_instance(instance_id).state}
 
     def resume_instance(args: dict[str, Any]) -> Any:
-        instance_id = str(args.get("instance_id") or "")
-        runtime.resume_process(
-            instance_id, require_actor(args), reason=str(args.get("reason") or "")
-        )
+        instance_id = text(args, "instance_id", required=True)
+        runtime.resume_process(instance_id, require_actor(args), reason=text(args, "reason"))
         return {"instance_id": instance_id, "state": runtime.get_instance(instance_id).state}
 
     def update_instance_variables(args: dict[str, Any]) -> Any:
@@ -100,38 +98,37 @@ def runtime_tools(engine: ProcessEngine) -> list[ToolSpec]:
         if not isinstance(updates, dict):
             raise McpToolError("updates 必填（{name: value} 合并写）")
         return runtime.update_variables(
-            str(args.get("instance_id") or ""),
+            text(args, "instance_id", required=True),
             updates,
             actor=require_actor(args),
-            reason=str(args.get("reason") or ""),
+            reason=text(args, "reason"),
         )
 
     def publish_message(args: dict[str, Any]) -> Any:
-        name = args.get("name")
-        if not name:
-            raise McpToolError("name 必填")
+        name = text(args, "name", required=True)
         optional: dict[str, Any] = {}
-        if args.get("message_id"):
-            optional["message_id"] = args["message_id"]
+        message_id = text_or_none(args, "message_id")
+        if message_id:
+            optional["message_id"] = message_id
         if args.get("ttl_seconds") is not None:
             ttl = args["ttl_seconds"]
             if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
                 raise McpToolError(f"ttl_seconds 不合法（正整数，秒）：{ttl!r}")
             optional["ttl_seconds"] = ttl
         matched = messages.publish_message(
-            str(name),
-            correlation_key=str(args.get("correlation_key") or ""),
-            payload=args.get("payload"),
+            name,
+            correlation_key=text(args, "correlation_key"),
+            payload=dict_or_none(args, "payload"),
             **optional,
         )
         return {"name": name, "matched": matched}
 
     def list_incidents(args: dict[str, Any]) -> Any:
-        return page_window(args, runtime.list_incidents(args.get("instance_id")))
+        return page_window(args, runtime.list_incidents(text_or_none(args, "instance_id")))
 
     def resolve_incident(args: dict[str, Any]) -> Any:
-        incident_id = str(args.get("incident_id") or "")
-        action = str(args.get("action") or "resume")
+        incident_id = text(args, "incident_id", required=True)
+        action = text_or_none(args, "action") or "resume"
         if action not in ("resume", "cancel", "retry", "skip", "fail"):
             # 直调 dispatch 面不再裸 ValueError（review T6）
             raise McpToolError(f"action 不合法：{action!r}（可选 resume/cancel/retry/skip/fail）")

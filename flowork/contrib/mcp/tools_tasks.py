@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from flowork.api import ProcessEngine
+from flowork.contrib.mcp._args import dict_or_none, text, text_or_none
 from flowork.contrib.mcp.catalog import McpToolError, ToolSpec, page_window, require_actor
 
 __all__ = ["task_tools"]
@@ -26,8 +27,8 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
         candidate = args.get("candidate")
         if candidate is not None and not isinstance(candidate, str):
             raise McpToolError("candidate 须为字符串或 null")
-        state = args.get("state")
-        state = "ready" if state is None else str(state)
+        state = text_or_none(args, "state")
+        state = "ready" if state is None else state
         if state not in task_states:
             # completed/cancelled 是恒空死档（终态行即删入历史表）——收窄并指路
             raise McpToolError(
@@ -43,43 +44,36 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
         return page_window(args, [row.model_dump(mode="json") for row in rows])
 
     def claim_task(args: dict[str, Any]) -> Any:
-        user = str(args.get("user") or "")
-        if not user:
-            raise McpToolError("user 必填（认领人裸 id）")
-        return task.claim(str(args.get("task_id") or ""), user).model_dump(mode="json")
+        return task.claim(
+            text(args, "task_id", required=True), text(args, "user", required=True)
+        ).model_dump(mode="json")
 
     def complete_task(args: dict[str, Any]) -> Any:
-        variables = args.get("variables")
-        if variables is not None and not isinstance(variables, dict):
-            # 修前非 dict 静默丢弃为 None——任务照常办结、变量无声丢失
-            raise McpToolError("variables 必须是 {name: value} 对象")
+        variables = dict_or_none(args, "variables")
         result = task.complete(
-            str(args.get("task_id") or ""),
+            text(args, "task_id", required=True),
             require_actor(args),
-            comment=str(args.get("comment") or ""),
+            comment=text(args, "comment"),
             variables=variables,
-            idempotency_key=args.get("idempotency_key"),
+            idempotency_key=text_or_none(args, "idempotency_key"),
         )
         return result.model_dump(mode="json")
 
     def reject_task(args: dict[str, Any]) -> Any:
-        variables = args.get("variables")
-        if variables is not None and not isinstance(variables, dict):
-            raise McpToolError("variables 必须是 {name: value} 对象")
         result = task.reject(
-            str(args.get("task_id") or ""),
+            text(args, "task_id", required=True),
             require_actor(args),
-            comment=str(args.get("comment") or ""),
-            target=args.get("target"),
-            variables=variables,
+            comment=text(args, "comment"),
+            target=text_or_none(args, "target"),
+            variables=dict_or_none(args, "variables"),
         )
         return result.model_dump(mode="json")
 
     def anticipate_task(args: dict[str, Any]) -> Any:
-        outcome = str(args.get("outcome") or "agree")
+        outcome = text_or_none(args, "outcome") or "agree"
         if outcome not in ("agree", "reject"):
             raise McpToolError(f"outcome 不合法：{outcome!r}（可选 agree/reject）")
-        return task.anticipate(str(args.get("task_id") or ""), outcome=outcome).model_dump(
+        return task.anticipate(text(args, "task_id", required=True), outcome=outcome).model_dump(
             mode="json"
         )
 

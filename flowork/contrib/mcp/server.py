@@ -9,6 +9,7 @@ call_tool 转 dispatch 结果为 TextContent、stdio 装配。换传输不动工
 from __future__ import annotations
 
 import json
+import logging
 import os
 from typing import Any
 
@@ -24,6 +25,8 @@ from flowork.contrib.mcp.catalog import (
 )
 
 __all__ = ["build_server", "call_tool_result", "create_engine"]
+
+logger = logging.getLogger(__name__)
 
 
 def create_engine() -> ProcessEngine:
@@ -56,6 +59,16 @@ def call_tool_result(
         return CallToolResult(content=[_text_of(payload)], isError=True)
     except FloworkError as exc:
         payload = {"error": {"code": type(exc).__name__, "message": str(exc), "details": {}}}
+        return CallToolResult(content=[_text_of(payload)], isError=True)
+    except Exception:  # 非业务异常（修前以协议级错误穿出，AI 拿不到 isError）
+        logger.exception("MCP 工具 %s 执行异常", name)
+        payload = {
+            "error": {
+                "code": "InternalError",
+                "message": "工具执行失败（详见服务端日志）",
+                "details": {},
+            }
+        }
         return CallToolResult(content=[_text_of(payload)], isError=True)
     return [_text_of(result)]
 
