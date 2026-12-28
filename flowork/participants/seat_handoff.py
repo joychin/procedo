@@ -21,20 +21,24 @@ from flowork.engine.kernel import EngineExecutionError
 
 if TYPE_CHECKING:
     from flowork.definitions.builtin import UserTaskSpec
-    from flowork.engine.context import RuntimeNodeContext
     from flowork.participants.org_directory import CoreOrgDirectory
 
 __all__ = ["hand_off_originator_seat"]
 
 
 def hand_off_originator_seat(
-    ctx: RuntimeNodeContext, spec: UserTaskSpec, todo: list[str], org: CoreOrgDirectory | None
+    spec: UserTaskSpec,
+    todo: list[str],
+    org: CoreOrgDirectory | None,
+    *,
+    start_user: str,
 ) -> list[str]:
     """把待办名单里的发起人换成其上级（原位顶替，名单次序不变）。
 
     次序不变是刻意的：串行会签按名单顺序交棒，发起人排第几棒，上级就接第几棒。
+    ``start_user`` 显式传入（而非经 ctx）：加签与创建必须共用同一名单管线。
     """
-    originator = ctx.instance.start_user
+    originator = start_user
     if not spec.originator_to_manager or originator not in todo:
         return todo
     lookup = getattr(org, "manager_of", None)  # 丰富面方法：内核只依赖核心面协议

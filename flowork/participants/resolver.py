@@ -124,7 +124,7 @@ def resolve_participants(
 
     pool = _evaluate_expressions(ctx, spec, functions)
     todo, skipped = _apply_strategies(ctx, spec, pool)
-    todo = hand_off_originator_seat(ctx, spec, todo, org)
+    todo = hand_off_originator_seat(spec, todo, org, start_user=ctx.instance.start_user)
     return ParticipantResolution(todo=_dedupe(todo), skipped=_dedupe(skipped))
 
 

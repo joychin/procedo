@@ -105,12 +105,22 @@ class TaskCountersignAddMixin:
                 instance=instance_facts(instance),
                 now=self._engine.config.now(),
             )
+            # 发起人席位移交与创建同口径（全仓 review 2026-12-28 K4）：上级已在
+            # 名单时创建撤掉发起人席，加签少这一步会让分母虚高、全员同意也出口不可达
+            from flowork.participants.seat_handoff import hand_off_originator_seat
+
+            base_participants = hand_off_originator_seat(
+                node,
+                base_participants,
+                self._engine.config.org,
+                start_user=instance.start_user,
+            )
         existing = list((token.manual_participants or {}).get(task.activity_code, []))
         merged = list(dict.fromkeys([*base_participants, *existing, *users]))
         # 分母与创建同口径（D3 现时求值保留）：基名单补上创建同款的委托替换——
         # 有委托的会签创建时已「替换+去重」，按原始名单算会让 item_count 虚高、
         # 全票/缺省出口永远差一票（多智能体对打 FINDINGS #3，2026-12-28）。
-        # 存下来的名单仍是原始人名（复活时按当时的委托再替换）。
+        # 存下来的名单仍是原始人名（复活时按当时的策略/委托再替换）。
         counted_base = base_participants
         org = self._engine.config.org
         if org is not None and base_participants:
