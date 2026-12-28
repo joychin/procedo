@@ -53,12 +53,16 @@ def test_flowork_error_not_found_maps_404(client: TestClient) -> None:
     assert body.status_code == 404, "修前一律 422（与 REST /v2 面 404 跨面不一致）"
 
 
-def test_cel_error_message_truncated(client: TestClient, spec02: dict) -> None:
-    """缺样例变量（最常见失误）：422 的 detail 不再内嵌完整求值环境转储。"""
-    code = "edge_cel_msg"
-    assert client.put(f"/api/definitions/{code}", json=spec02).status_code == 200
-    body = client.post(f"/api/definitions/{code}/simulate", json={"spec": spec02, "variables": {}})
-    if body.status_code == 422:
-        detail = json.dumps(body.json(), ensure_ascii=False)
-        assert len(detail) < 4000, f"修前 ~4KB 环境转储：{len(detail)}"
-        assert "已截断" in detail or "undeclared" in detail
+def test_cel_error_message_truncated() -> None:
+    """CEL 求值错消息不内嵌完整环境转储（celpy 会带数 KB 变量值）。
+
+    单元级钉住（全仓 review 2026-12-28 X4：原测试把全部断言藏在
+    ``if status_code == 422`` 里，行为一变即静默通过）。
+    """
+    from flowork.expr.cel import FormulaError, evaluate_formula_value
+
+    with pytest.raises(FormulaError) as excinfo:
+        evaluate_formula_value("missing_var + 1", {})
+    text = str(excinfo.value)
+    assert len(text) < 1000, f"修前 ~4KB 环境转储：{len(text)}"
+    assert "已截断" in text or "undeclared" in text

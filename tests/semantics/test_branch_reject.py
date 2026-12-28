@@ -418,9 +418,10 @@ def test_countersign_reject_by_one_vote(engine: ProcessEngine):
     p1 = engine.task.list_tasks(instance_id=instance_id, assignee="u_p1")[0]
     engine.task.reject(p1.id, actor="u_p1", comment="否决")
 
-    assert engine.task.list_tasks(instance_id=instance_id) == [] or [
-        t.activity_code for t in engine.task.list_tasks(instance_id=instance_id)
-    ] == ["first"]
+    # 一票否决 → 整单退回 first，原审批人重新待办（修前 `or []` 的宽松断言
+    # 会把「空待办且 running」的卡死也判绿）
+    tasks = engine.task.list_tasks(instance_id=instance_id)
+    assert [(t.activity_code, t.assignee) for t in tasks] == [("first", "u_maker")]
     history_outcomes = [
         (h.activity_code, h.outcome) for h in engine.history.task_history(instance_id)
     ]

@@ -8,7 +8,7 @@ handler，违反 A10 隔离承诺）。本批接线 on_enter/on_exit/on_cancel �
 
 拍板（2026-10-13）：未注册 handler＝部署期 WARNING（strict 升 ERROR，规则
 node.hooks/flow.on_take.handler_unknown）+ 运行期技术故障挂起+故障单；
-on_fail 挂账错误归因专题，本批不接。
+on_fail 后续已在复核批终章接线（engine/fail_hooks.py，见本文件 on_fail 用例）。
 """
 
 from __future__ import annotations
@@ -58,7 +58,13 @@ def test_on_enter_write_feeds_condition():
     engine.repository.deploy(spec)
     iid = engine.runtime.start_process("hk1", start_user="u", variables={"amount": 1})
     assert calls == [("w", 1)]  # params 透传
-    assert engine.runtime.get_instance(iid).state == "completed"  # 走了 big 侧
+    assert engine.runtime.get_instance(iid).state == "completed"
+    # 断言真走了 big 侧（修前只断言 completed：条件读旧值走 small 也绿）
+    selected = [
+        edge for decision in engine.history.route_decisions(iid) for edge in decision.selected
+    ]
+    assert any(edge.endswith("->big") for edge in selected)
+    assert not any(edge.endswith("->small") for edge in selected)
 
 
 def _stamp(calls: list[tuple[str, int]]):

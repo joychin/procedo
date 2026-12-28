@@ -309,9 +309,9 @@ def test_clock_consult_deferral_does_not_spin():
     defer_notes = [n for n in notes if "推迟" in n]
     assert defer_notes, "推迟事实应留痕（修前谎称已兑现）"
     assert len(notes) < 10, f"步数被烧穿：{len(notes)} 条"
-    # 咨询待办不被烧掉的步数吞掉——仍是待决策点（诚实停点而非假循环）
+    # 咨询待办不被烧掉的步数吞掉——主任务与咨询任务都还在等（诚实停点）
     pending = [t.activity_code for t in engine.task.list_tasks(instance_id=iid)]
-    assert "m" in pending or len(pending) >= 1, pending
+    assert sorted(pending) == ["m", "m"], pending
 
 
 # —— 策略失败的结案留痕（全仓review-2026-11-23 P1：留痕曾与在途事务自锁） ——
