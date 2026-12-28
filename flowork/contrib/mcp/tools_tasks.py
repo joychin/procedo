@@ -41,7 +41,7 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
                 f"state 不合法：{state!r}（可选 ready；空串=全部）。"
                 "已办查询走 REST /v2/tasks/history/search"
             )
-        # 三过滤维（spec §12，2026-12-28 扩参）：流程编码/优先级精确值/到期上限
+        # 三过滤维：流程编码/优先级精确值/到期上限
         priority = int_or_none(args, "priority")
         if priority is not None and not 0 <= priority <= 100:
             raise McpToolError(f"priority 越界（0~100）：{priority}")

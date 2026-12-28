@@ -1,4 +1,4 @@
-"""REST 响应模型（第三十二轮）：此前端点只有 ``dict[str, Any]`` 注解，
+"""REST 响应模型：此前端点只有 ``dict[str, Any]`` 注解，
 OpenAPI 里全是松散对象。这里集中声明复用形状——分页信封与简单回执；
 业务对象（TaskInfo / InstanceInfo / TaskHistoryInfo / EventInfo /
 TaskCompleteResult / AnticipateResult）直接复用 ``flowork.api`` 的 DTO。

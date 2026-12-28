@@ -69,7 +69,7 @@ class RestConflictError(FloworkError):
 def actor_of(request: Request, body: dict[str, Any] | None = None) -> str:
     """操作者归因：body.actor > X-Flowork-Actor 头 > 缺省 rest（鉴权归宿主）。
 
-    body.actor 形状在路由层收敛（2026-12-28 修复后复查）：修前 ``str()`` 强转，
+    body.actor 形状在路由层收敛：修前 ``str()`` 强转，
     对象会被记成 ``"{'a': 1}"`` 这样的假操作者写进审计链。
     """
     override = str_or_none((body or {}).get("actor"), "body.actor") or ""
@@ -125,7 +125,7 @@ def float_or_none(value: Any, name: str) -> float | None:
 def datetime_of(value: Any, name: str) -> datetime | None:
     """时间入参：ISO 8601 字符串或 null（其余 422）；带时区折算为 naive UTC。
 
-    due_before 等时间过滤维用（spec §12）：引擎时间列一律 naive UTC，
+    due_before 等时间过滤维用：引擎时间列一律 naive UTC，
     带偏移的输入先折 UTC 再比，避免「+08:00 的今天」与库内时刻错位。
     """
     if value is None:

@@ -140,7 +140,7 @@ class TaskAssistMixin:
             if assist.task_type != "assist":
                 continue
             # 只收口本主任务链的协办：并签同令牌下别人发起的协办属于别人的
-            # 主任务链（全仓 review 2026-12-28 K1——修前按整令牌扫描会误杀）
+            # 主任务链（修前按整令牌扫描会误杀）
             if (assist.root_task_id or assist.id) != root:
                 continue
             kernel.archive_task(

@@ -157,7 +157,7 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
         """实例查询（默认隔离模拟实例）；offset＝REST 分页探测用。
 
         ``major`` / ``revision``：按定义版本过滤（「多少在跑实例钉旧版」查询，
-        自 runtime.list_instances 并入——双 API 合并，第三十二轮）。
+        自 runtime.list_instances 并入——两处口径曾漂移）。
         """
 
         def _command(ctx: CommandContext) -> Any:

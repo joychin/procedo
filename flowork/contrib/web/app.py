@@ -211,8 +211,8 @@ def create_app(
 def _demo_page(code: str | None) -> str:
     """示例页 HTML。code 经 JSON 转义后注入为 JS 字符串字面量。
 
-    JSON 编码不足以放进 <script>：`</script>` 会提前结束脚本块（反射 XSS，
-    2026-12-28 全仓 review P0-3）。额外转义 < > & 为 \\u003c 等。
+    JSON 编码不足以放进 <script>：`</script>` 会提前结束脚本块（反射 XSS）。
+    额外转义 < > & 为 \\u003c 等。
     """
     import json as _json
 

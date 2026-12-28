@@ -35,7 +35,7 @@ T = TypeVar("T")
 
 # 当前线程/上下文中正在执行的命令（嵌套调用复用外层事务的唯一判据）。
 # 内存库（StaticPool）所有会话共享一条连接：命令内另开会话，关闭时的
-# COMMIT/ROLLBACK 会作用于外层未提交行（半提交根因，2026-12-28 review P0-2）。
+# COMMIT/ROLLBACK 会作用于外层未提交行（半提交根因）。
 _ACTIVE_COMMAND: ContextVar[CommandContext | None] = ContextVar(
     "flowork_active_command", default=None
 )
@@ -175,7 +175,7 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
     except RecursionError as error:
         # 深直通链推进递归栈溢出（实测约 7 帧/节点、直通链 200 节点崩）：归一技术故障，
         # 与其他引擎错误同管线（挂起+故障单；start 阶段整笔回滚时与「首节点失败」同语义）。
-        # 兄弟 except 不互捕，需显式记录后再抛。迭代化根治挂账内核重排刀。
+        # 兄弟 except 不互捕，需显式记录后再抛。迭代化根治待内核重排。
         converted = EngineExecutionError(
             "流程推进深度超限（深直通链递归栈溢出），建议拆分子流程——"
             "设计期 graph.flow.large 告警可提前提示"

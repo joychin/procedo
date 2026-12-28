@@ -37,7 +37,7 @@ __all__ = ["START_NODE_ID", "match_start_on_message"]
 START_NODE_ID = "(start)"
 
 # 定义行 id → 已解析的启动声明（行内容发布即不可变，(id) 即完美缓存键；
-# retire/purge 后查询不再返回该行，缓存自然不再被用——第三十二轮）
+# retire/purge 后查询不再返回该行，缓存自然不再被用）
 _DECL_CACHE: weakref.WeakKeyDictionary[Any, dict[str, list[StartMessageDecl]]] = (
     weakref.WeakKeyDictionary()
 )

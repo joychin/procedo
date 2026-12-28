@@ -121,7 +121,7 @@ def run_scenario(
     virtual_now = _started_at(engine, instance_id)
     advance = _Advance(engine, instance_id, virtual_now, report.notes)
 
-    # 虚拟时钟接线（B14）：clock 步推进后，新建定时器/审计时刻都按虚拟「现在」计
+    # 虚拟时钟接线：clock 步推进后，新建定时器/审计时刻都按虚拟「现在」计
     from flowork.engine.simulation_time import simulation_virtual_clock
 
     with simulation_virtual_clock(engine, virtual_now):

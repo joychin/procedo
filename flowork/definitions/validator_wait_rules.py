@@ -1,7 +1,7 @@
 """等待节点设计时规则（validator 编排件的规则组六）。
 
-从 validator_rules.py 拆出（单文件 ≤300 行红线；code-review 2026-10 清账批
-达 324 行）。入口符号经 validator_rules 原位再导出，编排方 import 路径不变。
+从 validator_rules.py 拆出（单文件行数红线）。入口符号经 validator_rules 原位再导出，
+编排方 import 路径不变。
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def check_wait_nodes(definition: ProcessDefinition, error: IssueFn) -> None:
             if not definition.outgoing(node.code):
                 error("wait.exit.required", "等待节点必须有出边", node=node.code)
             if any(f.target == node.code for f in definition.outgoing(node.code)):
-                # 自环（code-review 2026-10 P2-10 便宜解）：等待收尾（finish_wait）
+                # 自环：等待收尾（finish_wait）
                 # 绕过推进死循环守卫——到时/消息命中即无限重入，每轮都落审计与
                 # 事件且无故障单。设计期禁止（合法的循环等待请拆多节点并保证
                 # 环上有业务退出条件）。

@@ -73,10 +73,10 @@ def list_open_tasks(
     due_before: str = typer.Option(None, help="到期上限（ISO 8601，如 2026-12-31T18:00）"),
     limit: int = typer.Option(50, help="最多条数"),
 ) -> None:
-    """待办查询：流程编码 / 优先级 / 到期上限三维过滤（spec §12）。
+    """待办查询：流程编码 / 优先级 / 到期上限三维过滤。
 
     三维依赖 wf_task 的 flow_code（经实例行）、priority、due_at 列——
-    REST tasks/search 与 MCP list_my_tasks 同参（2026-12-28 扩参）。
+    REST tasks/search 与 MCP list_my_tasks 同参。
     """
     from datetime import datetime
 

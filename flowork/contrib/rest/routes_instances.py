@@ -137,7 +137,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 reason=text_of(body.get("reason"), "body.reason"),
             )
         except NotFoundError as exc:
-            # 终态/暂停拒绝以 InstanceNotFoundError 表达（variable_actions 挂账）：
+            # 终态/暂停拒绝以 InstanceNotFoundError 表达：
             # 实例其实存在——重查区分真 404 与状态冲突 409
             try:
                 runtime.get_instance(instance_id)
@@ -171,7 +171,7 @@ def signal_waiting_instance(
 ) -> dict[str, Any]:
     """实例级 signal：按本实例 open 订阅的 (name, key) 同步关联，回执核验防串单。"""
     runtime = engine.runtime
-    # 形状守卫（2026-12-28 修复后复查 S1）：payload 传数组/字符串、message_id
+    # 形状守卫：payload 传数组/字符串、message_id
     # 传对象在修前直达内核裸 500（dict(payload or {}) 炸、SQL 绑定错）——
     # 与同能力的 messages/publish 同口径先 422。
     name = str_or_none(body.get("name"), "body.name")

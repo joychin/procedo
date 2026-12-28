@@ -44,7 +44,7 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
     @app.post("/v2/definitions/search", response_model=CursorPage[dict[str, Any]])
     def definitions_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
-        # 形状守卫（修复后复查）：修前 str()/原样比较——数组/对象静默空列表
+        # 形状守卫：修前 str()/原样比较——数组/对象静默空列表
         rows = repository.list_definitions(
             code_prefix=str_or_none(flt.get("code_prefix"), "filter.code_prefix") or "",
             latest_only=bool_or(flt.get("latest_only"), "filter.latest_only", True),

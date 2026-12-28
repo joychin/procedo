@@ -77,7 +77,6 @@ class TaskReworkMixin:
             history is None
             # 撤回只接受表决行（审批类 + agree）：咨询/协办意见不是投票，
             # 若放行会在主节点令牌上重建 approval 待办=咨询人凭空得票
-            # （2026-12-28 全仓 review P0-1 探针实证）
             or history.task_type != "approval"
             or history.outcome != "agree"
             or person_key(history.acted_by) != person_key(actor)

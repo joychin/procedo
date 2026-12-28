@@ -43,7 +43,7 @@ _JOB_STATES = ("scheduled", "running", "done", "dead_letter")
 
 
 def _bounded_int(value: Any, default: int, lo: int, hi: int, name: str) -> int:
-    """整型入参归一（2026-12-28 修复后复查 S4–S6）：严格整数＋界。
+    """整型入参归一：严格整数＋界。
 
     修前 ``int()`` 收下 "10" 字符串与 2.9（静默截断），1e400 则 OverflowError
     裸 500；现与 int_or_none 同口径——非 int 一律 422。
@@ -158,7 +158,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/jobs/{job_id}/complete", response_model=JobStateAck)
     def complete_job(job_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        # 形状守卫（修复后复查 S4）：output 传数组/字符串修前直达 dict(output) 裸 500
+        # 形状守卫：output 传数组/字符串修前直达 dict(output) 裸 500
         output = None if body.get("output") is None else dict_of(body.get("output"), "body.output")
         worker_jobs.complete_job(
             job_id, worker_id=text_of(body.get("worker_id"), "body.worker_id"), output=output
@@ -167,7 +167,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/jobs/{job_id}/fail", response_model=JobStateAck)
     def fail_job(job_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        # 形状守卫（修复后复查 S7/S8）：修前 retries 收下 "3"/2.9、1e400 的
+        # 形状守卫：修前 retries 收下 "3"/2.9、1e400 的
         # retries/backoff_seconds 裸 500（int() 的 OverflowError、timedelta(inf)）
         state = worker_jobs.fail_job(
             job_id,

@@ -2,7 +2,7 @@
 
 命令持有会话期间，同线程内的只读子系统（目录等）必须复用该会话，而不是
 另开会话：StaticPool 单连接下，另开会话关闭时的 ROLLBACK 会把外层已 flush
-未提交的行一并抹掉（全仓 review 2026-12-28 B10：手册推荐的
+未提交的行一并抹掉（手册推荐的
 `ProcessEngine()` + `DirectoryStore(engine.session_factory)` 装配启动即
 LockConflictError）。作用域按引擎身份隔离；命令结束即恢复。
 """

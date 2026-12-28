@@ -1,9 +1,7 @@
 """MCP 实例组工具：发起/查询/signal/暂停/恢复/取消/终止/变量（8 个）。
 
-2026-12-28 三面同构补齐：补 `cancel_instance` / `terminate_instance`——
-此前 MCP 只有暂停/恢复，AI 经 MCP 发起的实例走错只能换 REST/Python 收尾，
-与「REST /v2 有的实例动作 MCP 也有」的承诺不一致（用户裁定：保持一致）。
-实例工具从 tools_runtime 拆出（守 300 行红线）。
+`cancel_instance` / `terminate_instance` 与 REST /v2 对齐：AI 经 MCP 发起的
+实例走错，经 MCP 自己就能收尾。实例工具从 tools_runtime 拆出。
 """
 
 from __future__ import annotations
@@ -20,7 +18,7 @@ __all__ = ["instance_tools"]
 def _signal_instance(engine: ProcessEngine, instance_id: str, args: dict[str, Any]) -> Any:
     """实例级 signal：按本实例 open 订阅关联 + 回执核验（与 REST /v2 同语义；
     三面互不复用代码，故在此重复实现——跨插件 import 会被公开面纪律拦）。"""
-    # 形状守卫（2026-12-28 修复后复查 M1）：payload/message_id/name/
+    # 形状守卫：payload/message_id/name/
     # correlation_key 修前直达内核（dict(payload) 炸、SQL 绑定错）
     name = text(args, "name", required=True)
     correlation_key = text_or_none(args, "correlation_key")

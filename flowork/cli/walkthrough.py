@@ -112,7 +112,7 @@ def _run_scripted(
     )
     for number, step in enumerate(steps, start=1):
         if step["action"] == "withdraw":
-            # 撤回作用于已办历史行：不走待办定位（第三十二轮）
+            # 撤回作用于已办历史行：不走待办定位
             acted = perform_withdraw(engine, instance_id, step)
             view.print_step(
                 console,

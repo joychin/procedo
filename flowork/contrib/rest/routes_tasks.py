@@ -50,7 +50,7 @@ def _claimant(request: Request, body: dict[str, Any]) -> str:
 # list_tasks 的 state 词表（None=全部）：拼错即 422，不静默空列表。
 # 只剩 ready——任务终态（完成/驳回/取消/代投）时行从待办表删除入
 # wf_task_history，「state=completed/cancelled」恒空集曾是死档位；
-# 已办查询走 /v2/tasks/history/search（2026-10-24 对打修复批）。
+# 已办查询走 /v2/tasks/history/search。
 _TASK_STATES = ("ready",)
 
 
@@ -70,7 +70,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 f"filter.state 不合法：{state!r}（可选 {', '.join(_TASK_STATES)} 或 null；"
                 "已办查询走 POST /v2/tasks/history/search）"
             )
-        # 三过滤维（spec §12 扩参开放，2026-12-28）：流程编码/优先级精确值/到期上限
+        # 三过滤维：流程编码/优先级精确值/到期上限
         priority = int_or_none(flt.get("priority"), "filter.priority")
         if priority is not None and not 0 <= priority <= 100:
             raise RestRequestError("filter.priority 越界（0~100）")
@@ -94,7 +94,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         """
         flt = dict_of(body.get("filter"), "filter")
         offset, limit = page_request(body.get("page"))
-        # 取 offset+limit+1：内核默认 limit=200 会硬顶（全仓 review 2026-12-28 B13），
+        # 取 offset+limit+1：内核默认 limit=200 会硬顶，
         # 且分页必须由本层切片（内核 task_history 无 offset）
         rows = engine.history.task_history(
             instance_id=str_or_none(flt.get("instance_id"), "filter.instance_id"),
@@ -123,7 +123,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 actor_of(request, body),
                 comment=text_of(body.get("comment"), "body.comment"),
                 variables=variables,
-                # 形状守卫（2026-12-28 修复后复查 S2/S3）：修前对象直推 SQL 裸 500、
+                # 形状守卫：修前对象直推 SQL 裸 500、
                 # 数字被静默收下当幂等键
                 idempotency_key=str_or_none(body.get("idempotency_key"), "body.idempotency_key"),
             )

@@ -23,7 +23,7 @@ __all__ = ["IncidentMixin"]
 
 class IncidentMixin:
     # —— 跨 Mixin 依赖（RuntimeService 组合时由 InstanceLifecycleMixin 提供，
-    # MRO 前位遮蔽本桩；P2-5 命令内变体）——
+    # MRO 前位遮蔽本桩；命令内变体）——
     def _cancel_in_ctx(
         self,
         ctx: CommandContext,
@@ -265,7 +265,7 @@ class IncidentMixin:
     ) -> list[InstanceInfo]:
         """实例清单（兼容别名：单源实现已并入 ``history.instances``）。
 
-        第三十二轮双 API 合并——两处各有过滤/排序口径是漂移源头；现全部转发
+        两处曾有各自的过滤/排序口径（漂移源头），故并入；现全部转发
         历史面（含 id 次键排序与分页参数，见 HistoryService.instances）。
         """
         return self._engine.history.instances(

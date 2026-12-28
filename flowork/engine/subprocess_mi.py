@@ -125,7 +125,7 @@ def mi_finish(ctx: RuntimeNodeContext, spec: CallActivitySpec, children: list[An
     failed = sum(1 for child in children if child.state in FAILED_INSTANCE_STATES)
     if mi.completion != "all" and total > 0:
         # 空集合＝立即完成（skip 语义，模块契约）：completion 公式在 0 子时
-        # 无从判定，不能挡在短路之前（全仓 review 2026-12-28 K6：修前
+        # 无从判定，不能挡在短路之前（修前
         # `child_completed >= 1` 恒假，实例永久 running 且无故障单）
         if not _completion_hit(ctx, spec, mi.completion, total, completed, failed):
             return False

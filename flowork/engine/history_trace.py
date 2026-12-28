@@ -1,7 +1,6 @@
 """流转轨迹（HistoryService 组合件，入口 engine.history.trace_instance 不变）。
 
-从 history_service.py 拆出（单文件 ≤300 行红线；code-review 2026-10 P2 批
-达 304 行）：令牌/已办/事件合并时间线。
+从 history_service.py 拆出（单文件行数红线）：令牌/已办/事件合并时间线。
 """
 
 from __future__ import annotations
@@ -50,7 +49,7 @@ class TraceMixin:
         """实例流转轨迹：令牌 + 已办 + 事件按时间合并（审批轨迹页数据源）。
 
         ``limit``：每一类来源的取数上限；缺省 None＝全量（修前内置 200 硬顶，
-        长实例的轨迹被静默截断——第三十二轮参数化）。
+        长实例的轨迹被静默截断）。
         """
 
         def _command(ctx: CommandContext) -> Any:

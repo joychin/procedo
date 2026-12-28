@@ -107,7 +107,7 @@ class RepositoryReadMixin:
         if revision is not None:
             stmt = stmt.where(_Row.revision == revision)
         elif major is not None:
-            # 只给 major＝取该维护分支最新 revision（全仓 review 2026-12-28 B12：
+            # 只给 major＝取该维护分支最新 revision（
             # 修前无排序无 limit，SQLite 按插入序返回最旧 revise——钉 major 启动
             # 会跑 v1.0 而不是 v1.2）
             stmt = stmt.order_by(_Row.revision.desc()).limit(1)

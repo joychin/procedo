@@ -1,11 +1,11 @@
 """名单管线第一步：求值 → 自动通过策略分流 → 发起人席位移交。
 
 创建（``tasks/user_task`` 经 ``resolver``）与加签重算分母
-（``engine/task_countersign_add``）共用本件——spec §5.1 的「与创建同管线」
-（2026-12-28 修复后复查 K4-R）：加签修前只做「求值 + 席位移交」，漏了策略
-分流：与 ``auto_pass_participated`` / ``auto_pass_previous`` 组合时，被策略
-跳过的人（创建时计入分母并预投同意票、且可能持有席位移交得到的一席）在加签
-时被换座/弃座，分母少 1，加签人一票即全员出口。
+（``engine/task_countersign_add``）共用本件——加签的分母必须与创建同管线：
+只做「求值 + 席位移交」会漏掉策略分流，与 ``auto_pass_participated`` /
+``auto_pass_previous`` 组合时，被策略跳过的人（创建时计入分母并预投同意票、
+且可能持有席位移交得到的一席）在加签时被换座/弃座，分母少 1，加签人一票即
+全员出口。
 
 委托替换（delegation）不在此件：创建在 ``resolve_with_delegation`` 里叠加，
 加签按需叠加——两处都对结果名单做替换+去重。

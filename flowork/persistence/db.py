@@ -84,7 +84,7 @@ class _ConnectionGuard:
 def _serialize_memory_engine(engine: Engine) -> None:
     """把内存库池的借出/归还绑成计数租约（见 _ConnectionGuard）。
 
-    第三十二轮重做：修前用 RLock + checkin/reset 双事件释放——一次借出会
+    显式计数租约：修前用 RLock + checkin/reset 双事件释放——一次借出会
     触发两次放锁（计数提前归零：嵌套会话还在用连接时另一线程就能进来，
     串行化失效），且 RLock 在属主线程死亡后不会自动释放（异常路径挂死他人）。
     现按 record.info 里的租约栈逐层借还：checkout 压入、reset 弹出（实测

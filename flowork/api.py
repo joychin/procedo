@@ -44,7 +44,7 @@ from flowork.definitions.validator import (
     validate_definition,
 )
 
-# 公开方法的返回模型（同 P1-8：宿主标注返回类型不再需要深路径 import——
+# 公开方法的返回模型（宿主标注返回类型不再需要深路径 import——
 # 投影纪律声明深路径不稳定）。
 from flowork.definitions.versioning import VersionVerdict
 

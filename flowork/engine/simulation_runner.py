@@ -44,7 +44,7 @@ def drive_simulation(
     advanced = 0
     from flowork.engine.simulation_time import simulation_virtual_clock
 
-    # B14：虚拟时刻接引擎时钟——推钟后新建的定时器/审计时刻按虚拟「现在」计
+    # 虚拟时刻接引擎时钟：推钟后新建的定时器/审计时刻按虚拟「现在」计
     with simulation_virtual_clock(engine, virtual_now):
         for _ in range(_MAX_STEPS):
             if _instance_terminal(engine, instance_id):

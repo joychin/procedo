@@ -122,7 +122,7 @@ def waiting(
 ) -> list[dict[str, Any]]:
     """等待实例反查（open 订阅）：谁在等什么、等了多久——运维刚需面。
 
-    走命令管线（2026-12-28 修复后复查 R4）：命令内调用复用当前命令会话。
+    走命令管线：命令内调用复用当前命令会话。
     修前自开会话——内存库下关闭时的 ROLLBACK 抹掉外层已 flush 的行（外层
     命令重试到 LockConflictError），文件库下读不到在途实例。
     """
@@ -172,7 +172,7 @@ def list_messages(
     ——open=在等 / matched=已消费定格）。correlation_key 前缀匹配；kind 收窄
     单源；state 仅对 subscription 源生效。分页为内存归并切片（两侧各取
     offset+limit+1 行上界，调用方照 list_jobs 惯例传 limit+1 探测 has_more）。
-    走命令管线（2026-12-28 修复后复查 R4）：命令内调用复用当前命令会话。
+    走命令管线：命令内调用复用当前命令会话。
     """
     take = offset + limit + 1
 

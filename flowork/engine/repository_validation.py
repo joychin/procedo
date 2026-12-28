@@ -44,7 +44,7 @@ class RepositoryValidationMixin:
         """deploy 前置：设计期 ERROR 即抛 InvalidDefinition——与 validate() 同入参。
 
         只传节点注册表时，未注册函数/参数个数不符退化为 WARNING 放行，运行期
-        才挂起并留孤儿故障单（多智能体对打 FINDINGS #2，2026-12-28：REST 与
+        才挂起并留孤儿故障单（REST 与
         MCP 的 deploy 都曾把这类定义发布成功）。
         """
         blocking = [

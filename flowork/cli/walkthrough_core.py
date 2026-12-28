@@ -15,7 +15,7 @@ from flowork.api import KNOWN_TASK_ACTIONS, FloworkError, ProcessEngine
 # 动作词表单源：与模拟驱动器的决策清单同一份（api 门面导出）
 KNOWN_ACTIONS = KNOWN_TASK_ACTIONS
 # 剧本动作全集＝在办动作 ∪ withdraw（撤回作用于**已办历史行**——不是待办动作，
-# 由演练台自己定位历史行后调 TaskService.withdraw；第三十二轮补上）
+# 由演练台自己定位历史行后调 TaskService.withdraw）
 SCRIPT_ACTIONS = KNOWN_ACTIONS | {"withdraw"}
 
 # 出结果类动作：被办任务自身的离场由动作行交代，不重复报「待办-」；

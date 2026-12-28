@@ -35,7 +35,7 @@ _ASSIGNED_ACTIONS = [
 # 咨询软挂起中被拦的动作＝入口经 _claim_task_action 咽喉的全集（含候选任务的
 # claim；complete_assist/complete_consult 不经咽喉，不受持有影响）。持有判定与
 # 错误文案单源在 engine/task_consult.assert_no_open_consults（守卫侧）；本集合
-# 只服务「报告什么」。来源：多智能体对打（2026-12-28）发现②——修前动作表对
+# 只服务「报告什么」。修前动作表对
 # 咨询中的主任务照列 complete，实发 TaskNotAvailableError（409）误导消费方。
 _CONSULT_HELD_BLOCKED = frozenset(_ASSIGNED_ACTIONS) | {"claim"}
 

@@ -161,7 +161,7 @@ def step_virtual_clock(
     """消费一个时钟步：返回（新虚拟时刻，累计推钟分钟）。
 
     新时刻同步进引擎时钟（simulation_time）：推钟后新建的定时器/审计时刻
-    都按虚拟「现在」计（B14）。
+    都按虚拟「现在」计。
     """
     from flowork.engine.simulation_time import sync_virtual_now
 

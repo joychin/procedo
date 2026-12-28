@@ -92,8 +92,8 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
     def next_history_id(self) -> str:
         """历史行可排序 id（同事件 id 形：时间前缀+nonce+进程计数）。
 
-        2026-12-28 第三十二轮：历史行 created_at 统一走引擎时钟后，冻结钟下同刻
-        行排序只能靠 id 次键——uuid4 会随机，改用引擎可排序串保插入序。
+        历史行 created_at 走引擎时钟后，冻结钟下同刻行的排序只能靠 id
+        次键——uuid4 会随机，故用引擎可排序串保插入序。
         直调内核（无 engine）的测试路径退回 uuid4。
         """
         engine = self.engine
@@ -239,7 +239,7 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
     ) -> None:
         """路由：行为给出出边列表 → on_take 钩子 → 激活目标节点。
 
-        两段式（测试套件完善批 3 发现）：先全部停靠、再逐个判完结。逐边
+        两段式：先全部停靠、再逐个判完结。逐边
         即时处理时，即时完结臂（cc/service）会在兄弟臂令牌创建前的瞬间
         触发下游 all 汇聚放行（盲窗）——汇聚双激活、多出的令牌无人收口。
         先建齐扇出令牌，``should_release`` 的可达性判定即健全。
