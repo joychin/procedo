@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from flowork.errors import FloworkError
+from flowork.errors import InstanceStateError
 from flowork.events.domain import DomainEvent
 from flowork.runtime.lifecycle import TERMINAL_INSTANCE_STATES, InstanceState
 
@@ -35,11 +35,11 @@ def resume_from_suspension(
 
     if instance.state != InstanceState.SUSPENDED.value:
         if instance.state in TERMINAL_INSTANCE_STATES:
-            raise FloworkError(
+            raise InstanceStateError(
                 f"实例 {instance.id} 已终态（{instance.state}），故障单不可恢复运行"
                 "（实例终止/取消时 open 故障单已联动关闭）"
             )
-        raise FloworkError(
+        raise InstanceStateError(
             f"实例 {instance.id} 状态 {instance.state!r} 不可恢复（须 suspended；"
             "paused 实例请先 resume_process 再处理故障单）"
         )

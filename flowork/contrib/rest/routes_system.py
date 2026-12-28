@@ -8,6 +8,7 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, Request
+from starlette.concurrency import run_in_threadpool
 
 from flowork.api import JobClaim, ProcessEngine
 from flowork.contrib.rest._common import (
@@ -16,8 +17,10 @@ from flowork.contrib.rest._common import (
     dict_of,
     dump,
     encode_offset,
+    int_or_none,
     page_payload,
     page_request,
+    str_or_none,
 )
 
 __all__ = ["register_system_routes"]
@@ -26,6 +29,8 @@ _MAX_POLL_SECONDS = 30.0
 
 # resolve_incident 五动作（内核 ValueError 会落 500——路由层先按词表 422）
 _RESOLVE_ACTIONS = ("resume", "cancel", "retry", "skip", "fail")
+# worker Job 状态词表（list_jobs 只暴露 job_kind=worker）
+_JOB_STATES = ("scheduled", "running", "done", "dead_letter")
 
 
 def _int_field(body: dict[str, Any], key: str, default: int, lo: int, hi: int) -> int:
@@ -59,18 +64,25 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/messages/publish")
     def publish(body: dict[str, Any]) -> dict[str, Any]:
-        name = body.get("name")
+        name = str_or_none(body.get("name"), "body.name")
         if not name:
-            raise RestRequestError("body.name 必填")
+            raise RestRequestError("body.name 必填（消息名，非空字符串）")
         optional: dict[str, Any] = {}
-        if body.get("message_id"):
-            optional["message_id"] = body["message_id"]
+        message_id = str_or_none(body.get("message_id"), "body.message_id")
+        if message_id:
+            optional["message_id"] = message_id
         if body.get("ttl_seconds") is not None:
-            optional["ttl_seconds"] = body["ttl_seconds"]
+            ttl = int_or_none(body.get("ttl_seconds"), "body.ttl_seconds")
+            if ttl is None or ttl <= 0:
+                raise RestRequestError("body.ttl_seconds 须为正整数秒数")
+            optional["ttl_seconds"] = ttl
+        payload = (
+            None if body.get("payload") is None else dict_of(body.get("payload"), "body.payload")
+        )
         matched = messages.publish_message(
-            str(name),
-            correlation_key=str(body.get("correlation_key") or ""),
-            payload=body.get("payload"),
+            name,
+            correlation_key=str_or_none(body.get("correlation_key"), "body.correlation_key") or "",
+            payload=payload,
             **optional,
         )
         return {"name": name, "matched": matched}
@@ -78,22 +90,26 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
     @app.post("/v2/messages/search")
     def messages_search(body: dict[str, Any]) -> dict[str, Any]:
         """消息检索：filter={name?,
-        correlation_key?（前缀）, kind: buffer|subscription?, state?（订阅源）}。"""
+        correlation_key?（前缀）, kind: buffer|subscription?, state?（仅订阅源 open/matched）}。"""
         flt = dict_of(body.get("filter"), "filter")
         offset, limit = page_request(body.get("page"))
+        kind = str_or_none(flt.get("kind"), "filter.kind")
+        if kind is not None and kind not in ("buffer", "subscription"):
+            raise RestRequestError("filter.kind 不合法：可选 buffer/subscription 或 null")
+        state = str_or_none(flt.get("state"), "filter.state")
+        if state is not None and state not in ("open", "matched"):
+            raise RestRequestError("filter.state 不合法：可选 open/matched 或 null（仅订阅源）")
         rows = messages.list_messages(
-            name=flt.get("name"),
-            correlation_key=flt.get("correlation_key"),
-            kind=flt.get("kind"),
-            state=flt.get("state"),
+            name=str_or_none(flt.get("name"), "filter.name"),
+            correlation_key=str_or_none(flt.get("correlation_key"), "filter.correlation_key"),
+            kind=kind,
+            state=state,
             offset=offset,
-            limit=limit + 1,
+            limit=limit,
         )
-        has_more = len(rows) > limit
-        return {
-            "items": rows[:limit],
-            "next_cursor": encode_offset(offset + limit) if has_more else None,
-        }
+        # 内核返回的是「从头合并的前缀」，offset 由本层切片（review T1：
+        # 修前 offset 只放大 SQL LIMIT、未切片——第二页恒第一页、游标不终止）
+        return page_payload(rows, offset, limit)
 
     @app.post("/v2/jobs/activate")
     async def activate(body: dict[str, Any]) -> dict[str, Any]:
@@ -116,7 +132,10 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
             raise RestRequestError(f"request_timeout 不合法：{body.get('request_timeout')!r}")
         deadline = time.monotonic() + timeout
         while True:
-            claims = worker_jobs.activate_jobs(
+            # 同步写命令移线程池：activate_jobs 走 engine.execute（写事务），
+            # SQLite 锁竞争时在事件循环线程上会卡死全部 /v2 请求（review T7）
+            claims = await run_in_threadpool(
+                worker_jobs.activate_jobs,
                 [str(t) for t in job_types],
                 worker_id=str(worker_id),
                 max=_int_field(body, "max", default=10, lo=1, hi=1000),
@@ -164,10 +183,15 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
     def jobs_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
         offset, limit = page_request(body.get("page"))
+        state = str_or_none(flt.get("state"), "filter.state")
+        if state is not None and state not in _JOB_STATES:
+            raise RestRequestError(
+                f"filter.state 不合法：{state!r}（可选 {', '.join(_JOB_STATES)} 或 null）"
+            )
         rows = engine.worker_jobs.list_jobs(
-            state=flt.get("state"),
-            job_type=flt.get("job_type"),
-            instance_id=flt.get("instance_id"),
+            state=state,
+            job_type=str_or_none(flt.get("job_type"), "filter.job_type"),
+            instance_id=str_or_none(flt.get("instance_id"), "filter.instance_id"),
             offset=offset,
             limit=limit + 1,
         )
@@ -180,7 +204,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
     @app.post("/v2/incidents/search")
     def incidents_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
-        rows = runtime.list_incidents(flt.get("instance_id"))
+        rows = runtime.list_incidents(str_or_none(flt.get("instance_id"), "filter.instance_id"))
         offset, limit = page_request(body.get("page"))
         return page_payload(rows, offset, limit)
 
@@ -208,7 +232,11 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         flt = dict_of(body.get("filter"), "filter")
         offset, limit = page_request(body.get("page"))
         # limit+1 余量探测：修前 next_cursor 恒 None（同 instances）
-        rows = history.events(flt.get("instance_id"), limit=limit + 1, offset=offset)
+        rows = history.events(
+            str_or_none(flt.get("instance_id"), "filter.instance_id"),
+            limit=limit + 1,
+            offset=offset,
+        )
         has_more = len(rows) > limit
         return {
             "items": [dump(row) for row in rows[:limit]],

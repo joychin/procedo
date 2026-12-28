@@ -13,6 +13,7 @@ from flowork.contrib.rest._common import (
     bool_or,
     dict_of,
     dump,
+    int_or_none,
     page_payload,
     page_request,
 )
@@ -81,7 +82,7 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
         verdict = repository.deploy(
             definition,
             published_by=actor_of(request, body),
-            target_major=body.get("target_major"),
+            target_major=int_or_none(body.get("target_major"), "body.target_major"),
             force_major_reason=str(body.get("force_major_reason") or ""),
             allow_minor_reason=str(body.get("allow_minor_reason") or ""),
         )

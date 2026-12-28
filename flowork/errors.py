@@ -53,6 +53,16 @@ class TaskNotAvailableError(FloworkError):
     """任务不存在、已完成或不属于当前状态。"""
 
 
+class InstanceStateError(FloworkError):
+    """实例/故障单当前状态不允许该操作（REST 映射 409 冲突语义）。
+
+    例：孤儿故障单（首节点失败、实例未落库）走 skip；对 paused/终态实例
+    resolve resume。修前这些路径抛裸 FloworkError/assert 落 500（review T4）。
+    """
+
+    status = 409
+
+
 class DefinitionConflictError(FloworkError):
     """并发部署撞 (code, major, revision) 唯一索引——重试即幂等（内容相同返回
     identical_to verdict）。REST 映射 409（修前裸 IntegrityError → 未映射 500）。"""

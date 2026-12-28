@@ -56,7 +56,15 @@ def skip_failed_nodes(
     from flowork.tasks.facts import attach_node
 
     instance: ProcessInstanceRow | None = ctx.session.get(ProcessInstanceRow, instance_id)
-    assert instance is not None
+    if instance is None:
+        # 首节点失败＝命令整笔回滚、实例未落库（孤儿故障单）：skip 无实例可推进。
+        # 修前裸 assert 落 500 InternalServerError（review T4）
+        from flowork.errors import InstanceStateError
+
+        raise InstanceStateError(
+            f"故障单指向的实例不存在（首节点失败产生的孤儿故障单）：{instance_id}——"
+            "skip/cancel/fail 不适用，只能用 resume/retry 关闭该故障单"
+        )
     if instance.state in TERMINAL_INSTANCE_STATES:
         # 终态守卫：skip 会激活后继节点——
         # 对已终态实例执行会造出僵尸令牌（与 resume 守卫同一道防线）

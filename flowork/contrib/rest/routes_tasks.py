@@ -15,6 +15,7 @@ from flowork.contrib.rest._common import (
     dump,
     page_payload,
     page_request,
+    str_list,
     str_or_none,
 )
 
@@ -22,19 +23,18 @@ __all__ = ["register_task_routes"]
 
 
 def _claimant(request: Request, body: dict[str, Any]) -> str:
-    """认领人：X-Flowork-Actor 头 > body.user（旧写法兼容）> body.actor。
+    """认领人：与全站 actor_of 同一优先级——body.actor > X-Flowork-Actor 头 > body.user。
 
-    修前全站只有 claim/unclaim 不读身份头、只读 body.user——漏传时错误
-    消息里用户名是空的（多智能体对打 FINDINGS #12）。缺全部来源即 422 指路。
+    body.user 是 claim/unclaim 的历史写法（兼容保留）；三者全缺 422 指路。
     """
     user = (
-        request.headers.get(ACTOR_HEADER)
+        str(body.get("actor") or "")
+        or request.headers.get(ACTOR_HEADER)
         or str(body.get("user") or "")
-        or str(body.get("actor") or "")
     )
     if not user:
         raise RestRequestError(
-            f"未识别认领人：请传 {ACTOR_HEADER} 头（也可用兼容字段 body.user / body.actor）"
+            f"未识别认领人：请传 {ACTOR_HEADER} 头或 body.actor（兼容字段 body.user 亦可）"
         )
     return user
 
@@ -99,24 +99,31 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
     @app.post("/v2/tasks/{task_id}/complete")
     def complete(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         variables = body.get("variables")
+        if variables is not None and not isinstance(variables, dict):
+            # 修前非 dict 静默丢弃——任务照常办结、变量无声丢失（MCP 已 422 同款）
+            raise RestRequestError("body.variables 须为对象（{name: value}）")
         return dump(
             task.complete(
                 task_id,
                 actor_of(request, body),
                 comment=str(body.get("comment") or ""),
-                variables=variables if isinstance(variables, dict) else None,
+                variables=variables,
                 idempotency_key=body.get("idempotency_key"),
             )
         )
 
     @app.post("/v2/tasks/{task_id}/reject")
     def reject(request: Request, task_id: str, body: dict[str, Any]) -> Any:
+        variables = body.get("variables")
+        if variables is not None and not isinstance(variables, dict):
+            raise RestRequestError("body.variables 须为对象（{name: value}）")
         return dump(
             task.reject(
                 task_id,
                 actor_of(request, body),
                 comment=str(body.get("comment") or ""),
-                target=body.get("target"),
+                target=str_or_none(body.get("target"), "body.target"),
+                variables=variables,
             )
         )
 
@@ -138,10 +145,10 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/tasks/{task_id}/assist")
     def assist(request: Request, task_id: str, body: dict[str, Any]) -> Any:
-        users = body.get("users")
+        users = str_list(body.get("users"), "body.users")
         rows = task.assist(
             task_id,
-            users if isinstance(users, list) else [],
+            users,
             actor_of(request, body),
             comment=str(body.get("comment") or ""),
         )
@@ -156,14 +163,17 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/tasks/{task_id}/anticipate")
     def anticipate(task_id: str, body: dict[str, Any]) -> Any:
-        return dump(task.anticipate(task_id, outcome=str(body.get("outcome") or "agree")))
+        outcome = str_or_none(body.get("outcome"), "body.outcome") or "agree"
+        if outcome not in ("agree", "reject"):
+            raise RestRequestError("body.outcome 不合法：可选 agree/reject 或 null")
+        return dump(task.anticipate(task_id, outcome=outcome))
 
     @app.post("/v2/tasks/{task_id}/consult")
     def consult(request: Request, task_id: str, body: dict[str, Any]) -> Any:
-        users = body.get("users")
+        users = str_list(body.get("users"), "body.users")
         rows = task.consult(
             task_id,
-            users if isinstance(users, list) else [],
+            users,
             actor_of(request, body),
             comment=str(body.get("comment") or ""),
         )
@@ -181,10 +191,10 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.post("/v2/tasks/{task_id}/add_countersigner")
     def add_countersigner(request: Request, task_id: str, body: dict[str, Any]) -> Any:
-        users = body.get("users")
+        users = str_list(body.get("users"), "body.users")
         rows = task.add_countersigner(
             task_id,
-            users if isinstance(users, list) else [],
+            users,
             actor_of(request, body),
             comment=str(body.get("comment") or ""),
         )

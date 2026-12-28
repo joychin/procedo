@@ -25,7 +25,7 @@ from flowork.engine.designer_drafts import DesignerDraftSupportMixin
 from flowork.engine.ops import CommandContext
 from flowork.engine.repository_read import RepositoryReadMixin
 from flowork.engine.repository_validation import RepositoryValidationMixin
-from flowork.errors import FloworkError
+from flowork.errors import DefinitionError
 from flowork.events.domain import DomainEvent
 
 if TYPE_CHECKING:
@@ -219,7 +219,7 @@ class RepositoryService(
         row = session.scalars(stmt).first()
         if row is None:
             if target_major is not None:
-                raise FloworkError(
+                raise DefinitionError(
                     f"target_major={target_major} 下没有已发布版本："
                     f"维护分支须指向定义 {code} 已发布过的 major"
                 )

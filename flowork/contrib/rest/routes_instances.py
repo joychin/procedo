@@ -74,7 +74,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
             )
         rows = history.instances(
             state=state,
-            definition_code=flt.get("definition_code"),
+            definition_code=str_or_none(flt.get("definition_code"), "filter.definition_code"),
             offset=offset,
             limit=limit + 1,
             include_simulated=bool_or(

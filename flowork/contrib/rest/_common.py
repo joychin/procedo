@@ -26,15 +26,18 @@ __all__ = [
     "RestConflictError",
     "RestRequestError",
     "actor_of",
+    "bool_or",
     "dict_of",
     "dump",
     "encode_offset",
     "error_payload",
+    "int_or_none",
     "issue_payload",
     "page_payload",
     "page_request",
     "reuse_of",
     "status_of",
+    "str_list",
     "str_or_none",
 ]
 
@@ -93,6 +96,18 @@ def bool_or(value: Any, name: str, default: bool) -> bool:
     if not isinstance(value, bool):
         raise RestRequestError(f"{name} 须为布尔或 null，收到 {type(value).__name__}")
     return value
+
+
+def str_list(value: Any, name: str) -> list[str]:
+    """入参形状守卫：非空字符串数组；其余 422（``users="u2"`` 曾静默空操作）。"""
+    if not isinstance(value, list) or not value:
+        raise RestRequestError(f"{name} 须为非空字符串数组（list[str]）")
+    rows: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not item:
+            raise RestRequestError(f"{name} 的每项须为非空字符串，收到 {type(item).__name__}")
+        rows.append(item)
+    return rows
 
 
 def int_or_none(value: Any, name: str) -> int | None:
