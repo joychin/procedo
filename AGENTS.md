@@ -1133,3 +1133,20 @@ deploy 先 validate_spec 四条边界。
 不划算）：MCP terminate、Job 面四件、业务故障改 4xx、两种自动通过记法统一
 （只修测试 oracle）。tests +11（REST 运维面 10 + 账本 1，均先红后绿）；
 1431 全绿，五道门全过。
+
+**全仓 review 批 0（2026-12-28 晚，五个 P0）**：六面并行 review + 主会话读码与
+探针复核（报告 docs_research/全仓review-2026-12-28.md 本地留档；共 5 P0/29 P1/
+30 P2），按严重度分批修，批 0 五条各自先红测试/探针后修、独立提交：
+① `644b42e` 撤回只接受审批表决行——咨询/协办意见不可变票（修前咨询人撤回
+意见行即可在主节点拿到 approval 待办、原审批人被 auto_pass；探针实证）；
+② `3edf050` 命令内嵌套引擎调用复用外层事务（ContextVar 当前命令上下文）——
+内存库 StaticPool 单连接下不再提前提交/回滚外层，模拟失败与宿主 handler 内
+读公开 API 不再留半提交实例；故障单等「回滚后独立事务」路径语义不变；
+③ `077e463` `/designer-demo` 的 JS 字面量转义 `<`/`>`/`&`——`</script>` 反射
+XSS 收口（配定义目录时同源有文件写面）；
+④ `1d79d66` 设计器发布门禁——`saveNow` 返回成败、发布前必须保存成功且来源必须
+是 db（修前保存失败仍发旧草稿；本地来源保存只导出却发库中同 code 定义）；
+⑤ `e0234d4` PG 夹具护栏——`FLOWORK_TEST_PG_URL` 库名不含 test 须显式
+`FLOWORK_TEST_PG_RESET_SCHEMA=1`，否则拒绝运行（修前无条件 DROP SCHEMA public
+CASCADE）。tests 1431→1440（+9，先红后绿）；五道门全过。P1/P2 按 review 报告
+分批待修（内核语义边界 → 基础设施 → REST/MCP 契约 → 测试与 CI → 文档 → 卫生）。
