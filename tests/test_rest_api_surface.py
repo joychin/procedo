@@ -17,6 +17,7 @@ EXPECTED: set[str] = {
     "GET /v2/health",
     # definitions
     "POST /v2/definitions/search",
+    "POST /v2/definitions/validate",
     "POST /v2/definitions/deploy",
     "GET /v2/definitions/{code}",
     "POST /v2/definitions/{code}/retire",
@@ -56,6 +57,7 @@ EXPECTED: set[str] = {
     "POST /v2/jobs/{job_id}/fail",
     "POST /v2/jobs/search",
     "POST /v2/incidents/search",
+    "POST /v2/incidents/{incident_id}/resolve",
     "POST /v2/events/search",
 }
 

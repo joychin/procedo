@@ -31,6 +31,15 @@ class RepositoryValidationMixin:
         """设计时校验（不落库；组主体×目录、CEL 函数注册表联动）。"""
         return self._design_time_issues(definition)
 
+    def pre_deploy_issues(self, definition: ProcessDefinition) -> list[ValidateIssue]:
+        """发布前全量校验（设计时 + 部署期 L3/L4，不落库）。
+
+        REST「只校验不发布」端点与 deploy 响应 warnings 共用——与 deploy
+        事务内两道校验同入参同严格度（目录配置/表达式函数注册表/
+        strict_deploy_validation 全部联动），发布时会看到的判定一次看全。
+        """
+        return [*self.validate(definition), *self.validate_deploy_preview(definition)]
+
     def assert_deployable(self, definition: ProcessDefinition) -> None:
         """deploy 前置：设计期 ERROR 即抛 InvalidDefinition——与 validate() 同入参。
 

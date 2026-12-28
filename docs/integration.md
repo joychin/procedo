@@ -158,6 +158,10 @@ FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   consult/complete_consult/add_countersigner/withdraw`；已办查询 `POST /v2/tasks/
   history/search`（待办面 state 词表仅 `ready|null`——任务终态行即删入历史表）；
   实例详情 `GET /v2/instances/{id}`（2026-10-24 对打修复批补齐）。
+  运维面（2026-12-28 收尾）：`POST /v2/definitions/validate` 只校验不发布
+  （设计时 + 部署期 L3/L4，返回 `{ok, issues}`）；deploy 响应带 `warnings`；
+  `POST /v2/incidents/{id}/resolve` 处置故障单（五动作）；`claim/unclaim`
+  认领人读 `X-Flowork-Actor` 头（`body.user` 兼容）——与全站身份头口径一致。
 
   > **部署前置条件（对打实证，2026-10-24）**：/v2 任务动作**不校验 actor 与
   > assignee 的对应关系**——任意 actor 头可办理/驳回任何人的任务（会签可被

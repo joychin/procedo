@@ -7,11 +7,12 @@ import math
 import time
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from flowork.api import JobClaim, ProcessEngine
 from flowork.contrib.rest._common import (
     RestRequestError,
+    actor_of,
     dict_of,
     dump,
     encode_offset,
@@ -22,6 +23,9 @@ from flowork.contrib.rest._common import (
 __all__ = ["register_system_routes"]
 
 _MAX_POLL_SECONDS = 30.0
+
+# resolve_incident 五动作（内核 ValueError 会落 500——路由层先按词表 422）
+_RESOLVE_ACTIONS = ("resume", "cancel", "retry", "skip", "fail")
 
 
 def _int_field(body: dict[str, Any], key: str, default: int, lo: int, hi: int) -> int:
@@ -179,6 +183,25 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         rows = runtime.list_incidents(flt.get("instance_id"))
         offset, limit = page_request(body.get("page"))
         return page_payload(rows, offset, limit)
+
+    @app.post("/v2/incidents/{incident_id}/resolve")
+    def incident_resolve(
+        request: Request, incident_id: str, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        """处置故障单（五动作）——此前只有 MCP 能走，REST 运维被迫换通道。
+
+        动作词表在路由层收敛：未知动作给 422 指路（内核 ValueError 会落 500）。
+        注意两个语义边界（与 MCP 工具描述/手册 07 同文）：skip 会取消故障节点
+        前驱/同节点上仍在办的待办（by=incident:skip）；首节点失败产生的孤儿
+        故障单（实例未落库）只有 resume/retry 能关。
+        """
+        action = str(body.get("action") or "resume")
+        if action not in _RESOLVE_ACTIONS:
+            raise RestRequestError(
+                f"body.action 不合法：{action!r}（可选 {', '.join(_RESOLVE_ACTIONS)}）"
+            )
+        runtime.resolve_incident(incident_id, action=action, actor=actor_of(request, body))
+        return {"incident_id": incident_id, "action": action, "resolved": True}
 
     @app.post("/v2/events/search")
     def events_search(body: dict[str, Any]) -> dict[str, Any]:

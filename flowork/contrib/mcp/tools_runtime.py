@@ -234,7 +234,11 @@ def runtime_tools(engine: ProcessEngine) -> list[ToolSpec]:
         ),
         ToolSpec(
             name="publish_message",
-            description="发布消息（命中订阅立即关联；否则入缓冲等 TTL）",
+            description=(
+                "发布消息（命中订阅立即关联；否则入缓冲等 TTL）。"
+                "correlation_key 表达式求值失败（含载荷缺键）按 publish 技术故障抛错"
+                "——发布前先校验载荷"
+            ),
             input_schema={
                 "type": "object",
                 "properties": {
@@ -263,7 +267,11 @@ def runtime_tools(engine: ProcessEngine) -> list[ToolSpec]:
         ),
         ToolSpec(
             name="resolve_incident",
-            description="修复故障单（五动作：resume/cancel/retry/skip/fail）",
+            description=(
+                "修复故障单（五动作：resume/cancel/retry/skip/fail）。"
+                "skip 会取消故障节点前驱/同节点上仍在办的待办（by=incident:skip）并放行后继；"
+                "首节点失败产生的孤儿故障单（实例未落库）只有 resume/retry 能关"
+            ),
             input_schema={
                 "type": "object",
                 "properties": {

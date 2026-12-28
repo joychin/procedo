@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 
-from flowork.api import ProcessEngine, load_definition
+from flowork.api import IssueLevel, ProcessEngine, load_definition
 from flowork.contrib.rest._common import (
     RestRequestError,
     actor_of,
@@ -18,6 +18,20 @@ from flowork.contrib.rest._common import (
 )
 
 __all__ = ["register_definition_routes"]
+
+
+def _issues_payload(issues: list[Any]) -> list[dict[str, Any]]:
+    """校验结果出参（与错误体 details.issues 同形状：规则编码 + 定位）。"""
+    return [
+        {
+            "level": str(issue.level),
+            "rule": issue.rule,
+            "message": issue.message,
+            "node": issue.node,
+            "flow": issue.flow,
+        }
+        for issue in issues
+    ]
 
 
 def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
@@ -36,12 +50,34 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
         offset, limit = page_request(body.get("page"))
         return page_payload(rows, offset, limit)
 
+    @app.post("/v2/definitions/validate")
+    def validate_spec(body: dict[str, Any]) -> dict[str, Any]:
+        """只校验不发布：设计时 + 部署期 L3/L4 一次看全（不落库）。
+
+        与 deploy 同入参同严格度——发布时会拦的 ERROR 与只留痕的 WARNING
+        都在这里出现；AI 设计师不必先起内存引擎彩排。
+        """
+        spec = body.get("spec")
+        if not isinstance(spec, dict):
+            raise RestRequestError("body.spec 必须是流程定义 JSON 对象")
+        definition = load_definition(spec, engine.config.node_registry)
+        issues = repository.pre_deploy_issues(definition)
+        errors = sum(1 for issue in issues if issue.level == IssueLevel.ERROR)
+        return {"ok": errors == 0, "issues": _issues_payload(issues)}
+
     @app.post("/v2/definitions/deploy")
     def deploy(request: Request, body: dict[str, Any]) -> dict[str, Any]:
         spec = body.get("spec")
         if not isinstance(spec, dict):
             raise RestRequestError("body.spec 必须是流程定义 JSON 对象")
         definition = load_definition(spec, engine.config.node_registry)
+        # 发布前预演回传 WARNING：字段拼错/未注册 handler/目录查无此人
+        # 此前在 REST 发布通道静默——设计师只能离线 validate 才看得见
+        warnings = [
+            issue
+            for issue in repository.pre_deploy_issues(definition)
+            if issue.level == IssueLevel.WARNING
+        ]
         verdict = repository.deploy(
             definition,
             published_by=actor_of(request, body),
@@ -49,7 +85,11 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
             force_major_reason=str(body.get("force_major_reason") or ""),
             allow_minor_reason=str(body.get("allow_minor_reason") or ""),
         )
-        return {"code": definition.code, **dump(verdict)}
+        return {
+            "code": definition.code,
+            **dump(verdict),
+            "warnings": _issues_payload(warnings),
+        }
 
     @app.get("/v2/definitions/{code}")
     def get_definition(code: str, major: int | None = None, revision: int | None = None) -> Any:

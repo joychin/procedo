@@ -686,6 +686,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 - 只读预判【v2.2】：`POST /v2/tasks/{id}/anticipate`（body 携带假想 outcome，返回 `{node_exit, instance_complete}`，不落库不改状态）。
 - 变量读写【变量 I/O 批登记，随 /v2 批实施】：`GET /v2/instances/{id}/variables`（值全集）；`PATCH /v2/instances/{id}/variables`（body 为 `{name: value}` 合并写，校验三门槛：白名单/类型/非终态，语义见 docs/product/kernel-v2/variable-io-api.md）；`GET /v2/instances/{id}/variables/history`（游标分页，可按 name 过滤）。写需 scope `instances:variables`（engine-v1 02-权限模型）。
 - 错误体统一 `{"error": {code, message, details}}`。
+- **运维面收尾【2026-12-28，多智能体对打 FINDINGS #7/#12/#15】**：`POST /v2/definitions/validate`（只校验不发布——设计时 + 部署期 L3/L4 与 deploy 同入参同严格度，返回 `{ok, issues}`）；deploy 响应新增 `warnings`（WARNING 级逐条，ERROR 照旧 422）；`POST /v2/incidents/{id}/resolve`（body `{action, actor}`，五动作词表在路由层收敛为 422）；`claim/unclaim` 认领人改读 `X-Flowork-Actor`（`body.user` 兼容，全缺 422 指路）——此前全站只有这两个动作不读身份头。
 
 ## 13. MCP 工具（M7 落地）
 
@@ -696,6 +697,8 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 首批 18 个：validate_spec / dry_run / deploy / **definition_drift**（AI/CI 对账，6.5）/ list_definitions / start_instance / query_instance / signal_instance / publish_message / **update_instance_variables**（外部改值，随 M7 落地，入参出参复用 §11）/ list_my_tasks / claim_task / complete_task / reject_task / **anticipate_task**（AI 预判提交后果，只读，v2.2）/ pause_instance / list_incidents / resolve_incident。入参出参直接复用第 11 章的 pydantic DTO（tasks/models.py 已为 MCP 预留 typed DTO ✓）。
 
 【收尾批，2026-10-13】增 **resume_instance**（拍板④：pause 无 resume 不对称——AI 暂停后需人走 REST/CLI 兜底；恢复暂停是低风险对称动作，内核 resume_process 已就绪）。
+
+> **定位（2026-12-28 运维面收尾）**：MCP 冻结在 19 工具，不再扩——AI 集成者走 Python 门面（`skills/flowork-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`flowork.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。
 
 ## Part C：实施层（怎么开工）
 
@@ -975,6 +978,16 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 2. **deploy 与 validate() 同入参（§2 / 手册 04）**：deploy 调 `assert_valid(definition, node_registry)` 不传表达式函数注册表与目录配置——未注册函数、参数个数不符的定义经 REST 与 MCP 的 deploy 均 200，运行期才挂起并留孤儿故障单。新增 `assert_deployable`（入参单源），deploy 改走它；「谓词误用取人位发布期拦」自此在 deploy 面兑现。运行期闸门「须返回人或人列表」改由声明返回 users、实际返回布尔的宿主函数覆盖。
 3. **加签分母与可办名单同口径（§5.1）**：加签算 `item_count` 的基名单按表达式**原始**名单重算——有委托的会签创建时已「替换+去重」，一加签分母虚高（3→5，实际 4 人），全票/缺省出口永远差一票，全员同意后照样出口不可达。现时求出的基名单补创建同款的委托替换后再算分母（D3 现时求值保留；存下的名单仍是原始人名，复活时按当时委托再替换）；`_delegation_replace` 转公开 `delegation_replace`。
 4. **加签人与门槛（§5.1，设计定案）**：出口公式说了算——全票/相对出口下加签人是必要票；绝对门槛下门槛达成时尚未投票的席位（含加签人）由引擎自动通过归档（加签≠必审）。要让加签人必审，用相对式出口；只想要意见用 consult。`exit.bare_threshold` 告警文案与手册 06 同步提示。
+
+### 第二十三轮（2026-12-28，REST 运维面收尾批——多智能体对打 FINDINGS #7/#12/#15）
+
+来源：上一轮对打遗留的「该修」清单按最新定位（AI 当集成者、Python 进程内为主）分档后的小批。各条均先红测试后改；行为细节见 `tests/test_rest_maintenance_surface.py` 与 `tests/suite/test_ledger_strategy_auto_pass.py`。
+
+1. **REST 故障单处置端点（§12）**：`POST /v2/incidents/{id}/resolve`（五动作，body `{action, actor}`；动作词表在路由层收敛为 422——内核未知动作是裸 ValueError 会落 500）。此前只有 MCP 的 resolve_incident 能处置，独立部署的运维被迫换通道。
+2. **只校验不发布 + deploy 响应告警（§12）**：`POST /v2/definitions/validate` 返回 `{ok, issues}`，口径＝`RepositoryValidationMixin.pre_deploy_issues`（设计时 + 部署期 L3/L4，与 deploy 事务内两道校验同入参同严格度）；deploy 响应新增 `warnings`（WARNING 级逐条；ERROR 照旧 422）。修前 REST 发布通道看不到任何设计期/部署期告警，AI 设计师只能起内存引擎彩排。
+3. **claim/unclaim 走身份头（§12）**：认领人读取顺序＝`X-Flowork-Actor` > `body.user`（旧写法兼容）> `body.actor`；全缺 422 指路。修前全站只有这两个动作不读身份头，漏传时错误消息里的用户名是空的。
+4. **账本 oracle 补策略自动通过（测试基建）**：`assert_vote_ledger` 的旧文案「auto_pass 归档不动计数」漏了创建时的参与者策略命中（`approve_count = len(skipped)`，归档行 outcome=auto_pass、事件 reason=strategy）。修正为「表决行 + 策略自动通过 − 撤票 == 计数」，对打里串行会签实例的账本判例自此可通过。
+5. **MCP 定位与文档收口**：MCP 冻结 19 工具，不与 REST 合并（协议/进程模型/依赖权重不同；共享面在 `flowork.api` 服务层，不在传输层）；工具描述补 skip 手术范围、孤儿故障单关闭路径、消息缺键口径、deploy 先 validate_spec。手册 07/08、API.md、integration.md、SKILL.md 同步：发起口与修改口闸门不对称（start 只过 input 契约）成文。
 
 ## 附录 C：类型清单（须提前定义的全集）
 

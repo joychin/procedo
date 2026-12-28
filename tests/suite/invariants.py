@@ -75,27 +75,40 @@ def assert_no_dangling(engine: ProcessEngine, *, exclude: Collection[str] = ()) 
 
 
 def assert_vote_ledger(engine: ProcessEngine, instance_id: str) -> None:
-    """票数账平：每令牌 approve+disapprove == 表决行数 − 撤票回退数。
+    """票数账平：每令牌 approve+disapprove == 表决行数 + 策略自动通过数 − 撤票回退数。
 
-    依据：complete/reject/withdraw 是仅有的计数改写点（auto_pass 归档不动计数、
-    取消路径不动计数）；超时代投走 complete 故也是 agree 行，天然对齐。
-    表决行口径与 tasks/vote.py 一致（approval 且 outcome∈{agree,reject}——
-    咨询行 outcome 复用 agree/reject 须按 task_type 剔除）。
+    计数改写点＝complete/reject/withdraw（任务动作三条）；另有一处**创建时**
+    写入——参与者策略命中的 skipped 席位在建令牌时就计入 approve_count
+    （tasks/user_task.py），归档行 outcome=auto_pass、事件 reason=strategy，
+    不在表决行口径内，须按事件补回。其余 auto_pass（exit_reached/
+    node_rejected/admin_finish）不动计数；超时代投走 complete 故也是 agree 行；
+    取消路径不动计数。表决行口径与 tasks/vote.py 一致（approval 且
+    outcome∈{agree,reject}——咨询行 outcome 复用 agree/reject 须按 task_type 剔除）。
     """
+    rows = list(engine.history.task_history(instance_id, limit=100_000))
+    token_of_task = {row.task_id: row.token_id for row in rows if row.outcome == "auto_pass"}
     retracted: Counter[str] = Counter()
+    strategy_passed: Counter[str] = Counter()
     for event in _events_of(engine, instance_id):
         if event.event_name == "task_withdrawn" and event.payload.get("vote_retracted"):
             retracted[str(event.payload.get("token_id"))] += 1
+        elif event.event_name == "task_auto_passed" and event.payload.get("reason") == "strategy":
+            token_id = token_of_task.get(str(event.payload.get("task_id") or ""))
+            if token_id:
+                strategy_passed[token_id] += 1
     votes: Counter[str] = Counter()
-    for row in engine.history.task_history(instance_id, limit=100_000):
+    for row in rows:
         if row.task_type == "approval" and row.outcome in ("agree", "reject"):
             votes[row.token_id] += 1
     for token in engine.history.tokens(instance_id):
-        expected = votes.get(token.id, 0) - retracted.get(token.id, 0)
+        expected = (
+            votes.get(token.id, 0) + strategy_passed.get(token.id, 0) - retracted.get(token.id, 0)
+        )
         actual = token.approve_count + token.disapprove_count
         assert actual == expected, (
             f"票数账不平：实例 {instance_id} 令牌 #{token.token_no}"
-            f"({token.activity_code}) 计数={actual}，表决行−撤票={expected}"
+            f"({token.activity_code}) 计数={actual}，"
+            f"表决行+策略自动通过−撤票={expected}"
         )
 
 

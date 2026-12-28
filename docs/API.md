@@ -28,7 +28,8 @@ engine.close()
 |---|---|
 | `deploy(definition, *, published_by="system", target_major=None, force_major_reason="", allow_minor_reason="") -> VersionVerdict` | 部署定义（新增与更新同一操作，强制校验，发布即 publish、内容不可变）；major/revision 破坏性判定自动推进，target_major 续发维护分支，覆盖判定必须带 reason（进事件） |
 | `verdict(...)` | 破坏性判定预演（不落库） |
-| `validate(definition) -> list[ValidateIssue]` | 设计时校验（结构/可达性/CEL 全位点静态检查/图级 lint） |
+| `validate(definition) -> list[ValidateIssue]` | 设计时校验（结构/可达性/CEL 全位点静态检查/图级 lint；与 deploy 同入参：目录配置/表达式函数注册表联动） |
+| `pre_deploy_issues(definition) -> list[ValidateIssue]` | 发布前全量预演（设计时 + 部署期 L3/L4 引用检查，不落库；REST `/v2/definitions/validate` 与 deploy 响应 `warnings` 的数据源） |
 | `get_definition(code, major=None, revision=None)` / `get_definition_json(...)` | 取已发布定义（缺省最高 major 的最高 revision） |
 | `list_definitions(*, code_prefix="", latest_only=True)` | 定义清单（默认每 code 只列最高发布版，含 retired 标记） |
 | `retire(code, actor="admin", reason="") -> int` / `purge(code, actor="admin", *, force=False) -> int` | 定义退役 / 物理清除（retire 后不可新发起，在途实例不受影响） |
@@ -44,7 +45,7 @@ engine.close()
 | `terminate_process(instance_id, actor, reason="")` / `cancel_process(...)` | 终止 / 取消（撤销未完令牌与待办，终态事件区分） |
 | `get_instance(instance_id) -> InstanceInfo` | 实例概要 |
 | `list_incidents(instance_id=None)` | Incident 列表（open/resolved） |
-| `resolve_incident(incident_id, action="resume"\|"cancel"\|"retry"\|"skip"\|"fail", actor="admin")` | 修复挂起实例（五动作：恢复/取消/重派 dead-letter Job/跳过节点推进/判失败） |
+| `resolve_incident(incident_id, action="resume"\|"cancel"\|"retry"\|"skip"\|"fail", actor="admin")` | 修复挂起实例（恢复/取消/重派 dead-letter Job/跳过节点推进/判失败）。两个边界：`skip` 会取消故障节点前驱或同节点上仍在办的待办（事件 `by=incident:skip`，等于越权放行后继），慎用；首节点失败产生的孤儿故障单（实例未落库）只有 `resume`/`retry` 能关 |
 | `move_token(token_id, target_activity, actor="admin") -> str` | 管理员令牌直移 |
 | `update_variables(instance_id, updates, *, actor, reason="") -> dict` | 外部受控改值（PATCH 合并；白名单=声明∪input schema∪既有键、保留键拒、类型对位、≤256KB、终态拒；发 variables_updated） |
 | `variables_of(instance_id) -> dict` | 变量值全集（只读，含运行期键） |
@@ -53,6 +54,8 @@ engine.close()
 | `list_instances(*, definition_code=None, major=None, revision=None, state=None, include_simulated=False)` | 实例清单（可按定义版本过滤——「多少在跑实例钉旧版」查询） |
 
 **变量写入口共用闸**：`start_process` 的 variables、`complete` / `reject` 携带的 variables、等待节点回调载荷（缺省全量合并或按 `output_mappings`）、`update_variables` 的 updates——全部先拒收**保留标识符**（`initiator` / `task` / `instance` / `now` / `prev_task` 等十个，清单单源 `expr.catalog.reserved_identifiers`），报 `InputContractError`（业务失败，不产生故障单）；有 input 契约时再校验合并后全集。同名变量会遮蔽引擎注入值（实测可伪造会签计数、改写发起人取人），故无论有无契约一律拦；映射目标名（子流程输入/输出映射、等待节点输出映射、消息启动输入映射）用了保留词则是设计期 ERROR `mapping.reserved_name`。
+
+**发起口与修改口的闸门不对称（已知语义）**：`update_variables` 有白名单（声明∪input schema∪既有键）、类型对位与 ≤256KB 上限，`start_process` 只过 input 契约——未声明的额外变量与超大值会原样落库（input schema 默认不禁多余属性）。要严就在 schema 写 `additionalProperties: false` 或由宿主在发起前校验。
 
 ## TaskService（任务，`engine.task`）
 
@@ -92,7 +95,7 @@ engine.close()
 
 | 方法 | 说明 |
 |---|---|
-| `publish_message(name, correlation_key="", payload=None, *, message_id=None, ttl_seconds=...) -> bool` | 发布消息：命中 open 订阅立即关联（True）；否则入缓冲（False）；message_id 幂等防重。等待节点（wait kind）命中即推进（按节点 output_mappings 写载荷，缺省全量合并）；暂停实例的订阅不消费 |
+| `publish_message(name, correlation_key="", payload=None, *, message_id=None, ttl_seconds=...) -> bool` | 发布消息：命中 open 订阅立即关联（True）；否则入缓冲（False）；message_id 幂等防重。等待节点（wait kind）命中即推进（按节点 output_mappings 写载荷，缺省全量合并）；暂停实例的订阅不消费。`start_on_message` 的声明表达式求值失败（典型＝载荷缺键）按 **publish 技术故障**抛错——外部发布方应先校验载荷 |
 | `correlate_message(name, correlation_key="", payload=None, *, message_id=None, instance_id=None) -> dict \| None` | **同步关联（不缓冲，spec §7.2）**：命中回传签收凭证 `{matched, duplicate, instance_id, node_id, message_name, business_key, definition_code}` 并推进；无人在等返回 None（消息不留存）；重复 message_id 幂等回放首次结果（duplicate=True）。`instance_id` 实例定向＝signal 面只消费本实例订阅（防串单；定向时不做启动匹配） |
 | `list_messages(*, name=None, correlation_key=None, kind=None, state=None, offset=0, limit=50)` | 消息检索（spec §12 messages/search 数据源；未消费缓冲∪已消费订阅两源合并，时间倒序） |
 | `subscribe(instance_id, token_id, node_id, name, correlation_key="") -> bool` | 登记订阅；命中缓冲未过期消息立即关联（先到竞态） |
@@ -134,6 +137,11 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   complete_consult/add_countersigner/withdraw；后四动作与已办/详情端点为 2026-10-24
   取人对打修复批补齐——对打实证 REST 缺 consult、已办查询恒空死档）、变量三端点、
   anticipate、messages、jobs（长轮询 activate）。待办面 state 词表 `ready|null`。
+  【2026-12-28 运维面收尾】`POST /v2/definitions/validate`（只校验不发布：设计时 +
+  部署期 L3/L4 一次看全，与 deploy 同入参同严格度）；deploy 响应新增 `warnings`
+  （ERROR 照旧 422 拦）；`POST /v2/incidents/{id}/resolve`（五动作处置故障单，
+  此前只有 MCP 能走）；`claim/unclaim` 认领人改读 `X-Flowork-Actor` 头
+  （`body.user` 兼容，全缺 422 指路）——全站身份头口径自此一致。
   独立进程 `uvicorn flowork.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
   挂载。快照守卫 `tests/test_rest_api_surface.py`。
 - **MCP**（`flowork/contrib/mcp`）：spec §13 的 19 工具（validate/deploy/dry_run/
@@ -144,6 +152,11 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   `CallToolResult(isError=True)`＋统一 `{"error":{code,message,details}}` JSON 体；
   写工具 `actor` 必填（裸 id，无缺省）；三个查询工具带 limit/offset 分页
   （返回 `{items,total,offset,limit}`）。
+
+两个传输面共享同一服务层（`flowork.api`），按协议与进程模型分居两个子包、**不合并**：
+REST 是 HTTP/ASGI（宿主可挂载），MCP 是 stdio JSON-RPC（独立进程）；合并会让 REST
+进程背上 MCP SDK 依赖、MCP 进程背上 FastAPI，且两者的对外契约快照互不相干。
+MCP 冻结在 19 工具不再扩——AI 集成者走 Python 门面，MCP 只服务运行时操作者。
 
 门面契约版本 `flowork.api.API_VERSION`（当前 "1.1"，整数元组比较）：增符号=minor
 （同步快照）、删/改名=major；扩展包以 `REQUIRES_FLOWORK_API` 声明依赖版本。

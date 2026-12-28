@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 
 from flowork.api import ProcessEngine
 from flowork.contrib.rest._common import (
+    ACTOR_HEADER,
     RestRequestError,
     actor_of,
     dict_of,
@@ -18,6 +19,25 @@ from flowork.contrib.rest._common import (
 )
 
 __all__ = ["register_task_routes"]
+
+
+def _claimant(request: Request, body: dict[str, Any]) -> str:
+    """认领人：X-Flowork-Actor 头 > body.user（旧写法兼容）> body.actor。
+
+    修前全站只有 claim/unclaim 不读身份头、只读 body.user——漏传时错误
+    消息里用户名是空的（多智能体对打 FINDINGS #12）。缺全部来源即 422 指路。
+    """
+    user = (
+        request.headers.get(ACTOR_HEADER)
+        or str(body.get("user") or "")
+        or str(body.get("actor") or "")
+    )
+    if not user:
+        raise RestRequestError(
+            f"未识别认领人：请传 {ACTOR_HEADER} 头（也可用兼容字段 body.user / body.actor）"
+        )
+    return user
+
 
 # list_tasks 的 state 词表（None=全部）：拼错即 422，不静默空列表。
 # 只剩 ready——任务终态（完成/驳回/取消/代投）时行从待办表删除入
@@ -66,12 +86,12 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         return page_payload([dump(row) for row in rows], offset, limit)
 
     @app.post("/v2/tasks/{task_id}/claim")
-    def claim(task_id: str, body: dict[str, Any]) -> Any:
-        return dump(task.claim(task_id, str(body.get("user") or "")))
+    def claim(request: Request, task_id: str, body: dict[str, Any]) -> Any:
+        return dump(task.claim(task_id, _claimant(request, body)))
 
     @app.post("/v2/tasks/{task_id}/unclaim")
-    def unclaim(task_id: str, body: dict[str, Any]) -> Any:
-        return dump(task.unclaim(task_id, str(body.get("user") or "")))
+    def unclaim(request: Request, task_id: str, body: dict[str, Any]) -> Any:
+        return dump(task.unclaim(task_id, _claimant(request, body)))
 
     @app.post("/v2/tasks/{task_id}/complete")
     def complete(request: Request, task_id: str, body: dict[str, Any]) -> Any:

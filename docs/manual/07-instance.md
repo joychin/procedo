@@ -107,6 +107,15 @@ engine.runtime.resolve_incident(incident_id, action="retry", actor="ops")
 | `cancel` | 取消实例 | 这单不要了 |
 | `fail` | 终止实例（终态 **terminated**——引擎没有 failed 落点） | 认定整单报废 |
 
+两条容易踩的边界：
+
+- **`skip` 的手术范围比字面大**：对「人工节点在前、服务节点一进就炸」这种形态，
+  skip 会取消前驱令牌，同节点上还没办的人工待办被一并取消（事件
+  `node_cancelled`/`task_cancelled` 带 `by=incident:skip`）——等于管理员越权放行，慎用。
+- **孤儿故障单**：实例的第一个节点就失败时实例没有落库，故障单指向一个不存在的
+  实例 id；`cancel/fail/skip` 都会报「流程实例不存在」，只有 `resume`/`retry`
+  能把它关掉（REST 与 MCP 同理）。
+
 上面例子修好 handler 后 `retry`：
 
 ```python

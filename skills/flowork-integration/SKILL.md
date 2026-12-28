@@ -73,6 +73,7 @@ engine.repository.deploy(load_definition_file("flows/expense.json", create_regis
 - branch 出边带 `condition`（CEL，读 variables 里声明的变量），一条出边写 `is_default: true` 兜底。
 - `reject_target` 指驳回回到哪个节点（发起人重报）；运行期 `reject(..., target=...)` 可覆盖。
 - 变量必须先在顶层 `variables` 声明才能在公式里用；`input` 是启动入参契约（JSON Schema），不符直接拒。
+- 发起只过 `input` 契约：未声明的额外变量与超大值会原样落库——变量白名单/256KB 上限只在事后 `update_variables` 生效。要严就把 schema 写严（`additionalProperties: false` / `maxLength`）或在应用层校验。
 - 未知字段会被点名（`node.field.unknown` WARNING）——字段拼错不是静默的。
 
 ## 业务数据怎么摆（参考蓝图）

@@ -124,7 +124,10 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
         ),
         ToolSpec(
             name="deploy",
-            description="部署流程定义（版本判定/幂等去重/破坏性清单；发布即不可变）",
+            description=(
+                "部署流程定义（版本判定/幂等去重/破坏性清单；发布即不可变）。"
+                "ERROR 直接拒；WARNING 不拦——发布前先 validate_spec 看全"
+            ),
             input_schema={
                 "type": "object",
                 "properties": {
