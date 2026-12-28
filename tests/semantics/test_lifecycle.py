@@ -205,8 +205,11 @@ def test_engine_core_has_no_kind_branches():
     engine_dir = Path(__file__).parent.parent.parent / "flowork" / "engine"
     kinds = "start|end|user_task|service_task|call_activity|cc_task|branch|wait"
     pattern = re.compile(
-        r'(==\s*"|!=\s*")(' + kinds + ')"'  # 字面量形态
-        r"|(==|!=)\s*KIND_[A-Z_]+"  # 常量形态
+        r"""==\s*["'](""" + kinds + r""")["']"""  # 字面量形态（双/单引号）
+        r"""|!=\s*["'](""" + kinds + r""")["']"""
+        r"""|["'](""" + kinds + r""")["']\s*(==|!=)"""  # 字面量在左侧
+        r"""|\bkind\b\s+(==|!=)\s*KIND_[A-Z_]+"""  # 常量形态
+        r"""|\bkind\b\s+(?:not\s+)?in\s*\([^)]*["'](?:""" + kinds + r""")["']"""  # in 元组
     )
     offenders = []
     for path in engine_dir.glob("*.py"):

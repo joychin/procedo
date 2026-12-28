@@ -288,3 +288,6 @@ def test_colliding_role_name_no_longer_expands_claim_pool() -> None:
         engine.task.claim(task.id, "u_xiaoli")
     claimed = engine.task.claim(task.id, "u_wangwei")
     assert claimed.assignee == "u_wangwei"
+    from tests.suite.invariants import assert_instance_ledger
+
+    assert_instance_ledger(engine, iid)  # 候选认领路径也进账本（review 批 6）

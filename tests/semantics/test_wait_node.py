@@ -84,6 +84,9 @@ def test_wait_matched_advances_and_merges_payload():
         e for e in engine.history.events(instance_id) if e.event_name == "message_correlated"
     ]
     assert correlated and correlated[0].payload["node_id"] == "w"
+    from tests.suite.invariants import assert_instance_ledger
+
+    assert_instance_ledger(engine, instance_id)  # 票数/已办对账/终态契约
 
 
 # —— ② 输出映射：白名单写入 / 缺键 None ————
