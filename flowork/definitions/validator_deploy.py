@@ -235,7 +235,12 @@ def _check_subject_literals(
                     add(f"{node.code}.multi_instance.subjects[{i}]", e)
     seen: set[tuple[str, str]] = set()
     for where, expression, group in positions:
-        for literal in string_literals(expression):
+        # 展开型词汇的参数位是角色名/部门码而非人（全仓 review 2026-12-28 K3：
+        # 修前把 users_with_role('eng_lead') 的角色名交 user_exists 判成「查无此人」，
+        # strict 部署校验下合法推荐写法反被 ERROR 拦）
+        for literal in string_literals(
+            expression, outside_calls=("users_with_role", "users_in_org")
+        ):
             if (where, literal) in seen:
                 continue
             seen.add((where, literal))
