@@ -51,3 +51,25 @@ def test_create_all_database_stamps_head_cleanly(tmp_path: Path):
     assert "alembic_version" in _tables(db)  # 仅多出版本标记
     assert _tables(db) - {"alembic_version"} == before
     assert set(Base.metadata.tables) <= _tables(db)
+
+
+def test_orm_metadata_matches_migration_head(tmp_path: Path):
+    """迁移真漂移检测（全仓 review 2026-12-28 X1）。
+
+    旧测试只在「当前 metadata vs 当前 metadata」之间对照（0001 用 create_all
+    建库，恒等）——ORM 加列忘写迁移永远不会红。这里用 alembic autogenerate 的
+    compare_metadata 对 head 库做差集：非空即漂移。
+    """
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    db = tmp_path / "drift.db"
+    command.upgrade(_cfg(db), "head")
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        with engine.connect() as conn:
+            context = MigrationContext.configure(conn)
+            diff = compare_metadata(context, Base.metadata)
+    finally:
+        engine.dispose()
+    assert diff == [], f"ORM 元数据与迁移 head 漂移：{diff}"

@@ -57,9 +57,13 @@ org_role_assignment / org_delegation（审批委托，窗口式单跳替换）/ 
 
 ```bash
 FLOWORK_DB=/path/prod.db uv run alembic upgrade head    # 空库/增量升级（建全表）
-FLOWORK_DB=/path/legacy.db uv run alembic stamp head     # 既有 create_all 库对齐版本标记（无 DDL）
+FLOWORK_DB=/path/legacy.db uv run alembic stamp 0001_baseline  # 旧库先对齐基线
+FLOWORK_DB=/path/legacy.db uv run alembic upgrade head          # 0002+ 增量迁移补缺失列/索引
 FLOWORK_DB=/path/prod.db uv run alembic revision -m "..."  # 新增量迁移（autogenerate 对照共享元数据）
 ```
+
+> 不要直接 `stamp head`：那会把版本标记跳到最新，0002–0008 的存在性守卫被整体
+> 跳过——早于 simulated/layout/activity_code 等列的旧库将永久缺列。
 
 连接串解析：alembic 配置显式指定（测试注入）> `FLOWORK_DB` > 缺省
 `flowork.db`；`FLOWORK_DB` 的值含 `://` 视为完整数据库 URL，否则按 SQLite

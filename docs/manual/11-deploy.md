@@ -26,7 +26,8 @@ FLOWORK_DB=postgresql+psycopg://user:pw@host/flowork uv run uvicorn flowork.cont
 引擎构造时自动建表（`create_all`）——单机 / 嵌入式形态**完全不用管迁移**。
 只有「独立部署 + 库结构要随版本演进」才需要 Alembic（`migrations/`）：
 `alembic upgrade head` 与引擎自动建表同源同构，不冲突；既有 create_all 的
-老库先 `alembic stamp head` 对齐基线再升级。
+老库先 `alembic stamp 0001_baseline` 再 `alembic upgrade head`（0002+ 的
+存在性守卫会补缺失列；直接 `stamp head` 会跳过补列）。
 
 ## 并发模型（一段话版）
 
