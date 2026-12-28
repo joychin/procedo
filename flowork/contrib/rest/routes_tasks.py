@@ -78,11 +78,14 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         待办表只放活任务（终态行即删入历史），「我办过的单」从这里查。
         """
         flt = dict_of(body.get("filter"), "filter")
+        offset, limit = page_request(body.get("page"))
+        # 取 offset+limit+1：内核默认 limit=200 会硬顶（全仓 review 2026-12-28 B13），
+        # 且分页必须由本层切片（内核 task_history 无 offset）
         rows = engine.history.task_history(
             instance_id=str_or_none(flt.get("instance_id"), "filter.instance_id"),
             assignee=str_or_none(flt.get("assignee"), "filter.assignee"),
+            limit=offset + limit + 1,
         )
-        offset, limit = page_request(body.get("page"))
         return page_payload([dump(row) for row in rows], offset, limit)
 
     @app.post("/v2/tasks/{task_id}/claim")

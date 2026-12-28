@@ -121,13 +121,14 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
         """已办查询（实例定向不隔离；全局/按人默认排除模拟）。"""
 
         def _command(ctx: CommandContext) -> Any:
-            # 全局/按人查询取最近；实例维度保持 asc
-            order = (
-                TaskHistoryRow.created_at.desc()
-                if instance_id is None and assignee is None
-                else TaskHistoryRow.created_at
-            )
-            stmt = select(TaskHistoryRow).order_by(order)
+            # 全局/按人查询取最近；实例维度保持 asc（时间线可读）
+            stmt = select(TaskHistoryRow)
+            if instance_id is None:
+                stmt = stmt.order_by(
+                    TaskHistoryRow.created_at.desc(), TaskHistoryRow.id.desc()
+                )
+            else:
+                stmt = stmt.order_by(TaskHistoryRow.created_at, TaskHistoryRow.id)
             if instance_id:
                 stmt = stmt.where(TaskHistoryRow.instance_id == instance_id)
             elif not include_simulated:
