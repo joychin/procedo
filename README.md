@@ -7,7 +7,8 @@
 你（或你的 coding agent）在生成一个应用，需要审批流：提交→经理审批→超时改派→
 全程留痕。别手写状态机——把 flowork 引进来，流程定义是一份 JSON，引擎把剩下的事
 全部办了：生成待办、按条件选路、数会签票、驳回回退、超时兑现、事件审计。
-Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 经 MCP 19 个工具直接操作。
+Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 运行时经 MCP 19 个工具操作；
+集成代码走 Python 门面（[SKILL.md](skills/flowork-integration/SKILL.md) 有完整配方）。
 
 [AI 集成技能](skills/flowork-integration/SKILL.md) · [快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [产品文档地图](docs/product/README.md)
 
@@ -170,7 +171,7 @@ from flowork.contrib.rest import register_rest_routes
 register_rest_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
 ```
 
-### MCP：给 AI 用
+### MCP：给 AI 运行时用
 
 ```bash
 python -m flowork.contrib.mcp.server   # stdio 传输，19 个工具
@@ -322,7 +323,7 @@ uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引
 
 | 变量 | 说明 |
 |---|---|
-| `FLOWORK_DB` | 数据库路径或 URL（嵌入式/REST/uvicorn 进程）；**CLI 不读它**，用 `--db`（缺省 `./flowork.db`） |
+| `FLOWORK_DB` | 数据库路径或 URL（REST / MCP 进程与 Alembic；嵌入式用 `EngineConfig`，设计器用 `FLOWORK_DESIGNER_DB`）；**CLI 不读它**，用 `--db`（缺省 `./flowork.db`） |
 | `FLOWORK_JOBS` / `FLOWORK_JOB_INTERVAL` | web/REST 进程内置超时调度开关与轮询间隔 |
 | `FLOWORK_ORG` | 组织目录 YAML（角色/委托/候选，取人词汇自动装配） |
 | `FLOWORK_SETUP` | `模块名`：宿主三钩子（自定义节点 / 表达式函数 / handler）带进独立进程 |

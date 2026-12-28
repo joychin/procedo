@@ -7,7 +7,7 @@
 > ②designer 走**源码分发**——它是要被开发者改造的，不做 dist 分发，配方指向仓库
 > `designer/` 源码（shadcn 式拷改）；③`available_actions` 修正按守卫实际行为对齐）。
 > 上游动机见 `plugin-framing-retired…`（AI 生成应用时把 flowork 引入当 BPM 引擎）；
-> 依据=冷启动对打（opencode 一次通过，`out/coldstart-2026-12-28/`）
+> 依据=冷启动对打记录（opencode 一次通过；本地留档、不入库）
 > 与多智能体对打的已坐实发现（`available_actions` 不反映咨询软挂起等）。
 
 ## 1. 目标与形态

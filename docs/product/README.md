@@ -14,7 +14,7 @@
 ## 设计稿（已批准的实施设计，实施后状态行会标注）
 
 - [scaffolding-plan.md](scaffolding-plan.md)：AI 集成脚手架三批（业务蓝图/待办中心/Mermaid+designer 配方）
-- [designer-simulation-plan.md](designer-simulation-plan.md) / [designer-plugin-plan.md](designer-plugin-plan.md)：设计器定位与模拟补全（已全部落地）
+- [designer-simulation-plan.md](designer-simulation-plan.md) / [designer-plugin-plan.md](designer-plugin-plan.md)：设计器定位与模拟补全（主体已落地；批 3 排练面已于 2026-10-18 移除，见计划文首注记）
 - [kernel-v2/](kernel-v2/)：各专题设计稿——表达式数据面（expression-dataface）、变量读写面
   （variable-io-api）、等待节点（wait-node）、多实例子流程（multi-instance-call-design）、
   部署校验（deploy-validation-design）、模拟试跑（simulation-dryrun-design）、
