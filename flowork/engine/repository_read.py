@@ -96,13 +96,23 @@ class RepositoryReadMixin:
         from flowork.persistence.orm import ProcessDefinitionRow as _Row
 
         stmt = select(_Row).where(_Row.code == code, _Row.status == "published")
-        if major is None and revision is None:
-            stmt = stmt.order_by(_Row.major.desc(), _Row.revision.desc()).limit(1)
+        if revision is not None and major is None:
+            from flowork.errors import DefinitionError
+
+            raise DefinitionError(
+                f"指定 revision 须同时给 major（code={code} revision={revision}）"
+            )
+        if major is not None:
+            stmt = stmt.where(_Row.major == major)
+        if revision is not None:
+            stmt = stmt.where(_Row.revision == revision)
+        elif major is not None:
+            # 只给 major＝取该维护分支最新 revision（全仓 review 2026-12-28 B12：
+            # 修前无排序无 limit，SQLite 按插入序返回最旧 revise——钉 major 启动
+            # 会跑 v1.0 而不是 v1.2）
+            stmt = stmt.order_by(_Row.revision.desc()).limit(1)
         else:
-            if major is not None:
-                stmt = stmt.where(_Row.major == major)
-            if revision is not None:
-                stmt = stmt.where(_Row.revision == revision)
+            stmt = stmt.order_by(_Row.major.desc(), _Row.revision.desc()).limit(1)
         found = session.scalars(stmt).first()
         row: ProcessDefinitionRow | None = found
         if row is None:
