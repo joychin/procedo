@@ -15,6 +15,7 @@ from flowork import contrib
 from flowork.definitions.builder import FlowBuilder
 from flowork.definitions.definition import ProcessVariable
 from flowork.definitions.node import MultiInstance
+from flowork.definitions.validator import InvalidDefinition
 from flowork.engine.config import EngineConfig
 from flowork.engine.engine import ProcessEngine
 from flowork.engine.kernel import EngineExecutionError, NoParticipantError
@@ -153,7 +154,11 @@ def test_registry_empty_by_default_without_vocabulary():
         run_flow(engine, flow)
 
 
-def test_unknown_function_raises(org_engine: ProcessEngine):
+def test_unknown_function_raises():
+    """未注册函数＝运行期技术故障（挂起+故障单）——只在**没配注册表**的引擎上
+    可达：配了注册表的引擎 deploy 就拦（对打 FINDINGS #2 修复，见
+    test_deploy_checks_registry）。"""
+    engine = ProcessEngine(EngineConfig(org=OrgDirectory.from_dict(_org_data_no_delegation())))
     flow = (
         FlowBuilder("f_bad")
         .start()
@@ -163,7 +168,8 @@ def test_unknown_function_raises(org_engine: ProcessEngine):
         .connect("a", "end")
     )
     with pytest.raises(EngineExecutionError, match="取人公式求值失败"):
-        run_flow(org_engine, flow)
+        run_flow(engine, flow)
+    engine.close()
 
 
 def test_initiator_identifier_resolves_start_user(org_engine: ProcessEngine):
@@ -291,7 +297,10 @@ def test_mixed_literal_and_function_expressions(org_engine: ProcessEngine):
 
 
 def test_predicate_result_rejected_in_participant_position(org_engine: ProcessEngine):
-    """谓词函数误用取人位（bool 结果）→ NoParticipantError 兜底拒绝。"""
+    """谓词函数误用取人位（bool 结果）→ 发布期拦（returns 对位）。
+
+    修前 deploy 不带函数注册表：这个设计期错只在 validate() 可见，发布后到运行期
+    才以 NoParticipantError 炸（对打 FINDINGS #2 修复后 deploy 与 validate 同严）。"""
     flow = (
         FlowBuilder("f_pred")
         .start()
@@ -300,7 +309,7 @@ def test_predicate_result_rejected_in_participant_position(org_engine: ProcessEn
         .connect("start", "a")
         .connect("a", "end")
     )
-    with pytest.raises(NoParticipantError, match="谓词"):
+    with pytest.raises(InvalidDefinition, match="须返回"):
         run_flow(org_engine, flow)
 
 

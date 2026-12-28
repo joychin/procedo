@@ -260,15 +260,16 @@ def test_host_functions_mix_with_cel_and_variables(tmp_path: Path) -> None:
 
 
 @covers("participant.expression_mixed")
-def test_predicate_in_subject_position_rejected_at_design_and_run_time(
+def test_predicate_in_subject_position_rejected_at_design_and_deploy_time(
     suite_engine: ProcessEngine,
 ) -> None:
-    """谓词函数放取人位：设计期拦（returns 类型对位），运行期同样拒绝。
+    """谓词函数放取人位：设计期拦（returns 类型对位），deploy 同样拦。
 
-    设计期不是唯一闸门——`has_role(...)` 求值出 True（不是人），取人管线按
-    「须返回人或人列表」拒绝（技术故障）；两道闸门本批都实测。
+    deploy 的设计期校验与 validate() 同入参（多智能体对打 FINDINGS #2 修复，
+    2026-12-28）——修前 deploy 不带函数注册表，这个错只在 validate() 可见，
+    发布后要到运行期才以「须返回人或人列表」炸。运行期闸门仍在，见下一例。
     """
-    from flowork.definitions.validator import IssueLevel, validate_definition
+    from flowork.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
 
     engine = suite_engine
     definition = (
@@ -289,10 +290,38 @@ def test_predicate_in_subject_position_rejected_at_design_and_run_time(
     assert [i.rule for i in issues if i.level == IssueLevel.ERROR] == [
         "expression.function.returns"
     ]
+    with pytest.raises(InvalidDefinition, match="须返回"):
+        engine.repository.deploy(definition.model_copy(update={"code": "bad_predicate_rt"}))
 
-    engine.repository.deploy(definition.model_copy(update={"code": "bad_predicate_rt"}))
+
+def test_runtime_gate_rejects_function_returning_non_person() -> None:
+    """运行期闸门：宿主函数声明返回 users、实际返回布尔——静态检查按声明放行，
+    取人管线按「须返回人或人列表」拒绝（技术故障，挂起+故障单）。"""
+    from flowork.api import ExpressionFunction, FunctionSignature
+
+    class _Misdeclared:
+        def functions(self):  # type: ignore[no-untyped-def]
+            return {
+                "board": ExpressionFunction(
+                    FunctionSignature((), "users", label="评审团（声明如此）"),
+                    lambda: True,
+                )
+            }
+
+    engine = ProcessEngine(EngineConfig(expression_functions=_Misdeclared()))
+    definition = (
+        FlowBuilder("misdeclared")
+        .start()
+        .user_task("x", "取人位", assignee="board()")
+        .end()
+        .connect("start", "x")
+        .connect("x", "end")
+        .build()
+    )
+    engine.repository.deploy(definition)  # 声明合规，发布放行
     with pytest.raises(FloworkError, match="须返回人或人列表"):
-        engine.runtime.start_process("bad_predicate_rt", start_user="u_ceo")
+        engine.runtime.start_process("misdeclared", start_user="u_ceo")
+    engine.close()
 
 
 def _two_station(engine: ProcessEngine, code: str, assignee: str) -> None:

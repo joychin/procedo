@@ -72,12 +72,11 @@ class RepositoryService(
         def _command(ctx: CommandContext) -> VersionVerdict:
             from sqlalchemy import select
 
-            from flowork.definitions.validator import assert_valid
             from flowork.persistence.orm import ProcessDefinitionRow as _Row
 
-            assert_valid(
-                definition, self._engine.config.node_registry
-            )  # org_configured 联动在 validate()（deploy 保持强校验语义）
+            # 设计期校验与 validate() 同入参（表达式函数注册表/目录配置）：
+            # deploy 与 validate 两面必须同严——修前只传节点注册表
+            self.assert_deployable(definition)
             # 部署期 L3/L4：引用完整性 + 目录实体存在性
             # ——默认 WARNING 留痕（可见优于静默），strict_deploy_validation 升 ERROR 拦发布。
             from flowork.definitions.validator import IssueLevel

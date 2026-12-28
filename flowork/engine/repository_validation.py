@@ -9,7 +9,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from flowork.definitions.definition import ProcessDefinition
-from flowork.definitions.validator import ValidateIssue, validate_definition
+from flowork.definitions.validator import (
+    InvalidDefinition,
+    IssueLevel,
+    ValidateIssue,
+    validate_definition,
+)
 
 if TYPE_CHECKING:
     from flowork.engine.engine import ProcessEngine
@@ -24,6 +29,25 @@ class RepositoryValidationMixin:
 
     def validate(self, definition: ProcessDefinition) -> list[ValidateIssue]:
         """设计时校验（不落库；组主体×目录、CEL 函数注册表联动）。"""
+        return self._design_time_issues(definition)
+
+    def assert_deployable(self, definition: ProcessDefinition) -> None:
+        """deploy 前置：设计期 ERROR 即抛 InvalidDefinition——与 validate() 同入参。
+
+        只传节点注册表时，未注册函数/参数个数不符退化为 WARNING 放行，运行期
+        才挂起并留孤儿故障单（多智能体对打 FINDINGS #2，2026-12-28：REST 与
+        MCP 的 deploy 都曾把这类定义发布成功）。
+        """
+        blocking = [
+            issue
+            for issue in self._design_time_issues(definition)
+            if issue.level == IssueLevel.ERROR
+        ]
+        if blocking:
+            raise InvalidDefinition(blocking)
+
+    def _design_time_issues(self, definition: ProcessDefinition) -> list[ValidateIssue]:
+        """设计期校验的引擎联动入参单源（validate / deploy 共用，防两处漂移）。"""
         return validate_definition(
             definition,
             self._engine.config.node_registry,

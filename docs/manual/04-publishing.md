@@ -28,7 +28,10 @@
 `repository.deploy(definition)` 一次调用、一个事务，按顺序做六件事：
 
 ```text
-1. 设计期强校验     assert_valid——第 3 章那些 ERROR 规则，一条不达标整笔回滚
+1. 设计期强校验     第 3 章那些 ERROR 规则，一条不达标整笔回滚（InvalidDefinition）——
+                     入参与 repository.validate() 相同：带引擎的表达式函数注册表与
+                     目录配置。没注册的函数、参数个数不对，在这里就拦下，不会等
+                     运行期才挂起（REST / MCP / CLI 的 deploy 走同一条路）
 2. 部署期引用校验   L3/L4（见下文）——默认 WARNING 留痕，strict 可拦
 3. 规范化与哈希     内容剥离版本/画布字段 → 规范 JSON → SHA-256（内容身份证）
 4. 幂等去重         哈希与任一已发布版本相同 → 直接返回 identical_to，不落库不发事件
