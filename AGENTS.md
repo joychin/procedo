@@ -1011,3 +1011,35 @@ README 导航行加技能链接。产物存档 out/coldstart-2026-12-28/（本�
 examples/org.yaml——模板间人物不对齐（对打 AI 自造 org 绕开；随下批示例卫生批对齐）；
 全量 pytest 终行统计被吞（exit 0、junitxml 1390 全绿权威，疑似某测试换走 stdout 未还——
 单文件正常，随下个卫生批定位）。
+
+**多智能体对打批（2026-12-28，AI 设计师冷启动+人物角色对打+脚本化异常矩阵；仓库代码
+零改动，1 提交仅 AGENTS.md；产物 out/agents_battle/，FINDINGS.md 本地留档）**：
+22 轮子智能体只经 REST/MCP 操作真实部署（uvicorn+SQLite+19 人 YAML 目录）。设计师智能体
+从业务制度原文冷启动三轮部署 procurement_approval 1.1→2.1（major 判定、19 条破坏性规则）
++legal_review 子流程+timer_drill/serial_autopass/msg_start_flow；审批智能体走完 11 笔主单
+（v1 两笔+v2 四档九笔：两圈驳回重报、候选池认领接力、协办/咨询/转办/撤回/撤票/加签/
+预判、暂停恢复、取消终止级联、ERP 故障单五处置、法务子流程多实例、产品多实例、总监
+会签委托席位与否决退回、CEO 终审、等待节点 publish/signal 命中）。脚本化部分：并发
+竞态/幂等/撤回闸门/咨询拦截 35 项、部署负例 24 项、消息 23 项、Job worker 面 23 项、
+不讲理客户端 26 例回归零 500、kill -9 重启在途存活、FLOWORK_SETUP 挂 handler 修根因
+后 retry 恢复、真墙钟超时三档（催办→改派→自动通过）。终库 104 实例全终态；仓库账本
+不变量逐实例 103/104（唯一不过＝assert_vote_ledger 对串行策略自动通过的计数口径不全，
+属测试 oracle 缺口）。**三个真缺陷已复现、待拍板修法**：① 出口不可达兜底在投票命令
+内抛错→触发票整笔回滚（任务回 ready、票数/已办/事件零留痕），故障单文案用回滚前
+数字与持久态矛盾（engine/task_records.py advance_after_task）；② 发布通道
+assert_valid(definition, node_registry) 不传 expression_functions/org_configured→
+未注册函数、参数个数不符的定义 REST 与 MCP 两面 deploy 均 200，运行期才 500 并留孤儿
+故障单（engine/repository_service.py deploy；同类 validate() 是传全的）；③ 加签
+_add_countersigner 用表达式重解析的原始名单算 item_count→有委托（创建时去重）的会签
+一加签 item_count 虚高（3→5，实际 4 人），全票/缺省出口永远差一票，四人全同意后
+出口不可达挂起（engine/task_countersign_add.py；探针 probe_add_vote 对照/加签两例）。
+设计待拍板：门槛达成时未投的加签人被系统代投通过（outcome=auto_pass、
+reason=exit_reached——「特意加签请专业意见」的意图落空）。其余 11 条该修项与设计师
+三轮冷启动摩擦 30 条见 FINDINGS.md / logs/builder.md（start 与 PATCH 变量闸门不对称、
+available_actions 不反映咨询软挂起、REST 无故障单处置端点/MCP 无 terminate、孤儿
+故障单仅 resume/retry 可关、skip 连带取消在办人工复核、超时自动通过记 agree 与策略
+自动通过记 auto_pass 口径不一、Job 面只暴露 job_kind=worker 且纯 REST 部署下 jobs
+三端点恒空、jobs/search 不带 result_payload、retry 不清 retry_count、claim/unclaim
+只读 body.user、消息启动载荷缺键 500、预期内业务故障统一 500、deploy 响应无 WARNING
+且无只校验端点）。终局五道门全绿（ruff check/format、mypy、lint-imports；pytest
+junit 1390 通过、0 失败）。
