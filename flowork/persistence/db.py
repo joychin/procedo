@@ -15,19 +15,38 @@ from sqlalchemy.pool import StaticPool
 from flowork.persistence.orm import Base
 
 
+class _ConnectionLease:
+    """一次连接借出的租约：借了就还，且只还一次。
+
+    两条归还路径都调 ``release``：正常归还（池 reset 事件——每次连接归还
+    恰好触发一次，嵌套会话各自一条）与记录被 GC（分离/异常路径）——重复调用
+    是空操作。
+    """
+
+    __slots__ = ("_alive", "_guard")
+
+    def __init__(self, guard: _ConnectionGuard) -> None:
+        self._guard = guard
+        self._alive = True
+
+    def release(self) -> None:
+        if not self._alive:
+            return
+        self._alive = False
+        self._guard.release()
+
+    def __del__(self) -> None:  # GC 归还兜底：会话/记录被回收时解锁
+        with contextlib.suppress(Exception):
+            self.release()
+
+
 class _ConnectionGuard:
-    """内存库单连接的跨线程互斥（RLock）。
+    """内存库单连接的跨线程串行化（计数租约）。
 
     StaticPool 把唯一一条 DBAPI 连接交给所有会话：并发命令的事务会在同一
     条连接上交错——一条只读命令的提交会把另一个线程写到一半的事务一并
     持久化（失败的命令被部分提交：已办留痕、任务消失、流程卡死）。本守卫
-    使「持连接＝持锁」：事务互斥、跨线程排队。RLock 的两个性质正是这里
-    需要的：同线程嵌套会话（故障单记录等在持连接时另开会话）可重入；属主
-    线程死亡自动释放——归还事件全部被跳过的异常路径不再挂死他人。
-
-    释放绑定 checkin 与 reset 两个事件（幂等）：池的 GC/分离归还路径会
-    清掉 fairy 引用并**跳过 checkin 事件**（reset 照常触发），只绑 checkin
-    会漏释放。
+    使「持连接＝持同步锁」：事务互斥、跨线程排队、同线程嵌套会话逐层计数。
 
     注意：acquire 绝不抛错（阻塞等待）——在池的 checkout 事件里抛异常会让
     池作废共享连接，:memory: 下次 checkout 会拿到**全新空库**（schema 与
@@ -36,31 +55,54 @@ class _ConnectionGuard:
     """
 
     def __init__(self) -> None:
-        self._lock = threading.RLock()
+        self._condition = threading.Condition()
+        self._owner: int | None = None
+        self._depth = 0
 
-    def acquire(self) -> None:
-        self._lock.acquire()
+    def acquire(self) -> _ConnectionLease:
+        ident = threading.get_ident()
+        with self._condition:
+            if self._owner == ident:
+                self._depth += 1  # 同线程嵌套借出（故障单记录等场景）
+            else:
+                while self._owner is not None:
+                    self._condition.wait()
+                self._owner = ident
+                self._depth = 1
+        return _ConnectionLease(self)
 
     def release(self) -> None:
-        # 重复归还（reset+checkin 双事件）或他线程 GC 归还——RLock 下无害
-        with contextlib.suppress(RuntimeError):
-            self._lock.release()
+        with self._condition:
+            if self._depth == 0:  # 重复归还：空操作
+                return
+            self._depth -= 1
+            if self._depth == 0:
+                self._owner = None
+                self._condition.notify_all()
 
 
 def _serialize_memory_engine(engine: Engine) -> None:
+    """把内存库池的借出/归还绑成计数租约（见 _ConnectionGuard）。
+
+    第三十二轮重做：修前用 RLock + checkin/reset 双事件释放——一次借出会
+    触发两次放锁（计数提前归零：嵌套会话还在用连接时另一线程就能进来，
+    串行化失效），且 RLock 在属主线程死亡后不会自动释放（异常路径挂死他人）。
+    现按 record.info 里的租约栈逐层借还：checkout 压入、reset 弹出（实测
+    每次归还恰好一次 reset；checkin 只在 fairy 引用归零时触发，嵌套下与
+    checkout 不对称——绑 checkin 会让嵌套泄漏、绑 checkin+reset 又会让单层
+    提前放锁，正是修前的病根）。记录被 GC 时由租约 __del__ 兜底。
+    """
     guard = _ConnectionGuard()
 
     @event.listens_for(engine.pool, "checkout")
-    def _acquire(*_args: Any) -> None:
-        guard.acquire()
-
-    @event.listens_for(engine.pool, "checkin")
-    def _release_on_checkin(*_args: Any) -> None:
-        guard.release()
+    def _acquire(_dbapi: Any, record: Any, _proxy: Any) -> None:
+        record.info.setdefault("flowork_guard_leases", []).append(guard.acquire())
 
     @event.listens_for(engine.pool, "reset")
-    def _release_on_reset(*_args: Any) -> None:
-        guard.release()
+    def _release_on_reset(_dbapi: Any, record: Any, _agent: Any) -> None:
+        leases = record.info.get("flowork_guard_leases") or []
+        if leases:
+            leases.pop().release()
 
 
 def create_db_engine(url: str, *, pool_size: int = 5, max_overflow: int = 10) -> Engine:
