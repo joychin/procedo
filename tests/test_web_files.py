@@ -314,3 +314,17 @@ def test_demo_page_escapes_code_param() -> None:
     page = _demo_page(malicious)
     assert _json.dumps(malicious) in page  # 转义后的字面量
     assert "definitionCode: 'x'" not in page  # 原样拼接形态不再出现
+
+
+def test_demo_page_escapes_script_close_tag() -> None:
+    """`</script>` 逃逸（全仓 review 2026-12-28 P0-3）。
+
+    json.dumps 不转义 < > &：code 传 `</script><img onerror=...>` 会提前结束
+    脚本块并把后续内容当 HTML 解析。修法=JS 字面量里的 < > & 转成 \\u003c 等。
+    """
+    from flowork.contrib.web.app import _demo_page
+
+    malicious = "</script><img src=x onerror=alert(1)>"
+    page = _demo_page(malicious)
+    assert "</script><img" not in page
+    assert "\\u003c/script\\u003e" in page

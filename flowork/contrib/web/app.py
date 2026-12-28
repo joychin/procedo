@@ -209,11 +209,17 @@ def create_app(
 
 
 def _demo_page(code: str | None) -> str:
-    """示例页 HTML。code 经 json.dumps 注入为 JS 字符串字面量——
-    原样 f-string 拼接是反射 XSS。"""
+    """示例页 HTML。code 经 JSON 转义后注入为 JS 字符串字面量。
+
+    JSON 编码不足以放进 <script>：`</script>` 会提前结束脚本块（反射 XSS，
+    2026-12-28 全仓 review P0-3）。额外转义 < > & 为 \\u003c 等。
+    """
     import json as _json
 
-    deep = f", definitionCode: {_json.dumps(code)}" if code else ""
+    literal = (
+        _json.dumps(code).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    )
+    deep = f", definitionCode: {literal}" if code else ""
     return (
         '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
         "<title>flowork 设计器插件嵌入示例</title>"
