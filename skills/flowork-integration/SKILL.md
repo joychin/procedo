@@ -1,0 +1,170 @@
+---
+name: flowork-integration
+description: 把 flowork 审批流程引擎集成进你正在开发或生成的 Python 应用。当应用需要审批链、会签数票、条件路由、驳回重报、超时改派、传阅通知、审批留痕，或用户提到 flowork、流程引擎、BPM、审批流时使用。含装配配方、定义 JSON 写法、CEL 取人与条件规则、错误处理表、验收与收尾清单。
+---
+
+# flowork 集成
+
+flowork 是可独立部署的审批流程引擎（Python 包，SQLite 起步）。分工：你的应用管业务数据（单据、表单、展示），flowork 管流程状态（该谁办、办没办、走到哪、谁批的）。两边靠 `instance_id` 关联。本文每条配方都经实跑验证。
+
+## 什么时候用 / 不用
+
+**用**：多人审批链、会签数票、按金额等条件分流、驳回回到指定环节、超时自动改派/提醒、传阅知会、要「谁在什么时候批了」的审计证据。
+**不用**：一个状态字段就够的开关型需求；纯定时任务；不需要人参与编排的一次性调用链。
+
+## 黄金路径：装配（可直接抄）
+
+```python
+from pathlib import Path
+from flowork.api import EngineConfig, ProcessEngine, StaticOrgDirectory, create_registry, load_definition_file
+from flowork.contrib import cel_vocabulary  # 官方取人词汇：manager_of / users_with_role / users_in_org
+
+org = StaticOrgDirectory.from_yaml("org.yaml")  # 用户/部门/主管/委托/管理员（写法见 examples/org.yaml）
+engine = ProcessEngine(EngineConfig(
+    db_file="data/flowork.db",           # 必须是文件库；:memory: 每个连接都是全新空库
+    org=org,
+    expression_functions=cel_vocabulary(org),  # 不配它，取人函数发布期无法静态核对
+))
+engine.repository.deploy(load_definition_file("flows/expense.json", create_registry()))
+# 关停时：engine.close()
+```
+
+**deploy 是幂等的，应用每次启动都执行**：同内容重复发布自动去重（`VersionVerdict.identical_to` 指回已有版本），改了内容自动升版本，破坏性变更在 `verdict.breaking` + `triggered_rules` 里点名。非法定义 deploy 直接抛 `InvalidDefinition`（附逐条错误清单），不会带病发布。定义发布后不可变：在途实例继续走当时的快照，新实例才用新版。
+
+## 定义 JSON（唯一格式，只有 JSON）
+
+```json
+{
+  "code": "expense_claim", "name": "费用报销",
+  "variables": [
+    {"name": "amount", "type": "number", "label": "金额"},
+    {"name": "reject_reason", "type": "string", "label": "驳回理由"}
+  ],
+  "input": {"type": "object", "properties": {"amount": {"type": "number"}}, "required": ["amount"]},
+  "nodes": [
+    {"code": "start", "name": "提交", "kind": "start"},
+    {"code": "manager", "name": "经理审批", "kind": "user_task",
+     "assignee": "manager_of(initiator)", "reject_target": "start"},
+    {"code": "route", "name": "金额分流", "kind": "branch", "route_mode": "first_match"},
+    {"code": "finance", "name": "财务会签", "kind": "user_task",
+     "assignees": ["'u_fin1'", "'u_fin2'"],
+     "multi_instance": {"mode": "parallel",
+       "approve_exit": "task.approve_count * 2 > task.item_count",
+       "disapprove_exit": "task.disapprove_count * 2 > 0"},
+     "reject_target": "start"},
+    {"code": "notify", "name": "结果知会", "kind": "cc_task", "recipients": ["initiator"]},
+    {"code": "end", "name": "结束", "kind": "end"}
+  ],
+  "flows": [
+    {"source": "start", "target": "manager"},
+    {"source": "manager", "target": "route"},
+    {"source": "route", "target": "finance", "condition": "amount > 5000"},
+    {"source": "route", "target": "notify", "is_default": true},
+    {"source": "finance", "target": "notify"},
+    {"source": "notify", "target": "end"}
+  ]
+}
+```
+
+要点（全部实测）：
+- `kind` 八种：start / end / user_task / service_task / branch / cc_task / call_activity / wait。
+- 单人节点用 `assignee`（一个公式）；多人用 `assignees`（公式数组）+ `multi_instance.mode=parallel`（每人一票）。单人节点解析出多人是运行期错误，别靠它做并行。
+- 会签出口：`approve_exit` / `disapprove_exit` 是 CEL 布尔公式；`task.approve_count * 2 > task.item_count` 即严格过半。缺省＝该侧全票达成。
+- branch 出边带 `condition`（CEL，读 variables 里声明的变量），一条出边写 `is_default: true` 兜底。
+- `reject_target` 指驳回回到哪个节点（发起人重报）；运行期 `reject(..., target=...)` 可覆盖。
+- 变量必须先在顶层 `variables` 声明才能在公式里用；`input` 是启动入参契约（JSON Schema），不符直接拒。
+- 未知字段会被点名（`node.field.unknown` WARNING）——字段拼错不是静默的。
+
+## CEL 表达式三条铁律
+
+1. **人名/组名字符串要包 CEL 引号**：`"'u_fin1'"`、`"'role:finance'"`（组引用放 `candidate_groups`）。裸名＝发布期 ERROR（`expression.variable.unknown`），错误消息会把可用保留词列给你。
+2. **函数调用不加引号**：`"manager_of(initiator)"`、`"users_with_role('finance')"`、`"users_in_org('d_eng')"`。可用函数=引擎注入 + `flowork.contrib.cel_vocabulary`（装配后才可静态核对）。
+3. **保留标识符**（引擎注入，别声明同名变量）：`initiator` `instance` `now` `task` `prev_task` `subject` `wait` `child_completed` `child_failed` `child_total`。
+条件位还能读 `prev_task`（上一站）、`node("code")`（任意节点事实）、`instance.*`。逐位点的可用词汇见 `docs/manual/05-expression.md`。
+
+## 任务动作：别自己写状态机
+
+服务端已算好每个任务此刻能做什么：`task.available_actions`（complete / reject / transfer / assist / add_countersigner / consult / unclaim）。UI 按这个列表渲染按钮，不要自己从 state 推断。
+
+```python
+tasks = engine.task.list_tasks(assignee="u_bob")        # 也可 instance_id= / candidate=（认领池）/ state=
+t = tasks[0]
+engine.task.complete(t.id, actor="u_bob", comment="同意", variables={"k": "v"})
+engine.task.reject(t.id, actor="u_bob", comment="缺发票", variables={"reject_reason": "缺发票"})
+engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 None 再用！）
+```
+
+- `actor` 每次都要传——这是审计链的根，历史行、事件、通知都归因到它。
+- 驳回理由这类「下游还要读」的字段走 `variables` 写进流程变量，重报后仍可读。
+- 候选池任务（`assignees` 配了组引用）先 `claim` 认领再办；`list_tasks(candidate="u_bob")` 查「我能认领的」。
+
+## 错误处理表
+
+| 异常 | 含义 | 应用怎么接 |
+|---|---|---|
+| `TaskNotAvailableError` | 任务不存在/已办结/已转移 | 当 409。重复提交的幂等重放会命中它，属正常 |
+| `LockConflictError` | 并发写冲突 | **可重试**：稍候重试同一命令即可 |
+| `DefinitionConflictError` | 并发 deploy 撞版本 | 重试 deploy |
+| `InputContractError` | 启动变量不符 `input` 契约 | 当 422，修请求参数 |
+| `ParticipantCountMismatchError` | 单人节点解析出多名 | 定义错误：改用 `assignees` + `multi_instance` |
+| `EngineExecutionError` | 运行期技术故障（公式求值错、handler 炸） | 实例已自动挂起并留故障单；用 resolve 族动作恢复，别重新发起 |
+| `InstanceNotFoundError` | 实例不存在 | 当 404 |
+| `DuplicateStartError` | 启动 `idempotency_key` 重复 | 当「已启动」处理，改查原实例 |
+
+所有命令是原子的：失败整体回滚，库里不会留半成品。
+
+## 安全前置条件（引擎不做，你必须做）
+
+引擎按设计**不校验「办事的人＝被指派的人」**——它如实归因（`acted_by`）但不拦截。你的应用必须：
+
+1. 任务动作入口校验当前用户与 `task.assignee` 一致，不一致回 403；
+2. `actor` 取自可信的登录态，绝不直接收客户端裸传；
+3. 展示层按 assignee 过滤待办（`list_tasks(assignee=当前用户)`）。
+
+## 定时与后台（超时类功能的前提）
+
+deadline 提醒/超时改派/等待到期由 Job 驱动，需要有人在跑调度：
+
+- 嵌入式应用：启动时 `engine.jobs.start()`，关停时 `engine.jobs.stop()`；
+- 或旁路进程跑 `flowork tick`（独立 worker，多副本安全）。
+
+没有它在跑，超时类 Job 只会排队不动，且**不会报错**——「超时没生效」九成是这个。
+
+## 发布前校验与验收闭环
+
+```python
+issues = validate_definition(spec, create_registry(),
+                             org_configured=True,
+                             expression_functions=cel_vocabulary(org))
+# 注意：registry 是第二个位置参数，必传！
+# ValidateIssue 读 .level / .rule / .message / .node / .flow（没有 .code 属性）
+```
+
+验收三步，做完才算集成完成：
+1. **单测**：直接用引擎 API 走剧本——发起、逐任务按人办结、断言终态与变量。
+2. **e2e**：起真实服务走 HTTP 把两笔典型单（走不同分支）办完；用 `engine.history` 三面出证据——`task_history`（谁几点办的）、`route_decisions`（每个条件边求值结果与选中边）、`events`（事件流）。这就是「流程真跑通」的证据文件。
+3. **模拟试跑**（可选）：`engine.runtime.simulate(code, controls=...)` 不落真实实例预演一遍，适合发版前回归。
+
+## 收尾清单（集成最后一公里，最容易断）
+
+- [ ] 测试全绿
+- [ ] e2e 证据文件已生成并可复查
+- [ ] README 写了怎么起服务、怎么造数据
+- [ ] `git commit`（哪怕演示项目）
+
+## 反模式（每条都有真实事故）
+
+- ❌ 应用里自己维护「现在轮到谁」的状态字段——引擎就是干这个的，双写必漂移。
+- ❌ import `flowork` 内部模块——只准用 `flowork.api` 与 `flowork.contrib.cel_vocabulary`，内部路径随时重排。
+- ❌ 定义写 YAML 或手画图——只有 JSON；画布产物（Mermaid）只可读不可回导。
+- ❌ 把流程变量当业务数据库——单据本体放你自己的库，流程变量只放路由/判断需要的字段。
+- ❌ 以为改了定义会影响在途实例——在途走旧快照；要收场用管理员动作，别改定义。
+- ❌ 用事件做强一致联动——事件至少一次投递且可能延迟；权威状态永远查 `history`/`runtime` 面。
+- ❌ 跳过 `org` 或 `expression_functions` 装配——取人全部会在运行期才炸，发布期毫无提示。
+
+## 深读入口（按需展开）
+
+- `docs/manual/`：03 定义 / 05 表达式 / 06 任务 / 07 实例 / 08 异步消息 / 09 观察审计 / 11 部署
+- `docs/API.md`：四服务全 API 参考
+- `docs/integration.md`：部署、运维、日志接入
+- `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）

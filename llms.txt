@@ -1,17 +1,18 @@
 # flowork
 
 > 可独立部署的审批流程引擎。Token 令牌内核，CEL 表达式单轨，用户词汇无「网关」（条件分支/同时进行/开始条件），AI 友好三层设计。
-> Python >= 3.11，SQLite 起步，pip 库 + CLI + web/设计器交付；REST /v2 与 MCP 开放面推进中。
+> Python >= 3.11，SQLite 起步，pip 库 + CLI + web/设计器交付；REST /v2 与 MCP（19 工具）开放面已可用。
 
 ## 仓库文档
 
+- [skills/flowork-integration/SKILL.md](skills/flowork-integration/SKILL.md): **AI/Agent 集成技能（coding agent 首选入口）**——装配配方/定义 JSON/CEL 铁律/错误表/验收与收尾清单，每条配方实跑验证
 - [README.md](README.md): 项目简介、快速开始、里程碑现状、扩展节点三步法
 - [AGENTS.md](AGENTS.md): 构建/测试命令、包结构地图、硬约束、当前快照（改代码必读）
 - [docs/manual/](docs/manual/README.md): **内核手册（使用者视角，12 章）**——从五分钟跑通到部署与 FAQ；示例全部实跑验证
 - [docs/API.md](docs/API.md): 四服务 + 消息/Job Python API 参考（含扩展点）
 - [docs/integration.md](docs/integration.md): 集成与部署指南（表结构/超时调度/并发模型/运维）
 - [designer/README.md](designer/README.md): 流程审阅与模拟测试前端——三功能定位/架构原则与 API 面
-- examples/: 3 个示例模板（串行审批 / 条件分支+会签 / 子流程）、org.yaml 组织配置与 ai_review 自定义节点 demo
+- examples/: 7 个模板（串行审批 / 会签+分支 / 子流程 / 报销全要素 / 超时改派 等）、org.yaml 组织配置与 ai_review 自定义节点 demo
 
 ## 范围权威（仓库内 docs/product/）
 

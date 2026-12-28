@@ -989,3 +989,25 @@ participants/seat_handoff.py）。
 类型）。特性矩阵登记五项（套件层黑盒 tests/suite/test_boundary_guards.py）。两处行为变化：
 等待节点全量合并的载荷顶层键撞保留词→拒收；自定义节点未声明 replay_safe→上游不可撤回。
 范围变更已记《本期建设边界》backlog（2026-12-26 增补）。
+
+**AI 集成技能批（2026-12-28，skills/flowork-integration/SKILL.md 落地；动机=用户重估
+「插件化没意思」、梦想场景=AI 生成应用时把 flowork 引入当 BPM 引擎用）**：
+先做冷启动对打（opencode 1.19.6 + deepseek-flash 经 lfans 网关，只给公开材料
+README/manual/API/integration/examples，任务=报销审批 Web 应用）**一次通过**：约 8 分钟
+交付、6/6 测试绿、e2e 证据含引擎路由审计、鉴权雷自行在应用层 403 拦掉、CEL 引号从示例
+自学全对——「公开面 96 符号+手册+示例」的自查性是主要通过原因。真缺口仅三件且全是
+「靠试」型：validate_definition 第二参 registry 必传 / 校验须带 expression_functions 否则
+WARNING（靠告警文案指路自行解开）/ get_task 查无返回 None。SKILL.md 据此落地：装配配方
+（deploy 幂等可每次启动执行）/定义 JSON 骨架/CEL 三铁律/available_actions 不自写状态机/
+错误处理表/安全前置（actor==assignee 校验归应用）/jobs.start() 定时前提/验收闭环+收尾
+清单/反模式——每条配方先 API 探针实证再落笔（新钉事实：同内容重复 deploy 幂等去重
+identical_to、重启同库重开安全、deploy 非法定义 InvalidDefinition 硬拦带逐条清单、
+裸名取人=发布期 ERROR 且消息列出保留词、JobService start/stop/tick 面、start_process
+idempotency_key+reuse 三策略）；DoD=技能内装配代码与定义 JSON 原样抽出真跑大额报销
+全链（校验 0 条→经理→会签两票→completed→route_audit 命中）。llms.txt 挂技能为
+coding agent 首选入口+修两处过时表述（REST/MCP「推进中」→已可用、示例数 3→7）；
+README 导航行加技能链接。产物存档 out/coldstart-2026-12-28/（本地）。
+记录不修：examples/01_simple_approval.json 审批人 'u_manager'/'u_finance' 不在
+examples/org.yaml——模板间人物不对齐（对打 AI 自造 org 绕开；随下批示例卫生批对齐）；
+全量 pytest 终行统计被吞（exit 0、junitxml 1390 全绿权威，疑似某测试换走 stdout 未还——
+单文件正常，随下个卫生批定位）。

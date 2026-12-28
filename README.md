@@ -9,7 +9,7 @@
 审批流画成一张图交给它——生成待办、按条件选路、数会签票、记审计、发事件，
 全程留痕，随时回放。
 
-[快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [内核规格](docs/product/kernel-v2/spec.md)
+[快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [内核规格](docs/product/kernel-v2/spec.md) · [AI 集成技能](skills/flowork-integration/SKILL.md)
 
 Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
