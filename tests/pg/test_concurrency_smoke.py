@@ -139,10 +139,9 @@ def test_worker_job_lease_expiry_allows_reclaim(
 ) -> None:
     """租约到期后另一副本可重领（PG 上 lease_until 比较语义对照）。
 
-    注意：``activate_jobs`` 的「现在」取自墙钟 ``utc_now()``（job_service.py
-    硬编码，与 ``jobs.tick`` 的 ``config.now`` 不同源）——故到期推进只能直接
-    改租约列（与 tests/semantics/test_worker_jobs.py 同法），而非推注入时钟。
-    此时钟分叉为既有事实，非 PG 方言问题，已单独登记待修。
+    ``activate_jobs`` 的「现在」已统一取 ``config.now``；租约到期推进仍直接
+    改租约列（与 tests/semantics/test_worker_jobs.py 同法）——这是测试手法，
+    不再涉及时钟分叉。
     """
     replica_a = pg_engines()
     _deploy_linear(replica_a, code="pg_lease")
