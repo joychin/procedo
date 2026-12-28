@@ -159,7 +159,9 @@ class VariableActionsMixin:
             if name:
                 stmt = stmt.where(VariableHistoryRow.name == name)
             rows = ctx.session.scalars(
-                stmt.order_by(VariableHistoryRow.created_at.desc()).offset(offset).limit(limit)
+                stmt.order_by(VariableHistoryRow.created_at.desc(), VariableHistoryRow.id.desc())
+                .offset(offset)
+                .limit(limit)
             )
             return [
                 VariableChangeInfo(

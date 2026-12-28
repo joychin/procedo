@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import copy
-import uuid
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -54,13 +53,16 @@ def sync_variable_history(ctx: CommandContext) -> None:
                 continue
             ctx.session.add(
                 VariableHistoryRow(
-                    id=uuid.uuid4().hex,
+                    id=ctx.engine.next_event_id(ctx.engine.config.now()),
                     instance_id=instance_id,
                     name=name,
                     old_value=old,
                     new_value=new,
                     source=ctx.write_source,
                     acted_by=ctx.write_actor,
+                    # 统一引擎时钟（列 default 是墙钟——冻结钟下血缘行时刻与
+                    # 命令/事件时刻分叉）
+                    created_at=ctx.engine.config.now(),
                 )
             )
             changes.append({"name": name, "old": old, "new": new})

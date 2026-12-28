@@ -84,6 +84,20 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
 
     # —— 事件 ——
 
+    def next_history_id(self) -> str:
+        """历史行可排序 id（同事件 id 形：时间前缀+nonce+进程计数）。
+
+        2026-12-28 第三十二轮：历史行 created_at 统一走引擎时钟后，冻结钟下同刻
+        行排序只能靠 id 次键——uuid4 会随机，改用引擎可排序串保插入序。
+        直调内核（无 engine）的测试路径退回 uuid4。
+        """
+        engine = self.engine
+        if engine is not None and hasattr(engine, "next_event_id"):
+            return str(engine.next_event_id(self.config.now()))
+        import uuid
+
+        return uuid.uuid4().hex
+
     def record_event(
         self, name: DomainEvent | str, payload: dict[str, Any], instance_id: str | None
     ) -> None:

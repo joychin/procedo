@@ -7,7 +7,7 @@ EngineExecutionError 住 kernel.py，函数内延迟导入避免模块环。
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from flowork.definitions.builtin import UserTaskSpec
 from flowork.engine.token_records import _new_id
@@ -256,8 +256,7 @@ class TaskRecordsMixin:
         cause_token_id: str | None = None,
     ) -> None:
         """任务归档：写历史（append-only）并从活表删除。"""
-        import uuid as _uuid
-
+        from flowork.engine.kernel import Kernel
         from flowork.persistence.orm import TaskHistoryRow
 
         cost = (
@@ -267,7 +266,7 @@ class TaskRecordsMixin:
         )
         session.add(
             TaskHistoryRow(
-                id=_uuid.uuid4().hex,
+                id=cast("Kernel", self).next_history_id(),
                 task_id=task.id,
                 instance_id=task.instance_id,
                 token_id=task.token_id,
@@ -283,6 +282,9 @@ class TaskRecordsMixin:
                 cause_token_id=cause_token_id,
                 cost_seconds=cost,
                 actor_context=self._actor_context_of(actor),
+                # 业务时刻统一 config.now（列 default 是墙钟——冻结钟下与
+                # 事件/任务时刻分叉，已办排序平局次键因此失真）
+                created_at=self.config.now(),
             )
         )
         session.delete(task)

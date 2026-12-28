@@ -67,18 +67,39 @@ def test_same_timestamp_rows_break_ties_in_key_direction() -> None:
     engine.task.complete(first.id, actor="u_a")
     second = engine.task.list_tasks(instance_id=ids[0])[0]
     engine.task.complete(second.id, actor="u_a")
-    # 历史行的 created_at 是列默认墙钟（冻结钟管不到，挂账），手工拉平到同刻再看次键
-    from sqlalchemy import update
-
-    from flowork.persistence.orm import TaskHistoryRow
-
-    with engine.session_factory() as session, session.begin():
-        session.execute(
-            update(TaskHistoryRow)
-            .where(TaskHistoryRow.instance_id == ids[0])
-            .values(created_at=fixed)
-        )
+    # 历史行 created_at 统一走引擎时钟（第三十二轮修掉列默认墙钟）：冻结钟下同刻
+    rows = engine.history.task_history(instance_id=ids[0])
+    assert {row.created_at for row in rows} == {fixed}
+    # 同刻行仍保插入序：历史行 id 改为可排序串（与事件 id 同型），uuid4 次键会随机
+    assert [row.activity_code for row in rows] == ["a", "b"]
     page = engine.history.paged_tasks(assignee="u_a")
     assert len(page.items) == 2
     assert [row.id for row in page.items] == sorted([row.id for row in page.items], reverse=True)
+    engine.close()
+
+
+def test_variable_history_timestamps_follow_engine_clock() -> None:
+    """变量血缘行同样走引擎时钟（修前列默认墙钟：冻结钟下与命令时刻分叉）。"""
+    from datetime import datetime
+
+    from flowork.api import EngineConfig, ProcessVariable
+
+    fixed = datetime(2026, 1, 1, 9, 0, 0)
+    engine = ProcessEngine(EngineConfig(now=lambda: fixed))
+    engine.repository.deploy(
+        FlowBuilder("varclock")
+        .start()
+        .user_task("a", assignee="'u_a'")
+        .end()
+        .connect("start", "a")
+        .connect("a", "end")
+        .build(variables=[ProcessVariable(name="x", type="number")])
+    )
+    iid = engine.runtime.start_process("varclock", start_user="u_a", variables={"x": 1})
+    engine.runtime.update_variables(iid, {"x": 2}, actor="u_a")
+    rows = engine.runtime.variable_history(iid)
+    assert rows  # 至少有 x: 1->2 一条
+    assert {datetime.fromisoformat(row.created_at) for row in rows} == {fixed}
+    # 同刻行倒序：后写的那笔在前（血缘 id 可排序 + 查询补 id 次键）
+    assert rows[0].name == "x" and rows[0].new_value == 2
     engine.close()

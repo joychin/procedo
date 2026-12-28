@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from flowork.runtime.lifecycle import TokenState
 
@@ -145,7 +145,7 @@ class TokenRecordsMixin:
         for task in self.tasks(session, token.instance_id, token_id=token.id):
             session.add(
                 TaskHistoryRow(
-                    id=_new_id(),
+                    id=cast("Kernel", self).next_history_id(),
                     task_id=task.id,
                     instance_id=task.instance_id,
                     token_id=task.token_id,
@@ -156,6 +156,7 @@ class TokenRecordsMixin:
                     outcome="cancelled",
                     context_payload=task.context_payload,
                     acted_by=actor,
+                    created_at=self.config.now(),  # 统一引擎时钟（列 default 是墙钟）
                 )
             )
             session.delete(task)
