@@ -124,9 +124,7 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
             # 全局/按人查询取最近；实例维度保持 asc（时间线可读）
             stmt = select(TaskHistoryRow)
             if instance_id is None:
-                stmt = stmt.order_by(
-                    TaskHistoryRow.created_at.desc(), TaskHistoryRow.id.desc()
-                )
+                stmt = stmt.order_by(TaskHistoryRow.created_at.desc(), TaskHistoryRow.id.desc())
             else:
                 stmt = stmt.order_by(TaskHistoryRow.created_at, TaskHistoryRow.id)
             if instance_id:
