@@ -121,12 +121,16 @@ def run_scenario(
     virtual_now = _started_at(engine, instance_id)
     advance = _Advance(engine, instance_id, virtual_now, report.notes)
 
-    try:
-        _run_steps(engine, instance_id, scenario.get("steps") or [], advance, report, _parsed)
-        advance.drain(report)
-    except FloworkError as exc:
-        report.notes.append(f"脚本停在失败步：{exc}")
-        report.stopped = True
+    # 虚拟时钟接线（B14）：clock 步推进后，新建定时器/审计时刻都按虚拟「现在」计
+    from flowork.engine.simulation_time import simulation_virtual_clock
+
+    with simulation_virtual_clock(engine, virtual_now):
+        try:
+            _run_steps(engine, instance_id, scenario.get("steps") or [], advance, report, _parsed)
+            advance.drain(report)
+        except FloworkError as exc:
+            report.notes.append(f"脚本停在失败步：{exc}")
+            report.stopped = True
     report.final_state = _final_state(engine, instance_id)
     report.advanced_minutes = advance.advanced
     from flowork.engine.scenario_checks import compute_coverage, evaluate_assertions

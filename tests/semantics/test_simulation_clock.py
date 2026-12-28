@@ -376,3 +376,101 @@ def test_virtual_strategy_failure_traced_without_selflock(tmp_path):
         assert "skipped" in (job.result_payload or {})
     finally:
         session.close()
+
+
+# —— B14：虚拟时刻接引擎时钟（推钟后新建的定时器/审计时刻按虚拟「现在」计）——
+
+
+def _frozen_engine():
+    from datetime import datetime
+
+    from flowork.api import EngineConfig
+
+    fixed = datetime(2026, 1, 1, 9, 0, 0)
+    return ProcessEngine(EngineConfig(now=lambda: fixed)), fixed
+
+
+def test_deadlines_created_after_push_use_virtual_clock():
+    """推钟后新建的时限按虚拟「现在」算 run_at。
+
+    修前按墙钟：b 在虚拟 T0+30 进节点，60 分钟时限却记到 T0+60（相对模拟世界是
+    过去时刻）——长序列「推钟→办任务（新建超时）→再推钟」的到期顺序会错乱。
+    """
+    from datetime import timedelta
+
+    engine, fixed = _frozen_engine()
+    engine.repository.deploy(
+        FlowBuilder("clk_push")
+        .start()
+        .wait(
+            "w",
+            message={"name": "paid", "correlation_key": "'K'"},
+            timeout={"after_minutes": 30},
+        )
+        .user_task("b", assignee="'u_b'", deadlines=[{"after_minutes": 60, "action": "notify"}])
+        .end()
+        .connect("start", "w")
+        .flow("w", "b", condition='wait.result == "elapsed"')
+        .flow("w", "end", default=True)
+        .connect("b", "end")
+        .build()
+    )
+    report = engine.runtime.simulate(
+        "clk_push",
+        start_user="u_s",
+        controls={
+            "decisions": [],  # 禁用机器人：b 停成待决策点
+            "clock": [{"advance_minutes": 30}, {"advance_minutes": 60}],
+        },
+    )
+    with engine.session_factory() as session:
+        jobs = session.scalars(select(JobRow).where(JobRow.instance_id == report.instance_id)).all()
+        tasks = session.scalars(
+            select(TaskRow).where(TaskRow.instance_id == report.instance_id)
+        ).all()
+    b_job = next(j for j in jobs if (j.payload or {}).get("activity_code") == "b")
+    assert b_job.run_at == fixed + timedelta(minutes=90)  # 修前 T0+60（墙钟）
+    assert [(t.activity_code, t.created_at) for t in tasks] == [
+        ("b", fixed + timedelta(minutes=30))
+    ]
+    engine.close()
+
+
+def test_scenario_clock_steps_feed_engine_clock():
+    """场景 clock 步同样接引擎时钟：步后新建的时限与已办时刻都是虚拟的。"""
+    from datetime import timedelta
+
+    from flowork.engine.scenario import run_scenario
+
+    engine, fixed = _frozen_engine()
+    engine.repository.deploy(
+        FlowBuilder("scnclk")
+        .start()
+        .user_task("a", assignee="'u_a'", deadlines=[{"after_minutes": 60, "action": "notify"}])
+        .user_task("b", assignee="'u_b'", deadlines=[{"after_minutes": 60, "action": "notify"}])
+        .end()
+        .connect("start", "a")
+        .connect("a", "b")
+        .connect("b", "end")
+        .build()
+    )
+    report = run_scenario(
+        engine,
+        "scnclk",
+        {
+            "steps": [
+                {"clock": {"advance_minutes": 120}},
+                {"node": "a", "by": "u_a", "action": "complete"},
+            ]
+        },
+    )
+    assert not report.stopped, report.notes
+    with engine.session_factory() as session:
+        jobs = session.scalars(select(JobRow).where(JobRow.instance_id == report.instance_id)).all()
+        history = session.scalars(
+            select(TaskHistoryRow).where(TaskHistoryRow.instance_id == report.instance_id)
+        ).all()
+    b_job = next(j for j in jobs if (j.payload or {}).get("activity_code") == "b")
+    assert b_job.run_at == fixed + timedelta(minutes=180)  # 修前 T0+60（墙钟）
+    assert [row.created_at for row in history] == [fixed + timedelta(minutes=120)]
+    engine.close()

@@ -29,6 +29,7 @@ __all__ = [
     "clear_simulation_state",
     "instance_started_at",
     "parse_controls",
+    "pending_tasks",
     "register_simulation_stubs",
     "simulation_stub_of",
     "step_virtual_clock",
@@ -128,6 +129,27 @@ def instance_started_at(engine: ProcessEngine, instance_id: str) -> datetime:
     return engine.execute(_read)
 
 
+def pending_tasks(engine: ProcessEngine, instance_id: str) -> list[tuple[str, str, str]]:
+    """实例全树的待办（task_id, task_type, assignee）——排序钉死（PG 下无 ORDER BY
+    的返回顺序不定，报告 visited/机器人动作序要 CI 级确定）。"""
+
+    def _query(ctx: Any) -> list[tuple[str, str, str]]:
+        from sqlalchemy import select
+
+        from flowork.engine.simulation_runner import tree_instance_ids
+        from flowork.persistence.orm import TaskRow
+
+        tree = tree_instance_ids(ctx, instance_id)
+        rows = ctx.session.scalars(
+            select(TaskRow)
+            .where(TaskRow.instance_id.in_(tree), TaskRow.state == "ready")
+            .order_by(TaskRow.created_at, TaskRow.id)
+        )
+        return [(row.id, row.task_type, row.assignee) for row in rows]
+
+    return engine.execute(_query)
+
+
 def step_virtual_clock(
     engine: ProcessEngine,
     instance_id: str,
@@ -136,7 +158,12 @@ def step_virtual_clock(
     advanced_minutes: int,
     notes: list[str],
 ) -> tuple[datetime, int]:
-    """消费一个时钟步：返回（新虚拟时刻，累计推钟分钟）。"""
+    """消费一个时钟步：返回（新虚拟时刻，累计推钟分钟）。
+
+    新时刻同步进引擎时钟（simulation_time）：推钟后新建的定时器/审计时刻
+    都按虚拟「现在」计（B14）。
+    """
+    from flowork.engine.simulation_time import sync_virtual_now
 
     def _next_run_at(ctx: Any) -> datetime | None:
         from sqlalchemy import select
@@ -162,10 +189,12 @@ def step_virtual_clock(
             return virtual_now, advanced_minutes
         delta = int((nxt - virtual_now).total_seconds() // 60)
         notes.append(f"推进到下一事件：+{delta} 分钟 → 虚拟时刻 {nxt.isoformat()}")
+        sync_virtual_now(nxt)
         return nxt, advanced_minutes + delta
     minutes = int(step["advance_minutes"])
     virtual_now = virtual_now + timedelta(minutes=minutes)
     notes.append(f"推钟 {minutes} 分钟 → 虚拟时刻 {virtual_now.isoformat()}")
+    sync_virtual_now(virtual_now)
     return virtual_now, advanced_minutes + minutes
 
 

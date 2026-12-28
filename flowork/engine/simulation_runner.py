@@ -17,6 +17,7 @@ from flowork.engine.simulation_clock import fire_one_due_job
 from flowork.engine.simulation_controls import (
     SimulationControls,
     instance_started_at,
+    pending_tasks,
     step_virtual_clock,
 )
 from flowork.errors import FloworkError, TaskNotAvailableError
@@ -41,71 +42,74 @@ def drive_simulation(
     clock_steps = list(controls.clock)
     virtual_now = instance_started_at(engine, instance_id)
     advanced = 0
-    for _ in range(_MAX_STEPS):
-        if _instance_terminal(engine, instance_id):
-            return notes, advanced  # 终态即收束：不再消费剩余时钟/决策
-        try:
-            fired = fire_one_due_job(engine, instance_id, virtual_now, notes)
-        except FloworkError as exc:
-            notes.append(f"虚拟时钟兑现失败：{exc}")
-            return notes, advanced
-        if fired:
-            continue
-        pending = _pending_tasks(engine, instance_id)
-        if pending and controls.decisions_given and queue:
-            step = queue[0]
-            if _locate(engine, instance_id, str(step["node"]), step.get("by")) is not None:
-                try:
-                    _apply_decision(engine, instance_id, step)
-                except FloworkError as exc:
-                    notes.append(f"决策 {step.get('node')}/{step.get('action')} 失败：{exc}")
-                    return notes, advanced
-                queue.pop(0)
-            elif clock_steps:
-                virtual_now, advanced = step_virtual_clock(
-                    engine, instance_id, clock_steps.pop(0), virtual_now, advanced, notes
-                )
-            else:
-                notes.append(
-                    f"待决策：决策 {step.get('node')}/{step.get('action')}"
-                    "暂无对应待办且时钟已耗尽（机器人已被决策清单禁用）"
-                )
+    from flowork.engine.simulation_time import simulation_virtual_clock
+
+    # B14：虚拟时刻接引擎时钟——推钟后新建的定时器/审计时刻按虚拟「现在」计
+    with simulation_virtual_clock(engine, virtual_now):
+        for _ in range(_MAX_STEPS):
+            if _instance_terminal(engine, instance_id):
+                return notes, advanced  # 终态即收束：不再消费剩余时钟/决策
+            try:
+                fired = fire_one_due_job(engine, instance_id, virtual_now, notes)
+            except FloworkError as exc:
+                notes.append(f"虚拟时钟兑现失败：{exc}")
                 return notes, advanced
-            continue
-        if pending and controls.decisions_given:
+            if fired:
+                continue
+            pending = pending_tasks(engine, instance_id)
+            if pending and controls.decisions_given and queue:
+                step = queue[0]
+                if _locate(engine, instance_id, str(step["node"]), step.get("by")) is not None:
+                    try:
+                        _apply_decision(engine, instance_id, step)
+                    except FloworkError as exc:
+                        notes.append(f"决策 {step.get('node')}/{step.get('action')} 失败：{exc}")
+                        return notes, advanced
+                    queue.pop(0)
+                elif clock_steps:
+                    virtual_now, advanced = step_virtual_clock(
+                        engine, instance_id, clock_steps.pop(0), virtual_now, advanced, notes
+                    )
+                else:
+                    notes.append(
+                        f"待决策：决策 {step.get('node')}/{step.get('action')}"
+                        "暂无对应待办且时钟已耗尽（机器人已被决策清单禁用）"
+                    )
+                    return notes, advanced
+                continue
+            if pending and controls.decisions_given:
+                if clock_steps:
+                    virtual_now, advanced = step_virtual_clock(
+                        engine, instance_id, clock_steps.pop(0), virtual_now, advanced, notes
+                    )
+                    continue
+                nodes = "、".join(sorted({f"{item[1]}@{item[0][:8]}" for item in pending}))
+                notes.append(f"待决策：未提供决策的待办停在 {nodes}（机器人已被决策清单禁用）")
+                return notes, advanced
+            if pending:  # 机器人全通过（基座语义）：协办/咨询先办，每轮只办一个
+                pending.sort(key=lambda item: 0 if item[1] in ("consult", "assist") else 1)
+                task_id, task_type, assignee = pending[0]
+                try:
+                    _robot_act(engine, task_id, task_type, assignee)
+                except FloworkError as exc:
+                    notes.append(f"模拟停在待办 {task_id}：{exc}")
+                    return notes, advanced
+                continue
+            try:
+                resolved = resolve_wait(engine, instance_id, controls.waits)
+            except FloworkError as exc:
+                notes.append(f"等待兑现失败：{exc}")
+                return notes, advanced
+            if resolved:
+                continue
             if clock_steps:
                 virtual_now, advanced = step_virtual_clock(
                     engine, instance_id, clock_steps.pop(0), virtual_now, advanced, notes
                 )
                 continue
-            nodes = "、".join(sorted({f"{item[1]}@{item[0][:8]}" for item in pending}))
-            notes.append(f"待决策：控制面未提供决策的待办停在 {nodes}（机器人已被决策清单禁用）")
-            return notes, advanced
-        if pending:  # 机器人全通过（基座语义）
-            # 协办/咨询先办；每轮只办一个（会签出口会 auto_pass 其余，陈旧 id 已删）
-            pending.sort(key=lambda item: 0 if item[1] in ("consult", "assist") else 1)
-            task_id, task_type, assignee = pending[0]
-            try:
-                _robot_act(engine, task_id, task_type, assignee)
-            except FloworkError as exc:
-                notes.append(f"模拟停在待办 {task_id}：{exc}")
-                return notes, advanced
-            continue
-        try:
-            resolved = resolve_wait(engine, instance_id, controls.waits)
-        except FloworkError as exc:
-            notes.append(f"等待兑现失败：{exc}")
-            return notes, advanced
-        if resolved:
-            continue
-        if clock_steps:
-            virtual_now, advanced = step_virtual_clock(
-                engine, instance_id, clock_steps.pop(0), virtual_now, advanced, notes
-            )
-            continue
-        return notes, advanced  # 终态，或无假设的冻结等待
-    notes.append(f"模拟步数超过 {_MAX_STEPS} 上限，已停止（图中可能存在循环）")
-    return notes, advanced
+            return notes, advanced  # 终态，或无假设的冻结等待
+        notes.append(f"模拟步数超过 {_MAX_STEPS} 上限，已停止（图中可能存在循环）")
+        return notes, advanced
 
 
 def _instance_terminal(engine: ProcessEngine, instance_id: str) -> bool:
@@ -119,27 +123,6 @@ def _instance_terminal(engine: ProcessEngine, instance_id: str) -> bool:
         return row is not None and row.state in TERMINAL_INSTANCE_STATES
 
     return engine.execute(_read)
-
-
-def _pending_tasks(engine: ProcessEngine, instance_id: str) -> list[tuple[str, str, str]]:
-    """实例全树的待办（task_id, task_type, assignee）。"""
-
-    def _query(ctx: Any) -> list[tuple[str, str, str]]:
-        from sqlalchemy import select
-
-        from flowork.persistence.orm import TaskRow
-
-        tree = tree_instance_ids(ctx, instance_id)
-        rows = ctx.session.scalars(
-            select(TaskRow)
-            .where(TaskRow.instance_id.in_(tree), TaskRow.state == "ready")
-            # 排序钉死：PG 下无 ORDER BY 的返回
-            # 顺序不定——报告 visited/机器人动作序要 CI 级确定
-            .order_by(TaskRow.created_at, TaskRow.id)
-        )
-        return [(row.id, row.task_type, row.assignee) for row in rows]
-
-    return engine.execute(_query)
 
 
 def tree_instance_ids(ctx: Any, instance_id: str) -> list[str]:
