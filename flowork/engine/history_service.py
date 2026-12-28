@@ -152,9 +152,9 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
         """实例查询（默认隔离模拟实例）；offset＝REST 分页探测用。"""
 
         def _command(ctx: CommandContext) -> Any:
-            # id 次键：同秒启动平局下翻页可能重漏行
+            # id 次键：同秒启动平局下翻页可能重漏行（与主键同向：降序＝新在前）
             stmt = select(ProcessInstanceRow).order_by(
-                ProcessInstanceRow.started_at.desc(), ProcessInstanceRow.id
+                ProcessInstanceRow.started_at.desc(), ProcessInstanceRow.id.desc()
             )
             if not include_simulated:
                 stmt = stmt.where(ProcessInstanceRow.simulated.is_(False))
@@ -206,7 +206,8 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
                 stmt = exclude_simulated(stmt, TaskHistoryRow.instance_id)
             total = ctx.session.scalar(select(func.count()).select_from(stmt.subquery()))
             rows = ctx.session.scalars(
-                stmt.order_by(TaskHistoryRow.created_at.desc(), TaskHistoryRow.id)
+                # 次键与主键同向（降序）：同刻行内按 id 降序，非时序病根在升序次键
+                stmt.order_by(TaskHistoryRow.created_at.desc(), TaskHistoryRow.id.desc())
                 .offset(offset)
                 .limit(limit)
             )
