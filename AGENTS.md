@@ -1150,3 +1150,19 @@ XSS 收口（配定义目录时同源有文件写面）；
 `FLOWORK_TEST_PG_RESET_SCHEMA=1`，否则拒绝运行（修前无条件 DROP SCHEMA public
 CASCADE）。tests 1431→1440（+9，先红后绿）；五道门全过。P1/P2 按 review 报告
 分批待修（内核语义边界 → 基础设施 → REST/MCP 契约 → 测试与 CI → 文档 → 卫生）。
+
+**全仓 review 批 1（2026-12-28 深夜，内核语义边界六条）**：均先红测试后修、六个
+独立提交（tests 1440→1447）：
+① `1bd7cda` 协办收口按主任务链（root_task_id）——并签同令牌下他人发起的协办
+不再被误归档 assist_cancel；
+② `20edbe5` 模拟机器人每轮只办一个待办——会签出口 auto_pass 其余后，陈旧快照
+id 不再被当停点（假卡死）；
+③ `d767711` 部署期 L4 豁免展开型词汇参数——`users_with_role('eng_lead')` /
+`users_in_org('d_eng')` 的角色/部门名不再当人查，strict 下推荐写法可发布；
+④ `e85a6f6` 加签分母补发起人席位移交——与创建同管线（席位移交 → 委托替换），
+`hand_off_originator_seat` 改收 start_user 显式参数；
+⑤ `5f188b8` 撤回/驳回取消下游 `call_activity` 令牌时级联未完结子实例（整树
+cancelled，子先父后；新增 `engine/token_children.py`，仅 withdraw/reject 两条
+取消路径生效）；
+⑥ `fd4a709` 多实例子流程空 subjects 在 completion 求值前短路——不再静默挂死。
+spec 附录第二十五轮、边界 backlog 已登记。
