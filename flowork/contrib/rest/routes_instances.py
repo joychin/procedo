@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 
-from flowork.api import NotFoundError, ProcessEngine
+from flowork.api import InstanceInfo, NotFoundError, ProcessEngine
 from flowork.contrib.rest._common import (
     RestConflictError,
     RestRequestError,
@@ -20,6 +20,12 @@ from flowork.contrib.rest._common import (
     reuse_of,
     str_or_none,
     text_of,
+)
+from flowork.contrib.rest._responses import (
+    CursorPage,
+    InstanceAck,
+    InstanceCreated,
+    SignalReceipt,
 )
 
 __all__ = ["register_instance_routes", "signal_waiting_instance"]
@@ -40,7 +46,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
     runtime = engine.runtime
     history = engine.history
 
-    @app.post("/v2/instances")
+    @app.post("/v2/instances", response_model=InstanceCreated)
     def start_instance(request: Request, body: dict[str, Any]) -> dict[str, Any]:
         code = str_or_none(body.get("code"), "code")
         if not code:
@@ -62,7 +68,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return {"instance_id": instance_id}
 
-    @app.post("/v2/instances/search")
+    @app.post("/v2/instances/search", response_model=CursorPage[InstanceInfo])
     def instances_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
         offset, limit = page_request(body.get("page"))
@@ -88,7 +94,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
             "next_cursor": encode_offset(offset + limit) if has_more else None,
         }
 
-    @app.get("/v2/instances/{instance_id}")
+    @app.get("/v2/instances/{instance_id}", response_model=InstanceInfo)
     def instance_detail(instance_id: str) -> Any:
         return dump(runtime.get_instance(instance_id))
 
@@ -103,12 +109,12 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
             )
             return {"instance_id": instance_id, "action": action}
 
-        app.post(f"/v2/instances/{{instance_id}}/{action}")(handler)
+        app.post(f"/v2/instances/{{instance_id}}/{action}", response_model=InstanceAck)(handler)
 
     for _action in ("pause", "resume", "cancel", "terminate"):
         _state_action(_action)
 
-    @app.post("/v2/instances/{instance_id}/signal")
+    @app.post("/v2/instances/{instance_id}/signal", response_model=SignalReceipt)
     def signal(instance_id: str, body: dict[str, Any]) -> dict[str, Any]:
         return signal_waiting_instance(engine, instance_id, body)
 
@@ -139,7 +145,10 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 raise
             raise RestConflictError(str(exc)) from exc
 
-    @app.get("/v2/instances/{instance_id}/variables/history")
+    @app.get(
+        "/v2/instances/{instance_id}/variables/history",
+        response_model=CursorPage[dict[str, Any]],
+    )
     def variable_history(
         instance_id: str, name: str | None = None, after: str | None = None, limit: int = 50
     ) -> dict[str, Any]:

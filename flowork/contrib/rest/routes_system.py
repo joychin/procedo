@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
 
-from flowork.api import JobClaim, ProcessEngine
+from flowork.api import EventInfo, JobClaim, ProcessEngine
 from flowork.contrib.rest._common import (
     RestRequestError,
     actor_of,
@@ -23,6 +23,13 @@ from flowork.contrib.rest._common import (
     str_list,
     str_or_none,
     text_of,
+)
+from flowork.contrib.rest._responses import (
+    CursorPage,
+    IncidentAck,
+    JobsAck,
+    JobStateAck,
+    PublishAck,
 )
 
 __all__ = ["register_system_routes"]
@@ -64,7 +71,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
     runtime = engine.runtime
     history = engine.history
 
-    @app.post("/v2/messages/publish")
+    @app.post("/v2/messages/publish", response_model=PublishAck)
     def publish(body: dict[str, Any]) -> dict[str, Any]:
         name = str_or_none(body.get("name"), "body.name")
         if not name:
@@ -89,7 +96,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return {"name": name, "matched": matched}
 
-    @app.post("/v2/messages/search")
+    @app.post("/v2/messages/search", response_model=CursorPage[dict[str, Any]])
     def messages_search(body: dict[str, Any]) -> dict[str, Any]:
         """消息检索：filter={name?,
         correlation_key?（前缀）, kind: buffer|subscription?, state?（仅订阅源 open/matched）}。"""
@@ -113,7 +120,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         # 修前 offset 只放大 SQL LIMIT、未切片——第二页恒第一页、游标不终止）
         return page_payload(rows, offset, limit)
 
-    @app.post("/v2/jobs/activate")
+    @app.post("/v2/jobs/activate", response_model=JobsAck)
     async def activate(body: dict[str, Any]) -> dict[str, Any]:
         """长轮询领活：request_timeout 秒内无活则轮询等待（上限 30s，0=立即返回）。"""
         job_types = str_list(body.get("job_types"), "body.job_types")
@@ -149,7 +156,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 return {"jobs": [_claim_json(claim) for claim in claims]}
             await asyncio.sleep(0.5)  # async 等待：修前同步 sleep 占死线程池
 
-    @app.post("/v2/jobs/{job_id}/complete")
+    @app.post("/v2/jobs/{job_id}/complete", response_model=JobStateAck)
     def complete_job(job_id: str, body: dict[str, Any]) -> dict[str, Any]:
         # 形状守卫（修复后复查 S4）：output 传数组/字符串修前直达 dict(output) 裸 500
         output = None if body.get("output") is None else dict_of(body.get("output"), "body.output")
@@ -158,7 +165,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return {"job_id": job_id, "state": "done"}
 
-    @app.post("/v2/jobs/{job_id}/fail")
+    @app.post("/v2/jobs/{job_id}/fail", response_model=JobStateAck)
     def fail_job(job_id: str, body: dict[str, Any]) -> dict[str, Any]:
         # 形状守卫（修复后复查 S7/S8）：修前 retries 收下 "3"/2.9、1e400 的
         # retries/backoff_seconds 裸 500（int() 的 OverflowError、timedelta(inf)）
@@ -171,7 +178,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return {"job_id": job_id, "state": state}
 
-    @app.post("/v2/jobs/search")
+    @app.post("/v2/jobs/search", response_model=CursorPage[dict[str, Any]])
     def jobs_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
         offset, limit = page_request(body.get("page"))
@@ -193,14 +200,14 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
             "next_cursor": encode_offset(offset + limit) if has_more else None,
         }
 
-    @app.post("/v2/incidents/search")
+    @app.post("/v2/incidents/search", response_model=CursorPage[dict[str, Any]])
     def incidents_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
         rows = runtime.list_incidents(str_or_none(flt.get("instance_id"), "filter.instance_id"))
         offset, limit = page_request(body.get("page"))
         return page_payload(rows, offset, limit)
 
-    @app.post("/v2/incidents/{incident_id}/resolve")
+    @app.post("/v2/incidents/{incident_id}/resolve", response_model=IncidentAck)
     def incident_resolve(
         request: Request, incident_id: str, body: dict[str, Any]
     ) -> dict[str, Any]:
@@ -219,7 +226,7 @@ def register_system_routes(app: FastAPI, engine: ProcessEngine) -> None:
         runtime.resolve_incident(incident_id, action=action, actor=actor_of(request, body))
         return {"incident_id": incident_id, "action": action, "resolved": True}
 
-    @app.post("/v2/events/search")
+    @app.post("/v2/events/search", response_model=CursorPage[EventInfo])
     def events_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
         offset, limit = page_request(body.get("page"))

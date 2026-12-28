@@ -6,7 +6,13 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 
-from flowork.api import ProcessEngine
+from flowork.api import (
+    AnticipateResult,
+    ProcessEngine,
+    TaskCompleteResult,
+    TaskHistoryInfo,
+    TaskInfo,
+)
 from flowork.contrib.rest._common import (
     ACTOR_HEADER,
     RestRequestError,
@@ -21,6 +27,7 @@ from flowork.contrib.rest._common import (
     str_or_none,
     text_of,
 )
+from flowork.contrib.rest._responses import CursorPage, TaskAck
 
 __all__ = ["register_task_routes"]
 
@@ -50,7 +57,7 @@ _TASK_STATES = ("ready",)
 def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
     task = engine.task
 
-    @app.post("/v2/tasks/search")
+    @app.post("/v2/tasks/search", response_model=CursorPage[TaskInfo])
     def tasks_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
         instance_id = str_or_none(flt.get("instance_id"), "filter.instance_id")
@@ -79,7 +86,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         offset, limit = page_request(body.get("page"))
         return page_payload([dump(row) for row in rows], offset, limit)
 
-    @app.post("/v2/tasks/history/search")
+    @app.post("/v2/tasks/history/search", response_model=CursorPage[TaskHistoryInfo])
     def tasks_history_search(body: dict[str, Any]) -> dict[str, Any]:
         """已办查询（wf_task_history 全量行：outcome/acted_by/actor_context）。
 
@@ -96,15 +103,15 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return page_payload([dump(row) for row in rows], offset, limit)
 
-    @app.post("/v2/tasks/{task_id}/claim")
+    @app.post("/v2/tasks/{task_id}/claim", response_model=TaskInfo)
     def claim(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         return dump(task.claim(task_id, _claimant(request, body)))
 
-    @app.post("/v2/tasks/{task_id}/unclaim")
+    @app.post("/v2/tasks/{task_id}/unclaim", response_model=TaskInfo)
     def unclaim(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         return dump(task.unclaim(task_id, _claimant(request, body)))
 
-    @app.post("/v2/tasks/{task_id}/complete")
+    @app.post("/v2/tasks/{task_id}/complete", response_model=TaskCompleteResult)
     def complete(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         variables = body.get("variables")
         if variables is not None and not isinstance(variables, dict):
@@ -122,7 +129,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             )
         )
 
-    @app.post("/v2/tasks/{task_id}/reject")
+    @app.post("/v2/tasks/{task_id}/reject", response_model=TaskCompleteResult)
     def reject(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         variables = body.get("variables")
         if variables is not None and not isinstance(variables, dict):
@@ -137,7 +144,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             )
         )
 
-    @app.post("/v2/tasks/{task_id}/transfer")
+    @app.post("/v2/tasks/{task_id}/transfer", response_model=TaskInfo)
     def transfer(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         # 修前 str() 强转：to_user 传对象会 200 并把办理人落库成 "{'dept': 'x'}"
         to_user = str_or_none(body.get("to_user"), "body.to_user") or ""
@@ -154,7 +161,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
             )
         )
 
-    @app.post("/v2/tasks/{task_id}/assist")
+    @app.post("/v2/tasks/{task_id}/assist", response_model=list[TaskInfo])
     def assist(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         users = str_list(body.get("users"), "body.users")
         rows = task.assist(
@@ -165,7 +172,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return [dump(row) for row in rows]
 
-    @app.post("/v2/tasks/{task_id}/complete_assist")
+    @app.post("/v2/tasks/{task_id}/complete_assist", response_model=TaskAck)
     def complete_assist(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         task.complete_assist(
             task_id,
@@ -174,14 +181,14 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return {"task_id": task_id, "completed": True}
 
-    @app.post("/v2/tasks/{task_id}/anticipate")
+    @app.post("/v2/tasks/{task_id}/anticipate", response_model=AnticipateResult)
     def anticipate(task_id: str, body: dict[str, Any]) -> Any:
         outcome = str_or_none(body.get("outcome"), "body.outcome") or "agree"
         if outcome not in ("agree", "reject"):
             raise RestRequestError("body.outcome 不合法：可选 agree/reject 或 null")
         return dump(task.anticipate(task_id, outcome=outcome))
 
-    @app.post("/v2/tasks/{task_id}/consult")
+    @app.post("/v2/tasks/{task_id}/consult", response_model=list[TaskInfo])
     def consult(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         users = str_list(body.get("users"), "body.users")
         rows = task.consult(
@@ -192,7 +199,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return [dump(row) for row in rows]
 
-    @app.post("/v2/tasks/{task_id}/complete_consult")
+    @app.post("/v2/tasks/{task_id}/complete_consult", response_model=TaskAck)
     def complete_consult(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         # opinion 词表在路由层收敛（修前 str() 强转：123 被包成 "123" 落 409）
         opinion = str_or_none(body.get("opinion"), "body.opinion") or "agree"
@@ -206,7 +213,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return {"task_id": task_id, "completed": True}
 
-    @app.post("/v2/tasks/{task_id}/add_countersigner")
+    @app.post("/v2/tasks/{task_id}/add_countersigner", response_model=list[TaskInfo])
     def add_countersigner(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         users = str_list(body.get("users"), "body.users")
         rows = task.add_countersigner(
@@ -217,7 +224,7 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
         )
         return [dump(row) for row in rows]
 
-    @app.post("/v2/tasks/{task_id}/withdraw")
+    @app.post("/v2/tasks/{task_id}/withdraw", response_model=TaskInfo)
     def withdraw(request: Request, task_id: str, body: dict[str, Any]) -> Any:
         return dump(
             task.withdraw(

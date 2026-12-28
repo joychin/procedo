@@ -19,6 +19,7 @@ from flowork.contrib.rest._common import (
     str_or_none,
     text_of,
 )
+from flowork.contrib.rest._responses import CursorPage, DeployAck, IssuesResponse, RetireAck
 
 __all__ = ["register_definition_routes"]
 
@@ -40,7 +41,7 @@ def _issues_payload(issues: list[Any]) -> list[dict[str, Any]]:
 def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
     repository = engine.repository
 
-    @app.post("/v2/definitions/search")
+    @app.post("/v2/definitions/search", response_model=CursorPage[dict[str, Any]])
     def definitions_search(body: dict[str, Any]) -> dict[str, Any]:
         flt = dict_of(body.get("filter"), "filter")
         # 形状守卫（修复后复查）：修前 str()/原样比较——数组/对象静默空列表
@@ -54,7 +55,7 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
         offset, limit = page_request(body.get("page"))
         return page_payload(rows, offset, limit)
 
-    @app.post("/v2/definitions/validate")
+    @app.post("/v2/definitions/validate", response_model=IssuesResponse)
     def validate_spec(body: dict[str, Any]) -> dict[str, Any]:
         """只校验不发布：设计时 + 部署期 L3/L4 一次看全（不落库）。
 
@@ -69,7 +70,7 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
         errors = sum(1 for issue in issues if issue.level == IssueLevel.ERROR)
         return {"ok": errors == 0, "issues": _issues_payload(issues)}
 
-    @app.post("/v2/definitions/deploy")
+    @app.post("/v2/definitions/deploy", response_model=DeployAck)
     def deploy(request: Request, body: dict[str, Any]) -> dict[str, Any]:
         spec = body.get("spec")
         if not isinstance(spec, dict):
@@ -99,7 +100,7 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
     def get_definition(code: str, major: int | None = None, revision: int | None = None) -> Any:
         return repository.get_definition_json(code, major=major, revision=revision)
 
-    @app.post("/v2/definitions/{code}/retire")
+    @app.post("/v2/definitions/{code}/retire", response_model=RetireAck)
     def retire(request: Request, code: str, body: dict[str, Any]) -> dict[str, Any]:
         retired = repository.retire(
             code,
