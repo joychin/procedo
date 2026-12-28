@@ -9,9 +9,9 @@
 RepositoryService 方法的一一映射（见《命名规范》第 2 节）。
 """
 
-from flowork.contrib.web.app import create_app
+from flowork.contrib.web.app import create_app, register_designer_routes
 
-__all__ = ["create_app"]
+__all__ = ["create_app", "register_designer_routes"]
 
 # 兼容声明：依赖的门面契约版本；
 # tests/test_plugin_compat.py 断言 ≤ flowork.api.API_VERSION。
