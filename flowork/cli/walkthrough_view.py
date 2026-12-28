@@ -22,6 +22,7 @@ _ACTION_ZH = {
     "assist": "协办",
     "consult": "咨询",
     "claim": "认领",
+    "withdraw": "撤回",
     "unclaim": "取消认领",
     "add_countersigner": "加签",
     "complete_assist": "协办交回",

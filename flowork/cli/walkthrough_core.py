@@ -14,6 +14,9 @@ from flowork.api import KNOWN_TASK_ACTIONS, FloworkError, ProcessEngine
 
 # 动作词表单源：与模拟驱动器的决策清单同一份（api 门面导出）
 KNOWN_ACTIONS = KNOWN_TASK_ACTIONS
+# 剧本动作全集＝在办动作 ∪ withdraw（撤回作用于**已办历史行**——不是待办动作，
+# 由演练台自己定位历史行后调 TaskService.withdraw；第三十二轮补上）
+SCRIPT_ACTIONS = KNOWN_ACTIONS | {"withdraw"}
 
 # 出结果类动作：被办任务自身的离场由动作行交代，不重复报「待办-」；
 # 转办/认领类的离场是语义信息（换人接棒），照常报。
@@ -39,9 +42,13 @@ class StepNew:
 class RunObserver:
     """按「已见集合」差分四个留痕面；每次 drain 吸收当前全量为新基线。"""
 
-    def __init__(self, engine: ProcessEngine, instance_id: str) -> None:
+    def __init__(
+        self, engine: ProcessEngine, instance_id: str, *, history_limit: int = 2000
+    ) -> None:
         self._engine = engine
         self._iid = instance_id
+        self._history_limit = history_limit
+        self.truncated = False  # 事件/血缘取数触顶（长实例）：view 提示一次
         self._event_ids: set[str] = set()
         self._route_ids: set[str] = set()
         self._last_pending: list[Any] = []
@@ -49,10 +56,14 @@ class RunObserver:
 
     def drain(self) -> StepNew:
         pending = self._engine.task.list_tasks(instance_id=self._iid)
-        events = self._engine.history.events(self._iid, limit=2000)
+        events = self._engine.history.events(self._iid, limit=self._history_limit)
         routes = self._engine.history.route_decisions(self._iid)
         # variable_history 倒序返回且无行 id：翻成正序后按前缀计数差分（追加-only）
-        changes = list(reversed(self._engine.runtime.variable_history(self._iid, limit=2000)))
+        changes = list(
+            reversed(self._engine.runtime.variable_history(self._iid, limit=self._history_limit))
+        )
+        if len(events) >= self._history_limit or len(changes) >= self._history_limit:
+            self.truncated = True
         current_ids = {t.id for t in pending}
         facts = StepNew(
             added=[t for t in pending if t.id not in {p.id for p in self._last_pending}],
@@ -99,10 +110,12 @@ def _validate_step(step: Any, run_index: int) -> None:
     node, action = step.get("node"), step.get("action")
     if not node or not action:
         raise ScriptError(f"场景 {run_index} 有步骤缺 node/action：{step}")
-    if action not in KNOWN_ACTIONS:
+    if action not in SCRIPT_ACTIONS:
         raise ScriptError(
-            f"场景 {run_index} 步骤动作未知：{action}（可选 {sorted(KNOWN_ACTIONS)}）"
+            f"场景 {run_index} 步骤动作未知：{action}（可选 {sorted(SCRIPT_ACTIONS)}）"
         )
+    if action == "withdraw" and not step.get("by"):
+        raise ScriptError(f"场景 {run_index}：withdraw 步骤必须给 by（撤回人＝原表决人）")
     if action == "transfer" and not step.get("to"):
         raise ScriptError(f"场景 {run_index}：transfer 步骤必须给 to")
     if action in ("assist", "consult", "add_countersigner") and not _users_of(step):
@@ -129,6 +142,34 @@ def find_task(engine: ProcessEngine, instance_id: str, step: dict[str, Any]) -> 
         return find_pending_task(engine, instance_id, node=step["node"], by=step.get("by"))
     except FloworkError as exc:
         raise ScriptError(str(exc)) from exc
+
+
+def perform_withdraw(engine: ProcessEngine, instance_id: str, step: dict[str, Any]) -> str:
+    """撤回（历史行入口）：按 node+by 找最近一条可撤回的表决行，调 TaskService.withdraw。
+
+    返回被撤回的原任务 id（步单显示用）。可撤回性由内核守卫判定
+    （非本人/非同意/咨询协办意见/实例已结束 → ScriptError）。
+    """
+    node = str(step["node"])
+    by = str(step.get("by") or "")
+    rows = engine.history.task_history(instance_id=instance_id, limit=None)
+    target = None
+    for row in reversed(rows):
+        if (
+            row.activity_code == node
+            and row.outcome == "agree"
+            and row.task_type == "approval"
+            and (not by or row.acted_by.removeprefix("user:") == by.removeprefix("user:"))
+        ):
+            target = row
+            break
+    if target is None:
+        raise ScriptError(f"节点 {node} 没有{'由 ' + by + ' 办理的' if by else ''}可撤回的表决记录")
+    try:
+        engine.task.withdraw(target.task_id, by or target.acted_by, str(step.get("comment") or ""))
+    except FloworkError as exc:
+        raise ScriptError(f"withdraw 被引擎拒绝：{exc}") from exc
+    return target.task_id
 
 
 def perform_step(engine: ProcessEngine, task: Any, step: dict[str, Any]) -> None:

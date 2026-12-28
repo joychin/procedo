@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from flowork.engine.instance_lifecycle import _to_info
 from flowork.engine.ops import CommandContext
 from flowork.errors import InstanceNotFoundError
 from flowork.events.domain import DomainEvent
@@ -264,24 +263,16 @@ class IncidentMixin:
         state: str | None = None,
         include_simulated: bool = False,
     ) -> list[InstanceInfo]:
-        """实例清单（可按定义版本过滤——「多少在跑实例钉旧版」的查询）。
+        """实例清单（兼容别名：单源实现已并入 ``history.instances``）。
 
-        模拟实例默认排除（与 history 面对齐——
-        「模拟一等公民但默认被查询面隔离」）。"""
-
-        def _command(ctx: CommandContext) -> Any:
-            stmt = select(ProcessInstanceRow).order_by(ProcessInstanceRow.started_at.desc())
-            if not include_simulated:
-                stmt = stmt.where(ProcessInstanceRow.simulated == False)  # noqa: E712
-            if definition_code is not None:
-                stmt = stmt.where(ProcessInstanceRow.definition_code == definition_code)
-            if major is not None:
-                stmt = stmt.where(ProcessInstanceRow.definition_major == major)
-            if revision is not None:
-                stmt = stmt.where(ProcessInstanceRow.definition_revision == revision)
-            if state is not None:
-                stmt = stmt.where(ProcessInstanceRow.state == state)
-            return [_to_info(row) for row in ctx.session.scalars(stmt)]
-
-        result: list[InstanceInfo] = self._engine.execute(_command)
-        return result
+        第三十二轮双 API 合并——两处各有过滤/排序口径是漂移源头；现全部转发
+        历史面（含 id 次键排序与分页参数，见 HistoryService.instances）。
+        """
+        return self._engine.history.instances(
+            state=state,
+            definition_code=definition_code,
+            major=major,
+            revision=revision,
+            limit=None,
+            include_simulated=include_simulated,
+        )

@@ -20,17 +20,24 @@ from flowork.cli.walkthrough_core import (
     RunObserver,
     ScriptError,
     perform_step,
+    perform_withdraw,
     step_detail,
 )
 
 
-def run_interactive(engine: ProcessEngine, code: str, console: Console, start_user: str) -> None:
+def run_interactive(
+    engine: ProcessEngine,
+    code: str,
+    console: Console,
+    start_user: str,
+    history_limit: int = 2000,
+) -> None:
     variables = _ask_json("起始流程变量 JSON（回车跳过）")
     instance_id = engine.runtime.start_process(
         code, start_user=start_user, variables=variables or None
     )
     console.print(f"实例已发起：{instance_id}（发起人 {start_user}）")
-    observer = RunObserver(engine, instance_id)
+    observer = RunObserver(engine, instance_id, history_limit=history_limit)
     view.print_step(
         console,
         0,
@@ -53,7 +60,7 @@ def run_interactive(engine: ProcessEngine, code: str, console: Console, start_us
             break
         view.print_pending(console, pending)
         command = Prompt.ask(
-            "命令：`序号 动作` 办理；s=状态 t=时间线 v=变量 q=收束", default="s"
+            "命令：`序号 动作` 办理；w=撤回已办；s=状态 t=时间线 v=变量 q=收束", default="s"
         ).strip()
         if command == "q":
             break
@@ -64,6 +71,31 @@ def run_interactive(engine: ProcessEngine, code: str, console: Console, start_us
             continue
         if command == "v":
             console.print(engine.runtime.variables_of(instance_id))
+            continue
+        if command.startswith("w"):
+            node = Prompt.ask("撤回哪个节点的已办（节点码）").strip()
+            by = Prompt.ask("撤回人（原表决人）").strip()
+            if not node or not by:
+                console.print("[red]✗ 撤回需要节点码与撤回人[/red]")
+                continue
+            try:
+                acted = perform_withdraw(engine, instance_id, {"node": node, "by": by})
+            except ScriptError as exc:
+                console.print(f"[red]✗ 撤回未生效[/red] {exc}")
+                continue
+            number += 1
+            view.print_step(
+                console,
+                number,
+                "?",
+                node_label=node,
+                node_code=node,
+                action="withdraw",
+                actor=by,
+                detail="",
+                facts=observer.drain(),
+                acted_id=acted,
+            )
             continue
         step = _parse_step(command, pending)
         if step is None:

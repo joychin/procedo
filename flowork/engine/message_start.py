@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import uuid
+import weakref
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
@@ -34,6 +35,12 @@ if TYPE_CHECKING:
 __all__ = ["START_NODE_ID", "match_start_on_message"]
 
 START_NODE_ID = "(start)"
+
+# 定义行 id → 已解析的启动声明（行内容发布即不可变，(id) 即完美缓存键；
+# retire/purge 后查询不再返回该行，缓存自然不再被用——第三十二轮）
+_DECL_CACHE: weakref.WeakKeyDictionary[Any, dict[str, list[StartMessageDecl]]] = (
+    weakref.WeakKeyDictionary()
+)
 
 
 def match_start_on_message(
@@ -123,6 +130,7 @@ def _declarations(ctx: CommandContext, name: str) -> list[tuple[str, StartMessag
 
     rows = ctx.session.execute(
         select(
+            ProcessDefinitionRow.id,
             ProcessDefinitionRow.code,
             ProcessDefinitionRow.major,
             ProcessDefinitionRow.revision,
@@ -135,17 +143,19 @@ def _declarations(ctx: CommandContext, name: str) -> list[tuple[str, StartMessag
             ProcessDefinitionRow.revision.desc(),
         )
     ).all()
-    latest: dict[str, str] = {}
-    for code, _major, _revision, content in rows:
+    latest: dict[str, tuple[str, str]] = {}
+    for row_id, code, _major, _revision, content in rows:
         if code not in latest:
-            latest[code] = content
+            latest[code] = (row_id, content)
     matched: list[tuple[str, StartMessageDecl]] = []
-    for code, content in latest.items():
-        raw_list = (json.loads(content) or {}).get("start_on_message") or []
-        for raw in raw_list:
-            decl = StartMessageDecl.model_validate(raw)
-            if decl.name == name:
-                matched.append((code, decl))
+    cache = _DECL_CACHE.setdefault(ctx.engine, {})
+    for code, (row_id, content) in latest.items():
+        decls = cache.get(row_id)
+        if decls is None:
+            raw_list = (json.loads(content) or {}).get("start_on_message") or []
+            decls = [StartMessageDecl.model_validate(raw) for raw in raw_list]
+            cache[row_id] = decls
+        matched.extend((code, decl) for decl in decls if decl.name == name)
     return matched
 
 

@@ -181,3 +181,27 @@ def test_input_contract_violation_fails_publish():
         engine.messages.publish_message("strict", "", {"nothing": 1})
     assert _instances(engine) == []  # 同事务回滚：无实例
     assert _buffered(engine) == 0  # 消息不落库不缓冲（spec §7.1 错误语义）
+
+
+def test_start_declaration_parse_is_cached_per_definition_row() -> None:
+    """启动声明解析缓存（第三十二轮）：行内容发布即不可变——按定义行 id 缓存
+    解析结果；publish 仍每次查行（retire 即查无），新版本新行独立解析。"""
+    from flowork.engine.message_start import _DECL_CACHE
+
+    engine = ProcessEngine()
+    _deploy(engine, _flow(), StartMessageDecl(name="evt_cached"))
+    assert engine.messages.publish_message("evt_cached")
+    rows_first = len(_instances(engine))
+    assert rows_first == 1
+    assert engine in _DECL_CACHE and len(_DECL_CACHE[engine]) == 1
+    # 第二次发布命中同一行：缓存不增长，行为同源（启动新实例）
+    assert engine.messages.publish_message("evt_cached")
+    assert len(_DECL_CACHE[engine]) == 1 and len(_instances(engine)) == 2
+    # 新版本（内容不同＝新行）→ 缓存新增一条并生效
+    version2 = _flow()
+    version2.name = "第二版"
+    version2.start_on_message = [StartMessageDecl(name="evt_cached")]
+    engine.repository.deploy(version2)
+    assert engine.messages.publish_message("evt_cached")
+    assert len(_DECL_CACHE[engine]) == 2 and len(_instances(engine)) == 3
+    engine.close()

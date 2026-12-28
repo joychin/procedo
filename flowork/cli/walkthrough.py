@@ -29,6 +29,7 @@ from flowork.cli.walkthrough_core import (
     find_task,
     load_script,
     perform_step,
+    perform_withdraw,
     step_detail,
 )
 
@@ -42,6 +43,9 @@ def walkthrough(
     ),
     db: str = typer.Option("", "--db", help="持久化库文件/URL；缺省内存库，跑完即弃"),
     start_user: str = typer.Option("u_zhang", help="发起人（交互模式用；剧本场景可覆盖）"),
+    history_limit: int = typer.Option(
+        2000, "--history-limit", help="事件/变量血缘每步取数上限（长实例可调大）"
+    ),
 ) -> None:
     """流程演练台：发起真实实例逐步走查，每步打印路由决策/变量变化/事件。"""
     registry = create_registry()
@@ -62,11 +66,11 @@ def walkthrough(
         if script is not None:
             doc = load_script(script)
             for run in doc["runs"]:
-                _run_scripted(engine, definition.code, run)
+                _run_scripted(engine, definition.code, run, history_limit)
         else:
             from flowork.cli.walkthrough_interactive import run_interactive
 
-            run_interactive(engine, definition.code, console, start_user)
+            run_interactive(engine, definition.code, console, start_user, history_limit)
     except ScriptError as exc:
         console.print(f"[red]✗ 演练中止[/red] {exc}")
         raise typer.Exit(code=1) from exc
@@ -74,7 +78,9 @@ def walkthrough(
         engine.close()
 
 
-def _run_scripted(engine: ProcessEngine, code: str, run: dict[str, Any]) -> None:
+def _run_scripted(
+    engine: ProcessEngine, code: str, run: dict[str, Any], history_limit: int = 2000
+) -> None:
     start_user = run.get("start_user", "u_zhang")
     variables = run.get("variables") or {}
     instance_id = engine.runtime.start_process(
@@ -86,7 +92,7 @@ def _run_scripted(engine: ProcessEngine, code: str, run: dict[str, Any]) -> None
     view.print_run_header(
         console, run.get("name", "未命名场景"), instance_id, run.get("business_key"), variables
     )
-    observer = RunObserver(engine, instance_id)
+    observer = RunObserver(engine, instance_id, history_limit=history_limit)
     steps: list[dict[str, Any]] = run["steps"]
     facts = observer.drain()  # 发起本身即第 0 步：首任务/初始事件/无条件首路由
     head = f"business_key={run['business_key']}" if run.get("business_key") else ""
@@ -105,6 +111,22 @@ def _run_scripted(engine: ProcessEngine, code: str, run: dict[str, Any]) -> None
         acted_id=None,
     )
     for number, step in enumerate(steps, start=1):
+        if step["action"] == "withdraw":
+            # 撤回作用于已办历史行：不走待办定位（第三十二轮）
+            acted = perform_withdraw(engine, instance_id, step)
+            view.print_step(
+                console,
+                number,
+                len(steps),
+                node_label=step["node"],
+                node_code=step["node"],
+                action="withdraw",
+                actor=str(step.get("by") or ""),
+                detail=step_detail(step),
+                facts=observer.drain(),
+                acted_id=acted,
+            )
+            continue
         task = find_task(engine, instance_id, step)
         perform_step(engine, task, step)
         view.print_step(
@@ -118,5 +140,10 @@ def _run_scripted(engine: ProcessEngine, code: str, run: dict[str, Any]) -> None
             detail=step_detail(step),
             facts=observer.drain(),
             acted_id=task.id,
+        )
+    if observer.truncated:
+        console.print(
+            f"[dim]注：事件/变量血缘按 --history-limit={history_limit} 截断"
+            "（长实例可调大该值）[/dim]"
         )
     view.print_run_summary(console, engine, instance_id)

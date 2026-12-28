@@ -252,3 +252,19 @@ def test_value_formula_bool_is_native_bool():
     """BoolType（int 子类）收敛为原生 bool——JSON 序列化不能变 1。"""
     result = evaluate_formula_value("amount > 1", {"amount": 2})
     assert type(result) is bool and result is True
+
+
+def test_guard_counts_comparison_chains():
+    """口径修正（第三十二轮）：比较符计入二元运算——修前 200 个比较的
+    ``a > 1 && a > 2 && ...`` 链只数出 &&，真实树深被低估。"""
+    chain = " && ".join([f"a > {i % 9}" for i in range(130)])  # 129 && + 130 > = 259
+    with pytest.raises(FormulaError, match="链"):
+        evaluate_formula(chain, {"a": 1})
+
+
+def test_guard_ignores_unary_signs():
+    """口径修正（第三十二轮）：一元正负号不计——修前几百个元素的负字面量列表
+    每个 ``-1`` 都算一次，误触链上限。"""
+    formula = "[" + ", ".join(["-1"] * 300) + "]"
+    assert len(formula) < 2048
+    assert evaluate_formula_value(formula, {}) == [-1] * 300

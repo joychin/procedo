@@ -285,3 +285,99 @@ def test_interactive_bad_json_thrice_cancels_action() -> None:
     assert result.exit_code == 0, result.output
     assert "已取消本次动作" in result.output
     assert "剩余待办 submit→u_zhang" in result.output
+
+
+def test_script_withdraw_reactivates_submitter(tmp_path: Path) -> None:
+    """撤回进演练词表（第三十二轮）：撤回本人已办 → 下游取消、原节点重建待办。
+
+    撤回作用于已办历史行（不是在办动作）：演练台按 node+by 定位最近一条
+    可撤回表决行后调 TaskService.withdraw。
+    """
+    script = tmp_path / "withdraw.json"
+    script.write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {
+                        "name": "撤回已办",
+                        "start_user": "u_zhang",
+                        "steps": [
+                            {
+                                "node": "submit",
+                                "by": "u_zhang",
+                                "action": "complete",
+                                "variables": {"amount": 800, "expense_type": "office"},
+                            },
+                            {
+                                "node": "submit",
+                                "by": "u_zhang",
+                                "action": "withdraw",
+                                "comment": "金额填错，撤回重填",
+                            },
+                        ],
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    result = _invoke("walkthrough", str(TEMPLATE), "--script", str(script))
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "撤回" in out
+    assert "task_withdrawn" in out
+    assert "新增 填写报销申请(submit) → u_zhang" in out  # 原节点重建待办
+    assert "剩余待办 submit→u_zhang" in out  # 下游 manager 待办已被撤
+
+
+def test_script_withdraw_requires_by(tmp_path: Path) -> None:
+    script = tmp_path / "withdraw_bad.json"
+    script.write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {
+                        "name": "坏剧本",
+                        "start_user": "u_zhang",
+                        "steps": [{"node": "submit", "action": "withdraw"}],
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    result = _invoke("walkthrough", str(TEMPLATE), "--script", str(script))
+    assert result.exit_code == 1
+    assert "withdraw 步骤必须给 by" in result.output
+
+
+def test_history_limit_truncation_note(tmp_path: Path) -> None:
+    """--history-limit 可调（修前写死 2000）：触顶时步单末尾明示截断。"""
+    script = tmp_path / "one_step.json"
+    script.write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {
+                        "name": "一步",
+                        "start_user": "u_zhang",
+                        "steps": [
+                            {
+                                "node": "submit",
+                                "by": "u_zhang",
+                                "action": "complete",
+                                "variables": {"amount": 800, "expense_type": "office"},
+                            }
+                        ],
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    result = _invoke("walkthrough", str(TEMPLATE), "--script", str(script), "--history-limit", "1")
+    assert result.exit_code == 0, result.output
+    assert "--history-limit=1 截断" in result.output

@@ -22,6 +22,7 @@ from celpy.adapter import json_to_cel
 
 from flowork.definitions.flow import MAX_FORMULA_LENGTH
 from flowork.errors import ConditionError
+from flowork.expr.cel_guard import binary_op_count
 
 __all__ = [
     "CEL_BUILTIN_FUNCTIONS",
@@ -84,33 +85,6 @@ class FormulaError(ConditionError):
     """公式求值失败（语法/安全/类型/护栏）。"""
 
 
-def _binary_op_count(formula: str) -> int:
-    """数字符串里的二元运算符（跳过字符串字面量；lark 把运算符揉进规则形状，不可数节点）。"""
-    count = 0
-    quote: str | None = None
-    i = 0
-    while i < len(formula):
-        ch = formula[i]
-        if quote is not None:
-            if ch == "\\":
-                i += 2
-                continue
-            if ch == quote:
-                quote = None
-            i += 1
-            continue
-        if ch in "\"'":
-            quote = ch
-        elif formula[i : i + 2] in ("&&", "||"):
-            count += 1
-            i += 2
-            continue
-        elif ch in "+-*/%":
-            count += 1
-        i += 1
-    return count
-
-
 def _parse(formula: str) -> celpy.Expression[Any]:
     """编译并过护栏：空式/超长/链项超限在 compile 前统一拦截（护住 lark 自身递归）。"""
     formula = formula.strip()
@@ -118,7 +92,7 @@ def _parse(formula: str) -> celpy.Expression[Any]:
         raise FormulaError("公式为空")
     if len(formula) > MAX_FORMULA_LENGTH:
         raise FormulaError(f"公式长度超限（>{MAX_FORMULA_LENGTH}）")
-    if _binary_op_count(formula) > MAX_BINARY_OPS:
+    if binary_op_count(formula) > MAX_BINARY_OPS:
         raise FormulaError(f"二元运算链项数超限（>{MAX_BINARY_OPS}）：{formula[:64]!r}…")
     env = celpy.Environment()
     try:

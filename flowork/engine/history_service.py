@@ -51,9 +51,9 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
         self,
         instance_id: str | None = None,
         *,
-        limit: int = 200,
+        limit: int | None = 200,
         offset: int = 0,
-    ) -> list[EventInfo]:  # offset＝REST /v2 分页探测取数用
+    ) -> list[EventInfo]:  # offset＝REST /v2 分页探测取数用；limit=None 全量
 
         def _command(ctx: CommandContext) -> Any:
             # 全局取最近，实例维度 asc（可读）；微秒平局按可排序 id 定序。
@@ -75,7 +75,9 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
                     payload=row.payload,
                     occurred_at=row.occurred_at,
                 )
-                for row in ctx.session.scalars(stmt.offset(offset).limit(limit))
+                for row in ctx.session.scalars(
+                    stmt.offset(offset).limit(limit) if limit is not None else stmt.offset(offset)
+                )
             ]
 
         result: list[EventInfo] = self._engine.execute(_command)
@@ -115,7 +117,7 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
         instance_id: str | None = None,
         assignee: str | None = None,
         *,
-        limit: int = 200,
+        limit: int | None = 200,
         include_simulated: bool = False,
     ) -> list[TaskHistoryInfo]:
         """已办查询（实例定向不隔离；全局/按人默认排除模拟）。"""
@@ -135,7 +137,8 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
                 stmt = exclude_simulated(stmt, TaskHistoryRow.instance_id)
             if assignee:
                 stmt = stmt.where(TaskHistoryRow.assignee == assignee)
-            return [_history(row) for row in ctx.session.scalars(stmt.limit(limit))]
+            rows = ctx.session.scalars(stmt.limit(limit) if limit is not None else stmt)
+            return [_history(row) for row in rows]
 
         result: list[TaskHistoryInfo] = self._engine.execute(_command)
         return result
@@ -145,11 +148,17 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
         *,
         state: str | None = None,
         definition_code: str | None = None,
-        limit: int = 100,
+        major: int | None = None,
+        revision: int | None = None,
+        limit: int | None = 100,
         offset: int = 0,
         include_simulated: bool = False,
     ) -> list[InstanceInfo]:
-        """实例查询（默认隔离模拟实例）；offset＝REST 分页探测用。"""
+        """实例查询（默认隔离模拟实例）；offset＝REST 分页探测用。
+
+        ``major`` / ``revision``：按定义版本过滤（「多少在跑实例钉旧版」查询，
+        自 runtime.list_instances 并入——双 API 合并，第三十二轮）。
+        """
 
         def _command(ctx: CommandContext) -> Any:
             # id 次键：同秒启动平局下翻页可能重漏行（与主键同向：降序＝新在前）
@@ -162,6 +171,10 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
                 stmt = stmt.where(ProcessInstanceRow.state == state)
             if definition_code:
                 stmt = stmt.where(ProcessInstanceRow.definition_code == definition_code)
+            if major is not None:
+                stmt = stmt.where(ProcessInstanceRow.definition_major == major)
+            if revision is not None:
+                stmt = stmt.where(ProcessInstanceRow.definition_revision == revision)
             return [
                 InstanceInfo(
                     id=row.id,

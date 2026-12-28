@@ -38,16 +38,20 @@ class TraceMixin:
         """令牌查询由 HistoryService 提供（Mixin 桩，MRO 前位被遮蔽）。"""
         raise NotImplementedError
 
-    def task_history(self, instance_id: str) -> list[Any]:
+    def task_history(self, instance_id: str, *, limit: int | None = 200) -> list[Any]:
         """已办查询由 HistoryService 提供（Mixin 桩，MRO 前位被遮蔽）。"""
         raise NotImplementedError
 
-    def events(self, instance_id: str) -> list[Any]:
+    def events(self, instance_id: str, *, limit: int | None = 200) -> list[Any]:
         """事件查询由 HistoryService 提供（Mixin 桩，MRO 前位被遮蔽）。"""
         raise NotImplementedError
 
-    def trace_instance(self, instance_id: str) -> list[TraceEntry]:
-        """实例流转轨迹：令牌 + 已办 + 事件按时间合并（审批轨迹页数据源）。"""
+    def trace_instance(self, instance_id: str, *, limit: int | None = None) -> list[TraceEntry]:
+        """实例流转轨迹：令牌 + 已办 + 事件按时间合并（审批轨迹页数据源）。
+
+        ``limit``：每一类来源的取数上限；缺省 None＝全量（修前内置 200 硬顶，
+        长实例的轨迹被静默截断——第三十二轮参数化）。
+        """
 
         def _command(ctx: CommandContext) -> Any:
             entries: list[tuple[str, str, str, str]] = []
@@ -61,7 +65,7 @@ class TraceMixin:
                         + (f"，否决 {token.disapprove_count}" if token.disapprove_count else ""),
                     )
                 )
-            for item in self.task_history(instance_id):
+            for item in self.task_history(instance_id, limit=limit):
                 entries.append(
                     (
                         str(item.created_at),
@@ -70,7 +74,7 @@ class TraceMixin:
                         item.comment,
                     )
                 )
-            for event in self.events(instance_id):
+            for event in self.events(instance_id, limit=limit):
                 entries.append(
                     (
                         str(event.occurred_at),
