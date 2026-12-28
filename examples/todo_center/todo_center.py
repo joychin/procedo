@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -130,8 +131,13 @@ def create_app(db_dir: str | Path | None = None) -> FastAPI:
     @app.post("/api/claims")
     def create_claim(body: dict[str, Any], request: Request) -> dict[str, Any]:
         applicant = _current_user(request)
-        amount, reason = float(body.get("amount") or 0), str(body.get("reason") or "").strip()
-        if amount <= 0 or not reason:
+        raw_amount = body.get("amount")
+        try:
+            amount = float(raw_amount or 0)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, "金额须为数字") from exc
+        reason = str(body.get("reason") or "").strip()
+        if not math.isfinite(amount) or amount <= 0 or not reason:
             raise HTTPException(422, "金额与事由必填")
         seq["n"] += 1
         claim_no = f"BX-{seq['n']:04d}"
@@ -154,7 +160,12 @@ def create_app(db_dir: str | Path | None = None) -> FastAPI:
     def todos(request: Request) -> dict[str, Any]:
         user = _current_user(request)
         assigned = [_item(t) for t in engine.task.list_tasks(assignee=user)]
-        pool = [{**_item(t), "claimable": True} for t in engine.task.list_tasks(candidate=user)]
+        # assignee="" 才是「仍在池内」：list_tasks(candidate=) 默认含已被他人
+        # 认领的任务（SKILL 契约 1；全仓 review 2026-12-28 T5）
+        pool = [
+            {**_item(t), "claimable": True}
+            for t in engine.task.list_tasks(candidate=user, assignee="")
+        ]
         return {"user": user, "items": assigned + pool}
 
     @app.post("/api/todos/{task_id}/{action}")

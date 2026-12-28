@@ -100,6 +100,25 @@ def test_contract4_reject_requires_comment(client: TestClient):
     assert resp.status_code == 422
 
 
+def test_pool_excludes_tasks_claimed_by_others(client: TestClient):
+    """候选池只列「仍在池内」的任务：他人已认领的不进我的待办，本人也不重复。"""
+    instance_id = _submit(client, amount=8800)
+    manager = _manager_task(client, instance_id)
+    client.post(f"/api/todos/{manager['task_id']}/complete?as=u_bob", json={"actor": "u_bob"})
+    pool = [i for i in client.get("/api/todos?as=u_fin1").json()["items"] if i["claimable"]]
+    task_id = pool[0]["task_id"]
+    assert (
+        client.post(f"/api/todos/{task_id}/claim?as=u_fin1", json={"actor": "u_fin1"}).status_code
+        == 200
+    )
+    # 他人已认领：u_fin2 的池里不应出现
+    fin2 = client.get("/api/todos?as=u_fin2").json()["items"]
+    assert all(item["task_id"] != task_id for item in fin2)
+    # 本人自己的待办只出现一条（assigned + pool 不重复）
+    fin1 = client.get("/api/todos?as=u_fin1").json()["items"]
+    assert [item["task_id"] for item in fin1].count(task_id) == 1
+
+
 def test_contract6_mismatched_actor_forbidden(client: TestClient):
     """契约6：办事的人≠被指派的人 → 403（引擎不拦，应用必须拦）。"""
     _submit(client)
