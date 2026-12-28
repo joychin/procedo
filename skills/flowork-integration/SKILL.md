@@ -125,7 +125,7 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
 
 - `actor` 每次都要传——这是审计链的根，历史行、事件、通知都归因到它。
 - 驳回理由这类「下游还要读」的字段走 `variables` 写进流程变量，重报后仍可读。
-- 候选池任务（`assignees` 配了组引用）先 `claim` 认领再办；`list_tasks(candidate="u_bob")` 查「我能认领的」。
+- 候选池任务（`candidate_groups` 配了组引用；组引用放这里，`assignees` 位写组引用是发布期错误）先 `claim` 认领再办；`list_tasks(candidate="u_bob")` 查「我能认领的」。
 
 ## 待办中心契约（有单文件参考实现可抄）
 
