@@ -71,7 +71,7 @@ engine.close()
 | `list_cc_tasks(*, recipient=None, instance_id=None)` / `mark_cc_read(cc_id, user)` | 传阅 |
 | `add_countersigner(task_id, users, actor)` | 加签（item_count 联动） |
 | `consult(task_id, users, actor)` / `complete_consult(task_id, actor, opinion)` | 咨询（A8）：先收意见、原办理人拍板——意见任务不占票，未收齐前主任务全动作被拦；`opinion` 为意见正文（第三参，非 comment） |
-| `withdraw(task_id, actor)` | 撤回已办（取消下游、原人重办） |
+| `withdraw(task_id, actor)` | 撤回已办（**仅审批表决行**——咨询意见/协办交回不是票、不可撤回；取消下游、原人重办） |
 | `activate_node(instance_id, activity_code, actor, participants=None)` / `cancel_node(...)` | 管理员激活/取消节点 |
 | `finish_instance(instance_id, actor)` / `remove_instance(instance_id, actor)` | 强制完成（终态守卫；令牌补发 node_exited；process_completed+process_finished_by_admin 两级事件）/ 删除实例（运行时数据按全树删；事件只删**已送达**行，未投递保留待消费） |
 | `anticipate(task_id, outcome="agree") -> {node_exit, instance_complete}` | 只读预判「照此提交后节点是否出、实例是否完」（不落库；主流引擎无等价 API） |

@@ -92,6 +92,10 @@ uv run pytest -m needs_postgres          # 未设环境变量时自动 docker �
 FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   # 用现成实例
 ```
 
+> 现成实例会被每个测试前 `DROP SCHEMA public CASCADE` 清空。护栏：连接串的库名
+> 必须含 `test`；库名不含 test 时须显式 `FLOWORK_TEST_PG_RESET_SCHEMA=1` 确认
+> 该库可清空，否则套件拒绝运行。
+
 ## 超时调度
 
 生产环境三种形态任选：

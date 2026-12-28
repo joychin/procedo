@@ -29,6 +29,10 @@ engine.register_handler("make_payment", make_payment)
 运行期还解析不到才出故障单）；handler 挂了换新的用
 `register_handler(..., replace=True)`（第 7 章故障修复用过）。
 
+> **handler 里可以调引擎公开 API**：命令内（handler、声明式钩子）再调用
+> `engine.history.*` / `engine.runtime.*` 等是安全的——嵌套调用复用当前命令的
+> 会话与事务，随外层一起提交或回滚；不要另起线程/长阻塞调用引擎。
+
 ## 声明式钩子
 
 不想写自定义节点、只想在节点进出时干点小事（打标、留痕、发通知），用钩子。

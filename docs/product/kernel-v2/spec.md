@@ -363,7 +363,7 @@ git 里的 YAML/JSON 文件      ← 编辑态事实来源：人和 AI 只改这
 
 **动作表与 available_actions【v2.3 第二批 A1】**：动作可用性由**引擎的动作表**声明——按 `(state × task_type × 认领态)` 三维判定（tasks/actions.py，形态对齐 BPM 引擎 的 操作×状态 声明表；**不是**节点级配置——BPMN 无此位置、主流引擎不做节点级动作白名单）。`TaskInfo.available_actions` 由服务端算完下发（已认领的审批任务＝complete/reject/transfer/assist/add_countersigner/consult/unclaim；候选任务＝claim；协办任务＝complete_assist；咨询任务＝complete_consult【v2.3 第三批】）——**主流引擎均不下发此面**（C7/C8/Flowable 的任务响应逐字段核实无 permissions 字段），AI/前端拿到任务即知能做什么，属三面同构的差异点。分组借 Camunda 8 动词切分：work（complete/reject＝出结果）与 dispatch（transfer/assist/add_countersigner/claim/unclaim＝转移办理权）；**谁能做属宿主权限（M-A/插件），表只回答"这个任务当前允许哪些动作"**。
 
-**撤回（withdraw）【v2.3 第二批 A2 定稿，拍板④】**：撤回本人的已办（agree）任务＝**取消当前全部未完令牌 + 在原节点新建令牌与待办**（"取消当前+新建上游"，不改写历史——对齐全行业"完成不可变"铁律；Camunda 8 用独立权限 MODIFY_PROCESS_INSTANCE 管实例修改，flowork 将其归类为实例修改类动作，开放面授权归宿主）。**下游闸门**：本节点正向可达的下游（图遍历，不评条件）存在**进展**——表决行（口径见下「表决行」条款【第十九轮】：协办/咨询/自动通过不算进展）、或任一**未声明 `replay_safe`** 的节点有已完结令牌（人工任务/子流程/系统动作/等待：重走会二次执行对外动作、重新等待已消费的回调）——则**拒绝撤回并提示改用驳回**（错误携带进展明细：哪个节点、谁、什么结果）。判据②是**白名单**【2026-12-26】：行为契约 `NodeBehavior.replay_safe`——穿透型（start/end/branch/cc_task）声明，重走不重做对外业务动作，即时完结不拦；**传阅定案**【2026-12-26】：传阅件是只追加的通知，撤回重做再发一次、旧件保留（与驳回重报同一模型），传阅紧跟被通报的那一步审批、拦则等于有传阅就撤不了，故不拦；新节点类型缺省落在拦截一侧。修前为正向清单（只列 user_task/call_activity），系统节点与等待节点是盲区：实测下游付款已执行仍可撤回→重走二次付款；等待节点已被回调唤醒仍可撤回→重走重新等待，而原回调重发被判重复不再投递，实例无待办卡死。闸门生效后"取消全部未完令牌"与"只取消下游"等价（下游全未办时并行兄弟亦无已办）——不需要精细取消算法。撤回策略扩展（如"下游未读才可撤"的 UNREAD 档）后置：flowork 任务面暂无已读态。
+**撤回（withdraw）【v2.3 第二批 A2 定稿，拍板④】**：撤回本人的已办（agree）任务＝**取消当前全部未完令牌 + 在原节点新建令牌与待办**（"取消当前+新建上游"，不改写历史——对齐全行业"完成不可变"铁律；Camunda 8 用独立权限 MODIFY_PROCESS_INSTANCE 管实例修改，flowork 将其归类为实例修改类动作，开放面授权归宿主）。**只有表决行可撤回【v2.3 第二十四轮，全仓 review P0-1】**：入口按表决行口径校验（审批类 + agree）——咨询意见/协办交回不是票，不可撤回；修前咨询人可撤回自己的意见行并在主节点重建审批待办＝凭空得票、原审批人被 auto_pass（探针实证）。**下游闸门**：本节点正向可达的下游（图遍历，不评条件）存在**进展**——表决行（口径见下「表决行」条款【第十九轮】：协办/咨询/自动通过不算进展）、或任一**未声明 `replay_safe`** 的节点有已完结令牌（人工任务/子流程/系统动作/等待：重走会二次执行对外动作、重新等待已消费的回调）——则**拒绝撤回并提示改用驳回**（错误携带进展明细：哪个节点、谁、什么结果）。判据②是**白名单**【2026-12-26】：行为契约 `NodeBehavior.replay_safe`——穿透型（start/end/branch/cc_task）声明，重走不重做对外业务动作，即时完结不拦；**传阅定案**【2026-12-26】：传阅件是只追加的通知，撤回重做再发一次、旧件保留（与驳回重报同一模型），传阅紧跟被通报的那一步审批、拦则等于有传阅就撤不了，故不拦；新节点类型缺省落在拦截一侧。修前为正向清单（只列 user_task/call_activity），系统节点与等待节点是盲区：实测下游付款已执行仍可撤回→重走二次付款；等待节点已被回调唤醒仍可撤回→重走重新等待，而原回调重发被判重复不再投递，实例无待办卡死。闸门生效后"取消全部未完令牌"与"只取消下游"等价（下游全未办时并行兄弟亦无已办）——不需要精细取消算法。撤回策略扩展（如"下游未读才可撤"的 UNREAD 档）后置：flowork 任务面暂无已读态。
 
 **任务状态（对齐现状存储，不新增状态列）**：活表 state ∈ `ready | completed | cancelled`；「已认领」＝ ready 且 assignee 已固定（不设独立 claimed 态）；终态语义在历史的 outcome 里（agree/reject/transfer/auto_pass/withdrawn/assist/assist_cancel/cancelled；✓ 现状值 + v2.3 增 assist_cancel）。已被他人认领再认领 → `TaskAlreadyClaimedError`。
 
@@ -988,6 +988,16 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 3. **claim/unclaim 走身份头（§12）**：认领人读取顺序＝`X-Flowork-Actor` > `body.user`（旧写法兼容）> `body.actor`；全缺 422 指路。修前全站只有这两个动作不读身份头，漏传时错误消息里的用户名是空的。
 4. **账本 oracle 补策略自动通过（测试基建）**：`assert_vote_ledger` 的旧文案「auto_pass 归档不动计数」漏了创建时的参与者策略命中（`approve_count = len(skipped)`，归档行 outcome=auto_pass、事件 reason=strategy）。修正为「表决行 + 策略自动通过 − 撤票 == 计数」，对打里串行会签实例的账本判例自此可通过。
 5. **MCP 定位与文档收口**：MCP 冻结 19 工具，不与 REST 合并（协议/进程模型/依赖权重不同；共享面在 `flowork.api` 服务层，不在传输层）；工具描述补 skip 手术范围、孤儿故障单关闭路径、消息缺键口径、deploy 先 validate_spec。手册 07/08、API.md、integration.md、SKILL.md 同步：发起口与修改口闸门不对称（start 只过 input 契约）成文。
+
+### 第二十四轮（2026-12-28，全仓 review 批 0——五个 P0）
+
+来源：全仓 review（六面并行深读 + 主会话读码复核与探针实证；报告 `docs_research/全仓review-2026-12-28.md` 本地留档）。五条均先红测试/探针后修，五个独立提交。
+
+1. **撤回只接受审批表决行（§5.1）**：`withdraw` 入口补 `task_type == "approval"` 校验。修前只校验 `outcome=agree` 与本人：咨询人把意见交回后撤回，会在主节点令牌上重建一条 approval 待办——咨询人凭空得票、原审批人被 auto_pass（探针实证）。咨询/协办意见不是票，一律拒绝（回归 `tests/semantics/test_withdraw_vote_rows.py`）。
+2. **命令内嵌套引擎调用复用外层事务（§8 命令原子性）**：新增命令上下文（ContextVar）——命令内再调引擎公开 API（模拟查桩的根实例上溯、宿主 handler 内读 history 等）不再另开会话，直接在外层会话/事务内执行；异常随外层一起回滚。修前内存库（StaticPool 单连接）下嵌套会话关闭时的 COMMIT/ROLLBACK 会把外层已 flush 未提交行提前落库，模拟失败会留下 running 半提交实例（探针实证）。故障单记录等「回滚后独立事务」路径在事务结束后恢复上下文，语义不变（回归 `tests/semantics/test_command_atomicity.py`）。
+3. **示例页 JS 字面量转义（contrib/web）**：`_demo_page` 的 `code` 经 `json.dumps` 后再转义 `<`/`>`/`&` 为 `\u003c` 等。修前 `</script>` 可提前结束脚本块（反射 XSS；配置定义目录时同源还有文件写面）。补 `</script>` 回归。
+4. **设计器发布门禁（designer）**：`saveNow` 返回成功/失败；发布前必须保存成功，且只允许 `defInfo.source === 'db'`（顶栏入口同步收窄）。修前保存失败仍继续发布＝发出库里上一版草稿；db 形态下打开本地文件（source=local，保存只导出）也能点发布＝发出库中同 code 的另一份定义（review P0-4）。
+5. **PG 夹具重置护栏（测试基建）**：`FLOWORK_TEST_PG_URL` 指向的库名不含 `test` 时必须显式 `FLOWORK_TEST_PG_RESET_SCHEMA=1`，否则套件拒绝运行。修前每个测试前无条件 `DROP SCHEMA public CASCADE`——变量指错即整库 schema 被删（review P0-5）。
 
 ## 附录 C：类型清单（须提前定义的全集）
 
