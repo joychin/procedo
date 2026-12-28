@@ -22,6 +22,7 @@ class Step:
     scope: str = "main"
     minutes: int = 0  # advance：推进分钟数
     message: str = ""  # publish：消息名
+    users: list[str] = field(default_factory=list)  # consult/assist/add_countersigner 的对方
 
 
 @dataclass

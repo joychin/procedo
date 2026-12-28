@@ -79,6 +79,15 @@ def _apply(engine: ProcessEngine, iid: str, step: Step) -> None:
     if step.action == "publish":
         assert engine.messages.publish_message(step.message), f"消息未命中订阅：{step.message}"
         return
+    if step.action == "claim":
+        pool = [
+            t
+            for t in engine.task.list_tasks(instance_id=iid, assignee="")
+            if t.activity_code == step.node
+        ]
+        assert pool, f"候选池无待办：{step.node}"
+        engine.task.claim(pool[0].id, step.actor)
+        return
     target = (
         _child_task(engine, iid, step.actor, step.node)
         if step.scope == "child"
@@ -86,6 +95,16 @@ def _apply(engine: ProcessEngine, iid: str, step: Step) -> None:
     )
     if step.action == "complete":
         engine.task.complete(target.id, actor=step.actor)
+    elif step.action == "consult":
+        engine.task.consult(target.id, step.users, actor=step.actor)
+    elif step.action == "assist":
+        engine.task.assist(target.id, step.users, actor=step.actor)
+    elif step.action == "add_countersigner":
+        engine.task.add_countersigner(target.id, step.users, actor=step.actor)
+    elif step.action == "complete_consult":
+        engine.task.complete_consult(target.id, actor=step.actor)
+    elif step.action == "complete_assist":
+        engine.task.complete_assist(target.id, actor=step.actor)
     else:
         engine.task.reject(target.id, actor=step.actor)
 

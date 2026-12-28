@@ -98,6 +98,19 @@ def _emit_block(builder: FlowBuilder, block: _Block) -> None:
             input_mappings={"child_note": "n", "worker": "subject"},
             output_mappings={"workers": "worker"},
         )
+    elif block.kind == "candidate":
+        # 候选认领块：assignee 空 + 候选槽（认领制）
+        builder.user_task(block.code, block.name, candidate_users=[f"'{block.actor}'"])
+    elif block.kind in ("consult", "assist", "delegation"):
+        builder.user_task(block.code, block.name, assignee=f"'{block.actor}'")
+    elif block.kind == "add_countersigner":
+        # 单人并签池：加签后两票（缺省全票出口）
+        builder.user_task(
+            block.code,
+            block.name,
+            assignees=[f"'{block.actor}'"],
+            multi_instance=MultiInstance(mode="parallel"),
+        )
     elif block.kind == "wait":
         if block.wait_mode == "duration":
             builder.wait(block.code, block.name, timeout={"after_minutes": block.after_minutes})

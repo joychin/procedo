@@ -1,8 +1,10 @@
 """随机流程结构生成器（批次 C 起源；测试套件完善批 3/5 词汇扩容）。
 
-块词汇 9 种：task / branch（2 条件臂+默认，臂可 user|cc，汇聚 all|plain——
+块词汇 13 种：task / branch（2 条件臂+默认，臂可 user|cc，汇聚 all|plain——
 plain 触发迟到到达吸收）/ cc / service / call（子可含分流）/ countersign
-（比例会签）/ mi_call（subjects 多子实例+collect）/ wait（时长|消息）。
+（比例会签）/ mi_call（subjects 多子实例+collect）/ wait（时长|消息）/
+candidate（候选认领）/ consult（咨询）/ assist（协办）/ add_countersigner
+（加签）/ delegation（委托替换，票随人走）。
 两段式：先决策结构（_Block 清单，执行人在决策期定死），再发射（random_emit）
 与执行计划——计划是 (结构, n) 的纯函数；驳回注入走「换 reject 步 +
 补 start 重报 + 全量重放」（重放复用同一计划，n 不变故路径确定）。
@@ -23,6 +25,7 @@ from flowork.definitions.validator import assert_valid
 from flowork.runtime.registry import create_registry
 from tests.suite.random_blocks import Step, _Block, _ChildShape, activated_arms
 from tests.suite.random_emit import emit_definitions
+from tests.suite.world_org import DELEGATION
 
 MAX_BLOCKS = 5
 N_CHOICES = [0, 10, 30, 40, 60, 70, 100]
@@ -37,6 +40,12 @@ KIND_WEIGHTS = [
     ("cc", 8),
     ("service", 8),
     ("call", 8),
+    # 批 5 词汇扩容：候选认领 / 咨询 / 协办 / 加签 / 委托
+    ("candidate", 8),
+    ("consult", 8),
+    ("assist", 8),
+    ("add_countersigner", 8),
+    ("delegation", 6),
 ]
 STARTER = "u_dev_wu"
 
@@ -138,6 +147,12 @@ class _Gen:
             return _Block(
                 "mi_call", code, name, subjects=self.rng.sample(USERS, self.rng.choice([2, 3]))
             )
+        if kind in ("candidate", "consult", "assist", "add_countersigner"):
+            actor = self.rng.choice(USERS)
+            other = self.rng.choice([user for user in USERS if user != actor])
+            return _Block(kind, code, name, actor=actor, members=[other])
+        if kind == "delegation":
+            return _Block(kind, code, name, actor=DELEGATION[0], members=[DELEGATION[1]])
         if kind == "wait":
             mode = self.rng.choice(["duration", "message"])
             return _Block(
@@ -216,6 +231,27 @@ class _Gen:
             elif block.kind == "mi_call":
                 for _subject in block.subjects:
                     self.steps.extend(self._child_steps())
+            elif block.kind == "candidate":
+                self.steps.append(Step("claim", block.actor, block.code))
+                self.steps.append(Step("complete", block.actor, block.code))
+            elif block.kind == "consult":
+                other = block.members[0]
+                self.steps.append(Step("consult", block.actor, block.code, users=[other]))
+                self.steps.append(Step("complete_consult", other, block.code))
+                self.steps.append(Step("complete", block.actor, block.code))
+            elif block.kind == "assist":
+                other = block.members[0]
+                self.steps.append(Step("assist", block.actor, block.code, users=[other]))
+                self.steps.append(Step("complete_assist", other, block.code))
+                self.steps.append(Step("complete", block.actor, block.code))
+            elif block.kind == "add_countersigner":
+                other = block.members[0]
+                self.steps.append(Step("add_countersigner", block.actor, block.code, users=[other]))
+                self.steps.append(Step("complete", block.actor, block.code))
+                self.steps.append(Step("complete", other, block.code))
+            elif block.kind == "delegation":
+                # 票随人走：受托人办理（名单里的委托人已被委托替换）
+                self.steps.append(Step("complete", block.members[0], block.code))
             elif block.kind == "wait":
                 if block.wait_mode == "duration":
                     self.steps.append(Step("advance", "", minutes=block.after_minutes))
