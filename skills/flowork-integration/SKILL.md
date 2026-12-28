@@ -127,6 +127,24 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
 - 驳回理由这类「下游还要读」的字段走 `variables` 写进流程变量，重报后仍可读。
 - 候选池任务（`assignees` 配了组引用）先 `claim` 认领再办；`list_tasks(candidate="u_bob")` 查「我能认领的」。
 
+## 待办中心契约（有单文件参考实现可抄）
+
+参考实现：`examples/todo_center/todo_center.py`——FastAPI + 内嵌页面的**单文件**应用，
+`uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑（经理审批→
+大额进财务候选池→知会，含发起/待办/办理/证据四个页面动作）。生成应用的待办中心照它
+抄改，必须满足六条契约：
+
+1. **待办按登录人过滤**：`list_tasks(assignee=当前用户)`，候选池用 `candidate=当前用户`；
+   永远服务端过滤，前端不自行筛选。
+2. **动作按钮只从 `available_actions` 渲染**——包括「空集」：任务被软挂起时（如等咨询
+   意见交回）动作表是空的，UI 显示「暂无可做动作」，不要自己猜该显示什么。
+3. **候选池任务先 `claim` 再办**。「没认领就办」让引擎的候选守卫答（409，文案指路）；
+   「办别人的任务」应用层答 403。
+4. **驳回理由必填**，且经 `variables` 回写（如 `reject_reason`）——重报后申请人要能看到。
+5. **`actor` 取自你的登录态**（参考实现的 `?as=` 是演示假登录），绝不收客户端裸传。
+6. **办事的人≠被指派的人一律 403**——引擎按设计不做这个校验（见下方安全前置条件），
+   你的应用必须拦。
+
 ## 错误处理表
 
 | 异常 | 含义 | 应用怎么接 |
@@ -196,4 +214,4 @@ issues = validate_definition(spec, create_registry(),
 - `docs/manual/`：03 定义 / 05 表达式 / 06 任务 / 07 实例 / 08 异步消息 / 09 观察审计 / 11 部署
 - `docs/API.md`：四服务全 API 参考
 - `docs/integration.md`：部署、运维、日志接入
-- `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）
+- `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）、`todo_center/`（待办中心单文件参考实现，见上方契约）
