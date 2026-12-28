@@ -30,7 +30,7 @@ engine.close()
 | `verdict(...)` | 破坏性判定预演（不落库） |
 | `validate(definition) -> list[ValidateIssue]` | 设计时校验（结构/可达性/CEL 全位点静态检查/图级 lint；与 deploy 同入参：目录配置/表达式函数注册表联动） |
 | `pre_deploy_issues(definition) -> list[ValidateIssue]` | 发布前全量预演（设计时 + 部署期 L3/L4 引用检查，不落库；REST `/v2/definitions/validate` 与 deploy 响应 `warnings` 的数据源） |
-| `get_definition(code, major=None, revision=None)` / `get_definition_json(...)` | 取已发布定义（缺省最高 major 的最高 revision） |
+| `get_definition(code, major=None, revision=None)` / `get_definition_json(...)` | 取已发布定义（缺省最高 major 的最高 revision；只给 major 取该分支最新 revision；revision 不可单独指定） |
 | `list_definitions(*, code_prefix="", latest_only=True)` | 定义清单（默认每 code 只列最高发布版，含 retired 标记） |
 | `retire(code, actor="admin", reason="") -> int` / `purge(code, actor="admin", *, force=False) -> int` | 定义退役 / 物理清除（retire 后不可新发起，在途实例不受影响） |
 | `definition_drift(directory) -> dict` | 文件与库的漂移对账（配置即代码对齐） |
@@ -83,7 +83,7 @@ engine.close()
 | 方法 | 说明 |
 |---|---|
 | `events(instance_id=None, limit=200, offset=0)` | 事件 outbox（`ORDER BY (occurred_at, id)`＝事件全序；id 为可排序串——同命令内按发射顺序；offset 分页） |
-| `task_history(instance_id=None, assignee=None, limit=200)` | 已办（append-only） |
+| `task_history(instance_id=None, assignee=None, limit=200)` | 已办（append-only；按人/全局最近优先，指定实例时按时间线升序） |
 | `paged_tasks(*, assignee, instance_id, offset, limit) -> Page` | 已办分页 |
 | `instances(*, state=None, definition_code=None, limit=100)` | 实例列表 |
 | `tokens(instance_id)` | 令牌轨迹 |

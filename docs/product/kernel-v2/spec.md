@@ -515,7 +515,7 @@ register("approvers_of", fn, params=["one_user"], returns="mixed")
 
 ### 6.2 状态机与 draft 的取消【v2 定稿】
 
-状态只有两个：`published`（活跃，接新实例）→ `retired`（不接新实例报 `DefinitionRetired`，在跑跑完，行保留）。**DB 无 draft 状态**（终态砍掉，单一事实源：编辑态在 git/设计器本地）；对现状 draft/published 的迁移随 P0-4 处理。恢复 retired＝重新 deploy 同内容为新版本。版本号：`code + major + revision`，同 code 允许对老 major 继续发 revision（维护分支）；新实例默认最高 published，可显式钉版本启动。
+状态只有两个：`published`（活跃，接新实例）→ `retired`（不接新实例报 `DefinitionRetired`，在跑跑完，行保留）。**DB 无 draft 状态**（终态砍掉，单一事实源：编辑态在 git/设计器本地）；对现状 draft/published 的迁移随 P0-4 处理。恢复 retired＝重新 deploy 同内容为新版本。版本号：`code + major + revision`，同 code 允许对老 major 继续发 revision（维护分支）；新实例默认最高 published，可显式钉版本启动——**只给 major 时取该分支最新 revision，revision 不可单独指定【第二十六轮】**。
 
 ### 6.3 破坏性判定：机制、默认规则、输出、时机
 
@@ -626,7 +626,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
     def functions(self) -> Mapping[str, Callable]: ...
 ```
 
-**目录的默认实现与强制程度（显式选择，不强制实现）**：默认给**静态目录**（配置文件写死映射，小团队、demo、CI 裸跑够用）；空配置时四方法返回 False/[]/None/{}。validate 对「图纸用了 role:/org: 组主体而目录为空配置」给**警告**（deploy 不拦，后果＝组待办无人能认领，宿主部署时已见过警告）；escalate 目标由图纸的 escalate_to 表达式给出（5.1），不再要求目录实现 manager_of。纯服务编排、agent 编排类宿主根本不用组主体，完全不需要实现目录。
+**目录的默认实现与强制程度（显式选择，不强制实现）**：默认给**静态目录**（配置文件写死映射，小团队、demo、CI 裸跑够用）；空配置时四方法返回 False/[]/None/{}。validate 对「图纸用了 role:/org: 组主体而目录为空配置」给**警告**（deploy 不拦，后果＝组待办无人能认领，宿主部署时已见过警告）；escalate 目标由图纸的 escalate_to 表达式给出（5.1），不再要求目录实现 manager_of。纯服务编排、agent 编排类宿主根本不用组主体，完全不需要实现目录。**命令内读会话【第二十六轮】**：命令进行中，目录只读查询复用当前命令会话（`persistence/session_scope`），不再另开会话——内存库 StaticPool 单连接下，另开会话关闭时的 ROLLBACK 会把外层已 flush 未提交行抹掉（手册推荐的「内存引擎 + DirectoryStore(engine.session_factory)」装配修前启动即 LockConflictError）。
 
 铁律（CI 强制）：内核模块 import 任何插件包即红灯。
 
@@ -654,7 +654,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 - **信封**：CloudEvents 1.0.2——type=事件名，id=outbox 行 id（可排序唯一串，消费端按 id 去重），source=`flowork://{engine_id}`，data=事件字段。
 - **交付保证**：事件与业务变更**同一个数据库事务**写入 outbox（transactional outbox，库形态独有优势）；分发为至少一次，消费端需幂等（IdempotentSink 为进程内参考实现；消费器无 SKIP LOCKED/CAS，多副本同跑会重复投递——跨进程去重由业务侧落库幂等兜底）。
-- **不发什么**：引擎内部写变量不发事件（防刷屏——任务提交/钩子/映射的变量变更走 wf_variable_history 留痕表，见 14 章；血缘查询可得）；外部变量更新命令例外，发 variables_updated（低频高关注）；传阅已读不发（查询可得）。
+- **不发什么**：引擎内部写变量不发事件（防刷屏——任务提交/钩子/映射的变量变更走 wf_variable_history 留痕表，见 14 章；血缘查询可得）；外部变量更新命令例外，发 variables_updated（低频高关注）；传阅已读不发（查询可得）。**模拟实例不发任何事件【第二十六轮】**：`variables_updated` 此前绕过 simulated 静默直接 append 事件缓冲，REST/MCP 对模拟实例调 `update_variables` 会惊动订阅方——现已归位。
 
 ## 11. Python API（进程内调用，四组）
 
@@ -1009,6 +1009,15 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 4. **加签分母补发起人席位移交（§5.1）**：加签的基名单走与创建同一条管线（席位移交 → 委托替换）。修前只补委托：上级已在名单时创建撤掉发起人席，加签把原席算回去，全员同意仍出口不可达。
 5. **撤回/驳回取消下游展开子实例（§5.1/§7）**：取消 `call_activity` 令牌时按 `parent_token_id` 把未完结子实例整棵子树同事务置 cancelled（子先父后，`cascade_from` 溯源）。修前子实例继续 running、待办在办，父侧重入再起一个（外部动作重复/孤儿）。
 6. **MI 空 subjects 在 completion 前短路（§2.5）**：0 子时直接按「空集合＝立即完成」收口，completion 公式不参与判定（修前 `child_completed >= 1` 恒假，节点永久 unfinished、无故障单的静默挂死）。
+
+### 第二十六轮（2026-12-28，全仓 review 批 2——基础设施四条）
+
+来源同前。四条先红测试后修。**两条结构性项明确挂账**：连接守卫（`_ConnectionGuard` 嵌套归还双释放/RLock 自动释放假设不成立，review B11）与模拟虚拟时钟注入 `config.now`（review B14）需要专门设计（显式租约/时钟上下文），单列一批，不在本轮硬改。
+
+1. **目录读复用命令会话（§9）**：新增 `persistence/session_scope`（命令上下文绑定会话，按引擎/SQLAlchemy Engine 双口径匹配）；目录读路径（queries/roles/delegation）经 `directory/read_scope.read_session` 复用外层会话。修前手册推荐装配（内存引擎 + `DirectoryStore(engine.session_factory)`）命令内取人即另开会话、关闭 ROLLBACK 抹掉外层行 → 启动 `LockConflictError`。
+2. **只给 major 取该分支最新 revision（§6.2）**：`_published_row` 补 `order_by(revision desc).limit(1)`；revision 单独指定改为 422 语义错误。修前 SQLite 按插入序返回最旧 revision——`start_process(major=1)` 跑 v1.0 而非 v1.2，`get_definition(major=1)` 同样。
+3. **已办按人查询取最近 + REST 翻页（§11/§12）**：`task_history` 的降序条件从「instance_id 与 assignee 都不给」改为「instance_id 为空」（按人＝最近优先，并补 id 次键）；REST `/v2/tasks/history/search` 取 `offset+limit+1` 后本层切片——修前按人返回最旧 200 条且第二页不可达。
+4. **模拟实例不发 variables_updated（§10）**：`_sync_variable_history` 对 `instance.simulated` 跳过外部更新事件（修前该事件绕过 `record_event` 的模拟静默直接进 outbox）。
 
 ## 附录 C：类型清单（须提前定义的全集）
 
