@@ -35,6 +35,8 @@ type StoreState = {
   listingError: string | null
   /** 运行形态：files=开发形态（列表/保存走目录里的 JSON）；db=托管/演示 */
   runtime: RuntimeInfo
+  /** 只读审计面正在看最新发布版（readonly 且存在发布版本时为 true） */
+  viewingPublished: boolean
   /** 文件模式的目录清单（db 模式下恒为空） */
   files: DefinitionFile[]
   defInfo: {
@@ -141,6 +143,7 @@ export const useStore = create<Store>((set, get) => ({
   listing: [],
   listingLoading: true,
   listingError: null,
+  viewingPublished: false,
   runtime: { source: 'db', definitions_dir: null, session_ephemeral: true, vocabulary_source: '', vocabulary_functions: [] },
   files: [],
   defInfo: null,
@@ -182,7 +185,18 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async openDefinition(code) {
-    const detail = await api.getDefinition(code)
+    // 只读审计面看最新发布版（产品口径：审计的是线上真相；无已发布版回退草稿）。
+    // 修前只读模式也加载服务端草稿——审计者看到的可能是未发布的改动作。
+    let detail = await api.getDefinition(code)
+    let viewingPublished = false
+    if (designerConfig.readonly()) {
+      try {
+        detail = await api.getDefinition(code, 'published')
+        viewingPublished = true
+      } catch {
+        // 从未发布过：回退草稿内容（顶栏会标「未发布」）
+      }
+    }
     const spec = ensureLayout(detail.spec)
     set({
       defInfo: {
@@ -201,6 +215,7 @@ export const useStore = create<Store>((set, get) => ({
       saveState: 'idle',
       dirty: false,
       pendingConnect: null,
+      viewingPublished,
     })
     get().validateNow()
   },
@@ -235,6 +250,7 @@ export const useStore = create<Store>((set, get) => ({
       saveState: 'idle',
       dirty: false,
       pendingConnect: null,
+      viewingPublished: false,
     })
     get().validateNow()
   },

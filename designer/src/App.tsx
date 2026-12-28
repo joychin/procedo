@@ -68,7 +68,7 @@ function Designer() {
   }, [deleteSelection, undo, redo, readonly])
 
   return (
-    <div className="designer">
+    <div className="designer flowork-designer">
       <Topbar />
       <div className="designer-main">
         {!spec ? (
@@ -83,6 +83,7 @@ function Designer() {
       </div>
       <PublishDialog />
       <DryRunDialog />
+      <Toast />
     </div>
   )
 }
@@ -95,10 +96,5 @@ export default function App() {
     const code = designerConfig.definitionCode()
     if (code) void useStore.getState().openDefinition(code)
   }, [bootstrap])
-  return (
-    <>
-      <Designer />
-      <Toast />
-    </>
-  )
+  return <Designer />
 }

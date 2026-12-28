@@ -7,6 +7,7 @@ import { ScenarioDialog } from './ScenarioDialog'
 
 export function Topbar() {
   const defInfo = useStore((s) => s.defInfo)
+  const viewingPublished = useStore((s) => s.viewingPublished)
   const spec = useStore((s) => s.spec)
   const issues = useStore((s) => s.issues)
   const saveState = useStore((s) => s.saveState)
@@ -57,7 +58,12 @@ export function Topbar() {
         {defInfo.source === 'local' && (
           <span className="chip chip-draft" title="浏览器里打开的本地文件——保存即下载，未入库">未入库</span>
         )}
-        {defInfo.source !== 'local' && defInfo.draftVersion != null && (
+        {viewingPublished && (
+          <span className="chip" title="只读审计：显示最新发布版（服务端草稿不在此视图）">
+            只读·发布版
+          </span>
+        )}
+        {!viewingPublished && defInfo.source !== 'local' && defInfo.draftVersion != null && (
           <span className="chip chip-draft">草稿 v{defInfo.draftVersion}</span>
         )}
         {defInfo.source !== 'local' && defInfo.publishedVersion != null && (
