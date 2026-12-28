@@ -1166,3 +1166,14 @@ cancelled，子先父后；新增 `engine/token_children.py`，仅 withdraw/reje
 取消路径生效）；
 ⑥ `fd4a709` 多实例子流程空 subjects 在 completion 求值前短路——不再静默挂死。
 spec 附录第二十五轮、边界 backlog 已登记。
+
+**全仓 review 批 2（2026-12-28 深夜，基础设施四条；B11/B14 结构性挂账）**：
+① `8bd04da` 目录读复用命令会话（新增 `persistence/session_scope` +
+`directory/read_scope`）——手册推荐的「内存引擎 + DirectoryStore(engine.session_factory)」
+装配不再启动即 LockConflictError；顺带兑现模拟实例不发 `variables_updated`；
+② `60d6162` 只给 major 时取该分支最新 revision（修前 `start_process(major=1)`
+跑 v1.0 而非 v1.2）；revision 单独指定改 422 语义错误；
+③ `614692f` 已办按人查询改最近优先（补 id 次键）+ REST history 取
+offset+limit+1 后切片——修前按人返回最旧 200 条且第二页不可达。
+**挂账**：B11 连接守卫嵌套双释放（需显式租约重设计）与 B14 模拟虚拟时钟注入
+`config.now`（需时钟上下文/驱动器结构改动）单列一批。tests 1447→1453，五道门全过。
