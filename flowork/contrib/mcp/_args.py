@@ -9,11 +9,12 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from flowork.contrib.mcp.catalog import McpToolError
 
-__all__ = ["dict_or_none", "int_or_none", "text", "text_or_none"]
+__all__ = ["datetime_or_none", "dict_or_none", "int_or_none", "text", "text_or_none"]
 
 
 def text_or_none(args: dict[str, Any], key: str) -> str | None:
@@ -40,6 +41,22 @@ def dict_or_none(args: dict[str, Any], key: str) -> dict[str, Any] | None:
     if not isinstance(value, dict):
         raise McpToolError(f"{key} 须为对象（{{name: value}}），收到 {type(value).__name__}")
     return value
+
+
+def datetime_or_none(args: dict[str, Any], key: str) -> datetime | None:
+    """时间入参：ISO 8601 字符串或 null（其余 McpToolError）；带时区折 naive UTC。"""
+    value = args.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, str):
+        raise McpToolError(f"{key} 须为 ISO 8601 字符串或 null，收到 {type(value).__name__}")
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise McpToolError(f"{key} 不是合法时间：{value!r}") from exc
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(UTC).replace(tzinfo=None)
+    return parsed
 
 
 def int_or_none(args: dict[str, Any], key: str) -> int | None:

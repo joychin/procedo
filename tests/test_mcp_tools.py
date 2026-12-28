@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 
@@ -245,3 +246,46 @@ def test_cancel_and_terminate_instance(engine: ProcessEngine) -> None:
     )
     assert terminated == {"instance_id": second, "state": "terminated"}
     assert engine.runtime.get_instance(second).state == "terminated"
+
+
+def test_list_my_tasks_new_filter_dimensions(engine: ProcessEngine) -> None:
+    """三过滤维（2026-12-28 扩参）：MCP list_my_tasks 与 REST 同参同义。"""
+    from datetime import datetime, timedelta
+
+    def spec(code: str, **fields: Any) -> dict[str, Any]:
+        return dump_definition(
+            FlowBuilder(code)
+            .start()
+            .user_task("a", assignee="'u1'", **fields)
+            .end()
+            .connect("start", "a")
+            .connect("a", "end")
+            .build()
+        )
+
+    dispatch(
+        engine,
+        "deploy",
+        {
+            "spec": spec(
+                "mcp_urgent", priority=90, deadlines=[{"after_minutes": 30, "action": "notify"}]
+            ),
+            "actor": "u_ci",
+        },
+    )
+    dispatch(engine, "deploy", {"spec": spec("mcp_idle", priority=10), "actor": "u_ci"})
+    urgent = dispatch(engine, "start_instance", {"code": "mcp_urgent", "actor": "u1"})[
+        "instance_id"
+    ]
+    idle = dispatch(engine, "start_instance", {"code": "mcp_idle", "actor": "u1"})["instance_id"]
+
+    def search(**flt: Any) -> list[str]:
+        page = dispatch(engine, "list_my_tasks", {"assignee": "u1", **flt})
+        return [item["instance_id"] for item in page["items"]]
+
+    assert search(flow_code="mcp_urgent") == [urgent]
+    assert search(priority=90) == [urgent]
+    assert search(priority=10) == [idle]
+    now = datetime.now(UTC).replace(tzinfo=None)
+    assert search(due_before=(now + timedelta(days=1)).isoformat()) == [urgent]
+    assert search(due_before=(now - timedelta(days=1)).isoformat()) == []

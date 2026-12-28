@@ -62,7 +62,9 @@ class UserTaskBehavior(NodeBehavior):
             )
         sequential = spec.multi_instance is not None and spec.multi_instance.mode == "sequential"
         targets = [resolution.todo[0]] if sequential and resolution.todo else resolution.todo
-        created = [ctx.create_task(assignee=assignee) for assignee in targets]
+        created = [
+            ctx.create_task(assignee=assignee, priority=spec.priority) for assignee in targets
+        ]
         for task in created:
             schedule_deadline_jobs(ctx, spec, task.id)
         # 全员自动通过时立即完成节点
@@ -86,7 +88,7 @@ class UserTaskBehavior(NodeBehavior):
         assert isinstance(spec, UserTaskSpec)
         ctx.token.item_count = 1
         ctx.token_updated()
-        task = ctx.create_task(assignee="")
+        task = ctx.create_task(assignee="", priority=spec.priority)
         # 候选任务同样进 SLA：fire 时未认领由
         # system:timeout 代认领后执行策略（strategies 侧），不再是静默 skip
         schedule_deadline_jobs(ctx, spec, task.id)

@@ -23,6 +23,7 @@ const FIELD_LABELS: Record<string, string> = {
   approve_exit: '同意出口(公式)',
   disapprove_exit: '驳回出口(公式)',
   reject_target: '驳回目标节点',
+  priority: '优先级(0-100)',
   auto_pass_originator: '发起人自动通过',
   auto_pass_previous: '上一步办理人自动通过',
   auto_pass_participated: '曾参与人自动通过',

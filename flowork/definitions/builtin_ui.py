@@ -73,7 +73,7 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
         ],
         # 属性面板分组：常用在前，高级组默认折叠（渐进披露）
         "form_groups": [
-            {"title": "基础", "fields": ["name"]},
+            {"title": "基础", "fields": ["name", "priority"]},
             {
                 "title": "参与者",
                 "fields": [

@@ -71,6 +71,7 @@ class RuntimeNodeContext(NodeContext):
         context_payload: Mapping[str, Any] | None = None,
         root_task_id: str | None = None,
         emit_event: bool = True,
+        priority: int = 50,
     ) -> TaskRow:
         assert self.token is not None, "无令牌节点不能创建任务"
         return self.kernel.create_task(
@@ -79,6 +80,7 @@ class RuntimeNodeContext(NodeContext):
             self.token,
             self.node,
             assignee=assignee,
+            priority=priority,
             name=name or self.node.name or self.node.code,
             task_type=task_type,
             context_payload=dict(context_payload or {}),

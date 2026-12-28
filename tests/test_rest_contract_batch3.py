@@ -7,6 +7,7 @@ target_major 形状守卫。
 
 from __future__ import annotations
 
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 
@@ -166,3 +167,62 @@ def test_orphan_incident_skip_is_409_not_500(env: tuple[TestClient, ProcessEngin
     )
     assert skipped.status_code == 409, skipped.text
     assert "resume" in skipped.json()["error"]["message"]
+
+
+def test_tasks_search_new_filter_dimensions(env: tuple[TestClient, ProcessEngine]) -> None:
+    """三过滤维（2026-12-28 扩参）：flow_code / priority / due_before 的传输面。
+
+    内核语义见 tests/semantics/test_task_filters.py；这里钉 REST 透传与形状。
+    """
+    from datetime import datetime, timedelta
+
+    client, _engine = env
+
+    def spec(code: str, **fields: Any) -> dict[str, Any]:
+        return dump_definition(
+            FlowBuilder(code)
+            .start()
+            .user_task("a", assignee="'u1'", **fields)
+            .end()
+            .connect("start", "a")
+            .connect("a", "end")
+            .build()
+        )
+
+    assert (
+        client.post(
+            "/v2/definitions/deploy",
+            json={
+                "spec": spec(
+                    "filter_urgent",
+                    priority=90,
+                    deadlines=[{"after_minutes": 30, "action": "notify"}],
+                )
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/v2/definitions/deploy", json={"spec": spec("filter_idle", priority=10)}
+        ).status_code
+        == 200
+    )
+    urgent = client.post(
+        "/v2/instances", json={"code": "filter_urgent", "start_user": "u1"}
+    ).json()["instance_id"]
+    idle = client.post("/v2/instances", json={"code": "filter_idle", "start_user": "u1"}).json()[
+        "instance_id"
+    ]
+
+    def search(**flt: Any) -> list[str]:
+        page = client.post("/v2/tasks/search", json={"filter": flt, "page": {"limit": 50}}).json()
+        return [item["instance_id"] for item in page["items"]]
+
+    assert search(flow_code="filter_urgent") == [urgent]
+    assert search(priority=90) == [urgent]
+    assert search(priority=10) == [idle]
+    now = datetime.now(UTC).replace(tzinfo=None)
+    assert search(due_before=(now + timedelta(minutes=45)).isoformat()) == [urgent]
+    assert search(due_before=(now + timedelta(minutes=15)).isoformat()) == []
+    assert search(flow_code="filter_idle", priority=90) == []

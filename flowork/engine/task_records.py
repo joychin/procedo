@@ -52,6 +52,7 @@ class TaskRecordsMixin:
         context_payload: dict[str, Any] | None = None,
         root_task_id: str | None = None,
         emit_event: bool = True,
+        priority: int = 50,
     ) -> TaskRow:
         """建任务并发 task_created；``emit_event=False`` 供「建了即归档」的
         auto_pass 幻影任务抑制误报。"""
@@ -69,6 +70,7 @@ class TaskRecordsMixin:
             task_type=task_type,
             context_payload=context_payload or {},
             root_task_id=root_task_id,
+            priority=priority,
         )
         session.add(task)
         session.flush()

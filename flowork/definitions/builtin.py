@@ -127,6 +127,8 @@ class UserTaskSpec(FlowNode):
     # 与 auto_pass_originator 互斥（设计期拦）；只动指派名单，候选槽不走
     originator_to_manager: bool = False
     no_participant_policy: str = "raise"  # raise / to_admins
+    # 任务优先级 0–100（小→大＝低→高，spec C.5）：wfv 待办中心的排序/筛选维度
+    priority: int = Field(default=50, ge=0, le=100)
     timeout: TimeoutPolicy | None = None
     # 超时动作列表（多级预警/改派/升级/自动通过·驳回），
     # 同节点上限 8 条（validator 把关）；旧 timeout 为其退化形态

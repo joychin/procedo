@@ -61,7 +61,7 @@ engine.close()
 
 | 方法 | 说明 |
 |---|---|
-| `list_tasks(*, instance_id=None, assignee=None, candidate=None, state="ready", include_simulated=False, limit=None)` | 待办查询（按 created_at,id 稳定排序，`limit` 可选封顶）；`candidate`=与我相关的候选（**默认含已被他人认领的任务**——「仍在池内」须组合 `assignee=""`；组按目录展开）；`instance_id` 定向查询不隔离模拟，`include_simulated` 显式放开 |
+| `list_tasks(*, instance_id=None, assignee=None, candidate=None, state="ready", include_simulated=False, limit=None, flow_code=None, priority=None, due_before=None)` | 待办查询（按 created_at,id 稳定排序，`limit` 可选封顶）；`candidate`=与我相关的候选（**默认含已被他人认领的任务**——「仍在池内」须组合 `assignee=""`；组按目录展开）；`instance_id` 定向查询不隔离模拟，`include_simulated` 显式放开；**三过滤维（2026-12-28 扩参，spec §12）**：`flow_code`＝流程定义编码（经实例行）、`priority`＝优先级精确值 0–100（节点用 `priority` 字段声明，缺省 50）、`due_before`＝首条时限到期不晚于该 ISO 8601 时刻（naive UTC） |
 | `get_task(task_id)` | 单任务 |
 | `complete(task_id, actor, *, comment, variables, idempotency_key)` | 同意提交（幂等） |
 | `reject(task_id, actor, *, comment, target=None, variables=None)` | 驳回回退（显式目标 > reject_target > 来源节点；`variables` 与 complete 同源校验，驳回理由可原子回写） |

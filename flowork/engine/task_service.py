@@ -3,6 +3,7 @@ task_rework / task_admin / task_cc / tasks.reject_flow / tasks.anticipate）。"
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from flowork.engine.context import RuntimeNodeContext
@@ -68,6 +69,9 @@ class TaskService(
         state: str = "ready",
         include_simulated: bool = False,
         limit: int | None = None,
+        flow_code: str | None = None,
+        priority: int | None = None,
+        due_before: datetime | None = None,
     ) -> list[TaskInfo]:
         """查询待办（默认 ready；state=None 查全部）。
 
@@ -75,6 +79,10 @@ class TaskService(
         关联含具体人（``user:`` 前缀与裸 id 互认）与组引用（认领时展开，有目录才
         命中）。``assignee=""`` 是显式条件＝尚未认领（候选池口径，与 candidate
         组合即「我可认领且仍在池中」）；``None`` 才是不筛。
+
+        ``flow_code`` / ``priority`` / ``due_before``（spec §12 三过滤维，2026-12-28
+        扩参开放）：按流程编码（经实例行）、优先级精确值（0–100）、首条时限到期
+        时刻不晚于给定时点（``due_at`` 物化列）过滤。
 
         模拟实例的任务默认隔离（与 ``instances()`` 同款）：模拟任务行是真实行
         （批 1a 基座），不隔离会漏进业务待办/可认领面；按 ``instance_id`` 定向
@@ -96,6 +104,20 @@ class TaskService(
                 stmt = stmt.where(TaskRow.assignee == assignee)
             if state:
                 stmt = stmt.where(TaskRow.state == state)
+            if flow_code:
+                from flowork.persistence.orm import ProcessInstanceRow
+
+                stmt = stmt.where(
+                    TaskRow.instance_id.in_(
+                        select(ProcessInstanceRow.id).where(
+                            ProcessInstanceRow.definition_code == flow_code
+                        )
+                    )
+                )
+            if priority is not None:
+                stmt = stmt.where(TaskRow.priority == priority)
+            if due_before is not None:
+                stmt = stmt.where(TaskRow.due_at.is_not(None), TaskRow.due_at <= due_before)
             # 排序钉死 + 可选 limit（修前无排序无
             # 上限全表扫——宿主热查询在大库上既慢又不可复现）
             stmt = stmt.order_by(TaskRow.created_at, TaskRow.id)

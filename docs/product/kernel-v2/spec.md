@@ -127,7 +127,7 @@
 |---|---|---|
 | start | 起点，一个图一个 | 无 |
 | end | 终点，令牌到这里消失；全消失则实例完成 | 无 |
-| user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；originator_to_manager（发起人在名单里时席位交给其上级——**换人**不是跳过：名单原位顶替、上级真办这一票；上级查无或已在名单＝席位撤销，全空走无参与者兜底；与 auto_pass_originator 设计期互斥；需目录 manager_of，取不到＝技术故障、不静默放行成自批；只动指派名单，候选槽不走【2026-12-26】）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
+| user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；originator_to_manager（发起人在名单里时席位交给其上级——**换人**不是跳过：名单原位顶替、上级真办这一票；上级查无或已在名单＝席位撤销，全空走无参与者兜底；与 auto_pass_originator 设计期互斥；需目录 manager_of，取不到＝技术故障、不静默放行成自批；只动指派名单，候选槽不走【2026-12-26】）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；**priority**（任务优先级 0–100，缺省 50，越小越低——待办中心排序/筛选维度【第三十二轮】）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
 | service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2） |
 | call_activity | 子流程：调起另一个流程定义当一个节点用 | process_code；binding【v2.3 第十一批】（latest 缺省=运行期解析最新版，目标未发布 deploy 仅 WARNING；deployment=部署时必须已发布，ERROR——Zeebe bindingType 同义；**两值都不锁运行期版本【第二十轮明示，审计 D6-a】**：进入节点时恒解析最新 published，父流程长跑期间子定义发新 major 会静默切版——长跑锁定场景需宿主自管版本引用）；**多实例子流程**（subjects 取人表达式＝每人一子实例，parent_index 记迭代序；input_mappings 按子求值注入 `subject`；completion 公式注入 child_total/completed/failed 只做提前收工；output collect＝index 对齐聚合 null 占位，空集合＝立即完成——**0 子短路在 completion 求值之前**：公式无从判定，不能挡完成【第二十五轮】）｜is_synchronous（同步等它跑完/异步不管）；input_mappings/output_mappings（变量进出映射） |
 | cc_task | 传阅：给人看一眼，不卡流程 | recipients（接收人列表，支持表达式）；advance_policy 恒 any |
@@ -673,14 +673,15 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 > **落地状态（2026-10-12，openface-plugin-design.md）**：本面已作为 contrib/rest
 > 插件实施（用户裁定 REST/MCP=插件层；本节标题「web 包」即指插件位而非内核）。
-> 实施差异三处：① 发起端点 `POST /v2/instances` 为本节缺口补齐（原文只列动作没列发起）；
+> 实施差异：① 发起端点 `POST /v2/instances` 为本节缺口补齐（原文只列动作没列发起）；
 > ② 分页游标为 offset 语义（`page.after`，`before` 不支持）；③ tasks 的
-> flow_code/priority/due_before 三过滤维待 `list_tasks` 扩参，暂未开放（登记后置）。
+> flow_code/priority/due_before 三过滤维**已开放**（【第三十二轮】`list_tasks` 扩参 + REST/MCP/CLI 透传；
+> priority 同时补上节点声明面 `UserTaskSpec.priority` 0–100）。
 
 - 搜索：`POST /v2/{definitions|instances|tasks|jobs|incidents|messages|events}/search`，请求体 `{filter, sort:[{field,order}], page:{after?/before?, limit}}`（游标分页）；响应带 `next_cursor`。
 
   > 【收尾批，2026-10-13】messages/search 已实施（filter：name / correlation_key 前缀 / kind: buffer|subscription / state；两源合并时间倒序）；sort 仍未实施。
-- tasks 过滤维度：state × assignee × candidate × flow_code × instance_id × priority × due_before（后两项依赖 wf_task 新列，第 14 章）。
+- tasks 过滤维度：state × assignee × candidate × flow_code × instance_id × priority × due_before（后两项依赖 wf_task 的 priority/due_at 列；【第三十二轮】已在 `list_tasks` 与 REST/MCP/CLI 全面开放，priority 语义＝精确值，due_before＝`due_at <= 给定时点`）。
 - 已办查询与实例详情【2026-10-24 取人对打修复批】：`POST /v2/tasks/history/search`（filter: instance_id/assignee——任务终态行从待办表删除入 wf_task_history，tasks/search 的 state 词表收窄为 `ready|null`，`completed/cancelled` 曾是恒空死档）；`GET /v2/instances/{id}`（详情，对齐 §11 get_instance，对打实证详情 404 只能靠 search 拼凑）。
 - 动作：`POST /v2/tasks/{id}/{claim|unclaim|complete|reject|transfer|assist|complete_assist|consult|complete_consult|add_countersigner|withdraw}`（后四动作【2026-10-24 取人对打修复批】补齐三面同构——spec §11 动作全集此前 REST 面欠账，对打实证 fin1 需 consult 无路）；`POST /v2/instances/{id}/{pause|resume|cancel|terminate|signal}`；`POST /v2/messages/publish`；`POST /v2/jobs/activate`（长轮询：request_timeout 参数）；`POST /v2/jobs/{id}/{complete|fail}`；`POST /v2/definitions/deploy`；`POST /v2/definitions/{code}/retire`；`GET /v2/definitions/{code}?major=&revision=`（purge 仅 CLI，不出 REST）。
 - 只读预判【v2.2】：`POST /v2/tasks/{id}/anticipate`（body 携带假想 outcome，返回 `{node_exit, instance_complete}`，不落库不改状态）。

@@ -11,8 +11,10 @@ from flowork.contrib.rest._common import (
     ACTOR_HEADER,
     RestRequestError,
     actor_of,
+    datetime_of,
     dict_of,
     dump,
+    int_or_none,
     page_payload,
     page_request,
     str_list,
@@ -61,11 +63,18 @@ def register_task_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 f"filter.state 不合法：{state!r}（可选 {', '.join(_TASK_STATES)} 或 null；"
                 "已办查询走 POST /v2/tasks/history/search）"
             )
+        # 三过滤维（spec §12 扩参开放，2026-12-28）：流程编码/优先级精确值/到期上限
+        priority = int_or_none(flt.get("priority"), "filter.priority")
+        if priority is not None and not 0 <= priority <= 100:
+            raise RestRequestError("filter.priority 越界（0~100）")
         rows = task.list_tasks(
             instance_id=instance_id,
             assignee=assignee,
             candidate=candidate,
             state=state,
+            flow_code=str_or_none(flt.get("flow_code"), "filter.flow_code"),
+            priority=priority,
+            due_before=datetime_of(flt.get("due_before"), "filter.due_before"),
         )
         offset, limit = page_request(body.get("page"))
         return page_payload([dump(row) for row in rows], offset, limit)

@@ -61,3 +61,63 @@ def claimable(
         raise typer.Exit(code=1) from exc
     finally:
         engine.close()
+
+
+@task_app.command("list")
+def list_open_tasks(
+    db: str = DbOption,
+    assignee: str = typer.Option(None, help="办理人（空串=未认领池；缺省不筛）"),
+    instance_id: str = typer.Option(None, help="限定实例"),
+    flow_code: str = typer.Option(None, help="按流程定义编码过滤"),
+    priority: int = typer.Option(None, help="优先级精确值（0~100，越大越急）"),
+    due_before: str = typer.Option(None, help="到期上限（ISO 8601，如 2026-12-31T18:00）"),
+    limit: int = typer.Option(50, help="最多条数"),
+) -> None:
+    """待办查询：流程编码 / 优先级 / 到期上限三维过滤（spec §12）。
+
+    三维依赖 wf_task 的 flow_code（经实例行）、priority、due_at 列——
+    REST tasks/search 与 MCP list_my_tasks 同参（2026-12-28 扩参）。
+    """
+    from datetime import datetime
+
+    parsed_due: datetime | None = None
+    if due_before:
+        try:
+            parsed_due = datetime.fromisoformat(due_before)
+        except ValueError as exc:
+            console.print(f"[red]✗[/red] --due-before 不是合法时间：{due_before}")
+            raise typer.Exit(code=1) from exc
+    if priority is not None and not 0 <= priority <= 100:
+        console.print(f"[red]✗[/red] --priority 越界（0~100）：{priority}")
+        raise typer.Exit(code=1)
+    engine = ProcessEngine(EngineConfig(db_file=db))
+    try:
+        rows = engine.task.list_tasks(
+            assignee=assignee,
+            instance_id=instance_id,
+            flow_code=flow_code,
+            priority=priority,
+            due_before=parsed_due,
+            limit=limit,
+        )
+        if not rows:
+            console.print("[dim]没有符合条件的待办[/dim]")
+            return
+        table = Table(title=f"待办（{len(rows)}）")
+        for column in ("任务", "节点", "办理人", "优先级", "到期", "实例"):
+            table.add_column(column)
+        for row in rows:
+            table.add_row(
+                row.id[:8],
+                row.activity_code,
+                row.assignee or "(候选池)",
+                str(row.priority),
+                row.due_at.isoformat(sep=" ", timespec="minutes") if row.due_at else "-",
+                row.instance_id[:8],
+            )
+        console.print(table)
+    except FloworkError as exc:
+        console.print(f"[red]✗[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    finally:
+        engine.close()

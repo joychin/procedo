@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from flowork.api import ProcessEngine
-from flowork.contrib.mcp._args import dict_or_none, text, text_or_none
+from flowork.contrib.mcp._args import (
+    datetime_or_none,
+    dict_or_none,
+    int_or_none,
+    text,
+    text_or_none,
+)
 from flowork.contrib.mcp.catalog import McpToolError, ToolSpec, page_window, require_actor
 
 __all__ = ["task_tools"]
@@ -35,11 +41,18 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
                 f"state 不合法：{state!r}（可选 ready；空串=全部）。"
                 "已办查询走 REST /v2/tasks/history/search"
             )
+        # 三过滤维（spec §12，2026-12-28 扩参）：流程编码/优先级精确值/到期上限
+        priority = int_or_none(args, "priority")
+        if priority is not None and not 0 <= priority <= 100:
+            raise McpToolError(f"priority 越界（0~100）：{priority}")
         rows = task.list_tasks(
             instance_id=instance_id,
             assignee=assignee,
             candidate=candidate,
             state=state,
+            flow_code=text_or_none(args, "flow_code"),
+            priority=priority,
+            due_before=datetime_or_none(args, "due_before"),
         )
         return page_window(args, [row.model_dump(mode="json") for row in rows])
 
@@ -92,6 +105,12 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
                     },
                     "candidate": {"type": "string"},
                     "instance_id": {"type": "string"},
+                    "flow_code": {"type": "string", "description": "按流程定义编码过滤"},
+                    "priority": {"type": "integer", "description": "优先级精确值 0~100"},
+                    "due_before": {
+                        "type": "string",
+                        "description": "ISO 8601；只看首条时限不晚于该时刻的待办",
+                    },
                     "limit": {"type": "integer", "description": "1~500，缺省 50"},
                     "offset": {"type": "integer", "description": "非负，缺省 0"},
                 },

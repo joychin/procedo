@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import math
 from dataclasses import asdict, is_dataclass
+from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
 from fastapi import Request
@@ -28,6 +29,7 @@ __all__ = [
     "RestRequestError",
     "actor_of",
     "bool_or",
+    "datetime_of",
     "dict_of",
     "dump",
     "encode_offset",
@@ -118,6 +120,25 @@ def float_or_none(value: Any, name: str) -> float | None:
     if not math.isfinite(number):
         raise RestRequestError(f"{name} 不合法：{value!r}")
     return number
+
+
+def datetime_of(value: Any, name: str) -> datetime | None:
+    """时间入参：ISO 8601 字符串或 null（其余 422）；带时区折算为 naive UTC。
+
+    due_before 等时间过滤维用（spec §12）：引擎时间列一律 naive UTC，
+    带偏移的输入先折 UTC 再比，避免「+08:00 的今天」与库内时刻错位。
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, str):
+        raise RestRequestError(f"{name} 须为 ISO 8601 字符串或 null，收到 {type(value).__name__}")
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise RestRequestError(f"{name} 不是合法时间：{value!r}") from exc
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(UTC).replace(tzinfo=None)
+    return parsed
 
 
 def bool_or(value: Any, name: str, default: bool) -> bool:
