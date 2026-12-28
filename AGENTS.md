@@ -1222,3 +1222,14 @@ designer 计划排练面注记）。tests 1463→1466，五道门全过。
 ③ 产品文档：engine-v1 00/03 补 Agent 废止注记；designer-simulation-plan 补排练面
 移除注记；product/README 状态与 scaffolding-plan 本地路径去承诺；README 的 MCP
 定位（运行时面）与测试数。文档链接全量校验零断链。
+
+**全仓 review 批 6（2026-12-28 深夜，守卫与账本）**：
+① 投影守卫改 AST 并收紧——`from flowork import <子模块>` 不再整体放行（新增自检：
+`from flowork import engine` 必红；docstring 示例不误伤；contrib 层内自引用与包根
+取 `__version__` 保留）；
+② kind 分支守卫扩单引号/字面量在左/`in (...)` 形态——引擎核心零 kind 分支铁律的
+扫描面补齐；
+③ wait 命中与候选认领两条确定性走查接入 `assert_instance_ledger`（账本覆盖向
+新特性延伸）。tests 1466→1467，五道门全过。**批 6 明确未做（留专门批）**：B11
+连接守卫租约重设计、B14 虚拟时钟注入 `config.now`、random_gen 词汇扩参
+（candidate/consult/assist/加签/委托）、根目录 DB 残留的 conftest 隔离。

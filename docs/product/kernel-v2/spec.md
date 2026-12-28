@@ -1049,6 +1049,14 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 2. **spec 自身漂移**：事件 id 可排序串、`task_type` 补 consult、定义文件只支持 JSON、contrib 词汇六个、`TaskNotAvailableError`、工作日历表述清除、`message_received` 三路先发、`resolve_incident(incident_id, action, actor)`、C.5 冲突族改名。
 3. **产品文档**：engine-v1 00/03 补 Agent 废止注记（04 已有）；designer-simulation-plan 批 3 补排练面移除注记；product/README 状态、scaffolding-plan 本地路径去承诺；README 的 MCP 定位与测试数；全量相对链接校验零断链。
 
+### 第三十轮（2026-12-28，全仓 review 批 6——守卫与账本）
+
+来源同前（工程守卫批，无行为变化）。
+
+1. **投影守卫改 AST 并收紧**：`from flowork import <子模块>` 不再整体放行（`from flowork import engine` 可绕过门面，2026-12-28 review X12）；docstring 示例不误伤；`import flowork`（元数据）与 contrib 层内自引用保留；新增守卫自检用例。
+2. **kind 分支守卫扩形**：单引号、字面量在左、`in (...)`/`not in (...)` 形态均纳入扫描——引擎核心零 kind 分支铁律的扫描面补齐。
+3. **账本覆盖延伸**：wait 消息命中与候选认领两条确定性走查接入 `assert_instance_ledger`（票数/已办对账/终态契约）。
+
 ## 附录 C：类型清单（须提前定义的全集）
 
 原则：**跨边界的类型提前定，业务语义类型不进内核**（Money/TicketPriority 之类由插件用 JSON Schema format 扩展表达）。五条边界：图纸↔引擎、表达式↔变量、函数↔校验器、API/事件↔外部、数据库↔代码。
