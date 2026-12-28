@@ -54,9 +54,7 @@ _ORG_ATTRIBUTES = ("admins",)
 
 
 def _missing_org_surface(candidate: Any) -> list[str]:
-    missing = [
-        name for name in _ORG_METHODS if not callable(getattr(candidate, name, None))
-    ]
+    missing = [name for name in _ORG_METHODS if not callable(getattr(candidate, name, None))]
     missing.extend(name for name in _ORG_ATTRIBUTES if not hasattr(candidate, name))
     return missing
 
