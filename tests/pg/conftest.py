@@ -108,6 +108,15 @@ def pg_url() -> Iterator[str]:
     """PG 连接串。优先 FLOWORK_TEST_PG_URL；否则 docker 起删一次性容器。"""
     provided = os.environ.get("FLOWORK_TEST_PG_URL")
     if provided:
+        from tests.pg.pg_guard import reset_allowed
+
+        opt_in = os.environ.get("FLOWORK_TEST_PG_RESET_SCHEMA") == "1"
+        if not reset_allowed(provided, opt_in=opt_in):
+            raise pytest.UsageError(
+                "FLOWORK_TEST_PG_URL 指向的库名不含 'test'——本套件每个测试都会执行 "
+                "DROP SCHEMA public CASCADE。请改用一次性测试库（库名含 test），"
+                "或确认可清空后设置 FLOWORK_TEST_PG_RESET_SCHEMA=1。"
+            )
         _wait_ready(provided)
         yield provided
         return
