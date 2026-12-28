@@ -131,9 +131,13 @@ def runtime_tools(engine: ProcessEngine) -> list[ToolSpec]:
 
     def resolve_incident(args: dict[str, Any]) -> Any:
         incident_id = str(args.get("incident_id") or "")
+        action = str(args.get("action") or "resume")
+        if action not in ("resume", "cancel", "retry", "skip", "fail"):
+            # 直调 dispatch 面不再裸 ValueError（review T6）
+            raise McpToolError(f"action 不合法：{action!r}（可选 resume/cancel/retry/skip/fail）")
         runtime.resolve_incident(
             incident_id,
-            action=str(args.get("action") or "resume"),
+            action=action,
             actor=require_actor(args),  # 修前缺省 "mcp"——唯一没走必填的写工具
         )
         return {"incident_id": incident_id, "resolved": True}

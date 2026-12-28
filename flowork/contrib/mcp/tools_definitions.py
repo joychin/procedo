@@ -40,7 +40,9 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
 
     def validate_spec(args: dict[str, Any]) -> Any:
         definition = _load(engine, args.get("spec"))
-        issues = repository.validate(definition)
+        # 与 deploy 同口径：设计时 + 部署期 L3/L4（review T6——修前只看设计时，
+        # strict 下 L3/L4 会升 ERROR 拦发布，AI 预检却报绿）
+        issues = repository.pre_deploy_issues(definition)
         return {
             "ok": not any(issue.level == "error" for issue in issues),
             "issues": [
@@ -74,7 +76,18 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
             force_major_reason=str(args.get("force_major_reason") or ""),
             allow_minor_reason=str(args.get("allow_minor_reason") or ""),
         )
-        return {"code": definition.code, **_plain(verdict)}
+        warnings = [
+            {
+                "level": str(issue.level),
+                "rule": issue.rule,
+                "message": issue.message,
+                "node": issue.node,
+                "flow": issue.flow,
+            }
+            for issue in repository.pre_deploy_issues(definition)
+            if issue.level == "warning"
+        ]
+        return {"code": definition.code, **_plain(verdict), "warnings": warnings}
 
     def definition_drift(args: dict[str, Any]) -> Any:
         directory = args.get("directory")
@@ -101,7 +114,10 @@ def definition_tools(engine: ProcessEngine) -> list[ToolSpec]:
     return [
         ToolSpec(
             name="validate_spec",
-            description="校验流程定义 spec（设计期静态检查：结构/可达性/CEL 全位点/图级 lint）",
+            description=(
+                "校验流程定义 spec（设计期 + 部署期 L3/L4：结构/可达性/CEL 全位点/"
+                "图级 lint/引用完整性/目录实体；与 deploy 同口径）"
+            ),
             input_schema={
                 "type": "object",
                 "properties": {"spec": {"type": "object", "description": "流程定义 JSON"}},

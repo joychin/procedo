@@ -13,24 +13,31 @@ __all__ = ["task_tools"]
 def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
     task = engine.task
 
-    task_states = ("ready", "completed", "cancelled", "")
+    task_states = ("ready", "")
 
     def list_my_tasks(args: dict[str, Any]) -> Any:
         assignee = args.get("assignee")
-        if assignee is None:
-            raise McpToolError("assignee 必填（裸 id）")
+        if not isinstance(assignee, str):
+            # 空串是合法语义（未认领池过滤），非字符串才拒（review T2）
+            raise McpToolError("assignee 必填（字符串；空串=未认领池）")
+        instance_id = args.get("instance_id")
+        if instance_id is not None and not isinstance(instance_id, str):
+            raise McpToolError("instance_id 须为字符串或 null")
+        candidate = args.get("candidate")
+        if candidate is not None and not isinstance(candidate, str):
+            raise McpToolError("candidate 须为字符串或 null")
         state = args.get("state")
         state = "ready" if state is None else str(state)
         if state not in task_states:
-            # 修前非法值（如大小写错）静默空列表——AI 误判「无待办」；
-            # ""=查全部（与 REST 透传语义一致，修前被 or "ready" 静默改写）
+            # completed/cancelled 是恒空死档（终态行即删入历史表）——收窄并指路
             raise McpToolError(
-                f"state 不合法：{state!r}（可选 ready/completed/cancelled；空串=全部）"
+                f"state 不合法：{state!r}（可选 ready；空串=全部）。"
+                "已办查询走 REST /v2/tasks/history/search"
             )
         rows = task.list_tasks(
-            instance_id=args.get("instance_id"),
-            assignee=str(assignee),
-            candidate=args.get("candidate"),
+            instance_id=instance_id,
+            assignee=assignee,
+            candidate=candidate,
             state=state,
         )
         return page_window(args, [row.model_dump(mode="json") for row in rows])
@@ -56,18 +63,25 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
         return result.model_dump(mode="json")
 
     def reject_task(args: dict[str, Any]) -> Any:
+        variables = args.get("variables")
+        if variables is not None and not isinstance(variables, dict):
+            raise McpToolError("variables 必须是 {name: value} 对象")
         result = task.reject(
             str(args.get("task_id") or ""),
             require_actor(args),
             comment=str(args.get("comment") or ""),
             target=args.get("target"),
+            variables=variables,
         )
         return result.model_dump(mode="json")
 
     def anticipate_task(args: dict[str, Any]) -> Any:
-        return task.anticipate(
-            str(args.get("task_id") or ""), outcome=str(args.get("outcome") or "agree")
-        ).model_dump(mode="json")
+        outcome = str(args.get("outcome") or "agree")
+        if outcome not in ("agree", "reject"):
+            raise McpToolError(f"outcome 不合法：{outcome!r}（可选 agree/reject）")
+        return task.anticipate(str(args.get("task_id") or ""), outcome=outcome).model_dump(
+            mode="json"
+        )
 
     return [
         ToolSpec(
@@ -79,8 +93,8 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
                     "assignee": {"type": "string"},
                     "state": {
                         "type": "string",
-                        "enum": ["ready", "completed", "cancelled", ""],
-                        "description": "省略=ready；空串=全部",
+                        "enum": ["ready", ""],
+                        "description": "省略=ready；空串=全部（已办走 REST history）",
                     },
                     "candidate": {"type": "string"},
                     "instance_id": {"type": "string"},
@@ -130,6 +144,7 @@ def task_tools(engine: ProcessEngine) -> list[ToolSpec]:
                     "actor": {"type": "string"},
                     "comment": {"type": "string"},
                     "target": {"type": "string"},
+                    "variables": {"type": "object"},
                 },
                 "required": ["task_id", "actor"],
             },
