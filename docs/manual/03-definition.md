@@ -150,8 +150,10 @@ definition = load_definition(json_dict_or_text, create_registry())   # 内存态
 
 没有专有字段。结构规则（都是**校验必填**级）：恰好一个 start（`structure.start.count`）、
 start 不允许有入边、至少一个 end（`structure.end.missing`）、end 不允许有出边。
-**到达 end 即完成实例**——end 缺省 `any`：首支到达即完成，同批竞速臂收尾取消；
-想让所有分支到齐再完成，给 end 配 `advance_policy: "all"`。
+**到达 end 即完成实例**——end 缺省 `any`：首支到达即完成，其余在途令牌（汇聚到 end
+的竞速臂，以及走向另一个结束节点、分流后未汇聚的分支）一并收尾取消
+（`node_cancelled` 的 `by` 分别为 `racing` / `instance_completed`）；实例完成后路由
+不再继续激活。想让所有分支到齐再完成，给 end 配 `advance_policy: "all"`。
 
 ### user_task：人工审批（最常用）
 

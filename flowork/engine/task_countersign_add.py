@@ -91,10 +91,17 @@ class TaskCountersignAddMixin:
         base_participants: list[str] = []
         base_seats = 0
         org = self._engine.config.org
-        if isinstance(node, UserTaskSpec):
-            # 名单与分母都走创建同一条管线（2026-12-28 修复后复查 K4-R）：
-            # 求值 → 自动通过策略分流 → 发起人席位移交 → 委托替换。修前只做
-            # 「求值 + 席位移交」，漏了策略分流：与 auto_pass_participated/
+        existing = list((token.manual_participants or {}).get(task.activity_code, []))
+        # 手动名单建的令牌（撤回重建/管理员激活）：创建时手动名单优先、不看定义
+        # 取人，席位＝其自身名单去重人数——再按定义重算会把名单外的人算进分母
+        # （票永远凑不齐，出口不可达挂起）
+        manual_roster = (
+            token.source_activity_code is None and not token.reject_flag and bool(existing)
+        )
+        if isinstance(node, UserTaskSpec) and not manual_roster:
+            # 名单与分母都走创建同一条管线：
+            # 求值 → 自动通过策略分流 → 发起人席位移交 → 委托替换。只做
+            # 「求值 + 席位移交」会漏掉策略分流：与 auto_pass_participated/
             # previous 组合时，被策略跳过的人（创建时计入分母并预投同意票）
             # 在加签时被换座/弃座，分母少 1，一票即全员出口。
             from flowork.engine.context import RuntimeNodeContext
@@ -117,7 +124,9 @@ class TaskCountersignAddMixin:
                     todo_names, org, now=self._engine.config.now()
                 )
             base_seats += len(dedupe(todo_names))
-        existing = list((token.manual_participants or {}).get(task.activity_code, []))
+        elif manual_roster:
+            base_participants = list(existing)
+            base_seats = len(dict.fromkeys(existing))
         merged = list(dict.fromkeys([*base_participants, *existing, *users]))
         # 已加签人＝名单外的人（名单内的人已有席位，不重复计）。用人的身份键
         # 比对，user: 前缀与裸 id 视同一人。

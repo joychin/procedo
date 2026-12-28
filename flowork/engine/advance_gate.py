@@ -12,7 +12,7 @@ from flowork.engine.context import RuntimeNodeContext
 from flowork.engine.declared_hooks import run_declared_hook
 from flowork.engine.errors import RouteError
 from flowork.engine.join_gate import should_release
-from flowork.runtime.lifecycle import TokenState
+from flowork.runtime.lifecycle import TERMINAL_INSTANCE_STATES, TokenState
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -78,6 +78,8 @@ class AdvanceGateMixin:
                 ),
                 flow.on_take,
             )
+        if instance.state in TERMINAL_INSTANCE_STATES:
+            return None  # 连线钩子里实例已落终态（命令内嵌套终止）：不再激活目标
         target = definition.node(flow.target)
         if target is None:
             raise RouteError(f"目标节点不存在：{flow.target}")

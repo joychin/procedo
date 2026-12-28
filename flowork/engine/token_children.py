@@ -1,7 +1,11 @@
-"""取消令牌时结算其名下子实例（call_activity 级联，全仓 review 2026-12-28 K5）。
+"""取消令牌时结算其名下子实例（call_activity 级联）。
 
-只在「撤回/驳回」的取消路径生效：其余取消（终止级联、MI 提前收工、竞速收尾、
-故障跳过）各自已有专门语义，不能在此重复砍树。
+父侧放弃一个分支（撤回/驳回/竞速落败/故障跳过/管理员取消或挪动）或实例完成时
+收尾在途分支，被取消的 call_activity 令牌带出的子实例树必须同事务结算——否则
+子实例在父实例身后继续运行、子侧待办永远办得掉却无人收口。
+不在此处理的两类：终止级联（整树由 terminate_cascade 统一收口，事件带终止
+原因，在此重复会双发终态事件）；多实例提前收工（paused/suspended 子属管理员
+域不动的既定语义）。
 """
 
 from __future__ import annotations
@@ -20,8 +24,10 @@ if TYPE_CHECKING:
 
 __all__ = ["cancel_child_instances"]
 
-# 仅这两条取消路径要求子实例跟随（父侧放弃该分支且可能重入）
-_CASCADE_CAUSES = frozenset({"withdraw", "reject"})
+# 子实例跟随结算的取消路径（按取消原因标签判定）
+_CHILD_FOLLOW_CAUSES = frozenset(
+    {"withdraw", "reject", "racing", "incident:skip", "admin", "admin_move", "instance_completed"}
+)
 
 
 def cancel_child_instances(
@@ -31,7 +37,7 @@ def cancel_child_instances(
 
     ``kernel`` 是 Kernel（Mixin 内 self 的静态类型是混入类，故用 Any）。
     """
-    if cause not in _CASCADE_CAUSES:
+    if cause not in _CHILD_FOLLOW_CAUSES:
         return []
     engine = kernel.engine
     ctx = getattr(kernel, "command_ctx", None)

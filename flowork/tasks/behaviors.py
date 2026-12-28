@@ -77,12 +77,29 @@ class StartBehavior(NodeBehavior):
 
 
 class EndBehavior(NodeBehavior):
-    """结束节点：进入即完成实例。"""
+    """结束节点：进入即完成实例，其余在途令牌收尾取消。
+
+    end 缺省 any：首支到达即完成。汇聚到本节点的竞速臂先按竞速语义收尾
+    （标签与事件序不变；推进门完结段的同款收尾此后为空操作），走向别处的
+    在途分支（通向另一个结束节点、分流后未汇聚的臂）再统一收尾——否则
+    已完成的实例上留下未完令牌与永远办不了的待办。
+    """
 
     replay_safe = True
 
     def on_enter(self, ctx: NodeContext) -> None:
         assert isinstance(ctx, RuntimeNodeContext)
+        command_ctx = getattr(ctx.kernel, "command_ctx", None)
+        actor = getattr(command_ctx, "write_actor", None) or "system"
+        definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
+        ctx.kernel.cancel_racing_arms(ctx.session, ctx.instance, definition, ctx.node.code)
+        ctx.kernel.cancel_inflight_tokens(
+            ctx.session,
+            ctx.instance,
+            cause="instance_completed",
+            actor=actor,
+            keep_token=ctx.token,
+        )
         ctx.complete_instance("completed")
 
 

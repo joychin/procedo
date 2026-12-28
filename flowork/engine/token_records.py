@@ -187,10 +187,33 @@ class TokenRecordsMixin:
             },
             token.instance_id,
         )
-        # 撤回/驳回取消下游 call_activity 令牌：子实例跟随结算（review K5）
+        # 取消 call_activity 令牌时子实例树跟随结算（路径见 token_children）
         from flowork.engine.token_children import cancel_child_instances
 
         cancel_child_instances(self, session, token, actor=actor, cause=cause)
+
+    def cancel_inflight_tokens(
+        self,
+        session: Session,
+        instance: ProcessInstanceRow,
+        *,
+        cause: str,
+        actor: str,
+        keep_token: TokenRow | None = None,
+    ) -> list[TokenRow]:
+        """取消实例内全部未完令牌（实例落终态前的收尾），返回被取消的令牌。
+
+        ``keep_token``＝正在落定的令牌自身（如刚进入的结束节点令牌，由调用链
+        随后完结）。任务落历史（outcome=cancelled）、订阅与定时器经行为取消
+        钩子收口、call_activity 令牌带出的子实例树跟随结算。
+        """
+        cancelled: list[TokenRow] = []
+        for token in self.tokens(session, instance.id, states=(TokenState.UNFINISHED.value,)):
+            if keep_token is not None and token.id == keep_token.id:
+                continue
+            self.cancel_token(session, token, cause=cause, actor=actor)
+            cancelled.append(token)
+        return cancelled
 
     def cancel_racing_arms(
         self,

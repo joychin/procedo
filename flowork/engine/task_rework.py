@@ -90,7 +90,9 @@ class TaskReworkMixin:
             raise TaskNotAvailableError("实例已结束，不可撤回")
         ctx.touch(instance)
         kernel = self._engine.kernel_for(ctx)
-        self._assert_downstream_idle(ctx, instance, history.activity_code)
+        from flowork.engine.withdraw_support import assert_downstream_idle
+
+        assert_downstream_idle(self._engine, ctx, instance, history.activity_code)
         # 重复撤回守卫：本人在本节点已有
         # 在办待办＝上次撤回已生效（重建任务未办），再撤会产生双令牌双待办
         # （其一永久无人收口）。只认本人在办——并行会签他人的任务同节点在办
@@ -198,7 +200,16 @@ class TaskReworkMixin:
             )
             tasks = kernel.tasks(ctx.session, instance.id, token_id=original_token.id)
             return self._task_info(tasks[-1])
-        # 原节点重建：新令牌 + 原办理人待办
+        # 原节点重建。节点上已有撤回重建的在办令牌（同节点另一票此前已撤回）
+        # → 并入该令牌（新增一席），不另建令牌；否则新建令牌 + 原办理人待办
+        from flowork.engine.withdraw_support import join_rebuilt_token, live_rebuilt_token
+
+        live = live_rebuilt_token(ctx.session, instance.id, node.code)
+        if live is not None:
+            joined = join_rebuilt_token(
+                kernel, ctx, instance, live, node, history, actor=actor, comment=comment
+            )
+            return self._task_info(joined)
         token = kernel.activate(
             ctx.session,
             instance,
@@ -221,60 +232,3 @@ class TaskReworkMixin:
         )
         tasks = kernel.tasks(ctx.session, instance.id, token_id=token.id)
         return self._task_info(tasks[0])
-
-    def _assert_downstream_idle(
-        self, ctx: CommandContext, instance: ProcessInstanceRow, activity_code: str
-    ) -> None:
-        """撤回下游闸门。
-
-        本节点正向可达的下游已有**进展** → 拒绝撤回（提示改用驳回）——
-        否则撤回等于一次没有驳回留痕的隐式整体驳回，或让下游把已发生的
-        对外动作重做一遍。进展判据两条：
-        ① 下游存在表决行（表决行口径——协办/咨询/自动
-        通过不算进展）；
-        ② 下游存在已完结令牌，且其节点行为**未声明** replay_safe。判据②是
-        白名单：只有 start/end/branch/cc_task 这类穿透型节点的即时完结不拦
-        （pilot leave 实证：branch 即刻完结曾误拦）；人工办理、子流程、系统
-        动作、等待已完结一律拦——重走会二次付款、重新等待已消费的回调。
-        缺省拦＝新节点类型落在安全一侧。判据保守方向：不评条件，未命中
-        分支上的进展同样拦截。
-        """
-        from sqlalchemy import select
-
-        from flowork.definitions.graph import downstream_basin
-        from flowork.tasks.vote import vote_criteria
-
-        kernel = self._engine.kernel_for(ctx)
-        definition = kernel.definition_of(ctx.session, instance)
-        downstream = downstream_basin(definition, activity_code) - {activity_code}
-        if not downstream:
-            return
-        from flowork.persistence.orm import TaskHistoryRow as _History
-        from flowork.runtime.lifecycle import TokenState as _State
-
-        progressed: list[str] = []
-        codes = tuple(downstream)
-        for row in ctx.session.scalars(
-            select(_History).where(
-                _History.instance_id == instance.id,
-                _History.activity_code.in_(codes),
-                *vote_criteria(),
-            )
-        ):
-            progressed.append(f"节点 {row.activity_code} 由 {row.assignee} 办理（{row.outcome}）")
-        if not progressed:
-            for token in kernel.tokens(ctx.session, instance.id):
-                if token.state != _State.FINISHED.value or token.activity_code not in codes:
-                    continue
-                node = definition.node(token.activity_code)
-                if node is None:
-                    continue
-                behavior_cls = kernel.registry.behavior_cls(node.kind)
-                if not getattr(behavior_cls, "replay_safe", False):
-                    progressed.append(f"节点 {token.activity_code} 已完结（重走有副作用）")
-        if progressed:
-            raise TaskNotAvailableError(
-                "下游已办理或已执行，不可撤回；请使用驳回（已产生进展："
-                + "；".join(progressed[:3])
-                + "）"
-            )

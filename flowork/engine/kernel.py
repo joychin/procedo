@@ -29,7 +29,12 @@ from flowork.engine.task_records import TaskRecordsMixin
 from flowork.engine.token_records import TokenRecordsMixin
 from flowork.events.domain import DomainEvent
 from flowork.runtime.behavior import NodeBehavior
-from flowork.runtime.lifecycle import UNSETTLED_INSTANCE_STATES, InstanceState, TokenState
+from flowork.runtime.lifecycle import (
+    TERMINAL_INSTANCE_STATES,
+    UNSETTLED_INSTANCE_STATES,
+    InstanceState,
+    TokenState,
+)
 from flowork.runtime.registry import HandlerRegistry, NodeRegistry
 
 if TYPE_CHECKING:
@@ -245,6 +250,8 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
         outgoing = behavior.get_outgoing(ctx)
         entered: list[tuple[FlowNode, TokenRow, bool]] = []
         for flow in outgoing:
+            if instance.state in TERMINAL_INSTANCE_STATES:
+                break  # 兄弟出边先到结束节点：实例已落终态，不再激活
             target = self._take_flow(session, instance, flow, token, definition)
             if target is not None:
                 entered.append(target)

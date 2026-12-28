@@ -140,6 +140,11 @@ engine.messages.publish_message("order_created",
 子实例带 `parent_id` 可回溯父实例；父侧要知道子实例 id，看 `sub_process_started`
 事件载荷（级联终止时子先父后落终态，见第 7 章 terminate）。
 
+调用令牌被取消时——撤回、驳回、竞速落败、故障跳过、管理员取消或挪动令牌、实例
+完成时收尾在途分支——在办的子实例**连带置 `cancelled`**（子侧 `process_cancelled`
+的 `reason` 为 `parent_token_cancelled:<取消原因>`）；管理员强制完成父实例同理。
+多实例「提前收工」是例外：只终止 running 的子，暂停/挂起的子不动。
+
 ### 多实例子流程：每人一个子实例
 
 `multi_instance` 把一次调用展开成**多个子实例**——审批场景的「给每个部门

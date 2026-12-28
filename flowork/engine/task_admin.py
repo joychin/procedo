@@ -130,6 +130,20 @@ class TaskAdminMixin:
                     {"activity_code": token.activity_code, "token_id": token.id},
                     instance_id,
                 )
+            # 子实例树跟随结算：父实例被强制完成，在办的子流程不得继续运行
+            # （根的令牌上方已全部完结，级联件只处理后代：撤令牌→子先父后落
+            # cancelled→关闭树内 open 故障单）
+            from flowork.engine.terminate_cascade import cascade_terminate
+
+            cascade_terminate(
+                self._engine,
+                ctx,
+                instance,
+                end_status="cancelled",
+                actor=actor,
+                reason="admin_finish",
+                cause="admin_finish",
+            )
             kernel.complete_instance(ctx.session, instance, "completed")
             # 两级事件：process_completed=状态事实（终态契约三件
             # 套之一），本事件=管理动作留痕（end_status 标明落点）——不是双终态
