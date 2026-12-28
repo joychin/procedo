@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from flowork.definitions.node import FlowNode
     from flowork.engine.config import EngineConfig
     from flowork.engine.context import RuntimeNodeContext
+    from flowork.engine.ops import CommandContext
     from flowork.persistence.orm import ProcessInstanceRow, TaskRow, TokenRow
 
 __all__ = ["TaskRecordsMixin"]
@@ -188,14 +189,18 @@ class TaskRecordsMixin:
         return [row.assignee for row in session.scalars(stmt)]
 
     def advance_after_task(
-        self, session: Session, instance: ProcessInstanceRow, token: TokenRow
+        self,
+        session: Session,
+        instance: ProcessInstanceRow,
+        token: TokenRow,
+        *,
+        ctx: CommandContext | None = None,
     ) -> None:
         """任务提交后的统一推进入口（自 kernel.py 迁入）。"""
         from typing import cast
 
         from flowork.engine.errors import EngineExecutionError, attribute_node_error
         from flowork.engine.kernel import Kernel
-        from flowork.runtime.lifecycle import TokenState
 
         kernel = cast("Kernel", self)
         node = kernel.definition_of(session, instance).node(token.activity_code)
@@ -203,25 +208,13 @@ class TaskRecordsMixin:
             raise EngineExecutionError(f"令牌节点不存在：{token.activity_code}")
         try:  # 错误归因：任务提交后的推进失败定位到本节点
             kernel._maybe_complete(session, instance, node, token)
-            # 出口不可达兜底：全部待办办结而令牌未完（两侧出口公式均
-            # 未达成）＝技术故障——挂起+故障单，拒绝静默卡死。kind 知识住行为
-            # ——owns_pending_tasks 声明「名下有待办域」：子实例/wait 名下
-            # 本无待办；串行下一位已在 on_task_completed 派发，不误报。
-            behavior_cls = kernel.registry.behavior_cls(node.kind)
-            if (
-                getattr(behavior_cls, "owns_pending_tasks", False)
-                and token.state == TokenState.UNFINISHED.value
-                and not kernel.tasks(session, instance.id, token_id=token.id)
-            ):
-                raise EngineExecutionError(
-                    f"会签出口不可达：节点 {node.code} 全部待办已办结"
-                    f"（item_count={token.item_count}, approve={token.approve_count},"
-                    f" disapprove={token.disapprove_count}）而两侧出口公式均未达成"
-                    "——按技术故障挂起；处置：管理员手术或终态"
-                )
         except EngineExecutionError as error:
             attribute_node_error(error, node.code)
             raise
+        from flowork.engine.exit_guard import guard_unreachable_exit
+
+        # 出口不可达兜底（全部待办办结而令牌未完）：票与故障单同事务落库
+        guard_unreachable_exit(kernel, session, instance, node, token, ctx=ctx)
 
     def _actor_context_of(self, actor: str) -> dict[str, Any]:
         """身份快照：完成事务内经目录端口定格操作者当时的岗位/角色/部门。

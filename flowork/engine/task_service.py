@@ -222,7 +222,7 @@ class TaskService(
         behavior = kernel.behavior_of(node)
         node_ctx = RuntimeNodeContext(kernel, ctx.session, instance, node, token)
         behavior.on_task_completed(node_ctx, task.id, "agree")
-        kernel.advance_after_task(ctx.session, instance, token)
+        kernel.advance_after_task(ctx.session, instance, token, ctx=ctx)
         return self._result(ctx, task.id, "agree")
 
     def _result(self, ctx: CommandContext, task_id: str, outcome: str) -> TaskCompleteResult:

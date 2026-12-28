@@ -38,7 +38,11 @@ def _incidents(process_engine: ProcessEngine, instance_id: str) -> list[dict]:
 
 
 def test_absolute_threshold_short_of_people_suspends_with_incident(engine: ProcessEngine):
-    """场景 A：门槛 >=2 而只解析出 1 人——同意后待办清零、出口未达 → 挂起+故障单。"""
+    """场景 A：门槛 >=2 而只解析出 1 人——同意后待办清零、出口未达 → 挂起+故障单。
+
+    触发票不回滚（多智能体对打 FINDINGS #1，2026-12-28）：办结成功返回、
+    实例 suspended，故障单三计数与持久态一致。
+    """
     definition = (
         FlowBuilder("d4a")
         .start()
@@ -55,20 +59,17 @@ def test_absolute_threshold_short_of_people_suspends_with_incident(engine: Proce
     engine.repository.deploy(definition)
     instance_id = engine.runtime.start_process("d4a", start_user="u_s")
 
-    with pytest.raises(EngineExecutionError, match="出口不可达"):
-        engine.task.complete(task_of(engine, instance_id, "u1").id, actor="u1")
+    result = engine.task.complete(task_of(engine, instance_id, "u1").id, actor="u1")
+    assert result.outcome == "agree" and result.instance_state == "suspended"
     assert engine.runtime.get_instance(instance_id).state == "suspended"
     incidents = _incidents(engine, instance_id)
     assert incidents and incidents[0]["state"] == "open"
     assert "item_count=1" in incidents[0]["message"]  # 三计数可读，运维可判
+    assert [h.outcome for h in engine.history.task_history(instance_id)] == ["agree"]
 
 
-def test_mixed_votes_default_unanimity_suspends_with_incident(engine: ProcessEngine):
-    """场景 B：3 人缺省全票，2 同意 1 否决——两侧均不达成，最后一票触发兜底。
-
-    未达否决出口的反对票只计数不弹回（reject_flow 既有语义），三票投完
-    待办清零而令牌未完——修复前这里是无声死寂。
-    """
+def _drive_mixed_votes(engine: ProcessEngine) -> str:
+    """场景 B 驱动：3 人缺省全票，2 同意 1 否决——返回实例 id。"""
     definition = (
         FlowBuilder("d4b")
         .start()
@@ -87,10 +88,79 @@ def test_mixed_votes_default_unanimity_suspends_with_incident(engine: ProcessEng
 
     engine.task.complete(task_of(engine, instance_id, "u1").id, actor="u1")
     engine.task.complete(task_of(engine, instance_id, "u2").id, actor="u2")
-    with pytest.raises(EngineExecutionError, match="出口不可达"):
-        engine.task.reject(task_of(engine, instance_id, "u3").id, actor="u3")
+    engine.task.reject(task_of(engine, instance_id, "u3").id, actor="u3", comment="与架构路线冲突")
+    return instance_id
+
+
+def test_mixed_votes_default_unanimity_suspends_with_incident(engine: ProcessEngine):
+    """场景 B 断言：未达否决出口的反对票只计数不弹回（reject_flow 既有语义），
+    三票投完待办清零而令牌未完——修复前这里是无声死寂。"""
+    instance_id = _drive_mixed_votes(engine)
     assert engine.runtime.get_instance(instance_id).state == "suspended"
     assert _incidents(engine, instance_id)
+
+
+def test_unreachable_exit_keeps_triggering_vote(engine: ProcessEngine):
+    """对打 FINDINGS #1 钉子：触发票落账——已办行/理由/令牌计数/事件俱全，
+    待办清零，故障单文案的计数＝令牌持久计数（修前文案用回滚前数字）。"""
+    instance_id = _drive_mixed_votes(engine)
+    rows = engine.history.task_history(instance_id)
+    assert [(r.assignee, r.outcome) for r in rows] == [
+        ("u1", "agree"),
+        ("u2", "agree"),
+        ("u3", "reject"),
+    ]
+    assert rows[-1].comment == "与架构路线冲突"
+    assert engine.task.list_tasks(instance_id=instance_id) == []
+    token = next(t for t in engine.history.tokens(instance_id) if t.activity_code == "panel")
+    assert (token.item_count, token.approve_count, token.disapprove_count) == (3, 2, 1)
+    message = _incidents(engine, instance_id)[0]["message"]
+    assert "approve=2, disapprove=1" in message
+    events = [e.event_name for e in engine.history.events(instance_id)]
+    assert events.count("task_completed") == 2 and "task_rejected" in events
+
+
+def test_unreachable_exit_recovers_by_skip(engine: ProcessEngine):
+    """处置指路兑现：resolve skip 砍掉卡死节点令牌、沿出边推进到 end。"""
+    instance_id = _drive_mixed_votes(engine)
+    incident = _incidents(engine, instance_id)[0]
+    engine.runtime.resolve_incident(incident["id"], action="skip", actor="ops")
+    assert engine.runtime.get_instance(instance_id).state == "completed"
+
+
+def test_unreachable_exit_resume_is_rejected(engine: ProcessEngine):
+    """卡死节点上 resume 不适用：恢复路径的兜底无命令上下文（保持抛错），命令
+    整体回滚——实例仍挂起、故障单仍 open，错误文案指路 skip/cancel。"""
+    instance_id = _drive_mixed_votes(engine)
+    incident = _incidents(engine, instance_id)[0]
+    with pytest.raises(EngineExecutionError, match="出口不可达"):
+        engine.runtime.resolve_incident(incident["id"], action="resume", actor="ops")
+    assert engine.runtime.get_instance(instance_id).state == "suspended"
+    assert _incidents(engine, instance_id)[0]["state"] == "open"
+
+
+def test_unreachable_exit_simulated_instance_still_raises(engine: ProcessEngine):
+    """模拟实例不落故障单（A10 隔离）：兜底保持抛错——模拟驱动器靠异常识别
+    诚实停点。"""
+    definition = (
+        FlowBuilder("d4s")
+        .start()
+        .user_task(
+            "sign",
+            assignees=["'u1'"],
+            multi_instance=MultiInstance(mode="parallel", approve_exit="task.approve_count >= 2"),
+        )
+        .end()
+        .connect("start", "sign")
+        .connect("sign", "end")
+        .build()
+    )
+    engine.repository.deploy(definition)
+    instance_id = engine.runtime.start_process("d4s", start_user="u_s", simulated=True)
+
+    with pytest.raises(EngineExecutionError, match="出口不可达"):
+        engine.task.complete(task_of(engine, instance_id, "u1").id, actor="u1")
+    assert _incidents(engine, instance_id) == []
 
 
 def test_normal_unanimity_and_or_exit_still_complete(engine: ProcessEngine):

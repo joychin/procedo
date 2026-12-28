@@ -169,7 +169,7 @@ class RejectMixin:
 
             node_ctx = RuntimeNodeContext(kernel, ctx.session, instance, node, token)
             kernel.behavior_of(node).on_task_completed(node_ctx, task.id, "reject")
-            kernel.advance_after_task(ctx.session, instance, token)
+            kernel.advance_after_task(ctx.session, instance, token, ctx=ctx)
             return self._result(ctx, task.id, "reject")
 
         reject_target = (
