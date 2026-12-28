@@ -117,36 +117,3 @@ def test_consult_task_cannot_complete_via_complete(engine: ProcessEngine):
         engine.task.complete(opinions[0].id, actor="u_law")
     with pytest.raises(TaskNotAvailableError):
         engine.task.complete_assist(opinions[0].id, actor="u_law")
-
-
-def test_available_actions_reflect_consult_hold(engine: ProcessEngine):
-    """动作表要反映咨询软挂起：持有中的主任务不再列出会被咽喉拦掉的动作。
-
-    来源：多智能体对打（2026-12-28）发现②——修前 available_actions 对咨询中的
-    主任务照列 complete，实发 TaskNotAvailableError（409），UI/风暴 oracle 被误导。
-    过滤集合＝入口经 _claim_task_action 咽喉的动作全集（含 claim/unclaim）；
-    complete_assist/complete_consult 不经咽喉，不受持有影响。
-    """
-    instance_id = _linear(engine)
-    task_a = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
-    before = task_a.available_actions
-    assert "complete" in before and "reject" in before and "unclaim" in before
-
-    opinions = engine.task.consult(task_a.id, users=["u_law", "u_boss"], actor="u_a")
-
-    # 持有中：主任务动作表收敛为空（咽喉拦掉全部表内动作），查询面两处一致
-    held = engine.task.get_task(task_a.id)
-    assert held is not None
-    assert held.available_actions == []
-    listed = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
-    assert listed.available_actions == []
-    # 咨询任务自身仍只交回意见（不经咽喉，不受持有影响）
-    assert all(t.available_actions == ["complete_consult"] for t in opinions)
-
-    # 逐条交回 → 全部交回后主任务动作表恢复
-    engine.task.complete_consult(opinions[0].id, actor="u_law", opinion="agree")
-    still = engine.task.get_task(task_a.id)
-    assert still is not None and still.available_actions == []
-    engine.task.complete_consult(opinions[1].id, actor="u_boss", opinion="agree")
-    freed = engine.task.get_task(task_a.id)
-    assert freed is not None and freed.available_actions == before

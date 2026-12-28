@@ -15,8 +15,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from flowork.engine.ops import CommandContext
 from flowork.errors import TaskNotAvailableError
@@ -182,26 +181,3 @@ def assert_no_open_consults(ctx: CommandContext, task: TaskRow) -> None:
     )
     if open_consult:
         raise TaskNotAvailableError(f"咨询中：咨询意见未全部交回（主任务暂不可操作）：{task.id}")
-
-
-def consult_held_roots(session: Any, tasks: Sequence[TaskRow]) -> set[str]:
-    """批量回答「这些任务所在链是否咨询持有中」（报告侧：available_actions 装配）。
-
-    与 :func:`assert_no_open_consults` 同一谓词（同 instance、同 root 链、
-    type=consult、ready）——守卫在咽喉抛错，本函数只回答持有与否，两处判据
-    单源不漂移。任务自身 type=consult 不参与判定（守卫对它直接放行）。
-    """
-    from sqlalchemy import select
-
-    instance_ids = sorted({t.instance_id for t in tasks if t.task_type != "consult"})
-    if not instance_ids:
-        return set()
-    held = session.scalars(
-        select(TaskRow.root_task_id).where(
-            TaskRow.instance_id.in_(instance_ids),
-            TaskRow.task_type == "consult",
-            TaskRow.state == "ready",
-            TaskRow.root_task_id.isnot(None),
-        )
-    )
-    return set(held)
