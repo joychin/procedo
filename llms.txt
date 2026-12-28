@@ -2,7 +2,7 @@
 
 > AI 生成应用时代的 BPM 审批流程引擎。Token 令牌内核，CEL 表达式单轨，用户词汇
 > 无「网关」（条件分支/同时进行/开始条件）。嵌入 Python 应用（`flowork.api` 一个
-> 入口）或独立部署（REST /v2 + MCP 19 工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
+> 入口）或独立部署（REST /v2 + MCP 21 工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
 
 ## AI / coding agent 入口（集成首选）
 

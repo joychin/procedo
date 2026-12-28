@@ -5,7 +5,7 @@
   CallToolResult(isError=True)＋统一 JSON 体；
 - 参数必填错修前抛 LookupError 被传输壳误标 UnknownTool（工具明明存在）；
 - dispatch 未知工具专用 UnknownToolError（LookupError 子类保旧兼容）；
-- build_tools 进程内缓存（修前 dispatch 每次重建 19 个闭包）。
+- build_tools 进程内缓存（修前 dispatch 每次重建全部闭包）。
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def test_unknown_tool_raises_dedicated_error():
     with pytest.raises(UnknownToolError) as exc_info:
         dispatch(engine, "no_such_tool", {})
     assert isinstance(exc_info.value, LookupError)  # 旧兼容：仍是 LookupError 子类
-    assert "已知 19 个" in str(exc_info.value)
+    assert "已知 21 个" in str(exc_info.value)
 
 
 def test_param_error_is_mcp_tool_error_not_lookup():

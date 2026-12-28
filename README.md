@@ -7,7 +7,7 @@
 你（或你的 coding agent）在生成一个应用，需要审批流：提交→经理审批→超时改派→
 全程留痕。别手写状态机——把 flowork 引进来，流程定义是一份 JSON，引擎把剩下的事
 全部办了：生成待办、按条件选路、数会签票、驳回回退、超时兑现、事件审计。
-Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 运行时经 MCP 19 个工具操作；
+Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 运行时经 MCP 21 个工具操作；
 集成代码走 Python 门面（[SKILL.md](skills/flowork-integration/SKILL.md) 有完整配方）。
 
 [AI 集成技能](skills/flowork-integration/SKILL.md) · [快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [产品文档地图](docs/product/README.md)
@@ -84,7 +84,7 @@ flowork 的第一受众场景：**AI 生成应用时，把它引入当流程引�
 | 审计 | 45 种领域事件 + outbox 幂等消费；路由决策逐边留痕；变量写入全留痕；已办/轨迹/令牌链查询 |
 | 模拟 | 整图模拟试跑（决策扮演 / 桩返回值 / 虚拟时钟 / 等待假设）；场景回归脚本 + 断言 + 覆盖照明，CI 友好 |
 | 组织 | 组织 / 角色 / 委托（时间窗）/ 候选池认领；「我可认领的待办」查询维度 |
-| 开放面 | REST `/v2`（错误体/游标分页统一）+ MCP 19 工具 + CLI；AI 与人行为同构，归因统一 `actor` |
+| 开放面 | REST `/v2`（错误体/游标分页统一）+ MCP 21 工具 + CLI；AI 与人行为同构，归因统一 `actor` |
 | 存储 | SQLite 零配置起步（内存/单文件），PostgreSQL 一行切换；Alembic 迁移；乐观锁 + Job CAS 认领支持多副本 |
 
 ## 快速开始
@@ -174,7 +174,7 @@ register_rest_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
 ### MCP：给 AI 运行时用
 
 ```bash
-python -m flowork.contrib.mcp.server   # stdio 传输，19 个工具
+python -m flowork.contrib.mcp.server   # stdio 传输，21 个工具
 ```
 
 工具覆盖从定义到办结的全生命周期：`deploy` / `validate_spec` / `definition_drift` /
@@ -430,7 +430,7 @@ NTP 回拨、PG 断连重连等混沌演练，以及不讲理客户端与多智�
 
 - **内核 v2（完成）**：CEL 单轨、SPI 端口、版本判定、消息/等待/子流程、错误二分、
   表达式数据面、候选认领制、多实例子流程、事件面全链路。
-- **产品 v1（完成）**：REST /v2 与 MCP（19 工具）开放面、目录与候选认领、模拟测试
+- **产品 v1（完成）**：REST /v2 与 MCP（21 工具）开放面、目录与候选认领、模拟测试
   套件、设计器信任面均已落地。
 - **AI 集成脚手架（完成）**：集成技能 SKILL.md、待办中心参考实现、业务数据蓝图、
   Mermaid 导出、designer 源码嵌入配方——「AI 生成应用时把 flowork 引进来当 BPM」

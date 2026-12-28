@@ -88,10 +88,16 @@ def build_tools(engine: ProcessEngine) -> list[ToolSpec]:
     if cached is not None:
         return cached
     from flowork.contrib.mcp.tools_definitions import definition_tools
+    from flowork.contrib.mcp.tools_instances import instance_tools
     from flowork.contrib.mcp.tools_runtime import runtime_tools
     from flowork.contrib.mcp.tools_tasks import task_tools
 
-    tools = [*definition_tools(engine), *runtime_tools(engine), *task_tools(engine)]
+    tools = [
+        *definition_tools(engine),
+        *instance_tools(engine),
+        *runtime_tools(engine),
+        *task_tools(engine),
+    ]
     names = [tool.name for tool in tools]
     if len(set(names)) != len(names):
         raise ValueError(f"MCP 工具重名：{sorted(n for n in names if names.count(n) > 1)}")
@@ -126,7 +132,9 @@ TOOL_NAMES: frozenset[str] = frozenset(
         "reject_task",
         "anticipate_task",
         "pause_instance",
+        "cancel_instance",
         "resume_instance",
+        "terminate_instance",
         "list_incidents",
         "resolve_incident",
     }

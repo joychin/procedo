@@ -690,7 +690,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 ## 13. MCP 工具（M7 落地）
 
-> **落地状态（2026-10-12 实施；2026-10-13 收尾批增至 19）**：已作为 contrib/mcp
+> **落地状态（2026-10-12 实施；2026-10-13 收尾批增至 19；2026-12-28 修复后复查增至 21）**：已作为 contrib/mcp
 > 插件实施（设计 openface-plugin-design.md §3：catalog 纯 dispatch + lowlevel
 > Server 传输壳；stdio 启动 `python -m flowork.contrib.mcp.server`）。
 
@@ -698,7 +698,8 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 【收尾批，2026-10-13】增 **resume_instance**（拍板④：pause 无 resume 不对称——AI 暂停后需人走 REST/CLI 兜底；恢复暂停是低风险对称动作，内核 resume_process 已就绪）。
 
-> **定位（2026-12-28 运维面收尾）**：MCP 冻结在 19 工具，不再扩——AI 集成者走 Python 门面（`skills/flowork-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`flowork.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。**【第二十七轮】校验口径兑现**：`validate_spec` 改走 `pre_deploy_issues`（设计时 + L3/L4），deploy 响应附 `warnings`；`reject_task` 支持 `variables`；`resolve_incident` 直调也校验五动作词表；`list_my_tasks` 的 `completed/cancelled` 死档收窄并指路 REST 已办查询。
+> **定位（2026-12-28 运维面收尾；同日修复后复查修订）**：MCP 冻结在 **21** 工具，不再扩——补 `cancel_instance` / `terminate_instance`（用户拍板：与 REST 三面同构优先于工具数冻结；此前 AI 经 MCP 起的实例走错只能换 REST/Python 收尾）。冻结面的其余表述不变，不再扩——AI 集成者走 Python 门面（`skills/flowork-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`flowork.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。**【第三十二轮·三面同构】cancel_instance/terminate_instance**：入参 instance_id/actor（必填）/reason；语义与 REST `POST /v2/instances/{id}/cancel|terminate` 相同（级联撤令牌与未结算子实例、terminate 联动关闭 open 故障单），返回 `{instance_id, state}`（state 读回）。
+**【第二十七轮】校验口径兑现**：`validate_spec` 改走 `pre_deploy_issues`（设计时 + L3/L4），deploy 响应附 `warnings`；`reject_task` 支持 `variables`；`resolve_incident` 直调也校验五动作词表；`list_my_tasks` 的 `completed/cancelled` 死档收窄并指路 REST 已办查询。
 
 ## Part C：实施层（怎么开工）
 

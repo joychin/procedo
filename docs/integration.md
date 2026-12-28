@@ -203,7 +203,7 @@ FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   进程（三钩子 `nodes/vocabulary/handlers`，与设计器同一装配单源
   `flowork/contrib/assembly.py`）；宿主挂载形态不需要——扩展跟着引擎走。
 
-- **AI（MCP，已落地）**：`flowork/contrib/mcp`——19 工具（清单=kernel-v2 spec §13），
+- **AI（MCP，已落地）**：`flowork/contrib/mcp`——21 工具（清单=kernel-v2 spec §13；2026-12-28 补 cancel/terminate 与 REST 三态动作同构），
   全 typed、幂等键、行动提示式返回；AI 与人共用同一待办/办理面（引擎不区分主体类型）。
 
   ```bash

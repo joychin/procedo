@@ -1,4 +1,4 @@
-"""MCP 19 工具 dispatch 行为测试（openface-plugin-design.md §7）：传输层之下直接执行。"""
+"""MCP 21 工具 dispatch 行为测试（openface-plugin-design.md §7）：传输层之下直接执行。"""
 
 from __future__ import annotations
 
@@ -186,7 +186,7 @@ def test_unknown_tool_lookup_error(engine: ProcessEngine) -> None:
 
 
 def test_claim_task_lifecycle(engine: ProcessEngine) -> None:
-    """认领链路（review P2-6：19 工具中此前零行为覆盖的两个之一）。"""
+    """认领链路（review P2-6：此前零行为覆盖的工具之一）。"""
     dispatch(engine, "deploy", {"spec": _candidate_spec(), "actor": "u_ci"})
     dispatch(engine, "start_instance", {"code": "mcp_cand", "actor": "u_req"})
     pool = dispatch(engine, "list_my_tasks", {"assignee": "", "candidate": "u_worker"})
@@ -219,3 +219,29 @@ def test_reject_task_targets_source(engine: ProcessEngine) -> None:
     )
     assert result["instance_state"] == "running"
     assert engine.runtime.get_instance(instance_id).state == "running"
+
+
+def test_cancel_and_terminate_instance(engine: ProcessEngine) -> None:
+    """三面同构补齐（2026-12-28 拍板）：MCP 与 REST 一样能取消/终止实例。
+
+    修前 MCP 只有 pause/resume——AI 经 MCP 发起的实例走错只能换通道收尾。
+    """
+    dispatch(engine, "deploy", {"spec": _simple_spec(), "actor": "u_ci"})
+    first = dispatch(engine, "start_instance", {"code": "mcp_simple", "actor": "u_requester"})[
+        "instance_id"
+    ]
+    cancelled = dispatch(
+        engine, "cancel_instance", {"instance_id": first, "actor": "u_admin", "reason": "评审撤回"}
+    )
+    assert cancelled == {"instance_id": first, "state": "cancelled"}
+
+    second = dispatch(engine, "start_instance", {"code": "mcp_simple", "actor": "u_requester"})[
+        "instance_id"
+    ]
+    terminated = dispatch(
+        engine,
+        "terminate_instance",
+        {"instance_id": second, "actor": "u_admin", "reason": "误发起"},
+    )
+    assert terminated == {"instance_id": second, "state": "terminated"}
+    assert engine.runtime.get_instance(second).state == "terminated"

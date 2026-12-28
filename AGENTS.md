@@ -44,7 +44,7 @@ flowork/
 │                  audit 写审计/store/orm）
 ├── cli/           CLI 投影面（运维+用户面）——只准走 flowork.api（静态纪律测试守卫）
 ├── contrib/       官方插件包：词汇插件(cel/numeric) + 三传输面（web/ 设计器内部面、
-│                  rest/ 对外 /v2 集成面、mcp/ AI 19 工具面）——全经 flowork.api
+│                  rest/ 对外 /v2 集成面、mcp/ AI 21 工具面）——全经 flowork.api
 │                  ——内核禁止 import 它；插件只准经 flowork.api 用内核（双向铁律）
 ├── clock.py       时间戳统一 naive UTC 的唯一出口
 ├── errors.py      异常体系
@@ -1124,7 +1124,7 @@ MCP 能处置故障单）与 `POST /v2/definitions/validate`（只校验不发�
 `approve_count=len(skipped)`（归档行 outcome=auto_pass、事件 reason=strategy），
 改「表决行 + 策略自动通过 − 撤票」；对打串行会签实例判例转绿
 （tests/suite/test_ledger_strategy_auto_pass.py）。
-④ **MCP 裁定：冻结 19 工具不再扩、不与 REST 合并**——两者共享同一服务层
+④ **MCP 裁定：冻结 19 工具不再扩、不与 REST 合并**（2026-12-28 修复批修订：补 cancel/terminate → 21，与 REST 三面同构优先；其余仍冻结）——两者共享同一服务层
 （flowork.api），协议（stdio JSON-RPC vs HTTP/ASGI）与进程模型不同，合并会让
 依赖互相传染；工具描述补 skip 手术范围/孤儿故障单关闭路径/消息缺键口径/
 deploy 先 validate_spec 四条边界。

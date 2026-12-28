@@ -147,11 +147,12 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   reject 支持 `variables`；孤儿故障单 `skip` 返回 409 并指路 resume/retry。
   独立进程 `uvicorn flowork.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
   挂载。快照守卫 `tests/test_rest_api_surface.py`。
-- **MCP**（`flowork/contrib/mcp`）：spec §13 的 19 工具（validate_spec / dry_run /
+- **MCP**（`flowork/contrib/mcp`）：spec §13 的 21 工具（validate_spec / dry_run /
   deploy / definition_drift / list_definitions / start_instance / query_instance /
   signal_instance / publish_message / update_instance_variables / list_my_tasks /
   claim_task / complete_task / reject_task / anticipate_task / pause_instance /
-  resume_instance / list_incidents / resolve_incident）。stdio：`python -m flowork.contrib.mcp.server`。快照守卫
+  resume_instance / cancel_instance / terminate_instance / list_incidents /
+  resolve_incident）。stdio：`python -m flowork.contrib.mcp.server`。快照守卫
   `tests/test_mcp_tool_surface.py`。错误通道：业务/参数错误一律
   `CallToolResult(isError=True)`＋统一 `{"error":{code,message,details}}` JSON 体；
   写工具 `actor` 必填（裸 id，无缺省）；三个查询工具带 limit/offset 分页
@@ -168,7 +169,9 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 两个传输面共享同一服务层（`flowork.api`），按协议与进程模型分居两个子包、**不合并**：
 REST 是 HTTP/ASGI（宿主可挂载），MCP 是 stdio JSON-RPC（独立进程）；合并会让 REST
 进程背上 MCP SDK 依赖、MCP 进程背上 FastAPI，且两者的对外契约快照互不相干。
-MCP 冻结在 19 工具不再扩——AI 集成者走 Python 门面，MCP 只服务运行时操作者。
+MCP 冻结在 21 工具不再扩——2026-12-28 用户拍板：与 REST 三面同构优先，补
+`cancel_instance`/`terminate_instance`（此前 MCP 只有暂停/恢复，AI 起的实例走错只能
+换通道收尾）；其余不扩，AI 集成者走 Python 门面，MCP 只服务运行时操作者。
 
 门面契约版本 `flowork.api.API_VERSION`（当前 "1.1"，整数元组比较）：增符号=minor
 （同步快照）、删/改名=major；扩展包以 `REQUIRES_FLOWORK_API` 声明依赖版本。
