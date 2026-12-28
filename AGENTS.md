@@ -17,7 +17,7 @@ uv run lint-imports                       # 分层契约门禁（内核禁止 im
 uv run python examples/ai_review_demo.py  # 自定义节点 demo
 
 # web API + 设计器前端（开发模式；详见 designer/README.md）
-FLOWORK_DB=/tmp/f.db uv run uvicorn flowork.contrib.web.app:app --port 8901   # 后端，空库自动灌 examples/
+FLOWORK_DEFINITIONS_DIR=./examples uv run uvicorn flowork.contrib.web.app:app --port 8901   # 后端（定义事实源=JSON 目录；不连运行时库）
 cd designer && npm install && npm run dev   # 前端 http://localhost:5173，/api 代理到 8901
 ```
 
@@ -40,8 +40,8 @@ flowork/
 │                  （FunctionSignature/ExpressionFunction）；目录面在 participants
 ├── events/        领域事件类型（M1 起随 Command 管线落 outbox）
 ├── tasks/ participants/ persistence/ engine/ jobs/   # 内核主体（engine 已按职责拆分多文件）
-├── directory/     目录（M-A）：组织/角色/用户/Agent/委托（agents/roles/delegation/
-│                  queries 读缓存/audit 写审计/store/orm）
+├── directory/     目录（M-A）：组织/角色/用户/委托（roles/delegation/queries 读缓存/
+│                  audit 写审计/store/orm）
 ├── cli/           CLI 投影面（运维+用户面）——只准走 flowork.api（静态纪律测试守卫）
 ├── contrib/       官方插件包：词汇插件(cel/numeric) + 三传输面（web/ 设计器内部面、
 │                  rest/ 对外 /v2 集成面、mcp/ AI 19 工具面）——全经 flowork.api
@@ -51,12 +51,12 @@ flowork/
 tests/             definitions/ runtime/ semantics/(内核语义逐项) suite/(黑盒验收+三个走查 demo)
                    edge/ pilot/ directory/ + 顶层（web_api/outbox/spi/conditions/
                    api_surface+projection_surface 结构守卫）
-examples/          3 个模板 JSON + org.yaml + ai_review_demo.py + cel_poc.py + pilot/
+examples/          5 个模板 JSON + 场景/演练剧本 + todo_center 参考实现 + org.yaml + demo 脚本
 designer/          流程设计器前端（React Flow + zustand + Vite；详见 designer/README.md：
                    Spec 唯一事实源、schema 驱动表单、registry 驱动调色板、校验闭环）
 ```
 
-根目录 `designer.db*`（含 -shm/-wal/.bak-*）是 web/设计器本地运行产物，由 `FLOWORK_DB` 指定，不要提交。
+根目录 `designer.db*`（含 -shm/-wal/.bak-*）是 web/设计器本地运行产物，由 `FLOWORK_DESIGNER_DB` 指定，不要提交。
 
 ## 硬约束（违反即打回）
 
@@ -1207,3 +1207,18 @@ job——此前两档测试永不进 CI；
 契约 5（`body.actor` 不可冒充登录身份）；
 ⑥ `c3b0525` 删除失效 gateway 迁移脚本 + 注释坐标清理（PG 时钟/audit 头/
 designer 计划排练面注记）。tests 1463→1466，五道门全过。
+
+**全仓 review 批 5（2026-12-28 深夜，文档收口）**：
+① 操作指引：tick 示例改 `--db`（CLI 不读 `FLOWORK_DB`）；默认调度改为 REST
+进程（设计器 web 缺省关且不连运行时库）；`FLOWORK_DB` 适用面 README/手册 11/12
+三处统一；目录协议补第四方法 `is_member`（内核候选判定直接消费，只实现三方法
+会 AttributeError）；手册 06 的 deadlines 改 dict 写法（`TaskDeadline` 不在
+门面）；手册 07 的 simulate 隔离口径更新（落 simulated 行/virtual Job/controls
+可兑现）；SKILL 设计器挂载 import 由包显式再导出收口；SKILL 变量声明补
+`input.properties`；API.md 的 `fail_job` 参数名与 MCP 真实工具名修正；
+② spec 自身漂移：事件 id 可排序串/`task_type` 补 consult/YAML→JSON/词汇六个/
+`TaskNotAvailableError`/工作日历→自然分钟/`message_received` 三路先发/
+`resolve_incident(incident_id, action, actor)`/C.5 冲突族改名；附录第二十九轮；
+③ 产品文档：engine-v1 00/03 补 Agent 废止注记；designer-simulation-plan 补排练面
+移除注记；product/README 状态与 scaffolding-plan 本地路径去承诺；README 的 MCP
+定位（运行时面）与测试数。文档链接全量校验零断链。
