@@ -40,6 +40,7 @@ EXPECTED_SURFACE = frozenset(
         "InputContractError",
         "InstanceInfo",
         "InstanceNotFoundError",
+        "InstanceStateError",
         "InstanceState",
         "InvalidDefinition",
         "InvalidDefinitionData",

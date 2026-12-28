@@ -181,6 +181,7 @@ MCP 冻结在 19 工具不再扩——AI 集成者走 Python 门面，MCP 只服
 | `InputContractError` | input 契约违规 | 调用方修正输入 |
 | `NoParticipantError` / `ParticipantLimitError` / `ParticipantCountMismatchError` | 取人失败/护栏触发 | 定义或目录问题 |
 | `OrgConfigError` | 组织目录配置错 | 装配问题 |
+| `InstanceStateError` | 实例/故障单当前状态不允许该操作（REST 409） | 先看状态：孤儿故障单 skip、paused/终态实例 resume/cancel 等 |
 | `DefinitionConflictError` | 并发部署撞唯一索引 | 重试（同内容命中幂等 verdict） |
 
 公开方法返回模型（`VersionVerdict`/`Page`/`TraceEntry`/`TokenInfo`/
