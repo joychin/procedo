@@ -77,7 +77,9 @@ def test_rest_v2_surface_frozen(tmp_path) -> None:
 
 def test_rest_plugin_compat_declaration() -> None:
     """插件兼容声明 ≤ 当前门面版本（openface-plugin-design.md §4）。"""
-    assert REQUIRES_FLOWORK_API <= flowork.api.API_VERSION
+    from tests.version_tuple import version_tuple
+
+    assert version_tuple(REQUIRES_FLOWORK_API) <= version_tuple(flowork.api.API_VERSION)
 
 
 def test_route_table_spec_coverage() -> None:
