@@ -131,9 +131,7 @@ def test_directory_write_inside_command_rolls_back_with_command(
 # —— R1：嵌套写命令失败只回滚自己 ——
 
 
-def _two_flow_setup(
-    engine: ProcessEngine, *, swallow: bool = True
-) -> tuple[list[str], list[str]]:
+def _two_flow_setup(engine: ProcessEngine, *, swallow: bool = True) -> tuple[list[str], list[str]]:
     """victim 流程（待办 b → 会炸的 service）与 caller 流程（handler 里嵌套办理）。"""
     victim_tasks: list[str] = []
     caught: list[str] = []
@@ -259,4 +257,52 @@ def test_outer_failure_after_nested_success_leaves_nothing(
     assert [i.id for i in engine.history.instances(include_simulated=True)] == [vb]
     assert [t.assignee for t in engine.task.list_tasks(instance_id=vb)] == ["u_b"]
     assert engine.history.task_history(instance_id=vb) == []
+    engine.close()
+
+
+# —— R2：变量归因在嵌套边界结算 ——
+
+
+def test_nested_update_variables_keeps_outer_attribution(
+    engine_factory: Callable[[], ProcessEngine],
+) -> None:
+    """handler 里嵌套 update_variables：人对任务写入的变量仍记 task_output/u_a，
+    事件的改动集只含嵌套那一笔。修前整条命令归因被嵌套改写（amount 记成 bot）。"""
+    from flowork.api import ProcessVariable
+
+    engine = engine_factory()
+
+    def setter(ctx, params):  # type: ignore[no-untyped-def]
+        engine.runtime.update_variables(ctx.instance.id, {"bot": 1}, actor="bot", reason="auto")
+
+    engine.register_handler("setter", setter)
+    engine.repository.deploy(
+        FlowBuilder("attrib")
+        .start()
+        .user_task("a", assignee="'u_a'")
+        .service_task("s", action="setter")
+        .end()
+        .connect("start", "a")
+        .connect("a", "s")
+        .connect("s", "end")
+        .build(
+            variables=[
+                ProcessVariable(name="amount", type="number"),
+                ProcessVariable(name="bot", type="number"),
+            ]
+        )
+    )
+    iid = engine.runtime.start_process("attrib", start_user="u_a", variables={"amount": 0})
+    task = engine.task.list_tasks(instance_id=iid)[0]
+    engine.task.complete(task.id, actor="u_a", variables={"amount": 5})
+
+    rows = engine.runtime.variable_history(iid)
+    amount = next(row for row in rows if row.name == "amount" and row.new_value == 5)
+    bot = next(row for row in rows if row.name == "bot")
+    assert (amount.source, amount.acted_by) == ("task_output", "u_a")
+    assert (bot.source, bot.acted_by) == ("external_update", "bot")
+
+    emitted = [e for e in engine.history.events(iid) if e.event_name == "variables_updated"]
+    assert len(emitted) == 1
+    assert [change["name"] for change in emitted[0].payload["changes"]] == ["bot"]
     engine.close()

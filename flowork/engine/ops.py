@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from sqlalchemy.orm.exc import ObjectDeletedError
 
+from flowork.engine.command_tail import sync_variable_history, sync_variable_index
 from flowork.engine.kernel import EngineExecutionError
 from flowork.errors import FloworkError, TaskNotAvailableError
 from flowork.persistence.orm import EventOutboxRow
@@ -93,66 +94,6 @@ class CommandContext:
         self.variable_before[instance_id] = copy.deepcopy(dict(row.variables)) if row else {}
 
 
-def _sync_variable_index(ctx: CommandContext) -> None:
-    """变量索引同步：触及实例的 searchable 变量同事务重写。"""
-    from flowork.persistence.orm import ProcessInstanceRow
-    from flowork.persistence.variable_index import sync_variable_index
-
-    for instance_id in ctx.instances_touched:
-        instance = ctx.session.get(ProcessInstanceRow, instance_id)
-        if instance is not None:
-            sync_variable_index(ctx.session, instance)
-
-
-def _sync_variable_history(ctx: CommandContext) -> None:
-    """变量留痕（变量 I/O 批）：触及实例逐键 diff → wf_variable_history。
-
-    全写方覆盖（发起/任务提交/钩子/消息/映射/外部命令），值相等跳过；
-    仅外部更新命令（write_source=external_update）追发 variables_updated 事件
-    （引擎内部写变量不发——防刷屏，血缘走表）。
-    """
-    import uuid
-
-    from flowork.events.domain import DomainEvent
-    from flowork.persistence.orm import ProcessInstanceRow, VariableHistoryRow
-
-    for instance_id in sorted(ctx.instances_touched):
-        instance = ctx.session.get(ProcessInstanceRow, instance_id)
-        if instance is None:
-            continue
-        before = ctx.variable_before.get(instance_id, {})
-        after = dict(instance.variables or {})
-        changes: list[dict[str, Any]] = []
-        for name in sorted(set(before) | set(after)):
-            old, new = before.get(name), after.get(name)
-            if old == new:
-                continue
-            ctx.session.add(
-                VariableHistoryRow(
-                    id=uuid.uuid4().hex,
-                    instance_id=instance_id,
-                    name=name,
-                    old_value=old,
-                    new_value=new,
-                    source=ctx.write_source,
-                    acted_by=ctx.write_actor,
-                )
-            )
-            changes.append({"name": name, "old": old, "new": new})
-        if changes and ctx.write_source == "external_update" and not instance.simulated:
-            ctx.events.append(
-                (
-                    DomainEvent.VARIABLES_UPDATED,
-                    {
-                        "actor": ctx.write_actor,
-                        "reason": ctx.write_reason,
-                        "changes": changes,
-                    },
-                    instance_id,
-                )
-            )
-
-
 def _flush_history(ctx: CommandContext) -> None:
     """HistoryFlush 拦截器：把命令期间缓冲的领域事件写入 outbox（同事务）。
 
@@ -218,8 +159,8 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
             # Transaction 拦截器：单命令单事务
             with session.begin():
                 result = command(ctx)
-                _sync_variable_index(ctx)
-                _sync_variable_history(ctx)
+                sync_variable_index(ctx)
+                sync_variable_history(ctx)
                 _flush_history(ctx)
         finally:
             # 事务结束即恢复：故障单/补写等后续引擎调用必须走独立事务；

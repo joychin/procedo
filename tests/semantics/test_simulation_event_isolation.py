@@ -1,7 +1,7 @@
 """模拟实例不投任何事件（全仓 review 2026-12-28 B15）。
 
 模拟隔离承诺「事件不投 outbox」。修前 `variables_updated` 由
-`_sync_variable_history` 直接 append 到命令事件缓冲，绕过 `record_event` 的
+`command_tail.sync_variable_history` 直接 append 到命令事件缓冲，绕过 `record_event` 的
 simulated 静默——REST/MCP 对模拟实例调 update_variables 会向订阅方发真实事件。
 """
 
