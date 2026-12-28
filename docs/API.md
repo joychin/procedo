@@ -64,7 +64,7 @@ engine.close()
 | `list_tasks(*, instance_id=None, assignee=None, candidate=None, state="ready", include_simulated=False, limit=None)` | 待办查询（按 created_at,id 稳定排序，`limit` 可选封顶）；`candidate`=与我相关的候选（**默认含已被他人认领的任务**——「仍在池内」须组合 `assignee=""`；组按目录展开）；`instance_id` 定向查询不隔离模拟，`include_simulated` 显式放开 |
 | `get_task(task_id)` | 单任务 |
 | `complete(task_id, actor, *, comment, variables, idempotency_key)` | 同意提交（幂等） |
-| `reject(task_id, actor, *, comment, target=None)` | 驳回回退（显式目标 > reject_target > 来源节点） |
+| `reject(task_id, actor, *, comment, target=None, variables=None)` | 驳回回退（显式目标 > reject_target > 来源节点；`variables` 与 complete 同源校验，驳回理由可原子回写） |
 | `claim(task_id, user)` / `unclaim(task_id, user)` | 候选任务认领/取消认领 |
 | `transfer(task_id, to_user, actor, comment="")` | 转办 |
 | `assist(task_id, users, actor)` / `complete_assist(task_id, actor)` | 协办（不推进流程） |
@@ -140,8 +140,11 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   【2026-12-28 运维面收尾】`POST /v2/definitions/validate`（只校验不发布：设计时 +
   部署期 L3/L4 一次看全，与 deploy 同入参同严格度）；deploy 响应新增 `warnings`
   （ERROR 照旧 422 拦）；`POST /v2/incidents/{id}/resolve`（五动作处置故障单，
-  此前只有 MCP 能走）；`claim/unclaim` 认领人改读 `X-Flowork-Actor` 头
-  （`body.user` 兼容，全缺 422 指路）——全站身份头口径自此一致。
+  此前只有 MCP 能走）。【2026-12-28 契约面批】`claim/unclaim` 认领人优先级与全站
+  一致：`body.actor` > `X-Flowork-Actor` 头 > `body.user`（历史写法兼容；全缺 422
+  指路）；messages search 分页由路由层按 offset 切片（修前第二页恒第一页）；全部
+  搜索 filter 与消息/任务动作入参做形状守卫（坏输入 422，不再裸 500 或静默降级）；
+  reject 支持 `variables`；孤儿故障单 `skip` 返回 409 并指路 resume/retry。
   独立进程 `uvicorn flowork.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
   挂载。快照守卫 `tests/test_rest_api_surface.py`。
 - **MCP**（`flowork/contrib/mcp`）：spec §13 的 19 工具（validate/deploy/dry_run/
@@ -151,7 +154,9 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   `tests/test_mcp_tool_surface.py`。错误通道：业务/参数错误一律
   `CallToolResult(isError=True)`＋统一 `{"error":{code,message,details}}` JSON 体；
   写工具 `actor` 必填（裸 id，无缺省）；三个查询工具带 limit/offset 分页
-  （返回 `{items,total,offset,limit}`）。
+  （返回 `{items,total,offset,limit}`）。【2026-12-28 契约面批】`validate_spec` 与
+  deploy 同口径（设计时 + 部署期 L3/L4），deploy 响应附 `warnings`；`reject_task`
+  支持 `variables`；`resolve_incident` 直调也校验动作词表。
 
 两个传输面共享同一服务层（`flowork.api`），按协议与进程模型分居两个子包、**不合并**：
 REST 是 HTTP/ASGI（宿主可挂载），MCP 是 stdio JSON-RPC（独立进程）；合并会让 REST

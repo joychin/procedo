@@ -686,7 +686,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 - 只读预判【v2.2】：`POST /v2/tasks/{id}/anticipate`（body 携带假想 outcome，返回 `{node_exit, instance_complete}`，不落库不改状态）。
 - 变量读写【变量 I/O 批登记，随 /v2 批实施】：`GET /v2/instances/{id}/variables`（值全集）；`PATCH /v2/instances/{id}/variables`（body 为 `{name: value}` 合并写，校验三门槛：白名单/类型/非终态，语义见 docs/product/kernel-v2/variable-io-api.md）；`GET /v2/instances/{id}/variables/history`（游标分页，可按 name 过滤）。写需 scope `instances:variables`（engine-v1 02-权限模型）。
 - 错误体统一 `{"error": {code, message, details}}`。
-- **运维面收尾【2026-12-28，多智能体对打 FINDINGS #7/#12/#15】**：`POST /v2/definitions/validate`（只校验不发布——设计时 + 部署期 L3/L4 与 deploy 同入参同严格度，返回 `{ok, issues}`）；deploy 响应新增 `warnings`（WARNING 级逐条，ERROR 照旧 422）；`POST /v2/incidents/{id}/resolve`（body `{action, actor}`，五动作词表在路由层收敛为 422）；`claim/unclaim` 认领人改读 `X-Flowork-Actor`（`body.user` 兼容，全缺 422 指路）——此前全站只有这两个动作不读身份头。
+- **运维面收尾【2026-12-28，多智能体对打 FINDINGS #7/#12/#15】**：`POST /v2/definitions/validate`（只校验不发布——设计时 + 部署期 L3/L4 与 deploy 同入参同严格度，返回 `{ok, issues}`）；deploy 响应新增 `warnings`（WARNING 级逐条，ERROR 照旧 422）；`POST /v2/incidents/{id}/resolve`（body `{action, actor}`，五动作词表在路由层收敛为 422）；`claim/unclaim` 认领人读 `X-Flowork-Actor`（`body.user` 兼容，全缺 422 指路）——此前全站只有这两个动作不读身份头。**契约面批【第二十七轮】**：认领人优先级与全站 actor_of 对齐（`body.actor` > 头 > `body.user`）；messages/search 翻页由路由层按 offset 切片（修前 offset 只放大 SQL LIMIT，第二页恒第一页）；全部搜索 filter 与消息/任务动作入参做形状守卫（坏输入 422，不再裸 500/静默降级）；`reject` 支持 `variables`；孤儿故障单 `skip` 改 409 指路 resume/retry。
 
 ## 13. MCP 工具（M7 落地）
 
@@ -698,7 +698,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 【收尾批，2026-10-13】增 **resume_instance**（拍板④：pause 无 resume 不对称——AI 暂停后需人走 REST/CLI 兜底；恢复暂停是低风险对称动作，内核 resume_process 已就绪）。
 
-> **定位（2026-12-28 运维面收尾）**：MCP 冻结在 19 工具，不再扩——AI 集成者走 Python 门面（`skills/flowork-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`flowork.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。
+> **定位（2026-12-28 运维面收尾）**：MCP 冻结在 19 工具，不再扩——AI 集成者走 Python 门面（`skills/flowork-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`flowork.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。**【第二十七轮】校验口径兑现**：`validate_spec` 改走 `pre_deploy_issues`（设计时 + L3/L4），deploy 响应附 `warnings`；`reject_task` 支持 `variables`；`resolve_incident` 直调也校验五动作词表；`list_my_tasks` 的 `completed/cancelled` 死档收窄并指路 REST 已办查询。
 
 ## Part C：实施层（怎么开工）
 
@@ -1018,6 +1018,19 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 2. **只给 major 取该分支最新 revision（§6.2）**：`_published_row` 补 `order_by(revision desc).limit(1)`；revision 单独指定改为 422 语义错误。修前 SQLite 按插入序返回最旧 revision——`start_process(major=1)` 跑 v1.0 而非 v1.2，`get_definition(major=1)` 同样。
 3. **已办按人查询取最近 + REST 翻页（§11/§12）**：`task_history` 的降序条件从「instance_id 与 assignee 都不给」改为「instance_id 为空」（按人＝最近优先，并补 id 次键）；REST `/v2/tasks/history/search` 取 `offset+limit+1` 后本层切片——修前按人返回最旧 200 条且第二页不可达。
 4. **模拟实例不发 variables_updated（§10）**：`_sync_variable_history` 对 `instance.simulated` 跳过外部更新事件（修前该事件绕过 `record_event` 的模拟静默直接进 outbox）。
+
+### 第二十七轮（2026-12-28，全仓 review 批 3——REST/MCP 契约面八条）
+
+来源同前。各条先红测试后修；REST 与 MCP 各一提交、示例与 SKILL 一提交。
+
+1. **messages/search 翻页（§12）**：offset 由路由层切片（`page_payload`），修前只放大 SQL LIMIT——第二页恒第一页、游标不终止、深 offset 放大成千万行扫描。
+2. **输入形状守卫全覆盖（§12）**：messages/jobs/incidents/events/instances 的 filter 值、publish 的 name/payload/message_id/ttl、tasks 的 users/target/outcome、complete/reject 的 variables 全部路由层守卫；修前 `name=["m"]` 存成 `"['m']"`、`users="u2"` 静默空操作、多处裸 500。
+3. **`reject` 支持 variables（§11/§12）**：REST 与 MCP 同补（内核本就支持）——SKILL 契约 4「驳回理由经 variables 回写」不再只有 Python 门面能原子做到；`complete` 的非 dict variables 由静默丢弃改 422。
+4. **错误映射（§8/§12）**：新增 `InstanceStateError`（status=409）——孤儿故障单 `skip`、paused/终态实例 `resolve resume` 不再裸 FloworkError/assert 落 500；deploy 的 `target_major` 路由层形状守卫 + `_baseline` 改抛 `DefinitionError`（422）。
+5. **认领优先级（§12）**：claim/unclaim 改为与全站 `actor_of` 同序（`body.actor` > 头 > `body.user` 兼容），修前与其它动作相反。
+6. **MCP 校验口径（§13）**：`validate_spec` 改走 `pre_deploy_issues`；deploy 响应附 `warnings`；`resolve_incident` 动作词表校验、`list_my_tasks` 死档收窄、`reject_task` 补 variables。
+7. **jobs/activate 线程池（§12）**：同步写命令 `activate_jobs` 移 `run_in_threadpool`——修前 async 路由在事件循环线程上做 DB 写，SQLite 锁竞争会卡死全部 /v2 请求。
+8. **示例与 SKILL（§5.5 消费面）**：todo_center 候选池查询补 `assignee=""`（他人已认领任务不再进「我的待办」、本人不重复）；SKILL 契约 1 配方同步；金额非数值 422。
 
 ## 附录 C：类型清单（须提前定义的全集）
 
