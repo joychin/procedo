@@ -1,0 +1,27 @@
+# 产品文档地图
+
+`docs/product/` 是产品与内核的**范围权威**（改敏感区前先读；与代码注释/其他文档
+冲突时以这里的现行文档为准）。维护者向——使用者请回 `docs/manual/` 与
+[skills/flowork-integration/SKILL.md](../../skills/flowork-integration/SKILL.md)。
+
+## 现行范围权威（改范围先看这两篇）
+
+| 文档 | 管什么 |
+|---|---|
+| [engine-v1/00-收敛版产品定义.md](engine-v1/00-收敛版产品定义.md) | 产品 v1：可独立部署的流程引擎（REST+MCP 双开放、目录与权限、任务页）；01–11 为各域设计（部分条目已被后续批次修订，以文内批注为准） |
+| [kernel-v2/spec.md](kernel-v2/spec.md) | 内核 v2 范围权威（v2.3）：节点语义/表达式位点/事件面/API·REST·MCP 面/附录各轮修订 |
+
+## 设计稿（已批准的实施设计，实施后状态行会标注）
+
+- [scaffolding-plan.md](scaffolding-plan.md)：AI 集成脚手架三批（业务蓝图/待办中心/Mermaid+designer 配方）
+- [designer-simulation-plan.md](designer-simulation-plan.md) / [designer-plugin-plan.md](designer-plugin-plan.md)：设计器定位与模拟补全（已全部落地）
+- [kernel-v2/](kernel-v2/)：各专题设计稿——表达式数据面（expression-dataface）、变量读写面
+  （variable-io-api）、等待节点（wait-node）、多实例子流程（multi-instance-call-design）、
+  部署校验（deploy-validation-design）、模拟试跑（simulation-dryrun-design）、
+  候选表达式（candidate-expression-design）、行业对拍基准（delta-industry-benchmark）、
+  CEL PoC 决策（p0-1-cel-poc）、开放面设计（openface-plugin-design）
+- [kernel-v2-plan.md](kernel-v2-plan.md)：内核 v2 实施排期（历史）
+
+## 已归档（被取代，只为追溯）
+
+- [archived/](archived/README.md)：agent-gateway-v1（审批网关 v1，被 engine-v1 收敛版取代）

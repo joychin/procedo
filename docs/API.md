@@ -2,7 +2,7 @@
 
 > 入口：`ProcessEngine(config?)` → 四服务 `engine.repository / runtime / task / history` + `engine.jobs / engine.messages / engine.worker_jobs`。
 > 所有写操作带 `actor` 归因（acted_by 落历史/流水，人/AI 一律裸 id——引擎不区分主体类型）。
-> **公开面纪律**：宿主/插件只准 `from flowork.api import …`（符号快照冻结）；内部深路径随时可变，不构成兼容承诺。
+> **公开面纪律**：宿主/扩展只准 `from flowork.api import …`（符号快照冻结）；内部深路径随时可变，不构成兼容承诺。
 
 ## 装配
 
@@ -124,9 +124,9 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 - **判断面事实**：公式可用 `now`/`prev_task`/`node("code")`（引擎注入，词汇目录见 spec §4.3/C.4，权威在 `expr/catalog.py`）。
 - **事件消费**：消费 `wf_event_outbox`（CloudEvents 信封，按 id 幂等；`from flowork.api import OutboxConsumer, IdempotentSink, DomainEvent` 为官方帮手——至少一次分发 + 按 id 幂等去重 + 引擎自发事件全集枚举，2026-10-13 起在门面上）。口径：投递序＝`(occurred_at, id)` 事件全序；事件表默认即审计历史（`purge_delivered` 缺省不清理，显式传 `retention_days` 才删）；消费器无 SKIP LOCKED——多副本同跑会重复投递（契约内），跨进程去重由业务侧落库幂等兜底；`history_level=activity` 只记 process_/node_/incident_ 前缀事件。
 
-## 传输面插件（REST /v2 与 MCP，openface-plugin-design.md）
+## 传输面扩展（REST /v2 与 MCP，openface-plugin-design.md）
 
-内核四服务之上的两个官方传输插件（进驻 `flowork/contrib/`，全经本公开门面）：
+内核四服务之上的两个官方传输面（进驻 `flowork/contrib/`，全经本公开门面）：
 
 - **REST /v2**（`flowork/contrib/rest`）：spec §12 对外集成面——七搜索面（offset 游标）
   ＋已办查询 `POST /v2/tasks/history/search`、实例详情 `GET /v2/instances/{id}`、任务动作
@@ -146,7 +146,7 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   （返回 `{items,total,offset,limit}`）。
 
 门面契约版本 `flowork.api.API_VERSION`（当前 "1.1"，整数元组比较）：增符号=minor
-（同步快照）、删/改名=major；插件以 `REQUIRES_FLOWORK_API` 声明依赖版本。
+（同步快照）、删/改名=major；扩展包以 `REQUIRES_FLOWORK_API` 声明依赖版本。
 排练三符号与 ScenarioStore 于 2026-10-16 加入、2026-10-18 移除，同处预发布
 窗口从未对外发布，该删除不升 major。
 

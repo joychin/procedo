@@ -158,7 +158,7 @@ FLOWORK_SETUP=myapp.designer_setup FLOWORK_ORG=./examples/org.yaml \
 | DELETE | `/api/definitions/{code}/scenario` | 删除场景文件 |
 | POST | `/api/definitions/{code}/scenarios/run` | 直跑脚本（`{script, spec?}`，零副作用；CI/临时验证口） |
 
-## 插件化(`@flowork/designer`)
+## 源码嵌入(`@flowork/designer`)
 
 设计器可构建为可嵌入包(`npm run build:lib` → `dist-lib/`):ESM 单文件 + CSS,
 宿主三行代码嵌入只读审计视图——
@@ -176,7 +176,7 @@ FLOWORK_SETUP=myapp.designer_setup FLOWORK_ORG=./examples/org.yaml \
   画布不可编辑、调色板/属性面板/保存/发布隐藏,保留试运行与场景) /
   `definitionCode`(深链直开)。
 - 单进程 demo:dist-lib 存在时引擎自动托管,`/designer-demo?code=xxx` 即嵌入示例页。
-- 契约纪律:插件消费的 `/api` 面由 `tests/test_web_api_surface.py` 冻结(增删=显式动作)。
+- 契约纪律:扩展消费的 `/api` 面由 `tests/test_web_api_surface.py` 冻结(增删=显式动作)。
 
 ## 目录
 

@@ -2,14 +2,14 @@
 
 # flowork
 
-**可嵌入 Python 的 BPM 流程引擎，也能独立部署**
+**AI 生成应用时代的 BPM 引擎——嵌进你的应用，也能独立部署**
 
-面向开发者：作为库嵌进你的 Python 应用，`from flowork.api import ...` 一个入口
-用全部能力；需要独立服务时，同一份内核经 RESTful API 与 MCP 插件面独立部署。
-审批流画成一张图交给它——生成待办、按条件选路、数会签票、记审计、发事件，
-全程留痕，随时回放。
+你（或你的 coding agent）在生成一个应用，需要审批流：提交→经理审批→超时改派→
+全程留痕。别手写状态机——把 flowork 引进来，流程定义是一份 JSON，引擎把剩下的事
+全部办了：生成待办、按条件选路、数会签票、驳回回退、超时兑现、事件审计。
+Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 经 MCP 19 个工具直接操作。
 
-[快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [内核规格](docs/product/kernel-v2/spec.md) · [AI 集成技能](skills/flowork-integration/SKILL.md)
+[AI 集成技能](skills/flowork-integration/SKILL.md) · [快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [产品文档地图](docs/product/README.md)
 
 Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
@@ -30,10 +30,10 @@ flowork 是一个**可嵌入 Python 的 BPM 流程引擎**：你把业务流程�
 2. **命令行**：无代码体验、流程发布、实例运维（`flowork demo` 起步）。
 3. **独立部署**：RESTful API 与 MCP 把同一份内核包成 HTTP / AI 工具面。
 
-扩展点全部以插件方式提供，不进内核、按需挂载：
+扩展点全部走官方扩展包，不进内核、按需挂载：
 
-- **RESTful API** 与 **MCP**（AI 工具面）——两层传输插件，可独立部署也可挂进宿主 FastAPI；
-- **找人函数、流程分支条件函数**——经表达式函数插件注册（`ExpressionFunctions`），
+- **RESTful API** 与 **MCP**（AI 工具面）——两层传输接入面，可独立部署也可挂进宿主 FastAPI；
+- **找人函数、流程分支条件函数**——经表达式函数扩展注册（`ExpressionFunctions`），
   条件、取人、会签出口等所有公式位直接可用；
 - **自定义节点类型**——节点注册表加 Spec + Behavior 即可，引擎核心零改动；
 - **组织目录**——目录端口对接你现有的组织/角色数据。
@@ -46,6 +46,27 @@ flowork 是一个**可嵌入 Python 的 BPM 流程引擎**：你把业务流程�
 | **条件分支**（kind=`branch`） | 出边挂条件 | `route_mode=first_match` 命中即走 / `all_match` 命中的都走 |
 | **同时进行** | 多条无条件出边 | 无需专门节点，引擎默认全部激活 |
 | **开始条件**（`advance_policy`） | 多入边节点 | `any` 任一前置到达即开始（缺省，竞速并取消兄弟挂起分支）/ `all` 等全部到齐 |
+
+## 给 AI coding agent：把 flowork 装进你生成的应用
+
+flowork 的第一受众场景：**AI 生成应用时，把它引入当流程引擎**。为此仓库自带
+一套面向 coding agent 的集成资产（人类开发者同样受用）：
+
+- **[AI 集成技能](skills/flowork-integration/SKILL.md)**（`skills/flowork-integration/SKILL.md`）：
+  装配配方（可直接抄）、定义 JSON 骨架、CEL 取人三条铁律、错误处理表、待办中心
+  六条契约、验收与收尾清单——每条配方都经 API 探针实跑验证。
+- **[文档面](llms.txt)**：手册 12 章 + API 参考 + 集成指南，示例全部实跑验证；
+  `llms.txt` 是 AI 的文档索引入口。
+- **参考实现**：[examples/todo_center/](examples/todo_center/todo_center.py)——单文件待办中心
+  （发起/待办/办理/证据四页动作），照抄改造即可上线。
+- **自证闭环**：`flowork graph` 出 Mermaid 图、场景回归（`flowork scenario run`）
+  与模拟试跑让 agent 自己证明「流程真跑通了」。
+
+**实测**：一个对 flowork 一无所知的 coding agent（opencode + DeepSeek，只给公开
+文档），从空目录到「报销审批 Web 应用」——定义、组织、后端、待办页、测试、
+端到端证据——**一次通过，约 8 分钟**，全程仅 3 个 API 签名级报错（内部对打实测，过程记录本地留档）。
+给 agent 的建议提示词：把仓库给它（SKILL.md 与文档随仓库分发），说
+「用 flowork 做审批流」即可，剩下交给技能文件。
 
 ## 特性一览
 
@@ -177,8 +198,9 @@ FLOWORK_DEFINITIONS_DIR=./examples uv run uvicorn flowork.contrib.web.app:app --
 cd designer && npm install && npm run dev    # http://localhost:5173
 ```
 
-也可作为 npm 库嵌入宿主页面（默认只读），或把设计器路由挂到宿主 FastAPI。
-详见 [designer/README.md](designer/README.md)。
+designer 按**源码分发**：`designer/` 目录就是全部源码，拷进你的应用改造（默认
+只读态）；也可把设计器 API 面挂到宿主 FastAPI（`register_designer_routes`）。
+详见 [designer/README.md](designer/README.md) 与 [AI 集成技能](skills/flowork-integration/SKILL.md)的「流程图怎么看」。
 
 ## 一个流程定义长什么样
 
@@ -197,6 +219,7 @@ cd designer && npm install && npm run dev    # http://localhost:5173
     { "code": "manager", "name": "部门经理审批", "kind": "user_task",
       "assignee": "'u_manager'", "reject_target": "submit" },
     { "code": "route",   "name": "金额分流",     "kind": "branch", "route_mode": "first_match" },
+    { "code": "finance", "name": "财务复核",     "kind": "user_task", "assignee": "'u_finance'" },
     { "code": "cfo",     "name": "总监会签",     "kind": "user_task",
       "assignees": ["'u_alice'", "'u_bob'"],
       "multi_instance": { "mode": "parallel",
@@ -206,7 +229,8 @@ cd designer && npm install && npm run dev    # http://localhost:5173
   ],
   "flows": [
     { "source": "route", "target": "finance", "condition": "amount > 5000" },
-    { "source": "route", "target": "notify",  "is_default": true }
+    { "source": "route", "target": "notify",  "is_default": true },
+    { "source": "finance", "target": "cfo" }
   ]
 }
 ```
@@ -216,7 +240,8 @@ cd designer && npm install && npm run dev    # http://localhost:5173
   （整数乘法精确等价百分比取整语义）。
 - `reject_target` 让经理驳回时把流程拉回「填写报销申请」节点，原办理人复活待办。
 
-完整字段参考见[手册第 3 章](docs/manual/03-definition.md)。
+完整字段参考见[手册第 3 章](docs/manual/03-definition.md)；`uv run flowork graph examples/04_expense_claim.json`
+直接把它导出成 Mermaid 图（贴 README/评审/任意 Markdown 页）。
 
 ## 内置节点（八种）
 
@@ -297,7 +322,7 @@ uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引
 
 | 变量 | 说明 |
 |---|---|
-| `FLOWORK_DB` | 数据库路径或 URL（嵌入式/CLI/REST） |
+| `FLOWORK_DB` | 数据库路径或 URL（嵌入式/REST/uvicorn 进程）；**CLI 不读它**，用 `--db`（缺省 `./flowork.db`） |
 | `FLOWORK_JOBS` / `FLOWORK_JOB_INTERVAL` | web/REST 进程内置超时调度开关与轮询间隔 |
 | `FLOWORK_ORG` | 组织目录 YAML（角色/委托/候选，取人词汇自动装配） |
 | `FLOWORK_SETUP` | `模块名`：宿主三钩子（自定义节点 / 表达式函数 / handler）带进独立进程 |
@@ -319,11 +344,11 @@ uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引
 宿主应用 / 前端 / AI Agent
         │
 ┌───────┴────────────────────────────────────────────────┐
-│ 投影与插件层（只做翻译，无业务逻辑）                       │
-│ CLI · REST /v2 · MCP · 设计器 web · 表达式词汇插件        │
+│ 投影与接入层（只做翻译，无业务逻辑）                       │
+│ CLI · REST /v2 · MCP · 设计器 web · 表达式词汇扩展        │
 └───────┬────────────────────────────────────────────────┘
         │ 只准 import flowork.api
-════════ flowork.api 公开门面（96 符号冻结，快照测试守卫）════════
+════════ flowork.api 公开门面（97 符号冻结，快照测试守卫）════════
         │
 ┌───────┴────────────────────────────────────────────────┐
 │ 内核                                                    │
@@ -338,8 +363,8 @@ uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引
 SQLAlchemy 2：SQLite / PostgreSQL · Alembic 迁移
 ```
 
-分层纪律由 import-linter 强制：内核禁止 import 任何插件；插件与投影只准经
-`flowork.api` 使用内核。**扩展一种节点类型不需要改引擎**——注册 Spec（数据）+
+分层纪律由 import-linter 强制：内核禁止 import 任何接入层与官方扩展包；接入层
+只准经 `flowork.api` 使用内核。**扩展一种节点类型不需要改引擎**——注册 Spec（数据）+
 Behavior（行为）即可，引擎核心没有节点 kind 的 if/else 分支：
 
 ```python
@@ -354,15 +379,30 @@ class MyBehavior(NodeBehavior):
         ctx.variables["my_result"] = "done"
 ```
 
+## 仓库目录地图
+
+```
+flowork/     引擎内核 + 官方接入面（REST /v2 · MCP · 设计器 web · 表达式词汇）
+designer/    流程信任面前端（React Flow：检视/调整/模拟；源码分发——拷进去改造）
+skills/      AI coding agent 集成技能（flowork-integration/SKILL.md，集成首选入口）
+examples/    可抄资产：流程模板 · 参考应用（todo_center）· 演练/场景剧本 · 引擎 demo
+             （分类说明见 examples/README.md）
+docs/        手册 12 章 · API 参考 · 集成部署指南 · 产品规格（docs/product/README.md 是产品文档地图）
+tests/       质量防线：构造矩阵 / 随机生成 / 故障注入 / 竞态 / 黑盒验收 / 走查
+migrations/  Alembic 迁移（基线 0001 起步）
+AGENTS.md    工程约定与包结构地图（改代码必读）
+llms.txt     AI 文档索引
+```
+
 ## 文档地图
 
 | 文档 | 内容 |
 |---|---|
+| [skills/flowork-integration/SKILL.md](skills/flowork-integration/SKILL.md) | **AI/Agent 集成技能（集成首选入口）**：装配配方/定义 JSON/CEL 铁律/错误表/验收收尾 |
 | [docs/manual/](docs/manual/README.md) | **内核手册（使用者视角，12 章）**：五分钟跑通 → 概念 → 定义 → 发布 → 表达式 → 任务 → 实例 → 异步 → 观测 → 扩展 → 部署 → FAQ；示例全部实跑验证 |
 | [docs/API.md](docs/API.md) | Python API 速查字典（四服务 + 消息/Job + 扩展点） |
 | [docs/integration.md](docs/integration.md) | 集成部署：表结构、超时调度、并发模型、运维 |
-| [docs/product/kernel-v2/spec.md](docs/product/kernel-v2/spec.md) | 内核语义与范围权威（语义细节的最终依据） |
-| [docs/product/engine-v1/](docs/product/engine-v1/) | 产品 v1 范围（REST+MCP 开放、目录与权限、任务页等） |
+| [docs/product/README.md](docs/product/README.md) | 产品文档地图（范围权威：engine-v1 收敛版 + kernel-v2 spec；设计稿；归档） |
 | [AGENTS.md](AGENTS.md) | 工程约定：构建测试命令、包结构地图、硬约束（改代码必读） |
 | [llms.txt](llms.txt) | 文档索引（AI 友好入口） |
 
@@ -380,18 +420,22 @@ uv run lint-imports                  # 分层契约门禁
 
 提交纪律五道门全绿：pytest / ruff check / ruff format --check / mypy / lint-imports。
 
-当前质量水位：**1298 个测试全绿**（另有随机结构、PG 冒烟等三档重测试显式开门），
+当前质量水位：**1420 个测试全绿**（另有随机结构、PG 冒烟等三档重测试显式开门），
 mypy strict 零错误，全仓单文件 ≤300 行，覆盖率作照明指标不作门禁。引擎经历过
-浸泡对打（多进程对同一文件库、账本逐实例核对）、kill -9 崩溃恢复、NTP 回拨、
-PG 断连重连等混沌演练。
+浸泡对打（多进程对同一文件库、922 实例账本逐实例核对）、kill -9 崩溃恢复、
+NTP 回拨、PG 断连重连等混沌演练，以及不讲理客户端与多智能体对打。
 
 ## 状态与路线
 
 - **内核 v2（完成）**：CEL 单轨、SPI 端口、版本判定、消息/等待/子流程、错误二分、
   表达式数据面、候选认领制、多实例子流程、事件面全链路。
-- **产品 v1（进行中）**：REST /v2 与 MCP 开放面、目录与候选认领、模拟测试套件、
-  设计器审计插件已落地；任务页、docker 打包、business_object 数据契约在排期。
-- 设计器定位为**开发者的流程信任面**（检视 / 调整 / 模拟），发布动作归 CI/CD 管线。
+- **产品 v1（完成）**：REST /v2 与 MCP（19 工具）开放面、目录与候选认领、模拟测试
+  套件、设计器信任面均已落地。
+- **AI 集成脚手架（完成）**：集成技能 SKILL.md、待办中心参考实现、业务数据蓝图、
+  Mermaid 导出、designer 源码嵌入配方——「AI 生成应用时把 flowork 引进来当 BPM」
+  的全部配套资产就位，冷启动实测一次通过。
+- 设计器定位为**开发者的流程信任面**（检视 / 调整 / 模拟），源码分发、随宿主改造；
+  发布动作归 CI/CD 管线。
 
 ## License
 

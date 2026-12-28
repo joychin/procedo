@@ -1,42 +1,39 @@
 # flowork
 
-> 可独立部署的审批流程引擎。Token 令牌内核，CEL 表达式单轨，用户词汇无「网关」（条件分支/同时进行/开始条件），AI 友好三层设计。
-> Python >= 3.11，SQLite 起步，pip 库 + CLI + web/设计器交付；REST /v2 与 MCP（19 工具）开放面已可用。
+> AI 生成应用时代的 BPM 审批流程引擎。Token 令牌内核，CEL 表达式单轨，用户词汇
+> 无「网关」（条件分支/同时进行/开始条件）。嵌入 Python 应用（`flowork.api` 一个
+> 入口）或独立部署（REST /v2 + MCP 19 工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
 
-## 仓库文档
+## AI / coding agent 入口（集成首选）
 
-- [skills/flowork-integration/SKILL.md](skills/flowork-integration/SKILL.md): **AI/Agent 集成技能（coding agent 首选入口）**——装配配方/定义 JSON/CEL 铁律/错误表/验收与收尾清单，每条配方实跑验证
-- [README.md](README.md): 项目简介、快速开始、里程碑现状、扩展节点三步法
-- [AGENTS.md](AGENTS.md): 构建/测试命令、包结构地图、硬约束、当前快照（改代码必读）
-- [docs/manual/](docs/manual/README.md): **内核手册（使用者视角，12 章）**——从五分钟跑通到部署与 FAQ；示例全部实跑验证
-- [docs/API.md](docs/API.md): 四服务 + 消息/Job Python API 参考（含扩展点）
-- [docs/integration.md](docs/integration.md): 集成与部署指南（表结构/超时调度/并发模型/运维）
-- [designer/README.md](designer/README.md): 流程审阅与模拟测试前端——三功能定位/架构原则与 API 面
-- examples/: 7 个模板（串行审批 / 会签+分支 / 子流程 / 报销全要素 / 超时改派 等）、org.yaml 组织配置与 ai_review 自定义节点 demo
+- [skills/flowork-integration/SKILL.md](skills/flowork-integration/SKILL.md)：**集成技能**——
+  装配配方（可直接抄）/ 定义 JSON 骨架 / CEL 取人三条铁律 / 任务动作模型 / 错误处理表 /
+  待办中心六条契约 / 流程图两层（Mermaid 与 designer 源码嵌入）/ 验收与收尾清单。
+  每条配方经 API 探针实跑验证。让 agent「用 flowork 做审批流」，先读这个。
+- [examples/todo_center/todo_center.py](examples/todo_center/todo_center.py)：待办中心单文件
+  参考实现（FastAPI，六条契约逐条落实，`uvicorn` 直接跑）。
 
-## 范围权威（仓库内 docs/product/）
+## 使用者文档（示例全部实跑验证）
 
-1. [kernel-v2/spec.md](docs/product/kernel-v2/spec.md): 内核 v2 范围权威（v2.3，含 CEL 单轨/判断面词汇/§11 API/§12 REST /v2/§13 MCP）
-2. [engine-v1/](docs/product/engine-v1/): 产品 v1 范围权威（11 篇：REST+MCP 双开放、目录与权限、business_object、任务页+CLI+docker）
-3. [kernel-v2/expression-dataface.md](docs/product/kernel-v2/expression-dataface.md) / [variable-io-api.md](docs/product/kernel-v2/variable-io-api.md): 判断面与读写面两份已批设计
-4. [kernel-v2-plan.md](docs/product/kernel-v2-plan.md): 内核 v2 实施排期
+- [README.md](README.md)：定位、快速开始、特性、架构
+- [docs/manual/](docs/manual/README.md)：**内核手册（12 章）**——跑通/概念/定义/发布/
+  表达式/任务/实例/异步/观测/扩展/部署/FAQ
+- [docs/API.md](docs/API.md)：Python API 速查（四服务 + 消息/Job + 扩展点）
+- [docs/integration.md](docs/integration.md)：集成与部署（表结构/调度/并发模型/日志接入/运维）
+- [examples/README.md](examples/README.md)：可抄资产分类（流程模板/剧本/参考应用/引擎 demo）
+- [designer/README.md](designer/README.md)：流程信任面前端（检视/调整/模拟；源码分发）
 
-## 仓库外设计文档（只读，按权威优先级）
+## 维护者文档（改代码必读）
 
-1. 本期建设边界.md：范围、排除清单、里程碑验收标准（冲突时以本文为准）
-2. Python流程引擎实施规划.md：里程碑排期与技术基线
-3. 命名规范.md：概念命名映射表与标识符风格（命名权威）
-4. 节点抽象与扩展设计.md：Spec/Behavior 分离、注册表、生命周期钩子
-5. AI友好设计.md：AI 参与流程 / MCP 操作引擎 / AGENTS.md 代码库友好
-6. 主流流程引擎借鉴分析.md：BPM 引擎/Flowable/Camunda/Temporal 借鉴与不抄清单
-7. 行为语义基准分析（clean-room 参考，本地材料）
+- [AGENTS.md](AGENTS.md)：构建测试命令、包结构地图、硬约束、当前快照
+- [docs/product/README.md](docs/product/README.md)：产品文档地图——范围权威
+  （[engine-v1/00-收敛版产品定义.md](docs/product/engine-v1/00-收敛版产品定义.md) ·
+  [kernel-v2/spec.md](docs/product/kernel-v2/spec.md)）与各专题设计稿索引
+- 关键入口：`flowork/api.py` 公开门面（97 符号冻结，宿主/AI 只准 import 这里）；
+  `flowork/definitions/definition.py` 定义模型与 JSON 编解码（内部实现阅读）
 
-## 关键入口
+## 仓库布局
 
-- flowork/api.py: **公开门面（唯一稳定 API 面）**——宿主/AI/插件（cli、contrib.web）只准 import 这里，符号冻结于快照测试；内核模块重排不影响本门面
-- flowork/definitions/definition.py: ProcessDefinition + JSON 编解码（内部实现阅读）
-- flowork/runtime/registry.py: NodeRegistry / HandlerRegistry（扩展机制核心，内部实现阅读）
-- flowork/runtime/behavior.py: NodeBehavior 生命周期契约（内部实现阅读）
-- flowork/engine/branch.py: 条件分支行为（first_match / all_match 路由，内部实现阅读）
-- flowork/engine/kernel.py: 推进门 _advance（advance_policy any/all，对齐 ALL/ANY 推进策略，内部实现阅读）
-- flowork/definitions/validator.py: 设计时校验器（内部实现阅读）
+`flowork/`（内核+接入面）· `designer/`（信任面前端）· `skills/`（AI 集成技能）·
+`examples/`（可抄资产）· `docs/`（手册/API/集成/产品规格）· `tests/`（质量防线）·
+`migrations/`（Alembic）

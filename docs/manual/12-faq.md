@@ -149,3 +149,18 @@ R4 拓扑规则看**入边集合**：往中间插节点会改掉后继节点的�
 
 三样都干净还解释不了行为，带着这三份输出去看 spec 对应章节
 （`docs/product/kernel-v2/spec.md` 有每条语义的精确定义与论证）。
+
+
+## CLI 报数据库错误，提示列不存在？
+
+CLI 各命令的库缺省是**当前工作目录的 `flowork.db`**（可用 `--db` 改）；`FLOWORK_DB`
+只对嵌入式引擎与 REST/uvicorn 进程生效，CLI 不读它。升级代码后跑 CLI 撞上
+「no such column / table」一类错误，九成是旧 schema 的库文件躺在工作目录：
+
+```bash
+uv run alembic upgrade head          # 先升级旧库
+# 或换新库：uv run flowork init --db /tmp/fresh.db
+```
+
+另外留意：`scenario run` 与 `deploy` 会静默往 `./flowork.db` 写——不想污染当前
+目录就显式带 `--db`（`walkthrough` 缺省内存库，跑完即弃，无此问题）。

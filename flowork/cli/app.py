@@ -51,7 +51,8 @@ def init(db: str = typer.Option("flowork.db", help="SQLite 文件路径或数据
 def graph(template: Path = typer.Argument(..., help="流程定义 JSON 文件路径")) -> None:
     """导出 Mermaid flowchart 文本（只读投影：贴 README/评审/任意 Markdown 页）。"""
     definition = load_definition_file(template, create_registry())
-    console.print(export_mermaid(definition))
+    # markup=False：Mermaid 文本里的 [/"…"/]（cc_task 形状）会被 rich 当标记语法解析
+    console.print(export_mermaid(definition), markup=False)
 
 
 @app.command()

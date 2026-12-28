@@ -1084,3 +1084,28 @@ registry / ValidateIssue 无 .code / get_task None）0 复现、真实 WARNING 0
 已有 ProcessDefinition 别先 model_dump()」），不再漏规则层裸 AttributeError；
 回归 tests/semantics/test_validator_input_shape.py 三例。两轮产物存档
 out/coldstart-2026-12-28/（round1+round2）。
+
+**目录划分+README 重写+复审批（2026-12-28 同日；接脚手架批）**：
+按最新产品定位（AI 生成应用时引入 flowork 当 BPM；插件生态旧叙事退役、designer
+源码分发）整理仓库并重写门面。① 目录：docs/product/agent-gateway-v1（被 engine-v1
+收敛版取代的旧 PRD）归档至 archived/ 附取代说明；新增 docs/product/README.md（产品
+文档地图：范围权威/设计稿/归档三层）与 examples/README.md（四类资产分类：模板/剧本/
+参考应用/API demo/pilot）；模板文件零移动（tests 引用面 10×01/8×org 等，动=破坏测试网）。
+② README 重写：头部换「AI 生成应用时代的 BPM 引擎」叙事，新增「给 AI coding agent」
+主推节（SKILL/todo_center/自证闭环+冷启动实证，证据形态标注内部实测）、仓库目录地图；
+清「插件生态」旧措辞（投影与插件层→投影与接入层、词汇插件→词汇扩展，含 API.md×4、
+manual/README、designer/README 标题改「源码嵌入」）；llms.txt 整体重写为「AI 入口
+优先」结构。③ review 三层（自己路径完整性脚本 62 引用全验 + 快速开始命令逐字实跑 +
+独立复审代理全量实测）抓出并修复：**P0 真缺陷 `flowork graph` 直出 Mermaid 被 rich
+当标记解析（cc_task 形状 [/"…"/] 即崩 MarkupError）→console.print(markup=False)+回归
+测试**；P0 SKILL 候选池心智模型写反（assignees 配组引用→实为发布期错误，唯一合法位
+candidate_groups）；P1×5=1416→1417/重复段/README JSON 片段缺 finance 节点（照抄即
+发布失败）/pip 幻影分发（PyPI 无 flowork）/pilot 模板 6→5；P2=README FLOWORK_DB 行
+改准（CLI 不读它用 --db，防静默写错库）+FAQ 补「CLI 旧 schema 先 alembic upgrade」+
+下游四文件措辞对齐。复审代理实测确认：97 符号/45 事件/MCP19 工具名逐一/八 kind/
+SKILL 错误表 8 异常可导入/四文档互链全通，结论「修完 P0P1 可发布」。
+④ 冷启动对打二跑（终局 DoD，/tmp/flowork-coldstart2 + out/coldstart2-2026-12-28/）：
+带 SKILL+todo_center 后约 5 分钟完成（首次 8 分钟）、Traceback 3→1、**git 提交收尾
+这次完成**（首次断在这一步）、业务表逐字照抄蓝图（claim_no/instance_id UNIQUE）、
+动作表守卫加码（动作不在 available_actions 集合即拒）、SKILL×14/todo_center×16 阅读。
+1420 全绿五道门全过。

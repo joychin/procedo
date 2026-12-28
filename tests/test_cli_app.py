@@ -202,3 +202,24 @@ def test_scenario_run_stopped_script_exits_nonzero(tmp_path):
     assert result.exit_code == 1, f"退出码应为 1（停住≠全绿），输出：{result.output}"
     assert "停在失败步" in result.output
     assert "全绿" not in result.output
+
+
+def test_graph_outputs_mermaid_with_cc_shape(tmp_path):
+    """graph 命令输出 Mermaid；cc_task 的 [/"…"/] 形状不得被 rich 当标记解析（回归：
+    修前 console.print 直出导致 MarkupError，多智能体/冷启动模板一跑即崩）。"""
+    flow = (
+        FlowBuilder("cli_graph")
+        .start()
+        .user_task("a", assignee="'u_a'")
+        .cc_task("notice", recipients=["initiator"])
+        .end()
+        .connect("start", "a")
+        .connect("a", "notice")
+        .connect("notice", "end")
+        .build()
+    )
+    template = _write(tmp_path / "flow.json", flow)
+    result = runner.invoke(app, ["graph", template])
+    assert result.exit_code == 0, result.output
+    assert "flowchart TD" in result.output
+    assert 'notice[/"传阅"/]' in result.output or "notice[/" in result.output
