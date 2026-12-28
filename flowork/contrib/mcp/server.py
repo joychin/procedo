@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 def create_engine() -> ProcessEngine:
     """按环境约定装配引擎（与 REST 同源经 contrib.assembly——FLOWORK_SETUP
-    三钩子/词汇四级优先对 MCP 进程同样生效；修前只读 db/org，自定义
+    四钩子/词汇四级优先对 MCP 进程同样生效；修前只读 db/org，自定义
     kind/函数/handler 在 MCP 面静默失效）。"""
     from flowork.contrib.assembly import assemble_engine
 

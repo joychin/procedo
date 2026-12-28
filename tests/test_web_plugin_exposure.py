@@ -277,3 +277,82 @@ def test_custom_node_kind_via_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         # 装载不再 UnknownNodeKind
         resp = client.post("/api/validate", json=spec)
         assert resp.status_code == 200, resp.text
+
+
+# —— 动作三：FLOWORK_SETUP 第四钩子 org（DB 版目录进独立进程，第三十二轮）——
+
+_ORG_HOOK_MODULE = """
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from flowork.api import DirectoryStore
+
+
+def org(db_file):
+    bind = create_engine(f"sqlite:///{db_file}", future=True)
+    store = DirectoryStore(sessionmaker(bind=bind, expire_on_commit=False, future=True))
+    store.create_user("u_db_hook")
+    return store
+"""
+
+
+def test_setup_org_hook_builds_db_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """setup.org(db_file) 把 DB 版目录带进独立进程装配（词汇在 org 之后解析）。
+
+    修前只有 nodes/vocabulary/handlers 三钩子：数据库目录只能同进程 Python
+    装配；独立进程（REST/MCP/designer）只有 YAML 一条路。
+    """
+    (tmp_path / "host_setup_org_a.py").write_text(_ORG_HOOK_MODULE, encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("FLOWORK_SETUP", "host_setup_org_a")
+    monkeypatch.delenv("FLOWORK_ORG", raising=False)
+
+    from flowork.api import DirectoryStore
+    from flowork.contrib.assembly import assemble_engine
+
+    db_path = str(tmp_path / "app.db")
+    engine, _source = assemble_engine(db_path)
+    assert isinstance(engine.config.org, DirectoryStore)
+    assert engine.config.org.is_member("u_db_hook", "role:finance") is False
+    # org 在词汇解析前生效：默认词汇按目录装配（manager_of 等四词汇可达）
+    assert engine.config.expression_functions is not None
+    assert {"manager_of", "users_with_role"} <= set(engine.config.expression_functions.functions())
+    engine.close()
+
+
+def test_env_yaml_org_wins_over_setup_org(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """优先级：FLWORK_ORG（部署配置）> setup.org（代码默认）——yaml 存在时不调钩子。"""
+    (tmp_path / "host_setup_org_b.py").write_text(
+        _ORG_HOOK_MODULE.replace(
+            'store.create_user("u_db_hook")', "raise AssertionError('钩子不该被调用')"
+        ),
+        encoding="utf-8",
+    )
+    org_yaml = tmp_path / "org.yaml"
+    org_yaml.write_text("users: {u_yaml: {}}\nadmins: [u_yaml]\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("FLOWORK_SETUP", "host_setup_org_b")
+    monkeypatch.setenv("FLOWORK_ORG", str(org_yaml))
+
+    from flowork.contrib.assembly import assemble_engine
+
+    engine, _source = assemble_engine(":memory:")
+    assert engine.config.org.admins == ["u_yaml"]
+    engine.close()
+
+
+def test_explicit_org_wins_over_env_and_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """优先级最高：assemble_engine(org=...) 显式参数（嵌入形态直接传对象）。"""
+    from flowork.api import StaticOrgDirectory
+    from flowork.contrib.assembly import assemble_engine
+
+    monkeypatch.delenv("FLWORK_ORG", raising=False)
+    monkeypatch.delenv("FLOWORK_SETUP", raising=False)
+    explicit = StaticOrgDirectory.from_dict({"users": {"u_explicit": {}}, "admins": ["u_explicit"]})
+    engine, _source = assemble_engine(":memory:", org=explicit)
+    assert engine.config.org is explicit
+    engine.close()

@@ -87,7 +87,7 @@ FLOWORK_DB=postgresql+psycopg://user:pw@host:5432/flowork uv run uvicorn flowork
 > 宿主也可挂载设计器面到自己的 FastAPI（`register_designer_routes(app, engine)`，
 > 与 REST 对称）：扩展（函数/handler/自定义节点）全跟引擎走、零额外配置。注意
 > 模拟实例会写传入引擎的库（simulated 隔离）；自定义扩展走独立进程时用
-> `FLOWORK_SETUP=模块`（三钩子，见 designer/README）。
+> `FLOWORK_SETUP=模块`（四钩子：nodes/org/vocabulary/handlers，见 designer/README）。
 
 PG 驱动 `psycopg[binary]` 在 dev 依赖组。冒烟套件（方言/并发/迁移链）：
 
@@ -200,7 +200,7 @@ FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   ```
 
   独立进程的自定义扩展（取人函数/handler/节点类型）经 `FLOWORK_SETUP=模块` 带进
-  进程（三钩子 `nodes/vocabulary/handlers`，与设计器同一装配单源
+  进程（四钩子 `nodes/org/vocabulary/handlers`，与设计器同一装配单源
   `flowork/contrib/assembly.py`）；宿主挂载形态不需要——扩展跟着引擎走。
 
 - **AI（MCP，已落地）**：`flowork/contrib/mcp`——21 工具（清单=kernel-v2 spec §13；2026-12-28 补 cancel/terminate 与 REST 三态动作同构），
@@ -249,7 +249,7 @@ FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 - 全部 ORM 列级 `default=_now`（created_at 等行内时间戳——审计展示用，
   不参与语义判定；已办行 `archive_task` 的 cost_seconds 除外，其用 config.now）。
 
-设计器/独立进程环境变量：`FLOWORK_SETUP`（宿主三钩子 nodes/vocabulary/
+设计器/独立进程环境变量：`FLOWORK_SETUP`（宿主四钩子 nodes/org/vocabulary/
 handlers，web/rest/mcp 三面统一经 `contrib.assembly`）、`FLOWORK_VOCABULARY`
 （仅函数子集）、`FLOWORK_CORS_ORIGINS`（web 跨域白名单，缺省不挂 CORS）、
 `FLOWORK_DEFINITIONS_DIR`（文件事实源目录）。

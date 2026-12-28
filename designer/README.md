@@ -50,7 +50,7 @@ register_designer_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
 
 注意:模拟实例会写传入引擎的库(simulated 隔离);CORS/鉴权/生命周期归宿主。
 
-**独立进程**——`FLOWORK_SETUP=模块` 一次配齐三钩子(全可选):
+**独立进程**——`FLOWORK_SETUP=模块` 一次配齐四钩子(全可选):
 
 ```python
 # myapp/designer_setup.py

@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 def create_engine(db_file: str | Path | None = None) -> ProcessEngine:
     """按环境约定装配引擎（db / org / FLOWORK_SETUP 全量扩展钩子）。
 
-    ``FLOWORK_SETUP=模块`` 可带三个可选钩子（nodes/vocabulary/handlers）——
+    ``FLOWORK_SETUP=模块`` 可带四个可选钩子（nodes/org/vocabulary/handlers）——
     独立部署的 /v2 进程与宿主同样能把自定义函数、handler、节点类型带进来
     （装配单源见 :mod:`flowork.contrib.assembly`）。宿主嵌入形态不必走这里：
     直接 ``register_rest_routes(app, 自己的引擎)``。

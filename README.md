@@ -326,7 +326,7 @@ uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引
 | `FLOWORK_DB` | 数据库路径或 URL（REST / MCP 进程与 Alembic；嵌入式用 `EngineConfig`，设计器用 `FLOWORK_DESIGNER_DB`）；**CLI 不读它**，用 `--db`（缺省 `./flowork.db`） |
 | `FLOWORK_JOBS` / `FLOWORK_JOB_INTERVAL` | web/REST 进程内置超时调度开关与轮询间隔 |
 | `FLOWORK_ORG` | 组织目录 YAML（角色/委托/候选，取人词汇自动装配） |
-| `FLOWORK_SETUP` | `模块名`：宿主三钩子（自定义节点 / 表达式函数 / handler）带进独立进程 |
+| `FLOWORK_SETUP` | `模块名`：宿主四钩子（自定义节点 / 组织目录 / 表达式函数 / handler）带进独立进程 |
 | `FLOWORK_VOCABULARY` | `模块:工厂`：仅表达式词汇的便捷装配 |
 | `FLOWORK_DEFINITIONS_DIR` | 设计器文件事实源目录 |
 | `FLOWORK_CORS_ORIGINS` | 显式开启跨域（默认不挂） |
