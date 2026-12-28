@@ -64,5 +64,6 @@ def test_cel_error_message_truncated() -> None:
     with pytest.raises(FormulaError) as excinfo:
         evaluate_formula_value("missing_var + 1", {})
     text = str(excinfo.value)
-    assert len(text) < 1000, f"修前 ~4KB 环境转储：{len(text)}"
+    # cels 截断实现为 300 字符（消息含 ~38 字前缀，实测 338）——阈值留余量但不过宽
+    assert len(text) < 400, f"修前 ~4KB 环境转储：{len(text)}"
     assert "已截断" in text or "undeclared" in text

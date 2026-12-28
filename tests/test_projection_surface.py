@@ -8,6 +8,12 @@ import-linter 的 forbidden 契约按传递闭包判定——flowork.api 作为 
 2026-12-28 全仓 review X12：旧扫描把 `from flowork import <子模块>` 整体放行
 （`from flowork import engine` 即绕过门面）。现只允许 `from flowork import api`
 与包根裸 import（元数据用途，官方两处 REST/web 取 `__version__`）。
+
+修复后复查 T1/T2 再补：相对 import 按文件路径解析成绝对模块名（此前
+`from ...engine import kernel` 的 module="engine" 直接漏过），并扫
+`importlib.import_module("flowork.…")` / `__import__("flowork.…")` 的字符串实参。
+已知取舍：`import flowork` 后按属性取子模块不拦（包根裸 import 承载
+`__version__`，静态扫描无法区分用途）。
 """
 
 from __future__ import annotations
@@ -20,20 +26,55 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARDED_DIRS = ("flowork/cli", "flowork/contrib")
 
 
-def _imports(source: str) -> Iterator[tuple[int, str, list[str]]]:
+def _package_of(rel: str) -> str:
+    """文件相对路径 → 所在包的点分名（flowork/contrib/web/x.py → flowork.contrib.web）。"""
+    parts = rel.replace("\\", "/").removesuffix(".py").split("/")[:-1]
+    return ".".join(parts)
+
+
+def _absolute(module: str | None, level: int, package: str) -> str:
+    """相对 import 归一成绝对模块名（level 1＝当前包，2＝上一级……）。"""
+    if not level:
+        return module or ""
+    base = package.split(".")
+    keep = max(len(base) - (level - 1), 0)
+    parts = [*base[:keep], *(module.split(".") if module else [])]
+    return ".".join(parts)
+
+
+def _imports(source: str, rel: str) -> Iterator[tuple[int, str, list[str]]]:
     tree = ast.parse(source)
+    package = _package_of(rel)
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("flowork"):
-            yield node.lineno, node.module, [alias.name for alias in node.names]
+        if isinstance(node, ast.ImportFrom):
+            module = _absolute(node.module, node.level, package)
+            if module.startswith("flowork"):
+                yield node.lineno, module, [alias.name for alias in node.names]
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name.startswith("flowork"):
                     yield node.lineno, alias.name, []
+        elif (
+            isinstance(node, ast.Call)
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+            and node.args[0].value.startswith("flowork")
+        ):
+            name = (
+                node.func.attr
+                if isinstance(node.func, ast.Attribute)
+                else node.func.id
+                if isinstance(node.func, ast.Name)
+                else ""
+            )
+            if name in ("import_module", "__import__"):
+                yield node.lineno, node.args[0].value, []
 
 
 def _offenders(source: str, self_prefix: str, rel: str) -> list[str]:
     found: list[str] = []
-    for line, module, names in _imports(source):
+    for line, module, names in _imports(source, rel):
         if module.startswith("flowork.api") or module.startswith(self_prefix):
             continue
         if module == "flowork":
@@ -64,8 +105,27 @@ def test_projections_import_kernel_only_via_public_api() -> None:
 
 def test_guard_rejects_package_root_submodule_import() -> None:
     """守卫自检：`from flowork import engine` 必须被点名（旧扫描曾放行）。"""
-    assert _offenders("from flowork import engine\n", "flowork.contrib", "x.py")
-    assert (
-        _offenders("import flowork\nflowork.engine  # 裸导后取子模块仍是绕过\n", "p", "x.py") == []
+    rel = "flowork/contrib/x.py"
+    assert _offenders("from flowork import engine\n", "flowork.contrib", rel)
+    assert not _offenders("from flowork import api\n", "flowork.contrib", rel)
+    # 已知取舍：包根裸导后按属性取子模块不拦（__version__ 用途，无法静态区分）
+    assert _offenders("import flowork\nflowork.engine\n", "p", rel) == []
+
+
+def test_guard_rejects_relative_and_dynamic_imports() -> None:
+    """守卫自检（修复后复查 T1）：相对 import 与 importlib/__import__ 都要拦。"""
+    rel = "flowork/contrib/web/x.py"
+    assert _offenders("from ...engine import kernel\n", "flowork.contrib", rel)
+    assert _offenders("from ... import engine\n", "flowork.contrib", rel)
+    # 包内相对 import（自引用）与 contrib 兄弟包放行
+    assert not _offenders("from .helper import thing\n", "flowork.contrib", rel)
+    assert not _offenders("from ..rest import _common\n", "flowork.contrib", rel)
+    assert _offenders(
+        "import importlib\nimportlib.import_module('flowork.engine.kernel')\n",
+        "flowork.contrib",
+        rel,
     )
-    assert not _offenders("from flowork import api\n", "flowork.contrib", "x.py")
+    assert _offenders("k = __import__('flowork.engine.kernel')\n", "flowork.contrib", rel)
+    assert not _offenders(
+        "import importlib\nimportlib.import_module('flowork.api')\n", "flowork.contrib", rel
+    )

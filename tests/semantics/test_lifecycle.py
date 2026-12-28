@@ -197,19 +197,25 @@ def test_optimistic_lock_retry(engine: ProcessEngine, monkeypatch: pytest.Monkey
 
 
 def test_engine_core_has_no_kind_branches():
-    """硬不变量：引擎核心包不得出现节点 kind 分支——字符串字面量与 KIND_* 常量
-    双形态都拦（code-review 2026-10 P1-7：常量形态曾绕过扫描；清单补 wait）。"""
+    """硬不变量：引擎核心包不得出现节点 kind 分支——字面量比较、KIND_* 常量、
+    `x.kind in <任意集合>`、`match x.kind` / `case "<kind>"` 都拦
+    （code-review 2026-10 P1-7 常量绕过；修复后复查 T3 命名集合/match 绕过）。
+    kind 清单接注册表单源：新增 kind 自动纳入扫描。"""
     import re
     from pathlib import Path
 
+    from flowork.runtime.registry import create_registry
+
     engine_dir = Path(__file__).parent.parent.parent / "flowork" / "engine"
-    kinds = "start|end|user_task|service_task|call_activity|cc_task|branch|wait"
+    kinds = "|".join(sorted(create_registry().kinds()))
     pattern = re.compile(
         r"""==\s*["'](""" + kinds + r""")["']"""  # 字面量形态（双/单引号）
         r"""|!=\s*["'](""" + kinds + r""")["']"""
         r"""|["'](""" + kinds + r""")["']\s*(==|!=)"""  # 字面量在左侧
         r"""|\bkind\b\s+(==|!=)\s*KIND_[A-Z_]+"""  # 常量形态
-        r"""|\bkind\b\s+(?:not\s+)?in\s*\([^)]*["'](?:""" + kinds + r""")["']"""  # in 元组
+        r"""|\b\w+\.kind\b\s+(?:not\s+)?in\b"""  # 命名集合/任意表达式成员判断
+        r"""|\bmatch\s+\w+\.kind\b"""  # match-case 分发
+        r"""|\bcase\s+["'](?:""" + kinds + r""")["']"""  # case 分支字面量
     )
     offenders = []
     for path in engine_dir.glob("*.py"):
