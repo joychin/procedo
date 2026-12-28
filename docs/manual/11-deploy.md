@@ -15,8 +15,9 @@ ProcessEngine(EngineConfig(
 
 规则很简单：`db_file` 是完整连接串（含 `://`）就原样透传，否则当 SQLite 文件
 路径包装。`db_url` 字段是等价的直接写法。环境变量 `FLOWORK_DB` 走同一个解析
-规则，**REST / MCP / web 服务形态与 Alembic 迁移认它；CLI 不认——一律显式
-`--db`**（`demo` / `demo-full` 恒为内存库，不接库参数）：
+规则，**REST / MCP 服务形态与 Alembic 迁移认它；设计器 web 不认（用
+`FLOWORK_DESIGNER_DB`，且不连运行时库）；CLI 不认——一律显式 `--db`**
+（`demo` / `demo-full` 恒为内存库，不接库参数）：
 
 ```bash
 uv run flowork init --db /data/flowork.db
@@ -100,7 +101,7 @@ python -m flowork.contrib.mcp.server    # stdio 形态；FLOWORK_DB 同约定
 ## 本章小结
 
 - 三库形态一句话：内存试验、文件单机、PostgreSQL 生产（内存库为单连接，引擎在连接层串行化并发命令——多线程重负载请选文件/PG）；`FLOWORK_DB` 是
-  服务形态（REST / MCP / web）与 Alembic 的约定，CLI 显式 `--db`；
+  REST / MCP 与 Alembic 的约定（设计器 web 用 `FLOWORK_DESIGNER_DB`），CLI 显式 `--db`；
   嵌入式形态不用管迁移。
 - 并发模型一句话：乐观锁串行化同实例、跨实例天然并行、Job CAS 恰一次——
   多副本不需要分布式锁。

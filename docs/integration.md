@@ -75,7 +75,7 @@ CLI `--db` / web `FLOWORK_DB` 三处共用）。引擎启动建表保持幂等 c
 
 ```bash
 FLOWORK_DB=postgresql+psycopg://user:pw@host:5432/flowork uv run alembic upgrade head
-FLOWORK_DB=postgresql+psycopg://user:pw@host:5432/flowork uv run flowork tick
+uv run flowork tick --db "postgresql+psycopg://user:pw@host:5432/flowork"   # CLI 不读 FLOWORK_DB
 FLOWORK_DB=postgresql+psycopg://user:pw@host:5432/flowork uv run uvicorn flowork.contrib.rest.app:app
 ```
 
@@ -104,8 +104,9 @@ FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 
 生产环境三种形态任选：
 
-1. **web 进程内置调度（默认）**：`uvicorn flowork.contrib.web.app:app` 启动时自动开启
-   后台轮询（默认 30s，`FLOWORK_JOB_INTERVAL` 可调；`FLOWORK_JOBS=off` 关闭）。
+1. **REST 独立进程内置调度（默认）**：`uvicorn flowork.contrib.rest.app:app` 启动时
+   自动开启后台轮询（默认 30s，`FLOWORK_JOB_INTERVAL` 可调；`FLOWORK_JOBS=off` 关闭）。
+   设计器 web 进程缺省**关闭**调度（`FLOWORK_JOBS=on` 可显式开启），且不连运行时库。
    多副本部署安全：tick 内逐 Job CAS 认领（条件 UPDATE），同一 Job 只会被
    一个副本执行。
 2. **独立 tick worker**：cron/systemd 周期调用 `flowork tick --db flowork.db`，
@@ -201,11 +202,12 @@ FLOWORK_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 - **UI 设计器**：`designer/`（React Flow）已可用——Spec 唯一事实源、schema 驱动表单、
   校验闭环；任务页/Console 随产品 v1 M-C。
 - **组织系统**：替换 `EngineConfig.org`（实现目录查询协议 `OrgDirectoryLike` 或适配现有库；
-  持久化目录 `flowork.directory.DirectoryStore` 已起步，M-A）。引擎只消费
-  `snapshot`（身份定格）/ `delegation_of`（委托）/ `admins`（无参与者兜底）
-  三个方法——**不含任何组织模型语义**（「上级」由图纸表达式给出，见
-  `escalate_to`）；`manager_of`/`is_member`/`subjects_in` 是 contrib 词汇与
-  候选组展开的数据源（取人语义归宿主，spec §5.5）。
+  持久化目录 `flowork.directory.DirectoryStore` 已起步，M-A）。引擎**直接消费四个方法**：
+  `is_member`（候选组归属判定——认领/候选查询的内核路径）/ `snapshot`（身份定格）/
+  `delegation_of`（委托）/ `admins`（无参与者兜底）——**不含任何组织模型语义**
+  （「上级」由图纸表达式给出，见 `escalate_to`）；`manager_of` 是 contrib 词汇的
+  数据源（引擎自身不再调用）、`subjects_in` 供宿主词汇/候选组展开（取人语义归
+  宿主，spec §5.5）。只实现三方法会漏 `is_member`，候选组认领会 `AttributeError`。
 
 ## 运维要点
 

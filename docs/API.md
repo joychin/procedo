@@ -74,7 +74,7 @@ engine.close()
 | `withdraw(task_id, actor)` | 撤回已办（**仅审批表决行**——咨询意见/协办交回不是票、不可撤回；取消下游、原人重办） |
 | `activate_node(instance_id, activity_code, actor, participants=None)` / `cancel_node(...)` | 管理员激活/取消节点 |
 | `finish_instance(instance_id, actor)` / `remove_instance(instance_id, actor)` | 强制完成（终态守卫；令牌补发 node_exited；process_completed+process_finished_by_admin 两级事件）/ 删除实例（运行时数据按全树删；事件只删**已送达**行，未投递保留待消费） |
-| `anticipate(task_id, outcome="agree") -> {node_exit, instance_complete}` | 只读预判「照此提交后节点是否出、实例是否完」（不落库；主流引擎无等价 API） |
+| `anticipate(task_id, outcome="agree") -> AnticipateResult` | 只读预判「照此提交后节点是否出、实例是否完」（不落库；主流引擎无等价 API；返回模型 `node_exit`/`instance_complete`） |
 
 `complete/reject` 返回 `TaskCompleteResult{task_id, outcome, instance_state, next_tasks}`（行动提示式）。
 
@@ -116,7 +116,7 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 |---|---|
 | `create_worker_job(*, job_type, instance_id, payload=None, max_retries=3) -> str` | 引擎侧落外部执行 Job |
 | `activate_jobs(job_types, *, worker_id, max=10, visibility_timeout_seconds=300) -> list[JobClaim]` | 批量领活（租约制：领到即租住，到期未交货可被重领） |
-| `complete_job(job_id, *, worker_id, output)` / `fail_job(job_id, *, worker_id, error, retry_delay_seconds=...)` | 交货 / 失败（易主交货抛 JobStateError） |
+| `complete_job(job_id, *, worker_id, output)` / `fail_job(job_id, *, worker_id, error, retries=None, backoff_seconds=None)` | 交货 / 失败（易主交货抛 JobStateError；重试次数由 worker 自报，None＝按 Job 上限推算） |
 | `list_jobs(*, state=None, job_type=None, instance_id=None, offset=0, limit=50)` | Job 查询（REST /v2/jobs/search 数据源） |
 
 ## 扩展点
@@ -147,10 +147,11 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   reject 支持 `variables`；孤儿故障单 `skip` 返回 409 并指路 resume/retry。
   独立进程 `uvicorn flowork.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
   挂载。快照守卫 `tests/test_rest_api_surface.py`。
-- **MCP**（`flowork/contrib/mcp`）：spec §13 的 19 工具（validate/deploy/dry_run/
-  definition_drift/list_definitions/start/query/signal/pause/resume/update_variables/
-  publish_message/list_my_tasks/claim/complete/reject/anticipate/list_incidents/
-  resolve_incident）。stdio：`python -m flowork.contrib.mcp.server`。快照守卫
+- **MCP**（`flowork/contrib/mcp`）：spec §13 的 19 工具（validate_spec / dry_run /
+  deploy / definition_drift / list_definitions / start_instance / query_instance /
+  signal_instance / publish_message / update_instance_variables / list_my_tasks /
+  claim_task / complete_task / reject_task / anticipate_task / pause_instance /
+  resume_instance / list_incidents / resolve_incident）。stdio：`python -m flowork.contrib.mcp.server`。快照守卫
   `tests/test_mcp_tool_surface.py`。错误通道：业务/参数错误一律
   `CallToolResult(isError=True)`＋统一 `{"error":{code,message,details}}` JSON 体；
   写工具 `actor` 必填（裸 id，无缺省）；三个查询工具带 limit/offset 分页

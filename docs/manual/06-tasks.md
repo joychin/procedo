@@ -197,18 +197,18 @@ engine.task.complete_consult(consult_tasks[0].id, actor="u_lawyer",
 人工节点可以配超时动作列表（`deadlines`，同节点上限 8 条，按时间排序逐条触发）：
 
 ```python
-from flowork.definitions.node import TaskDeadline
-
 .user_task(
     "manager", "经理审批",
     assignee="'u_manager'",
     reject_target="apply",
     deadlines=[
-        TaskDeadline(after_minutes=25, action="notify"),          # 预警
-        TaskDeadline(after_minutes=30, action="auto_reject"),     # 到点自动驳回
+        {"after_minutes": 25, "action": "notify"},          # 预警
+        {"after_minutes": 30, "action": "auto_reject"},     # 到点自动驳回
     ],
 )
 ```
+
+（`deadlines` 用普通 dict 写；`TaskDeadline` 不是公开门面符号，别从内核深路径 import。）
 
 五种动作：
 

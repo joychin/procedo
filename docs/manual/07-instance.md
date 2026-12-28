@@ -139,7 +139,7 @@ engine.runtime.resolve_incident(incident_id, action="retry", actor="ops")
 
 ## 模拟试跑
 
-`simulate` 在不落任何真实数据的前提下把整张图**真跑一遍**（实测）：
+`simulate` 在**隔离的 simulated 实例**上把整张图**真跑一遍**（实测）：
 
 ```python
 report = engine.runtime.simulate("sim_flow", variables={"amount": 5000},
@@ -147,11 +147,14 @@ report = engine.runtime.simulate("sim_flow", variables={"amount": 5000},
 report.final_state      # 'completed' —— 走大额臂还是默认边，直接看结果
 ```
 
-模拟的隔离语义：条件**真求值**（用你给的变量）；人工节点即到即过；
-service 节点**恒为桩**（绝不执行 handler——试跑不能真打外部接口）；等待节点
-冻结为卡点；不建定时任务、不发事件、实例列表默认排除模拟实例。
-报告里有终态、令牌时间线、桩清单、卡点与路由轨迹——发布前先跑一遍，
-比上线后发现条件写反便宜得多。它也能直接吃**未部署的草稿**（`spec=` 传定义对象），
+模拟的隔离语义：条件**真求值**（用你给的变量）；人工节点由机器人/决策清单经
+**真实任务动作面**办理（会签/协办/候选语义与真实运行同源）；service 节点
+**恒为桩**（绝不执行 handler——试跑不能真打外部接口）；等待节点用
+`controls.waits` 兑现、推钟用 `controls.clock`（virtual Job，真实调度器不可见）；
+事件不投 outbox、实例列表默认排除模拟实例。**它会落 simulated 实例/任务行**
+（审计可查、默认隔离），但不是生产数据。报告里有终态、令牌时间线、桩清单、
+卡点与路由轨迹——发布前先跑一遍，比上线后发现条件写反便宜得多。它也能直接吃
+**未部署的草稿**（`spec=` 传定义对象），
 设计器与 CI 都用这条路做「证据先于发布」。
 
 ## 实例查询
