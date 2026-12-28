@@ -29,9 +29,14 @@ engine.register_handler("make_payment", make_payment)
 运行期还解析不到才出故障单）；handler 挂了换新的用
 `register_handler(..., replace=True)`（第 7 章故障修复用过）。
 
-> **handler 里可以调引擎公开 API**：命令内（handler、声明式钩子）再调用
-> `engine.history.*` / `engine.runtime.*` 等是安全的——嵌套调用复用当前命令的
-> 会话与事务，随外层一起提交或回滚；不要另起线程/长阻塞调用引擎。
+> **handler 里可以调引擎公开 API，规则如下**（handler、声明式钩子同）：
+> 命令内的引擎调用复用当前命令的会话与事务——`engine.history.*` /
+> `engine.runtime.*` 的读接口读得到在途数据，目录写（`DirectoryStore`）
+> 随外层命令一起提交或回滚。**嵌套的写调用是一个独立的原子单元**：它中途
+> 失败只回滚这次调用（外层可以捕获异常后继续），它涉及的实例会挂起并记
+> 故障单（与命令外直接调用失败同口径）；失败后回滚区间的事件不会发出。
+> 不要另起线程/长阻塞调用引擎。SQLite 单写者：命令内做写操作（含目录写）
+> 不要试图另开事务绕开外层——那会直接 `database is locked`。
 
 ## 声明式钩子
 
