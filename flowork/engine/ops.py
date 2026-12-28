@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -29,6 +30,13 @@ __all__ = ["CommandContext", "LockConflictError", "execute_command"]
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
+
+# 当前线程/上下文中正在执行的命令（嵌套调用复用外层事务的唯一判据）。
+# 内存库（StaticPool）所有会话共享一条连接：命令内另开会话，关闭时的
+# COMMIT/ROLLBACK 会作用于外层未提交行（半提交根因，2026-12-28 review P0-2）。
+_ACTIVE_COMMAND: ContextVar[CommandContext | None] = ContextVar(
+    "flowork_active_command", default=None
+)
 
 
 class LockConflictError(FloworkError):
@@ -181,16 +189,26 @@ def _record_incidents(
 
 
 def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> T:
+    active = _ACTIVE_COMMAND.get()
+    if active is not None and active.engine is engine:
+        # 嵌套命令：复用外层会话与事务。内存库单连接下另开会话，关闭时会把
+        # 外层已 flush 未提交的行提前提交/回滚（半提交实例根因）。
+        return command(active)
     session = engine.session_factory()
     ctx = CommandContext(engine=engine, session=session, events=[])
+    token = _ACTIVE_COMMAND.set(ctx)
     try:
-        # Transaction 拦截器：单命令单事务
-        with session.begin():
-            result = command(ctx)
-            _sync_variable_index(ctx)
-            _sync_variable_history(ctx)
-            _flush_history(ctx)
-        return result
+        try:
+            # Transaction 拦截器：单命令单事务
+            with session.begin():
+                result = command(ctx)
+                _sync_variable_index(ctx)
+                _sync_variable_history(ctx)
+                _flush_history(ctx)
+            return result
+        finally:
+            # 事务结束即恢复：故障单/补写等后续引擎调用必须走独立事务
+            _ACTIVE_COMMAND.reset(token)
     except EngineExecutionError as error:
         _record_incidents(engine, ctx, error)  # 回滚后以独立事务记录 Incident
         raise
@@ -215,7 +233,14 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
 
 
 def execute_command(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> T:
-    """执行一条引擎命令（Metrics → LockRetry → Transaction → HistoryFlush）。"""
+    """执行一条引擎命令（Metrics → LockRetry → Transaction → HistoryFlush）。
+
+    嵌套调用（命令内再调引擎公开 API）直接复用外层命令上下文，不新开事务、
+    不单独重试——重试与回滚统一归外层命令边界。
+    """
+    active = _ACTIVE_COMMAND.get()
+    if active is not None and active.engine is engine:
+        return command(active)
     started = time.perf_counter()  # Metrics 拦截器（默认仅记录调试日志）
     attempts = max(1, engine.config.lock_retries)
     last_error: Exception | None = None
