@@ -1177,3 +1177,16 @@ spec 附录第二十五轮、边界 backlog 已登记。
 offset+limit+1 后切片——修前按人返回最旧 200 条且第二页不可达。
 **挂账**：B11 连接守卫嵌套双释放（需显式租约重设计）与 B14 模拟虚拟时钟注入
 `config.now`（需时钟上下文/驱动器结构改动）单列一批。tests 1447→1453，五道门全过。
+
+**全仓 review 批 3（2026-12-28 深夜，REST/MCP 契约面八条）**：
+① `6f55910` REST 契约面收尾——messages/search 按 offset 切片（修前第二页恒
+第一页）；全部搜索 filter 与 publish/tasks 入参形状守卫（坏输入 422，`name=["m"]`
+不再存成 `"['m']"`、`users="u2"` 不再静默空操作）；`reject` 支持 variables、
+`complete` 非 dict variables 改 422；claim/unclaim 优先级与全站一致
+（`body.actor` > 头 > `body.user`）；新增 `InstanceStateError`(409)——孤儿故障单
+skip / 非 suspended resume 不再落 500；deploy target_major 形状守卫 + `_baseline`
+改抛 DefinitionError；jobs/activate 同步写命令移 `run_in_threadpool`；
+② `80463ce` MCP 同口径——`validate_spec` 改 `pre_deploy_issues`、deploy 附
+`warnings`、`reject_task` 补 variables、resolve 动作词表、list 死档收窄；
+③ `a6add9f` todo_center/SKILL——候选池查询补 `assignee=""`（他人已认领不再进
+「我的待办」、本人不重复），金额非数值 422。tests 1453→1463，五道门全过。
