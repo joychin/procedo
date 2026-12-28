@@ -1032,6 +1032,15 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 7. **jobs/activate 线程池（§12）**：同步写命令 `activate_jobs` 移 `run_in_threadpool`——修前 async 路由在事件循环线程上做 DB 写，SQLite 锁竞争会卡死全部 /v2 请求。
 8. **示例与 SKILL（§5.5 消费面）**：todo_center 候选池查询补 `assignee=""`（他人已认领任务不再进「我的待办」、本人不重复）；SKILL 契约 1 配方同步；金额非数值 422。
 
+### 第二十八轮（2026-12-28，全仓 review 批 4——测试与 CI）
+
+来源同前（纯工程质量批，无内核语义变化）。
+
+1. **迁移漂移真检测**：新增 `compare_metadata` 对 `upgrade head` 库的空差断言（旧测试是当前 metadata 对当前 metadata 的自证循环，ORM 加列忘写迁移永不红）；旧库升级指引改为 `stamp 0001_baseline` 后 `upgrade head`——直接 `stamp head` 会让 0002–0008 的存在性守卫整体跳过，早期 create_all 旧库永久缺列。
+2. **CI 补齐**：`needs_http` 真服务器冒烟与 designer（`npm ci` + `npm run build`）进入 gates workflow——此前两档永不执行。
+3. **假绿收紧**：钩子写入测试断言路由真选中条件边；CEL 错误截断改单元级；一票否决回退与模拟咨询停点改精确断言。
+4. **版本与卫生**：designer `package.json`/`package-lock` 版本纳入守卫并跟随 `flowork.__version__`；版本元组比较单源；删除失效的 gateway 迁移脚本；todo_center 惰性应用（import 无建引擎副作用）。
+
 ## 附录 C：类型清单（须提前定义的全集）
 
 原则：**跨边界的类型提前定，业务语义类型不进内核**（Money/TicketPriority 之类由插件用 JSON Schema format 扩展表达）。五条边界：图纸↔引擎、表达式↔变量、函数↔校验器、API/事件↔外部、数据库↔代码。
