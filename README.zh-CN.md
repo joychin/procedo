@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-lockup-white.svg">
+  <img src="docs/assets/logo-lockup.svg" alt="procedo logo" width="300">
+</picture>
+
 [English](README.md) · **简体中文**
 
 # procedo
