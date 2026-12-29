@@ -1,6 +1,6 @@
 [project]
 name = "procedo"
-version = "0.3.1"
+version = "0.3.2"
 description = "Put a workflow engine in your app: the engine behind an agent skill that generates, wires in and verifies your approval flows — embeddable BPM for Python (JSON + CEL, human tasks, countersign, timeouts, full audit trail; in-process, REST /v2, MCP, or CLI)."
 readme = "README.md"
 requires-python = ">=3.11"
