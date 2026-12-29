@@ -1438,3 +1438,12 @@ release `v0.3.1`（双语文案）触发 publish 工作流（2m51s 成功）。*
 Simple 索引传播滞后数分钟，JSON API 先行）跑通 deploy→办理→completed 且冻结语义在发布包内生效
 （暂停后动作表 `[]`）。**环境知识点**：PyPI JSON API 先于 /simple/ 索引更新，自动化等发布
 应盯后者。
+
+**PyPI README 链接修复批（2026-12-29 同日，用户「改了吧」＝连页面一起修；发 0.3.2 落地）**：
+0.3.1 发布后确认 PyPI 渲染项目描述不改写相对链接——README 里的 docs/…、skills/… 在 PyPI 页
+全是死链（0.3.0 起就有）。修法＝`scripts/pypi_readme.py`（相对链接→GitHub blob 绝对地址；
+锚点/外链不动；围栏代码块豁免；幂等）＋ publish 工作流在 `uv build` 前原位执行——**发布物
+专用**：CI 工作树改完即弃，仓库 README 保持相对链接（GitHub 渲染需要相对路径）。守卫
+`tests/test_pypi_readme.py` 七例（改写规则/锚点保留/幂等/代码块豁免/真实 README 改写后零残留/
+工作流接线不被移除）；真实 README 演练＝22 行改写、围栏外零残留。0.3.2 版本五处同步后走
+同一发布链（release 触发 publish → PyPI 页验证，结果随批验证后如实）。

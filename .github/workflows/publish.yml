@@ -44,6 +44,11 @@ jobs:
         with:
           enable-cache: true
 
+      # PyPI 渲染项目描述不改写相对链接——README 里的 docs/… 在 PyPI 全是死链。
+      # 发布物专用：CI 工作树改完即弃，仓库里的 README.md 保持相对链接（GitHub 渲染需要）。
+      - name: Prepare README for PyPI (relative links → GitHub absolute)
+        run: python scripts/pypi_readme.py
+
       - name: Build
         run: uv build
 
