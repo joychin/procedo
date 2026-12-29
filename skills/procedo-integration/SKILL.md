@@ -175,14 +175,29 @@ uv run procedo scenario run flows/purchase_request.json scenarios/resubmit.json 
 # ✓ 全绿（终态 completed）＋ 覆盖照明：节点 7/7（全覆盖）
 ```
 
-- 上例至少五份脚本：小额直通、大额会签、驳回重报、会签一人驳回（断言 `{"type": "pending", "node": "submit"}`）、
-  超时改派（推钟步 `{"clock": {"advance_minutes": 7200}}`，断言 `outcome: transfer, by: system:timeout`）。
+- 上例至少五份脚本：小额直通、大额会签、驳回重报、会签一人驳回、超时改派（推钟步
+  `{"clock": {"advance_minutes": 7200}}`，断言 `{"type": "task", "node": "manager", "outcome": "transfer",
+  "by": "system:timeout", "count": 1}`）。
+- 脚本走完时实例没到终态也算通过（退出码 0）——「会签一人驳回」这条路本来就停在员工的待办上，
+  靠 `pending` 断言钉住；输出末行会写明「终态 running」。
 - 输出末尾的**覆盖照明**告诉你哪个节点还没被测到——出现「未覆盖 sign」就补一份走到会签的脚本。
-- 断言六型：`final_state` / `visited`（`contains` / `not_contains`）/ `task`（node × outcome × by × count）/
-  `variable` / `route`（某节点选中了哪条边）/ `pending`。
+- 命令行细节：`--db` 指定库文件（不带＝当前目录的 `procedo.db`）；`-v` 先打印逐步执行表；
+  `notify` 类超时没有断言可证（只发事件），证据是输出里的
+  `⚠ 虚拟时钟兑现 task_deadline@manager strategy=notify` 一行。
 - 改了流程重跑旧脚本，结论变了就是改坏了。发布前想先看草稿：
   `engine.runtime.simulate(code, spec=<草稿 JSON>, variables={...}, controls={"decisions": [...]})`——
   不查库、不落真实实例；给了 `decisions` 就禁用机器人，没覆盖到的待办停在「待决策点」。
+
+断言六型（`type` 决定含义，其余键是条件）：
+
+| `type` | 写法 | 断的是什么 |
+|---|---|---|
+| `final_state` | `{"type": "final_state", "equals": "completed"}` | 脚本走完后实例的状态 |
+| `visited` | `{"type": "visited", "contains": ["sign"]}`／`"not_contains": ["sign"]` | 这条路走过／没走过哪些节点 |
+| `task` | `{"type": "task", "node": "sign", "outcome": "agree", "count": 2}` | 已办行；`node` / `outcome` / `by` / `count` 给几个按几个筛 |
+| `variable` | `{"type": "variable", "name": "amount", "equals": 60000}` | 变量终值；比较写 `{"op": ">", "value": 50000}` |
+| `route` | `{"type": "route", "node": "route", "selected": "route->sign"}` | 某节点选中了哪条边；边 id＝`起点->终点` |
+| `pending` | `{"type": "pending", "node": "submit"}`／`{"type": "pending", "empty": true}` | 脚本走完后还停着哪个节点的待办／一个待办都不剩 |
 
 ### 生成流程最常见的错法（后果都实测过）
 
@@ -330,6 +345,10 @@ deadline 提醒/超时改派/等待到期由 Job 驱动，需要有人在跑调�
 没有它在跑，超时类 Job 只会排队不动，且**不会报错**——「超时没生效」九成是这个。
 
 ## 发布前校验与验收闭环
+
+命令行一行就够（不碰库）：`uv run procedo validate flows/purchase_request.json`——零警告零错误时输出
+「✓ … 校验通过」、退出码 0；有任何警告或错误就逐条列表（级别 / 规则 / 位置 / 说明）、退出码 1。
+要拿结构化结果用 Python：
 
 ```python
 issues = validate_definition(spec, create_registry(),

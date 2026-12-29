@@ -171,6 +171,47 @@ def test_documented_cli_command_is_green(tmp_path: Path) -> None:
     )
     assert result.exit_code == 0, result.output
     assert "全绿" in result.output
+    # Skill 写明 -v 先打印逐步执行表
+    verbose = CliRunner().invoke(
+        app,
+        [
+            "scenario",
+            "run",
+            str(dpath),
+            str(spath),
+            "--db",
+            str(tmp_path / "db.sqlite"),
+            "--deploy",
+            "-v",
+        ],
+    )
+    assert verbose.exit_code == 0, verbose.output
+    assert "逐步执行" in verbose.output
+
+
+def test_documented_validate_exit_codes(tmp_path: Path) -> None:
+    """Skill 写明：validate 零警告零错误退出码 0；有任何警告（不只错误）退出码 1 并列表。"""
+    clean = tmp_path / "clean.json"
+    clean.write_text(json.dumps(_definition(), ensure_ascii=False), encoding="utf-8")
+    passed = CliRunner().invoke(app, ["validate", str(clean)])
+    assert passed.exit_code == 0, passed.output
+
+    spec = copy.deepcopy(_definition())
+    sign = next(node for node in spec["nodes"] if node["code"] == "sign")
+    sign["multi_instance"]["disapprove_exit"] = "task.disapprove_count > 0"
+    warned = tmp_path / "warned.json"
+    warned.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+    result = CliRunner().invoke(app, ["validate", str(warned)])
+    assert result.exit_code == 1, result.output
+    assert "warning" in result.output and "exit.bare_threshold" in result.output
+
+
+def test_scenario_may_end_in_non_terminal_state(engine: ProcessEngine) -> None:
+    """Skill 写明：脚本走完时实例没到终态也算通过——会签一人驳回这条路停在员工的待办上。"""
+    engine.repository.deploy(load_definition(_definition(), create_registry()))
+    report = run_scenario(engine, _CODE, _OTHER_PATHS["sign_reject"])
+    assert report.ok and not report.stopped
+    assert report.final_state == "running"
 
 
 @pytest.mark.parametrize("scenario", list(_OTHER_PATHS.values()), ids=list(_OTHER_PATHS))
