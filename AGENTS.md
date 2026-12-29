@@ -1431,5 +1431,10 @@ N+1（`_instance_state_of`/`_instance_states_of` 两助手住 TaskOpsMixin——
 `logging.disable(CRITICAL)` 会全局禁日志毒化全量套件里后面的日志测试（test_logging_surface 收空，
 单跑不触发）——已删，测试不必静音引擎。② **`validate` 成功行去版本**——对从未发布的模板也显示
 「v1.1」（定义文件版本字段缺省值）易误读成已发布版本；改为「✓ xxx 校验通过」（validate 不碰库，
-版本判定归 deploy）。**0.3.1 发版随批**：版本四处同步（pyproject/包根/designer 包与锁）、GitHub
-release 触发 publish 工作流、PyPI 页验证与干净 venv 安装冒烟（结果见下批补记）。
+版本判定归 deploy）。**0.3.1 发版随批**：版本四处同步（pyproject/包根/designer 包与锁、uv.lock 随动）、GitHub
+release `v0.3.1`（双语文案）触发 publish 工作流（2m51s 成功）。**发布后验证（实测）**：PyPI 页
+0.3.1、summary 换英文定位句、10 分类/13 关键词/5 项目链接齐、页面渲染英文 README；干净 venv
+`pip install procedo==0.3.1`（显式 `--index-url https://pypi.org/simple/`——本机 pip.conf 指镜像源、
+Simple 索引传播滞后数分钟，JSON API 先行）跑通 deploy→办理→completed 且冻结语义在发布包内生效
+（暂停后动作表 `[]`）。**环境知识点**：PyPI JSON API 先于 /simple/ 索引更新，自动化等发布
+应盯后者。
