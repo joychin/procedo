@@ -1,0 +1,51 @@
+name: publish
+
+# PyPI Trusted Publishing（OIDC）：无 token，凭仓库身份直发——发布权限绑定
+# github.com/joychin/procedo 的本工作流，token 永不存在、无泄漏面。
+#
+# 一次性前置（PyPI 网页，仅项目主可操作）：
+#   Account settings → Publishing → Add a new pending publisher
+#     owner=joychin  repo=procedo  workflow=publish.yml  environment=（留空）
+#   挂上 pending publisher 即把 procedo 项目名预留到本仓库；
+#   之后在本页手动 Run workflow（或发 release）即完成首次发布。
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  test:
+    # 发布兜底门：发布物必须是测试过的（同 commit 的 gates 已在 push 时跑过，此为再验）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --frozen
+
+      - name: Tests (default suite)
+        run: uv run pytest
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Build
+        run: uv build
+
+      - name: Publish (PyPI via OIDC)
+        uses: pypa/gh-action-pypi-publish@release/v1
