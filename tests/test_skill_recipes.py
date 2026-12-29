@@ -251,9 +251,9 @@ def test_branch_without_default_edge_only_warns_then_suspends(engine: ProcessEng
         _act(engine, instance_id, "manager", "u_manager")
     assert engine.runtime.get_instance(instance_id).state == "suspended"
     assert engine.runtime.list_incidents(instance_id)
-    # Skill「任务动作」节写明：实例挂起后待办的动作表仍可能非空（引擎拒办但不从表里摘掉）
+    # 动作表与守卫同判据：实例挂起后待办动作表收敛为空集（照表渲染按钮不再出现必报错项）
     leftover = engine.task.list_tasks(instance_id=instance_id)
-    assert leftover and leftover[0].available_actions
+    assert leftover and leftover[0].available_actions == []
 
 
 def test_countersign_without_disapprove_exit_hangs_on_split_vote(engine: ProcessEngine) -> None:

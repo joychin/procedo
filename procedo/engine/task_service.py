@@ -55,7 +55,11 @@ class TaskService(
             if task is None:
                 return None
             held = consult_held_roots(ctx.session, [task])
-            return self._task_info(task, consult_held=(task.root_task_id or task.id) in held)
+            return self._task_info(
+                task,
+                consult_held=(task.root_task_id or task.id) in held,
+                instance_state=self._instance_state_of(ctx, task.instance_id),
+            )
 
         result: TaskInfo | None = self._engine.execute(_command)
         return result
@@ -127,12 +131,17 @@ class TaskService(
             if candidate:
                 claimable = set(candidate_task_ids(ctx.session, candidate, self._engine.config.org))
                 rows = [row for row in rows if row.id in claimable]
-            # 动作表反映咨询软挂起（同 instance 批量一次查询，与守卫同一谓词）
+            # 动作表反映咨询软挂起与实例冻结（同批一次查询，与守卫同一谓词）
             from procedo.engine.task_consult import consult_held_roots
 
             held_roots = consult_held_roots(ctx.session, rows)
+            instance_states = self._instance_states_of(ctx, {row.instance_id for row in rows})
             return [
-                self._task_info(row, consult_held=(row.root_task_id or row.id) in held_roots)
+                self._task_info(
+                    row,
+                    consult_held=(row.root_task_id or row.id) in held_roots,
+                    instance_state=instance_states.get(row.instance_id),
+                )
                 for row in rows
             ]
 

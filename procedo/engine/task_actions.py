@@ -218,7 +218,13 @@ class TaskOpsMixin:
         self._emit_task_event(ctx, DomainEvent.TASK_CREATED, new_task, operator)
         return new_task
 
-    def _task_info(self, task: TaskRow, *, consult_held: bool = False) -> TaskInfo:
+    def _task_info(
+        self,
+        task: TaskRow,
+        *,
+        consult_held: bool = False,
+        instance_state: str | None = None,
+    ) -> TaskInfo:
         return TaskInfo(
             id=task.id,
             instance_id=task.instance_id,
@@ -232,7 +238,30 @@ class TaskOpsMixin:
             priority=task.priority,
             due_at=task.due_at,
             created_at=task.created_at,
-            available_actions=allowed_actions(task, consult_held=consult_held),
+            available_actions=allowed_actions(
+                task, consult_held=consult_held, instance_state=instance_state
+            ),
+        )
+
+    def _instance_state_of(self, ctx: CommandContext, instance_id: str) -> str | None:
+        """单条实例状态（动作表冻结判据的取数；查无＝None 不误判冻结）。"""
+        instance = self._instance(ctx, instance_id)
+        return instance.state
+
+    def _instance_states_of(self, ctx: CommandContext, instance_ids: set[str]) -> dict[str, str]:
+        """批量实例状态（list_tasks 动作表取数；一次查询防 N+1）。"""
+        from sqlalchemy import select
+
+        if not instance_ids:
+            return {}
+        from procedo.persistence.orm import ProcessInstanceRow
+
+        return dict(
+            ctx.session.execute(
+                select(ProcessInstanceRow.id, ProcessInstanceRow.state).where(
+                    ProcessInstanceRow.id.in_(instance_ids)
+                )
+            ).all()
         )
 
     def _emit_task_event(

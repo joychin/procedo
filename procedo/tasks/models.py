@@ -25,7 +25,8 @@ class TaskInfo(BaseModel):
     priority: int = 50  # 0–100，小→大＝低→高
     due_at: datetime | None = None  # 首条 deadline 到期时刻（无超时配置为 None）
     created_at: datetime | None = None
-    # 服务端算完的可用动作清单（状态×类型×认领态；谁能做归宿主权限）。
+    # 服务端算完的可用动作清单（实例态×状态×类型×认领态；实例冻结态＝空集，
+    # 与入口守卫同判据。谁能做归宿主权限）。
     # 主流引擎均不下发此面——AI/前端拿到任务即知能做什么。
     available_actions: list[str] = []
 

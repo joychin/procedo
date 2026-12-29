@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from procedo.errors import TaskNotAvailableError
 from procedo.persistence.orm import TaskRow
+from procedo.runtime.lifecycle import FROZEN_INSTANCE_STATES
 
 __all__ = ["allowed_actions", "assert_action_allowed"]
 
@@ -40,13 +41,25 @@ _ASSIGNED_ACTIONS = [
 _CONSULT_HELD_BLOCKED = frozenset(_ASSIGNED_ACTIONS) | {"claim"}
 
 
-def allowed_actions(task: TaskRow, *, consult_held: bool = False) -> list[str]:
-    """活表任务当前可做的动作（服务端算完的「状态×类型×认领态」三判定）。
+def allowed_actions(
+    task: TaskRow,
+    *,
+    consult_held: bool = False,
+    instance_state: str | None = None,
+) -> list[str]:
+    """活表任务当前可做的动作（服务端算完的「实例态×状态×类型×认领态」判定）。
 
     ``consult_held=True``＝该任务所在链有未交回的咨询意见：被咽喉拦截的动作
     从可用集剔除（持有中的已认领主任务收敛为空集）。持有与否由查询面经
     ``engine.task_consult.consult_held_roots`` 判定（与守卫同一谓词）。
+
+    ``instance_state``＝任务所在实例的状态：冻结态（暂停/挂起）下入口守卫
+    （``_assert_operable``）拒绝一切任务动作，动作表与守卫同判据收敛为空集——
+    修前表照列 complete 而实发 TaskNotAvailableError（409），照表渲染按钮的
+    消费方会让用户点到必报错的按钮。
     """
+    if instance_state is not None and instance_state in FROZEN_INSTANCE_STATES:
+        return []
     if task.state != "ready":
         return []
     if task.task_type == "assist":

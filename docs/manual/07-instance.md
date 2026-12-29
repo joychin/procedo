@@ -22,6 +22,7 @@ fail 动作）；中间还有两个冻结态：`paused`（人工暂停）与 `su
 ```text
 pause_process  ->  state=paused
 暂停期间 complete  ->  ProcedoError: 实例已暂停，恢复后才可办理
+暂停期间待办 available_actions  ->  []（动作表与守卫同判据，见第 6 章）
 resume_process ->  state=running
 ```
 
