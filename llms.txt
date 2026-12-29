@@ -1,13 +1,13 @@
 # procedo
 
-> BPM workflow engine for the age of AI-generated apps — embed it in a Python application
-> or run it standalone (REST /v2 + 21 MCP tools). Process definitions are JSON + CEL;
-> it is not a BPMN engine and has no gateway vocabulary. Python >= 3.11; start on SQLite,
-> switch to PostgreSQL with one line.
+> An agent skill that helps developers generate approval workflows, backed by an embeddable
+> BPM workflow engine for Python — process definitions are JSON + CEL; REST /v2 + 21 MCP tools;
+> not a BPMN engine, no gateway vocabulary. Python >= 3.11; start on SQLite, switch to
+> PostgreSQL with one line.
 >
-> AI 生成应用时代的 BPM 审批流程引擎。流程定义是 JSON + CEL，不解析 BPMN、没有
-> 「网关」这类词汇。嵌入 Python 应用（`procedo.api` 一个入口）或独立部署（REST /v2 +
-> MCP 21 个工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
+> 帮开发者生成审批流程的 Skill——背后是可嵌入 Python 的 BPM 审批流程引擎。流程定义是
+> JSON + CEL，不解析 BPMN、没有「网关」这类词汇。嵌入 Python 应用（`procedo.api` 一个
+> 入口）或独立部署（REST /v2 + MCP 21 个工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
 
 ## Language / 语言
 

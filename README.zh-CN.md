@@ -4,11 +4,12 @@
 
 # procedo
 
-**AI 生成应用时代的 BPM 引擎——嵌进你的应用，也能独立部署**
+**帮开发者生成审批流程的 Skill——交给你的 AI 编码助手；背后是可嵌入、可独立部署的 BPM 引擎**
 
 你（或你的 coding agent）在生成一个应用，需要审批流：提交→经理审批→超时改派→
-全程留痕。别手写状态机——把 procedo 引进来，流程定义是一份 JSON，引擎把剩下的事
-全部办了：生成待办、按条件选路、数会签票、驳回回退、超时兑现、事件审计。
+全程留痕。别手写状态机——把 procedo 的 Skill 交给 coding agent，它把流程定义写成
+一份 JSON 并接进应用，引擎把剩下的事全部办了：生成待办、按条件选路、数会签票、
+驳回回退、超时兑现、事件审计。
 Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 运行时经 MCP 21 个工具操作；
 集成代码走 Python 门面（[SKILL.md](skills/procedo-integration/SKILL.md) 有完整配方）。
 
@@ -22,7 +23,10 @@ Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
 ## 它是什么
 
-procedo 是一个**可嵌入 Python 的 BPM 流程引擎**：你把业务流程定义成一张有向图
+对 coding agent 来说，procedo 首先是一个**集成 Skill**
+（[skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)）：agent 读完它，
+就能把审批流生成并接进你正在开发的应用。Skill 背后是一个**可嵌入 Python 的 BPM 流程引擎**：
+你把业务流程定义成一张有向图
 （谁审批、条件怎么走、超时怎么办），交给它部署；之后每发起一笔业务，它就照着
 图纸推进——生成待办、记录已办、按条件选路、到终点收尾，每个动作都带办理人归因，
 全程可审计、可回放。

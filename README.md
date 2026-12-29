@@ -4,13 +4,14 @@
 
 # procedo
 
-**The BPM engine for the age of AI-generated apps — embed it in your application, or run it standalone**
+**A skill that helps developers generate approval workflows — hand it to your AI coding agent. Backed by an embeddable BPM engine that runs in-process or standalone**
 
 You (or your coding agent) are building an app and it needs an approval flow: submit →
 manager approves → escalate on timeout → every step on the record. Don't hand-write a
-state machine. Bring in procedo: the process definition is a JSON document, and the engine
-does everything else — creates to-do tasks, routes by conditions, counts countersign votes,
-handles rejects and resubmits, fires timeouts, and keeps an audit trail of it all.
+state machine. Hand procedo's skill to your coding agent: it writes the process as a JSON
+document and wires it into the app, and the engine does everything else — creates to-do
+tasks, routes by conditions, counts countersign votes, handles rejects and resubmits,
+fires timeouts, and keeps an audit trail of it all.
 Embed it directly in Python apps. Attach it to Node or any other stack through REST /v2.
 Let AI runtimes drive it through 21 MCP tools. Integration code goes through the Python
 facade ([SKILL.md](skills/procedo-integration/SKILL.md) has complete recipes).
@@ -25,7 +26,10 @@ Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
 ## What it is
 
-procedo is an **embeddable BPM workflow engine for Python**. You describe a business
+To a coding agent, procedo is first of all an **integration skill**
+([skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)): read it, and the
+agent can generate an approval flow and wire it into the app it is building. Behind the skill
+sits an **embeddable BPM workflow engine for Python**. You describe a business
 process as a directed graph — who approves, which way conditions go, what happens on
 timeout — and deploy it. From then on, every new case is driven by that blueprint:
 tasks are created, completed work is recorded, routes are chosen by condition, and the
