@@ -1,0 +1,249 @@
+"""Skill「从需求到流程」配方守卫：skills/procedo-integration/SKILL.md 里的示例定义、
+场景脚本与「常见错法」的后果逐条实跑钉死。
+
+来源：2026-12-29 给 Skill 补「从需求生成流程」一节时立。Skill 开篇承诺「每条配方都经实跑
+验证」，此前只靠人工探针；这里把能对照引擎的事实变成测试：Skill 内全部 json 块合法、
+示例定义零告警可发布、Skill 内场景脚本全绿、其余四条路径（小额 / 大额 / 会签驳回 / 超时
+改派）全绿且五路合起来覆盖全部节点与连线、文档写的命令行用法可用、三条错法的后果如实。
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from typer.testing import CliRunner
+
+from procedo.api import ProcessEngine, create_registry, load_definition, validate_definition
+from procedo.cli.app import app
+from procedo.engine.scenario import run_scenario
+from procedo.errors import ProcedoError
+
+_SKILL = Path(__file__).resolve().parent.parent / "skills" / "procedo-integration" / "SKILL.md"
+_CODE = "purchase_request"
+
+_OTHER_PATHS: dict[str, dict[str, Any]] = {
+    "small": {
+        "name": "小额直通",
+        "start_user": "u_zhang",
+        "variables": {"amount": 20000},
+        "steps": [
+            {"node": "submit", "by": "u_zhang", "action": "complete"},
+            {"node": "manager", "by": "u_manager", "action": "complete"},
+        ],
+        "assertions": [
+            {"type": "final_state", "equals": "completed"},
+            {"type": "route", "node": "route", "selected": "route->notify"},
+            {"type": "visited", "not_contains": ["sign"]},
+        ],
+    },
+    "big": {
+        "name": "大额会签",
+        "start_user": "u_zhang",
+        "variables": {"amount": 80000},
+        "steps": [
+            {"node": "submit", "by": "u_zhang", "action": "complete"},
+            {"node": "manager", "by": "u_manager", "action": "complete"},
+            {"node": "sign", "by": "u_director", "action": "complete"},
+            {"node": "sign", "by": "u_finance", "action": "complete"},
+        ],
+        "assertions": [
+            {"type": "final_state", "equals": "completed"},
+            {"type": "route", "node": "route", "selected": "route->sign"},
+            {"type": "task", "node": "sign", "outcome": "agree", "count": 2},
+        ],
+    },
+    "sign_reject": {
+        "name": "会签一人驳回",
+        "start_user": "u_zhang",
+        "variables": {"amount": 80000},
+        "steps": [
+            {"node": "submit", "by": "u_zhang", "action": "complete"},
+            {"node": "manager", "by": "u_manager", "action": "complete"},
+            {"node": "sign", "by": "u_director", "action": "reject", "comment": "单价偏高"},
+        ],
+        "assertions": [
+            {"type": "pending", "node": "submit"},
+            {"type": "task", "node": "sign", "outcome": "reject", "count": 1},
+        ],
+    },
+    "timeout": {
+        "name": "超时改派",
+        "start_user": "u_zhang",
+        "variables": {"amount": 20000},
+        "steps": [
+            {"node": "submit", "by": "u_zhang", "action": "complete"},
+            {"clock": {"advance_minutes": 7200}},
+            {"node": "manager", "by": "u_director", "action": "complete"},
+        ],
+        "assertions": [
+            {"type": "final_state", "equals": "completed"},
+            {
+                "type": "task",
+                "node": "manager",
+                "outcome": "transfer",
+                "by": "system:timeout",
+                "count": 1,
+            },
+            {"type": "task", "node": "manager", "outcome": "agree", "by": "u_director", "count": 1},
+        ],
+    },
+}
+
+
+def _json_blocks() -> list[dict[str, Any]]:
+    text = _SKILL.read_text(encoding="utf-8")
+    return [json.loads(raw) for raw in re.findall(r"```json\n(.*?)```", text, flags=re.S)]
+
+
+def _definition() -> dict[str, Any]:
+    (spec,) = [block for block in _json_blocks() if block.get("code") == _CODE]
+    return spec
+
+
+def _scenario_in_skill() -> dict[str, Any]:
+    (scenario,) = [block for block in _json_blocks() if "steps" in block]
+    return scenario
+
+
+def _issues(spec: dict[str, Any]) -> list[Any]:
+    return validate_definition(load_definition(spec, create_registry()), create_registry())
+
+
+def _rules(spec: dict[str, Any], level: str) -> list[str]:
+    return [issue.rule for issue in _issues(spec) if issue.level.value == level]
+
+
+def _act(engine: ProcessEngine, instance_id: str, node: str, actor: str) -> None:
+    """按节点＋办理人定位待办并办结（会签节点同时有多人的待办，必须按人定位）。"""
+    (task,) = [
+        t
+        for t in engine.task.list_tasks(instance_id=instance_id)
+        if t.activity_code == node and t.assignee == actor
+    ]
+    engine.task.complete(task.id, actor=actor)
+
+
+@pytest.fixture
+def engine():
+    engine = ProcessEngine()
+    yield engine
+    engine.close()
+
+
+def test_every_json_block_in_skill_is_valid_json() -> None:
+    assert len(_json_blocks()) >= 3
+
+
+def test_skill_example_is_publishable_with_zero_warnings() -> None:
+    assert _issues(_definition()) == [], [
+        (issue.level.value, issue.rule, issue.message) for issue in _issues(_definition())
+    ]
+
+
+def test_scenario_written_in_skill_is_green(engine: ProcessEngine) -> None:
+    engine.repository.deploy(load_definition(_definition(), create_registry()))
+    report = run_scenario(engine, _CODE, _scenario_in_skill())
+    assert report.ok and not report.stopped, (report.failed, report.notes)
+    assert report.final_state == "completed"
+
+
+def test_documented_cli_command_is_green(tmp_path: Path) -> None:
+    dpath = tmp_path / "purchase_request.json"
+    dpath.write_text(json.dumps(_definition(), ensure_ascii=False), encoding="utf-8")
+    spath = tmp_path / "resubmit.json"
+    spath.write_text(json.dumps(_scenario_in_skill(), ensure_ascii=False), encoding="utf-8")
+    result = CliRunner().invoke(
+        app,
+        [
+            "scenario",
+            "run",
+            str(dpath),
+            str(spath),
+            "--db",
+            str(tmp_path / "db.sqlite"),
+            "--deploy",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "全绿" in result.output
+
+
+@pytest.mark.parametrize("scenario", list(_OTHER_PATHS.values()), ids=list(_OTHER_PATHS))
+def test_other_paths_are_green(engine: ProcessEngine, scenario: dict[str, Any]) -> None:
+    engine.repository.deploy(load_definition(_definition(), create_registry()))
+    report = run_scenario(engine, _CODE, scenario)
+    assert report.ok and not report.stopped, (scenario["name"], report.failed, report.notes)
+
+
+def test_five_paths_together_cover_every_node_and_flow(engine: ProcessEngine) -> None:
+    """Skill 说「至少五份脚本」——五路合起来应走遍全部节点与连线。"""
+    spec = _definition()
+    engine.repository.deploy(load_definition(spec, create_registry()))
+    nodes: set[str] = set()
+    edges: set[str] = set()
+    for scenario in [_scenario_in_skill(), *_OTHER_PATHS.values()]:
+        coverage = run_scenario(engine, _CODE, scenario).coverage
+        nodes |= set(coverage["nodes"]["covered"])
+        edges |= set(coverage["edges"]["covered"])
+    assert nodes == {node["code"] for node in spec["nodes"]}
+    assert edges == {f"{flow['source']}->{flow['target']}" for flow in spec["flows"]}
+
+
+def test_branch_without_default_edge_only_warns_then_suspends(engine: ProcessEngine) -> None:
+    """错法一：分流没兜底边——发布期只警告，金额落在条件缝隙的单一办就挂起。"""
+    spec = copy.deepcopy(_definition())
+    spec["flows"] = [flow for flow in spec["flows"] if not flow.get("is_default")]
+    assert _rules(spec, "error") == []
+    assert "branch.first_match.all_conditional" in _rules(spec, "warning")
+
+    engine.repository.deploy(load_definition(spec, create_registry()))
+    instance_id = engine.runtime.start_process(
+        _CODE, start_user="u_zhang", variables={"amount": 20000}
+    )
+    _act(engine, instance_id, "submit", "u_zhang")
+    with pytest.raises(ProcedoError):
+        _act(engine, instance_id, "manager", "u_manager")
+    assert engine.runtime.get_instance(instance_id).state == "suspended"
+    assert engine.runtime.list_incidents(instance_id)
+    # Skill「任务动作」节写明：实例挂起后待办的动作表仍可能非空（引擎拒办但不从表里摘掉）
+    leftover = engine.task.list_tasks(instance_id=instance_id)
+    assert leftover and leftover[0].available_actions
+
+
+def test_countersign_without_disapprove_exit_hangs_on_split_vote(engine: ProcessEngine) -> None:
+    """错法二：会签只写通过条件——分裂票出口不可达，发布期零提示。"""
+    spec = copy.deepcopy(_definition())
+    sign = next(node for node in spec["nodes"] if node["code"] == "sign")
+    sign["multi_instance"] = {"mode": "parallel"}
+    assert _issues(spec) == []
+
+    engine.repository.deploy(load_definition(spec, create_registry()))
+    instance_id = engine.runtime.start_process(
+        _CODE, start_user="u_zhang", variables={"amount": 80000}
+    )
+    _act(engine, instance_id, "submit", "u_zhang")
+    _act(engine, instance_id, "manager", "u_manager")
+    _act(engine, instance_id, "sign", "u_director")
+    (finance,) = [
+        t
+        for t in engine.task.list_tasks(instance_id=instance_id)
+        if t.activity_code == "sign" and t.assignee == "u_finance"
+    ]
+    engine.task.reject(finance.id, actor="u_finance")
+    assert engine.runtime.get_instance(instance_id).state == "suspended"
+    incidents = engine.runtime.list_incidents(instance_id)
+    assert incidents and "出口不可达" in incidents[0]["message"]
+
+
+def test_any_reject_exit_written_as_ordering_comparison_warns() -> None:
+    """错法三：「任一人驳回」写成 > 0 触发裸数字门槛警告；Skill 里的 != 0 不触发。"""
+    spec = copy.deepcopy(_definition())
+    sign = next(node for node in spec["nodes"] if node["code"] == "sign")
+    sign["multi_instance"]["disapprove_exit"] = "task.disapprove_count > 0"
+    assert "exit.bare_threshold" in _rules(spec, "warning")
+    assert "exit.bare_threshold" not in _rules(_definition(), "warning")

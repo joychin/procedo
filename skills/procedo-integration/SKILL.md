@@ -1,11 +1,13 @@
 ---
 name: procedo-integration
-description: 把 procedo 审批流程引擎集成进你正在开发或生成的 Python 应用。当应用需要审批链、会签数票、条件路由、驳回重报、超时改派、传阅通知、审批留痕，或用户提到 procedo、流程引擎、BPM、审批流时使用。含装配配方、定义 JSON 写法、CEL 取人与条件规则、错误处理表、验收与收尾清单。
+description: 帮开发者把审批需求变成能跑的流程——从一句话需求生成流程定义（JSON），把 procedo 引擎接进你正在开发或生成的 Python 应用，并验证每条路都走得通。当应用需要审批链、会签数票、条件路由、驳回重报、超时改派、传阅通知、审批留痕，或用户提到 procedo、流程引擎、BPM、审批流时使用。含需求到定义的生成步骤与实例、装配配方、CEL 取人与条件规则、场景回归、错误处理表、验收与收尾清单。
 ---
 
 # procedo 集成
 
 procedo 是可独立部署的审批流程引擎（Python 包，SQLite 起步）。分工：你的应用管业务数据（单据、表单、展示），procedo 管流程状态（该谁办、办没办、走到哪、谁批的）。两边靠 `instance_id` 关联。本文每条配方都经实跑验证。
+
+拿到一句审批需求时，按「[从需求到流程](#从需求到流程一句话--定义-json)」三步走：从需求里认信息 → 拼成定义 JSON → 每条路用场景脚本走一遍。
 
 ## 什么时候用 / 不用
 
@@ -76,6 +78,123 @@ engine.repository.deploy(load_definition_file("flows/expense.json", create_regis
 - 发起只过 `input` 契约：未声明的额外变量与超大值会原样落库——变量白名单/256KB 上限只在事后 `update_variables` 生效。要严就把 schema 写严（`additionalProperties: false` / `maxLength`）或在应用层校验。
 - 未知字段会被点名（`node.field.unknown` WARNING）——字段拼错不是静默的。
 
+## 从需求到流程：一句话 → 定义 JSON
+
+开发者往往只给一句话，例如：
+
+> 「做个采购申请审批：员工提交申请；5 万以内经理批完就结束；5 万以上经理批完还要总监和
+> 财务会签，两人都同意才算过；任何人驳回都退回员工重填；经理 3 天没处理提醒一下，5 天没处理
+> 转给总监；办完知会发起人；金额必填。」
+
+分三步把它变成可发布的定义。
+
+### 第一步：从需求里认信息
+
+| 需求里的说法 | 落到定义的哪里 |
+|---|---|
+| 「员工 / 申请人提交」 | 第一站 `user_task`，`assignee: "initiator"`（保留词，不加引号） |
+| 「A 审完给 B」 | 两个节点之间连一条无条件 flow |
+| 「经理审批」（指定的人） | `assignee: "'u_manager'"`——CEL 字符串，引号必带 |
+| 「直属主管审批」（跟着发起人走） | `assignee: "manager_of(initiator)"`——要先装配组织目录（见「黄金路径」） |
+| 「超过 X 走这边，否则走那边」 | `branch` 节点 + 出边 `condition` + 一条 `is_default: true` 兜底 |
+| 「几个人一起签 / 都同意 / 过半 / 任一人」 | `assignees` 列表 + `multi_instance`，出口公式见第二步 |
+| 「驳回退回谁」 | 审批节点上的 `reject_target`（必须是已存在的节点） |
+| 「N 天没处理提醒 / 转给谁」 | `deadlines` 列表，`after_minutes` 从短到长（1 天＝1440） |
+| 「办完知会谁」 | `cc_task` + `recipients`（只通知，不占票） |
+| 「金额 / 部门这类判断依据」 | 顶层 `variables` 声明（公式用了没声明的变量＝发布期 ERROR）；必填的再进 `input` 契约 |
+
+需求里没说、但必须问清的三件事（不问必返工）：**分流的「否则」走哪**、**驳回到哪一站**、
+**会签几个人里几票算过、几票算不过**。
+
+### 第二步：照骨架拼装
+
+顺序：先拉主干（提交 → 各审批 → 结束），再加分流，再加会签 / 驳回 / 超时 / 传阅，最后声明变量。
+上面那句需求全部落位后的定义（零配置可发布；指定人先用字面量，要按组织取人再换成第一步的函数写法）：
+
+```json
+{
+  "code": "purchase_request", "name": "采购申请",
+  "variables": [{"name": "amount", "type": "number", "label": "金额"}],
+  "input": {"type": "object", "properties": {"amount": {"type": "number"}}, "required": ["amount"]},
+  "nodes": [
+    {"code": "start", "name": "发起", "kind": "start"},
+    {"code": "submit", "name": "提交申请", "kind": "user_task", "assignee": "initiator"},
+    {"code": "manager", "name": "经理审批", "kind": "user_task", "assignee": "'u_manager'", "reject_target": "submit",
+     "deadlines": [{"after_minutes": 4320, "action": "notify"},
+                   {"after_minutes": 7200, "action": "reassign", "reassign_to": "'u_director'"}]},
+    {"code": "route", "name": "按金额分流", "kind": "branch", "route_mode": "first_match"},
+    {"code": "sign", "name": "总监与财务会签", "kind": "user_task", "assignees": ["'u_director'", "'u_finance'"],
+     "reject_target": "submit", "multi_instance": {"mode": "parallel", "disapprove_exit": "task.disapprove_count != 0"}},
+    {"code": "notify", "name": "知会发起人", "kind": "cc_task", "recipients": ["initiator"]},
+    {"code": "end", "name": "结束", "kind": "end"}
+  ],
+  "flows": [
+    {"source": "start", "target": "submit"},
+    {"source": "submit", "target": "manager"},
+    {"source": "manager", "target": "route"},
+    {"source": "route", "target": "sign", "condition": "amount > 50000"},
+    {"source": "route", "target": "notify", "is_default": true},
+    {"source": "sign", "target": "notify"},
+    {"source": "notify", "target": "end"}
+  ]
+}
+```
+
+取法（全部实测）：
+
+- 会签出口缺省＝「该侧全票」：两人会签不写 `approve_exit` 就是两人都同意才过，不写
+  `disapprove_exit` 就是两人都驳回才退。
+- 「任一人驳回就退回」写 `"disapprove_exit": "task.disapprove_count != 0"`；「严格过半」写
+  `"approve_exit": "task.approve_count * 2 > task.item_count"`；「全票」写 `task.approve_count >= task.item_count`。
+- 两级超时＝`deadlines` 里放两个对象：`action: notify` 只发 `timeout_warned` 事件、不改待办；
+  `action: reassign` 配 `reassign_to` 换人。
+
+### 第三步：每条路走一遍（拿证据，别只看图）
+
+一份场景脚本走一条路。发布后 `procedo scenario run <定义> <场景> --deploy`，全绿退出码 0。
+最值得先写的是「驳回重报」这条（一路走到会签）：
+
+```json
+{"name": "驳回重报：经理驳回 → 员工重报 → 会签通过", "start_user": "u_zhang", "variables": {"amount": 80000},
+ "steps": [
+   {"node": "submit", "by": "u_zhang", "action": "complete"},
+   {"node": "manager", "by": "u_manager", "action": "reject", "comment": "预算不足"},
+   {"node": "submit", "by": "u_zhang", "action": "complete", "variables": {"amount": 60000}},
+   {"node": "manager", "by": "u_manager", "action": "complete"},
+   {"node": "sign", "by": "u_director", "action": "complete"},
+   {"node": "sign", "by": "u_finance", "action": "complete"}],
+ "assertions": [
+   {"type": "final_state", "equals": "completed"},
+   {"type": "task", "node": "manager", "outcome": "reject", "count": 1},
+   {"type": "task", "node": "submit", "outcome": "agree", "count": 2},
+   {"type": "variable", "name": "amount", "equals": 60000}]}
+```
+
+```bash
+uv run procedo scenario run flows/purchase_request.json scenarios/resubmit.json --deploy
+# ✓ 全绿（终态 completed）＋ 覆盖照明：节点 7/7（全覆盖）
+```
+
+- 上例至少五份脚本：小额直通、大额会签、驳回重报、会签一人驳回（断言 `{"type": "pending", "node": "submit"}`）、
+  超时改派（推钟步 `{"clock": {"advance_minutes": 7200}}`，断言 `outcome: transfer, by: system:timeout`）。
+- 输出末尾的**覆盖照明**告诉你哪个节点还没被测到——出现「未覆盖 sign」就补一份走到会签的脚本。
+- 断言六型：`final_state` / `visited`（`contains` / `not_contains`）/ `task`（node × outcome × by × count）/
+  `variable` / `route`（某节点选中了哪条边）/ `pending`。
+- 改了流程重跑旧脚本，结论变了就是改坏了。发布前想先看草稿：
+  `engine.runtime.simulate(code, spec=<草稿 JSON>, variables={...}, controls={"decisions": [...]})`——
+  不查库、不落真实实例；给了 `decisions` 就禁用机器人，没覆盖到的待办停在「待决策点」。
+
+### 生成流程最常见的错法（后果都实测过）
+
+| 错法 | 后果 |
+|---|---|
+| 分流的出边全带条件、没写兜底边 | 发布只给一条警告（`branch.first_match.all_conditional`）；金额落进条件缝隙的单，经理点同意即报错，**实例挂起＋故障单** |
+| 会签只写通过条件、不写驳回条件 | 一人同意一人反对的分裂票：`会签出口不可达`，**实例挂起＋故障单**，发布期零提示 |
+| 会签「任一人」写成 `task.disapprove_count > 0` | 发布期 `exit.bare_threshold` 警告；改 `!= 0` |
+| 单人节点的 `assignee` 写成会解析出多人的公式 | 运行期 `ParticipantCountMismatchError`；多人用 `assignees` + `multi_instance` |
+| 人名没加引号 / 条件用了没声明的变量 / `reject_target` 指向不存在的节点 | 发布期 ERROR（`expression.variable.unknown` / `user_task.reject_target.missing`） |
+| 配了超时但没起调度 | 超时永远不触发也不报错（见「定时与后台」） |
+
 ## 业务数据怎么摆（参考蓝图）
 
 业务单据建在你自己的库里，流程状态归引擎，两边**只靠 `instance_id` 关联**。参考建表语句：
@@ -127,6 +246,8 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
 - `actor` 每次都要传——这是审计链的根，历史行、事件、通知都归因到它。
 - 驳回理由这类「下游还要读」的字段走 `variables` 写进流程变量，重报后仍可读。
 - 候选池任务（`candidate_groups` 配了组引用；组引用放这里，`assignees` 位写组引用是发布期错误）先 `claim` 认领再办；`list_tasks(candidate="u_bob", assignee="")` 查「仍在池内可认领的」（候选维度默认含已被认领的任务，见下方契约 1）。
+- 实例被暂停或挂起（故障单待处理）时，引擎拒绝该实例上的一切任务动作，但待办的 `available_actions`
+  仍可能非空——渲染按钮之外还要看实例状态，给「已暂停／待管理员处理」的提示。
 
 ## 待办中心契约（有单文件参考实现可抄）
 
@@ -221,7 +342,8 @@ issues = validate_definition(spec, create_registry(),
 验收三步，做完才算集成完成：
 1. **单测**：直接用引擎 API 走剧本——发起、逐任务按人办结、断言终态与变量。
 2. **e2e**：起真实服务走 HTTP 把两笔典型单（走不同分支）办完；用 `engine.history` 三面出证据——`task_history`（谁几点办的）、`route_decisions`（每个条件边求值结果与选中边）、`events`（事件流）。这就是「流程真跑通」的证据文件。
-3. **模拟试跑**（可选）：`engine.runtime.simulate(code, controls=...)` 不落真实实例预演一遍，适合发版前回归。
+3. **场景回归**：每个分流一份场景脚本，`procedo scenario run` 全绿才算过（写法见「从需求到流程」
+   第三步，退出码 CI 友好）；或 `engine.runtime.simulate(code, controls=...)` 不落真实实例预演一遍。
 
 ## 收尾清单（集成最后一公里，最容易断）
 
