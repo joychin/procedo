@@ -1417,3 +1417,19 @@ README 两版首屏标题句、llms.txt 导语、pyproject description 同步成
 `gh repo edit` 更新描述并增补主题 embeddable／audit-trail／human-in-the-loop／workflow-automation／
 coding-agent（`bpmn` 保留为搜索词），七提交推送。PyPI 页要等发 0.3.1 才吃到英文 README 与新
 元数据（未发）。README／Skill 守卫通过。
+
+**两条挂账观察修复批（2026-12-29，用户「都做掉吧」＝修观察+发 0.3.1；行为变化已记《本期建设边界》
+backlog 附录）**：① **动作表反映实例冻结**——实例暂停/挂起后待办 `available_actions` 照列 complete
+等七个动作而入口守卫（`_assert_operable`）拒绝一切动作，照表渲染按钮的应用会让用户点到必报错的
+按钮；修法＝`allowed_actions` 增 `instance_state` 参（冻结态→空集，与守卫同判据、同用
+`FROZEN_INSTANCE_STATES` 常量），查询面接线：`get_task` 单查实例态、`list_tasks` 批量一次查询防
+N+1（`_instance_state_of`/`_instance_states_of` 两助手住 TaskOpsMixin——`task_service.py` 首版接线
+顶破 300 行红线 305，抽助手后 294）；查询面（Python/REST/MCP 三面同构）生效，办理类命令不动
+（冻结实例上先被守卫拒、到不了出 TaskInfo 的位置）。红→绿：`tests/semantics/test_action_table_freeze.py`
+四例（运行对照/暂停空集/恢复回归/挂起空集）；Skill「任务动作」告诫改写（空集语义）、Skill 守卫
+相应断言翻转、手册 06/07 两处、`TaskInfo` 字段注释同步。**执行教训**：新测试文件里模块级
+`logging.disable(CRITICAL)` 会全局禁日志毒化全量套件里后面的日志测试（test_logging_surface 收空，
+单跑不触发）——已删，测试不必静音引擎。② **`validate` 成功行去版本**——对从未发布的模板也显示
+「v1.1」（定义文件版本字段缺省值）易误读成已发布版本；改为「✓ xxx 校验通过」（validate 不碰库，
+版本判定归 deploy）。**0.3.1 发版随批**：版本四处同步（pyproject/包根/designer 包与锁）、GitHub
+release 触发 publish 工作流、PyPI 页验证与干净 venv 安装冒烟（结果见下批补记）。
