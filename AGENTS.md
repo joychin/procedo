@@ -1409,7 +1409,11 @@ lint）。配套 `tests/test_skill_recipes.py` 守卫 12 例——Skill 开篇�
 要证据、制度变化流程跟着变、非 Python（Node／低代码）应用经 REST 旁挂。**措辞如实**：REST 面的审计
 数据只写已办与事件（选路留痕仅 Python 面与设计器，REST 无该端点，已核对路由表）；证据「通过接口
 取出来」不承诺导出功能。场景承诺实测：金额门槛 5000→10000 发新版（v1.2、非破坏）后，旧版发起的
-在跑单照旧走财务、新版发起的才走知会，选路留痕 `route->notify`。**GitHub 描述待定**：用户已定开头
-「为你的应用装上流程引擎」并质疑引擎句（已建议删——开头已含「流程引擎」），正文待其在 217／166
-字符两版中选定，选定后同步 README 首屏、llms.txt、pyproject 并更新 GitHub 描述／主题、推送
-（五提交未推送：1b25506／749e327／fcc1f57／4d5831e／6bef123）。README 守卫通过。
+在跑单照旧走财务、新版发起的才走知会，选路留痕 `route->notify`。**GitHub 描述定稿（同日，用户
+选定精简版）**：「为你的应用装上流程引擎——一个 Skill：把审批需求告诉 AI 编码助手，它生成流程、
+接进应用、验证跑通。 · Put a workflow engine in your app — an agent skill that generates, wires in
+and verifies your approval flows.」（166 字符；引擎句按用户质疑删去——开头已含「流程引擎」）。
+README 两版首屏标题句、llms.txt 导语、pyproject description 同步成同一开头（第七提交）；随后
+`gh repo edit` 更新描述并增补主题 embeddable／audit-trail／human-in-the-loop／workflow-automation／
+coding-agent（`bpmn` 保留为搜索词），七提交推送。PyPI 页要等发 0.3.1 才吃到英文 README 与新
+元数据（未发）。README／Skill 守卫通过。

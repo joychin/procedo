@@ -1,7 +1,7 @@
 [project]
 name = "procedo"
 version = "0.3.0"
-description = "The engine behind an agent skill that helps developers generate approval workflows: embeddable BPM for Python with JSON + CEL process definitions, human tasks, countersign, timeouts and a full audit trail. In-process, standalone over REST /v2 and MCP, or from the CLI."
+description = "Put a workflow engine in your app: the engine behind an agent skill that generates, wires in and verifies your approval flows — embeddable BPM for Python (JSON + CEL, human tasks, countersign, timeouts, full audit trail; in-process, REST /v2, MCP, or CLI)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

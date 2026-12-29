@@ -4,7 +4,7 @@
 
 # procedo
 
-**A skill that helps developers generate approval workflows — hand it to your AI coding agent. Backed by an embeddable BPM engine that runs in-process or standalone**
+**Put a workflow engine in your app — an agent skill that generates, wires in and verifies your approval flows**
 
 You (or your coding agent) are building an app and it needs an approval flow: submit →
 manager approves → escalate on timeout → every step on the record. Don't hand-write a
