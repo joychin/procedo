@@ -58,6 +58,36 @@ It is **not** a BPMN implementation and deliberately avoids BPMN vocabulary such
 | **Parallel paths** | Several unconditional outgoing flows | No special node needed; the engine activates all of them by default |
 | **Start policy** (`advance_policy`) | Nodes with several incoming flows | `any` starts as soon as one predecessor arrives (default; the race cancels the sibling branches) / `all` waits for every predecessor |
 
+## Typical scenarios
+
+**An AI-generated app has to go live in a company.** A coding agent can build an expense, procurement,
+or travel-request app in an afternoon, and the demo works fine. But before it can go live, questions like
+"who approved this, and when", "why did this one go to finance", and "what happens if the manager sits on
+it for three days" need real answers — a hand-written `status` field will not survive a single audit. Hand
+the skill to the agent: it defines the approval flow, wires it into the app, and proves every path with
+scenario scripts. What stays in the app is a professional-grade BPM engine: countersign, reject-and-resubmit,
+multi-level timeouts, and a complete audit trail.
+
+**A live app with approval logic scattered through the code.** `if status == "pending_manager"` checks in
+a dozen places; when product says "anything over ten thousand needs finance countersign", that is a whole
+iteration of rework. With a process definition it is a change to one JSON document: verify it with simulation
+and scenario regression before publishing, and after publishing the new version only affects newly started
+cases — running cases finish on their own terms.
+
+**Compliance and audits want evidence, not just outcomes.** The question is rarely "was this approved" and
+more often "on what basis". The engine records every routing decision (the evaluated result of each
+conditional flow), every variable write (who, when, from what to what), and every task action, so any case
+can be replayed in full and pulled out as evidence through the API.
+
+**Policies change, and the process has to follow.** Move the threshold from five thousand to ten thousand,
+add an approval level, put a timeout reassignment on a step — change the definition, rerun the old scenario
+scripts, and see at a glance whether any conclusion changed; you can also compare the draft and the published
+version side by side.
+
+**The app is not written in Python.** Many AI-coded apps are Node or low-code and cannot embed a Python
+package. Run the engine as a standalone service and attach the app over REST: to-dos, task actions, completed
+work, and events — the audit data — are all on HTTP endpoints.
+
 ## Why procedo
 
 - **Definitions are JSON + CEL, not BPMN XML** — people and AI can read them like code, change them like configuration, and check them like tests. When an AI generates an app, one JSON document is far more reliable than a slab of XML.
