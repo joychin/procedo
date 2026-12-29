@@ -1,16 +1,21 @@
 <div align="center">
 
+**English** · [简体中文](README.zh-CN.md)
+
 # procedo
 
-**AI 生成应用时代的 BPM 引擎——嵌进你的应用，也能独立部署**
+**The BPM engine for the age of AI-generated apps — embed it in your application, or run it standalone**
 
-你（或你的 coding agent）在生成一个应用，需要审批流：提交→经理审批→超时改派→
-全程留痕。别手写状态机——把 procedo 引进来，流程定义是一份 JSON，引擎把剩下的事
-全部办了：生成待办、按条件选路、数会签票、驳回回退、超时兑现、事件审计。
-Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 运行时经 MCP 21 个工具操作；
-集成代码走 Python 门面（[SKILL.md](skills/procedo-integration/SKILL.md) 有完整配方）。
+You (or your coding agent) are building an app and it needs an approval flow: submit →
+manager approves → escalate on timeout → every step on the record. Don't hand-write a
+state machine. Bring in procedo: the process definition is a JSON document, and the engine
+does everything else — creates to-do tasks, routes by conditions, counts countersign votes,
+handles rejects and resubmits, fires timeouts, and keeps an audit trail of it all.
+Embed it directly in Python apps. Attach it to Node or any other stack through REST /v2.
+Let AI runtimes drive it through 21 MCP tools. Integration code goes through the Python
+facade ([SKILL.md](skills/procedo-integration/SKILL.md) has complete recipes).
 
-[AI 集成技能](skills/procedo-integration/SKILL.md) · [快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [产品文档地图](docs/product/README.md)
+[AI integration skill](skills/procedo-integration/SKILL.md) · [Quick start](#quick-start) · [Manual](docs/manual/README.md) · [API reference](docs/API.md) · [Product docs](docs/product/README.md)
 
 Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
@@ -18,355 +23,426 @@ Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
 ---
 
-## 它是什么
+## What it is
 
-procedo 是一个**可嵌入 Python 的 BPM 流程引擎**：你把业务流程定义成一张有向图
-（谁审批、条件怎么走、超时怎么办），交给它部署；之后每发起一笔业务，它就照着
-图纸推进——生成待办、记录已办、按条件选路、到终点收尾，每个动作都带办理人归因，
-全程可审计、可回放。
+procedo is an **embeddable BPM workflow engine for Python**. You describe a business
+process as a directed graph — who approves, which way conditions go, what happens on
+timeout — and deploy it. From then on, every new case is driven by that blueprint:
+tasks are created, completed work is recorded, routes are chosen by condition, and the
+case is closed out at the end. Every action carries the actor who performed it, so the
+whole thing is auditable and replayable.
 
-嵌入与独立部署用同一份内核：
+Embedded use and standalone deployment share one kernel:
 
-1. **嵌入式 Python（首选）**：`ProcessEngine()` 直接嵌进宿主应用，`from procedo.api import ...` 一个入口。
-2. **命令行**：无代码体验、流程发布、实例运维（`procedo demo` 起步）。
-3. **独立部署**：RESTful API 与 MCP 把同一份内核包成 HTTP / AI 工具面。
+1. **Embedded Python (the primary path)**: `ProcessEngine()` runs inside your host application; `from procedo.api import ...` is the single entry point.
+2. **Command line**: no-code walkthroughs, publishing, and instance operations (start with `procedo demo`).
+3. **Standalone**: REST /v2 and MCP wrap the same kernel as an HTTP API and as AI tools.
 
-扩展点全部走官方扩展包，不进内核、按需挂载：
+Extension points live outside the kernel and are attached as needed — no engine changes required:
 
-- **RESTful API** 与 **MCP**（AI 工具面）——两层传输接入面，可独立部署也可挂进宿主 FastAPI；
-- **找人函数、流程分支条件函数**——经表达式函数扩展注册（`ExpressionFunctions`），
-  条件、取人、会签出口等所有公式位直接可用；
-- **自定义节点类型**——节点注册表加 Spec + Behavior 即可，引擎核心零改动；
-- **组织目录**——目录端口对接你现有的组织/角色数据。
+- **REST /v2 and MCP** (the AI tool surface) — two transport surfaces, deployable standalone or mountable into a host FastAPI app;
+- **Participant and expression functions** — registered through the expression-function extension point (`ExpressionFunctions`), usable in every formula position (conditions, assignment, countersign exits, …);
+- **Custom node types** — add a Spec + Behavior to the node registry; the engine core stays untouched;
+- **Organization directory** — the directory port connects to your existing org / role data.
 
-它**不是** BPMN 的 Python 实现，刻意不暴露「网关」这类 BPMN 词汇。分支相关的
-用户词汇只有三个：
+It is **not** a BPMN implementation and deliberately avoids BPMN vocabulary such as
+"gateways". The user-facing vocabulary for branching is just three things:
 
-| 用户词汇 | 配置位置 | 说明 |
+| Concept | Where it is configured | Meaning |
 |---|---|---|
-| **条件分支**（kind=`branch`） | 出边挂条件 | `route_mode=first_match` 命中即走 / `all_match` 命中的都走 |
-| **同时进行** | 多条无条件出边 | 无需专门节点，引擎默认全部激活 |
-| **开始条件**（`advance_policy`） | 多入边节点 | `any` 任一前置到达即开始（缺省，竞速并取消兄弟挂起分支）/ `all` 等全部到齐 |
+| **Conditional branch** (kind=`branch`) | Conditions on outgoing flows | `route_mode=first_match` takes the first hit / `all_match` takes every hit |
+| **Parallel paths** | Several unconditional outgoing flows | No special node needed; the engine activates all of them by default |
+| **Start policy** (`advance_policy`) | Nodes with several incoming flows | `any` starts as soon as one predecessor arrives (default; the race cancels the sibling branches) / `all` waits for every predecessor |
 
-## 给 AI coding agent：把 procedo 装进你生成的应用
+## Why procedo
 
-procedo 的第一受众场景：**AI 生成应用时，把它引入当流程引擎**。为此仓库自带
-一套面向 coding agent 的集成资产（人类开发者同样受用）：
+- **Definitions are JSON + CEL, not BPMN XML** — people and AI can read them like code, change them like configuration, and check them like tests. When an AI generates an app, one JSON document is far more reliable than a slab of XML.
+- **Errors tell you how to fix them** — design-time validation produces signposting errors (which node, which flow, what is missing) instead of blowing up halfway through a run.
+- **The engine tells you what you can do now** — every to-do arrives with `available_actions`; neither front ends nor AI need to maintain a state machine of their own.
+- **Every decision is on the record** — why a given path was taken (the evaluated result of each conditional flow), and who changed which variable from what to what and when. All recorded, all replayable.
+- **You can prove it works before going live** — whole-graph simulation plus scenario regression scripts let both AI and people obtain evidence that "the process is really right" before release.
 
-- **[AI 集成技能](skills/procedo-integration/SKILL.md)**（`skills/procedo-integration/SKILL.md`）：
-  装配配方（可直接抄）、定义 JSON 骨架、CEL 取人三条铁律、错误处理表、待办中心
-  六条契约、验收与收尾清单——每条配方都经 API 探针实跑验证。
-- **[文档面](llms.txt)**：手册 12 章 + API 参考 + 集成指南，示例全部实跑验证；
-  `llms.txt` 是 AI 的文档索引入口。
-- **参考实现**：[examples/todo_center/](examples/todo_center/todo_center.py)——单文件待办中心
-  （发起/待办/办理/证据四页动作），照抄改造即可上线。
-- **自证闭环**：`procedo graph` 出 Mermaid 图、场景回归（`procedo scenario run`）
-  与模拟试跑让 agent 自己证明「流程真跑通了」。
+## Boundaries: what it deliberately does not do
 
-**实测**：一个对 procedo 一无所知的 coding agent（opencode + DeepSeek，只给公开
-文档），从空目录到「报销审批 Web 应用」——定义、组织、后端、待办页、测试、
-端到端证据——**一次通过，约 8 分钟**，全程仅 3 个 API 签名级报错（内部对打实测，过程记录本地留档）。
-给 agent 的建议提示词：把仓库给它（SKILL.md 与文档随仓库分发），说
-「用 procedo 做审批流」即可，剩下交给技能文件。
+- **No authentication or authorization.** The engine faithfully records *who did what*; deciding whether that person really is who they claim to be, and whether they may act on a task, belongs to the host's identity and permission system (see "Security boundary" below).
+- **Not a BPMN engine.** It does not parse BPMN XML and has no gateway vocabulary; JSON is the only definition format.
+- **No end-user UI of its own.** There is no ready-made to-do page product; you get a single-file reference implementation, [examples/todo_center/](examples/todo_center/todo_center.py), and the designer source to copy and adapt.
+- **No event push.** Domain events land in an outbox table and are pulled by consumers (Python consumers, or paginated REST); there are no webhooks.
+- **Extension points are Python only.** The organization directory, expression functions, and service-task handlers are Python callbacks. Applications in other languages integrate through REST; custom nodes still require Python.
 
-## 特性一览
+## For AI coding agents: put procedo into the app you are generating
 
-| 领域 | 能力 |
+procedo's first-class scenario: **an AI generates an app and brings it in as the workflow engine**.
+The repository ships with a set of integration assets for coding agents (human developers benefit just the same):
+
+- **[AI integration skill](skills/procedo-integration/SKILL.md)** (`skills/procedo-integration/SKILL.md`):
+  assembly recipes (copy them as is), a definition-JSON skeleton, three hard rules for CEL assignment, an error-handling table, six contracts for a to-do center, and an acceptance / wrap-up checklist — every recipe has been executed against the real API.
+- **[Documentation](llms.txt)**: a 12-chapter manual, an API reference, and an integration guide; all examples are executed as part of verification. `llms.txt` is the documentation index for AI.
+- **Reference implementation**: [examples/todo_center/](examples/todo_center/todo_center.py) — a single-file to-do center (start / to-do / act / evidence pages); copy and adapt it to go live.
+- **Self-verification loop**: `procedo graph` exports a Mermaid diagram, scenario regression (`procedo scenario run`) and simulation let the agent prove to itself that "the process really runs".
+
+**Measured**: a coding agent that knew nothing about procedo (opencode + DeepSeek, given public
+documentation only) went from an empty directory to a working "expense approval web app" —
+definition, organization, backend, to-do page, tests, end-to-end evidence — **first try, in about 8 minutes**, with only 3 API-signature-level errors along the way (internal drill; transcripts kept locally).
+Suggested prompt for an agent: hand it the repository (SKILL.md and the docs ship with the repo)
+and say "use procedo for the approval flow" — the skill file takes it from there.
+
+## Feature overview
+
+| Area | Capabilities |
 |---|---|
-| 流程定义 | JSON 单一事实源；八种内置节点；设计期校验（结构/可达性/表达式静态检查）+ 部署期引用校验 |
-| 人工任务 | 认领 / 办理 / 驳回回退 / 转办 / 协办 / 咨询 / 加签 / 撤回 / 候选池；服务端下发 `available_actions` |
-| 会签 | 并行/串行；出口公式（任一票、全票、严格过半、任意 CEL 布尔）；票随人走；表决行统一口径 |
-| 超时 | 每任务多级 deadline，五种动作（notify / reassign / escalate / auto_approve / auto_reject）；实例级时限 |
-| 等待 | wait 节点三模式合一：等消息 / 等时长 / 竞速（先到者赢，自动取消其余分支） |
-| 子流程 | 同步调用 + 多实例子流程（按名单每人一实例，对齐 Zeebe inputCollection/outputCollection 契约） |
-| 版本 | 发布不可变；major/revision 自动判定 + R1–R4 破坏性变更清单；幂等去重；在途实例钉住部署时的定义快照 |
-| 表达式 | CEL 单语法贯穿全部位点（条件 / 取人 / 传阅 / 会签出口 / 超时改派 / 映射）；函数可插拔注册 |
-| 审计 | 45 种领域事件 + outbox 幂等消费；路由决策逐边留痕；变量写入全留痕；已办/轨迹/令牌链查询 |
-| 模拟 | 整图模拟试跑（决策扮演 / 桩返回值 / 虚拟时钟 / 等待假设）；场景回归脚本 + 断言 + 覆盖照明，CI 友好 |
-| 组织 | 组织 / 角色 / 委托（时间窗）/ 候选池认领；「我可认领的待办」查询维度 |
-| 开放面 | REST `/v2`（错误体/游标分页统一）+ MCP 21 工具 + CLI；AI 与人行为同构，归因统一 `actor` |
-| 存储 | SQLite 零配置起步（内存/单文件），PostgreSQL 一行切换；Alembic 迁移；乐观锁 + Job CAS 认领支持多副本 |
+| Process definition | JSON as the single source of truth; eight built-in node types; design-time validation (structure / reachability / static expression checks) + deploy-time reference checks |
+| Human tasks | Claim / complete / reject-and-rewind / transfer / assist / consult / add-countersigner / withdraw / candidate pools; `available_actions` computed server-side |
+| Countersign | Parallel / serial; exit formulas (any vote, all votes, strict majority, any CEL boolean); the vote follows the person; one definition of a counted vote |
+| Timeouts | Multi-level deadlines per task with five actions (notify / reassign / escalate / auto_approve / auto_reject); instance-level time limits |
+| Wait | One `wait` node, three modes: wait for a message / wait for a duration / race (first arrival wins, the rest are cancelled) |
+| Sub-processes | Synchronous calls + multi-instance sub-processes (one child per person on a list, results aligned by index, early completion by formula) |
+| Versioning | Immutable releases; automatic major/revision verdict + breaking-change list (four rule families: tightened input contract, deleted or retyped nodes, changed topology); idempotent re-deploy; in-flight instances are pinned to their deployment snapshot |
+| Expressions | CEL as the single syntax in every position (conditions / assignment / CC / countersign exits / timeout reassignment / mappings); functions registered as needed |
+| Audit | 45 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
+| Simulation | Whole-graph simulation (act decisions, stub external systems, virtual clock, assume wait outcomes); scenario regression scripts + assertions + coverage lighting; CI-friendly |
+| Organization | Organizations / roles / delegation (time windows) / candidate pools; a "tasks I can claim" query dimension |
+| Surfaces | REST `/v2` (uniform error body and cursor pagination) + 21 MCP tools + CLI; AI and humans use the same task actions, attributed uniformly as `actor` |
+| Storage | Zero-config SQLite to start (in-memory or single file), switch to PostgreSQL with one line; Alembic migrations; optimistic locking + CAS job claiming support multiple replicas |
 
-## 快速开始
+## Quick start
 
-### 安装
+### Install
+
+```bash
+pip install procedo              # 0.3.0 is on PyPI; uv add procedo works too
+```
+
+To install from source (tracking main, or contributing):
 
 ```bash
 git clone https://github.com/joychin/procedo.git
 cd procedo
-uv sync            # 安装依赖（Python >= 3.11，uv 管理）
+uv sync                           # Python >= 3.11, managed by uv
 ```
 
-### 30 秒体验（不写代码）
+Note: the PyPI package contains only the engine itself; the skill file, examples, and manual live in this repository and are not shipped with the package.
+
+### A 30-second taste (no code)
 
 ```bash
-uv run procedo demo        # 示例 01：发起 → 经理审批 → 财务复核 → 结束，回放事件表
-uv run procedo demo-full   # 全语义演示：条件分支 → 会签 → 驳回 → 重提 → 传阅 → 流转轨迹表
+uv run procedo demo        # Example 01: start → manager approval → finance review → end, with event replay
+uv run procedo demo-full   # Full-semantics demo: conditional branch → countersign → reject → resubmit → CC → trace table
 ```
 
-还有一个「流程演练台」——用剧本驱动一个真实实例逐步走查，每步打印一张步单
-（路由怎么选的、变量怎么变的、发了什么事件）：
+There is also a "walkthrough console" — a script drives a real instance step by step and prints a step sheet each time (which route was chosen and why, which variables changed, which events were emitted):
 
 ```bash
 uv run procedo walkthrough examples/04_expense_claim.json --script examples/04_expense_walkthrough.json
 ```
 
-### 嵌入式 Python：跑通第一个流程
+### Embedded Python: your first process
 
-完整可跑（仓库根目录执行 `uv run python`），对照 `examples/01_simple_approval.json`：
+This snippet does not depend on the repository layout — it runs right after `pip install` (the definition is inline; `load_definition_file` reads one from disk):
 
 ```python
-from procedo.api import ProcessEngine, create_registry, load_definition_file
+from procedo.api import ProcessEngine, create_registry, load_definition
 
-# 1. 建引擎：零配置，默认内存数据库，构造即建表，进程结束数据即消失
-engine = ProcessEngine()
-
-# 2. 部署定义：校验通过即发布，立即可发起
-definition = load_definition_file("examples/01_simple_approval.json", create_registry())
-engine.repository.deploy(definition)
-
-# 3. 发起实例
-instance_id = engine.runtime.start_process(
-    "simple_approval", start_user="u_zhang", variables={"amount": 500}
+# 1. A process definition is just JSON: manager approval, then split by amount
+definition = load_definition(
+    {
+        "code": "expense_claim",
+        "variables": [{"name": "amount", "type": "number", "label": "Amount"}],
+        "nodes": [
+            {"code": "start", "name": "Start", "kind": "start"},
+            {"code": "manager", "name": "Manager approval", "kind": "user_task", "assignee": "'u_manager'"},
+            {"code": "route", "name": "Amount split", "kind": "branch", "route_mode": "first_match"},
+            {"code": "finance", "name": "Finance review", "kind": "user_task", "assignee": "'u_finance'"},
+            {"code": "end", "name": "End", "kind": "end"},
+        ],
+        "flows": [
+            {"source": "start", "target": "manager"},
+            {"source": "manager", "target": "route"},
+            {"source": "route", "target": "finance", "condition": "amount > 5000"},
+            {"source": "route", "target": "end", "is_default": True},
+            {"source": "finance", "target": "end"},
+        ],
+    },
+    create_registry(),
 )
 
-# 4. 办理任务——每个动作都必须带办理人（actor），这是引擎的归因铁律
-actors = {"manager": "u_manager", "finance": "u_finance"}
-for _ in range(5):
-    tasks = engine.task.list_tasks(instance_id=instance_id)
-    if not tasks:
-        break
-    task = tasks[0]
-    engine.task.complete(task.id, actor=actors.get(task.activity_code, task.assignee),
-                         comment="同意")
+# 2. Build the engine (zero config = in-memory DB, gone when the process ends) and deploy:
+#    validated means published
+engine = ProcessEngine()
+engine.repository.deploy(definition)
 
-# 5. 看结果与事件回放
+# 3. Start an instance
+instance_id = engine.runtime.start_process(
+    "expense_claim", start_user="u_zhang", variables={"amount": 8000}
+)
+
+# 4. Work the to-dos — every action must carry the actor; that is the engine's attribution rule.
+#    What may be done arrives with each task (available_actions), so no hand-written state machine
+while tasks := engine.task.list_tasks(instance_id=instance_id):
+    for task in tasks:
+        if "complete" in task.available_actions:
+            engine.task.complete(task.id, actor=task.assignee, comment="Approved")
+
+# 5. Inspect the result and replay the events
 print(engine.runtime.get_instance(instance_id).state)   # completed
 for event in engine.history.events(instance_id):
     print(event.event_name, event.payload)
 engine.close()
 ```
 
-要持久化，把内存库换成文件或 PostgreSQL 只改构造参数（见[手册第 11 章](docs/manual/11-deploy.md)）。
+To persist data, switch the in-memory DB to a file or PostgreSQL by changing one constructor argument (see [manual, chapter 11](docs/manual/11-deploy.md)).
 
-### 作为独立服务运行（REST /v2）
+### As a standalone service (REST /v2)
 
 ```bash
-# 文件库 + 内置调度（超时 Job 到点自动兑现）
+# 1. Deploy the process definition into the database first
+#    (the CLI does not read PROCEDO_DB; point --db at the same database file)
+uv run procedo deploy examples/01_simple_approval.json --db /tmp/procedo.db
+# 2. Start the service: file DB + built-in scheduler (timeout jobs fire on time)
 PROCEDO_DB=/tmp/procedo.db uv run uvicorn procedo.contrib.rest.app:app --port 8900
 ```
 
 ```bash
-# 发起一笔实例（actor 经请求头归因）
+# 3. Start an instance (the actor is attributed via a request header)
 curl -X POST http://localhost:8900/v2/instances \
   -H "Content-Type: application/json" -H "X-Procedo-Actor: u_zhang" \
   -d '{"code": "simple_approval", "start_user": "u_zhang", "variables": {"amount": 500}}'
 ```
 
-要点：统一错误体 `{"error": {code, message, details}}`；游标分页；actor 归因经
-`X-Procedo-Actor` 头。也可以不独立部署，把 `/v2` 挂进你自己的 FastAPI：
+You can skip the CLI: `POST /v2/definitions/deploy` (body `{"spec": <process definition JSON>}`)
+submits a definition directly. The essentials: a uniform error body `{"error": {code, message, details}}`;
+cursor pagination; attribution through the `X-Procedo-Actor` header. You can also skip standalone
+deployment and mount `/v2` into your own FastAPI app:
 
 ```python
+from fastapi import FastAPI
+from procedo.api import EngineConfig, ProcessEngine
 from procedo.contrib.rest import register_rest_routes
-register_rest_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
+
+app = FastAPI()
+engine = ProcessEngine(EngineConfig(db_file="procedo.db"))   # the host's engine: same DB as the rest of the app
+register_rest_routes(app, engine)
 ```
 
-### MCP：给 AI 运行时用
+### MCP: for AI runtimes
 
 ```bash
-python -m procedo.contrib.mcp.server   # stdio 传输，21 个工具
+python -m procedo.contrib.mcp.server   # stdio transport, 21 MCP tools
 ```
 
-工具覆盖从定义到办结的全生命周期：`deploy` / `validate_spec` / `definition_drift` /
-`list_definitions` / `start_instance` / `query_instance` / `list_my_tasks` /
-`claim_task` / `complete_task` / `reject_task` / `signal_instance` / `publish_message` /
-`update_instance_variables` / `pause_instance` / `resume_instance` / `resolve_incident` /
-`list_incidents` / `dry_run` / `anticipate_task`。
+The tools cover the full lifecycle from definition to completion:
 
-其中 `anticipate_task` 是**只读预判**——提交前先算「这一票投下去会发生什么」，
-主流引擎没有等价物，是给 AI 办理审批的差异化能力。
+- Definitions: `deploy` / `validate_spec` / `definition_drift` / `list_definitions`
+- Instances and messages: `start_instance` / `query_instance` / `pause_instance` / `resume_instance` /
+  `cancel_instance` / `terminate_instance` / `signal_instance` / `update_instance_variables` /
+  `publish_message` / `resolve_incident` / `list_incidents`
+- Tasks: `list_my_tasks` / `claim_task` / `complete_task` / `reject_task`
+- Prediction: `dry_run` / `anticipate_task`
 
-### 流程设计器（Web UI）
+`anticipate_task` is a **read-only prediction** — before submitting, it computes "what happens
+if this vote is cast". Mainstream engines have no equivalent; it is a differentiator for AI acting on approvals.
 
-React Flow 可视化界面，定位是**流程的信任面**：检视、调整编辑、模拟测试
-（路由预演 / 整图模拟 / 场景回归 / 草稿与已发布版对比）。定义从本地文件读取
-（`PROCEDO_DEFINITIONS_DIR`），引擎跑在内存库——设计器进程不碰你的业务数据库。
+### Process designer (web UI)
+
+A React Flow visual editor positioned as the **trust surface for your processes**: inspect,
+make adjustments, and test by simulation (route preview, whole-graph simulation, scenario
+regression, draft-vs-published comparison). Definitions are read from local files
+(`PROCEDO_DEFINITIONS_DIR`) and the engine runs on an in-memory database — the designer
+process never touches your business database.
 
 ```bash
-# 后端
+# Backend
 PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app --port 8901
-# 前端
+# Frontend
 cd designer && npm install && npm run dev    # http://localhost:5173
 ```
 
-designer 按**源码分发**：`designer/` 目录就是全部源码，拷进你的应用改造（默认
-只读态）；也可把设计器 API 面挂到宿主 FastAPI（`register_designer_routes`）。
-详见 [designer/README.md](designer/README.md) 与 [AI 集成技能](skills/procedo-integration/SKILL.md)的「流程图怎么看」。
+The designer is **distributed as source**: the `designer/` directory is the whole thing —
+copy it into your application and adapt it (read-only by default). You can also mount the
+designer API surface into a host FastAPI app (`register_designer_routes`).
+See [designer/README.md](designer/README.md) and "How to read the diagram" in the
+[AI integration skill](skills/procedo-integration/SKILL.md).
 
-## 一个流程定义长什么样
+## What a process definition looks like
 
-摘自 [examples/04_expense_claim.json](examples/04_expense_claim.json)（金额分流 + 会签 + 驳回回退）：
+Adapted from [examples/04_expense_claim.json](examples/04_expense_claim.json) (amount split +
+countersign + reject-and-rewind; node names translated, top-level `name` / `version` / `status` omitted):
 
 ```jsonc
 {
   "code": "expense_claim",
   "variables": [
-    { "name": "amount", "type": "number", "label": "报销金额" },
-    { "name": "reason", "type": "string", "label": "报销事由" }
+    { "name": "amount", "type": "number", "label": "Amount" },
+    { "name": "reason", "type": "string", "label": "Purpose" }
   ],
   "nodes": [
-    { "code": "start",   "name": "发起",         "kind": "start" },
-    { "code": "submit",  "name": "填写报销申请", "kind": "user_task", "assignee": "initiator" },
-    { "code": "manager", "name": "部门经理审批", "kind": "user_task",
+    { "code": "start",   "name": "Start",            "kind": "start" },
+    { "code": "submit",  "name": "Fill in claim",    "kind": "user_task", "assignee": "initiator" },
+    { "code": "manager", "name": "Manager approval", "kind": "user_task",
       "assignee": "'u_manager'", "reject_target": "submit" },
-    { "code": "route",   "name": "金额分流",     "kind": "branch", "route_mode": "first_match" },
-    { "code": "finance", "name": "财务复核",     "kind": "user_task", "assignee": "'u_finance'" },
-    { "code": "cfo",     "name": "总监会签",     "kind": "user_task",
+    { "code": "route",   "name": "Amount split",     "kind": "branch", "route_mode": "first_match" },
+    { "code": "finance", "name": "Finance review",   "kind": "user_task",
+      "assignee": "'u_finance'", "reject_target": "submit" },
+    { "code": "cfo",     "name": "VP countersign",   "kind": "user_task",
       "assignees": ["'u_alice'", "'u_bob'"],
       "multi_instance": { "mode": "parallel",
-                          "approve_exit": "task.approve_count * 100 > task.item_count * 50" } },
-    { "code": "notify",  "name": "结果传阅",     "kind": "cc_task", "recipients": ["initiator"] },
-    { "code": "end",     "name": "结束",         "kind": "end" }
+                          "approve_exit": "task.approve_count * 100 > task.item_count * 50" },
+      "reject_target": "manager" },
+    { "code": "notify",  "name": "Notify result",    "kind": "cc_task", "recipients": ["initiator"] },
+    { "code": "end",     "name": "End",              "kind": "end" }
   ],
   "flows": [
-    { "source": "route", "target": "finance", "condition": "amount > 5000" },
-    { "source": "route", "target": "notify",  "is_default": true },
-    { "source": "finance", "target": "cfo" }
+    { "source": "start",   "target": "submit" },
+    { "source": "submit",  "target": "manager" },
+    { "source": "manager", "target": "route" },
+    { "source": "route",   "target": "finance", "condition": "amount > 5000" },
+    { "source": "route",   "target": "notify",  "is_default": true },
+    { "source": "finance", "target": "cfo" },
+    { "source": "cfo",     "target": "notify" },
+    { "source": "notify",  "target": "end" }
   ]
 }
 ```
 
-- 取人表达式里的 `'u_manager'` 必须带 CEL 引号（字符串字面量）；`initiator` 是引擎注入的发起人保留词。
-- 会签出口是 CEL 布尔公式：`task.approve_count * 100 > task.item_count * 50`＝严格过半
-  （整数乘法精确等价百分比取整语义）。
-- `reject_target` 让经理驳回时把流程拉回「填写报销申请」节点，原办理人复活待办。
+- Assignees in expression positions must be CEL string literals, hence the quotes in `'u_manager'`; `initiator` is a reserved word the engine injects for the starter.
+- The countersign exit is a CEL boolean: `task.approve_count * 100 > task.item_count * 50` means a strict majority (integer multiplication is exactly equivalent to percentage rounding).
+- `reject_target` sends the process back to "Fill in claim" when the manager rejects, reviving the original submitter's to-do.
 
-完整字段参考见[手册第 3 章](docs/manual/03-definition.md)；`uv run procedo graph examples/04_expense_claim.json`
-直接把它导出成 Mermaid 图（贴 README/评审/任意 Markdown 页）。
+The full field reference is in [manual, chapter 3](docs/manual/03-definition.md); `uv run procedo graph examples/04_expense_claim.json`
+exports it as a Mermaid diagram (paste it into a README, a review, or any Markdown page).
 
-## 内置节点（八种）
+## Built-in node types (eight)
 
-| kind | 用途 | 关键能力 |
+| kind | Purpose | Key capabilities |
 |---|---|---|
-| `start` | 发起 | 支持 `start_on_message` 消息启动 |
-| `end` | 结束 | 终态收尾 |
-| `user_task` | 人工任务 | 认领/办理/驳回/会签/加签/协办/咨询/撤回/候选池/多级超时 |
-| `service_task` | 服务任务 | 宿主注册 handler 执行外部动作；未注册＝模拟可跑、真实运行故障单 |
-| `branch` | 条件分支 | `first_match` / `all_match` 两种路由模式 |
-| `cc_task` | 传阅 | 通知性任务，不占审批票 |
-| `call_activity` | 子流程 | 版本绑定（latest/deployment）+ 多实例（按名单每人一实例、对齐聚合、提前收工公式） |
-| `wait` | 等待 | 等消息（关联键自动求值）/ 等时长 / 竞速，统一结果词汇 `wait.*` |
+| `start` | Start | Supports `start_on_message` (start on a message) |
+| `end` | End | Terminal close-out |
+| `user_task` | Human task | Claim / complete / reject / countersign / add-countersigner / assist / consult / withdraw / candidate pools / multi-level timeouts |
+| `service_task` | Service task | Runs a host-registered handler for external actions; unregistered = runnable in simulation, incident in real runs |
+| `branch` | Conditional branch | Two routing modes: `first_match` / `all_match` |
+| `cc_task` | CC | Notification-only task; does not count as a vote |
+| `call_activity` | Sub-process | Version binding (latest / deployment) + multi-instance (one child per person on a list, aligned aggregation, early-completion formula) |
+| `wait` | Wait | Wait for a message (correlation key evaluated automatically) / wait for a duration / race; result vocabulary `wait.*` |
 
-## 人工任务的完整动词面
+## The full task-action surface
 
-审批场景是 procedo 的主场，任务动作在服务端按 `(状态 × 任务类型 × 认领态)` 声明，
-`available_actions` 随任务下发——前端和 AI 拿到任务就知道能做什么：
+Approvals are procedo's home turf. Task actions are declared server-side by
+`(state × task type × claim state)`, and `available_actions` travels with each task —
+front ends and AI know what can be done the moment they see it:
 
-- **认领制**：任务可配候选池（人/角色/部门），候选待办有专门的「我可认领」查询维度；
-- **驳回**：可回退到指定节点并复活原办理人（多轮驳回名单不膨胀）；
-- **转办**：票随人走，被转办人完成计一票，转办人不留「已参与」；
-- **加签/协办/咨询**：加签人各占一票；协办不占票、随主任务同事务收口；咨询＝先收意见、
-  原办理人最后拍板，意见未收齐主任务全动作拦截；
-- **撤回**：下游有实质进展时拒绝撤回并提示改用驳回（错误带进展明细）；
-- **超时**：每任务可挂多级 `deadlines`，动作 notify / reassign / escalate /
-  auto_approve / auto_reject，到期由 Job 调度兑现（独立 worker 或内置调度均可）。
+- **Claim-based**: tasks can have candidate pools (people / roles / departments), with a dedicated "tasks I can claim" query dimension;
+- **Reject**: can rewind to a chosen node and revive the original assignee (repeated rejects do not inflate the roster);
+- **Transfer**: the vote follows the person — the transferee's completion counts as the vote, and the transferrer is not recorded as "has participated";
+- **Add-countersigner / assist / consult**: added countersigners each get a vote; assistants do not vote and close out with the main task in the same transaction; a consult collects opinions first and the original assignee decides last — until all opinions are in, every action on the main task is blocked;
+- **Withdraw**: refused when real progress has been made downstream, with a hint to reject instead (the error lists the progress);
+- **Timeouts**: each task can carry multi-level `deadlines` with the actions notify / reassign / escalate / auto_approve / auto_reject, honored by the job scheduler when due (standalone worker or built-in scheduler).
 
-## 版本与发布
+## Versioning and publishing
 
-- `deploy` 即发布：校验 → 落库 → 立即可发起，自动给出 major/revision 版本判定
-  与**破坏性变更清单**（input 收紧等 R1–R4 规则）；
-- 同内容重复部署幂等去重；发布版本不可变，在途实例钉住部署时的定义快照——
-  发新版不影响在跑的实例；
-- `retire` 让定义停止接新单、在跑跑完；`purge` 物理清理（有实例引用则拒绝）；
-  `drift` 对账 git 与库的差异（CI 发布管线的守门命令）。
+- `deploy` *is* publishing: validate → persist → startable immediately, with an automatic major/revision
+  verdict and a **breaking-change list** (four rule families: tightened input contract, deleted or retyped nodes, changed topology);
+- Re-deploying identical content is idempotent; published versions are immutable, and in-flight instances
+  are pinned to their deployment snapshot — a new version never disturbs running instances;
+- `retire` stops a definition from taking new instances while letting running ones finish; `purge` deletes
+  it physically (refused while instances reference it); `drift` reconciles git with the database
+  (the gatekeeper command for CI release pipelines).
 
-## 审计与事件
+## Audit and events
 
-- **45 种领域事件**（节点进出、任务创建/办结/转办/超时、路由、消息、实例终态……）
-  统一经 outbox 落表，消费者按游标拉取、按事件 id 幂等去重；事件可排序即全序，可完整回放一笔业务；
-- **路由决策逐边留痕**：每次选路记录命中了哪些条件边、公式结果、选了哪条边，
-  快照当时的事实取值——「为什么走了这条线」永远可回答；
-- **变量写入全留痕**：谁、什么时候、把哪个变量从什么改成什么；
-- 已办、令牌链、轨迹时间线均有只读查询面（`history` 服务）。
+- **45 domain events** (node enter/exit, task created/completed/transferred/timed out, routing, messages,
+  terminal states, …) land in a table through a transactional outbox; consumers pull by cursor and
+  de-duplicate by event id. Events are totally ordered, so any case can be replayed in full;
+- **Every route decision is on the record**: each routing records which conditional flows were evaluated,
+  their formula results, and which flow was chosen, with a snapshot of the facts at the time —
+  "why did it go this way?" is always answerable;
+- **Every variable write is on the record**: who, when, which variable, from what to what;
+- Completed work, token chains, and trace timelines all have read-only query surfaces (the `history` service).
 
-## 模拟测试（发布前拿证据）
+## Simulation testing (evidence before release)
 
-- **整图模拟**：引擎真跑一份草稿（不落生产数据）——你扮演办理人（`decisions`）、
-  桩掉外部系统（`stubs`）、假设等待结果（`waits`）、推虚拟时钟（`clock`），
-  输出终态/令牌时间线/路由轨迹/桩清单/停点说明；
-- **场景回归**：一份脚本三类步骤（办理 / 等待 / 推钟）+ 六型断言，同一份脚本
-  在设计器、CLI（`procedo scenario run`，退出码 CI 友好）、pytest 里都能跑；
-  还支持**草稿与已发布版并排对比**——改了流程之后，老场景结论是否漂移一目了然；
-- 超时改派这类「时间相关」语义在虚拟时钟下端到端可验证（不用真等一天）。
+- **Whole-graph simulation**: the engine really runs a draft (no production data written) — you act as
+  the assignees (`decisions`), stub external systems (`stubs`), assume wait outcomes (`waits`), and
+  advance a virtual clock (`clock`); it reports the terminal state, token timeline, route trace, stub list, and where it stopped;
+- **Scenario regression**: one script with three step kinds (act / wait / advance clock) + six assertion types.
+  The same script runs in the designer, from the CLI (`procedo scenario run`, CI-friendly exit codes), and in pytest.
+  It also supports a **side-by-side comparison of draft vs. published** — after changing a process you can see at a glance whether the old scenarios drift;
+- Time-dependent semantics such as timeout reassignment can be verified end to end under the virtual clock (no need to actually wait a day).
 
-## 部署与运维
+## Deployment and operations
 
-### 数据库与迁移
+### Databases and migrations
 
-| 形态 | 说明 |
+| Mode | Notes |
 |---|---|
-| 内存 SQLite | 零配置，试验/测试/设计器模拟用，进程结束即消失（单连接，并发命令在连接层串行化） |
-| 文件 SQLite | 单文件即生产可用（WAL 模式），`PROCEDO_DB=/path/db.sqlite3` |
-| PostgreSQL | 同一 URL 通道切换；多副本部署建议 PG |
+| In-memory SQLite | Zero config; for experiments, tests, and designer simulation; gone when the process ends (single connection; concurrent commands are serialized at the connection level) |
+| File SQLite | A single file is production-usable (WAL mode), `PROCEDO_DB=/path/db.sqlite3` |
+| PostgreSQL | Same URL channel; recommended for multi-replica deployments |
 
 ```bash
-uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引擎建表）
+uv run alembic upgrade head     # Create / upgrade the schema (an empty DB can also be created directly by the engine)
 ```
 
-### 并发与多副本
+### Concurrency and multiple replicas
 
-写命令乐观锁全覆盖（版本冲突＝可重试信号）；超时 Job 用 CAS 原子认领，
-多副本同时跑 `procedo tick` 或共享内置调度也恰好执行一次；同步推进链路
-零外部 I/O，SQLite WAL 下即可支撑单机多进程。
+Every write command is covered by optimistic locking (a version conflict is a retry signal). Timeout
+jobs are claimed atomically with CAS, so multiple replicas running `procedo tick` or sharing the built-in
+scheduler execute each job exactly once. The synchronous advancement path performs no external I/O, so
+SQLite in WAL mode supports multiple processes on one machine.
 
-### 环境变量
+### Environment variables
 
-| 变量 | 说明 |
+| Variable | Meaning |
 |---|---|
-| `PROCEDO_DB` | 数据库路径或 URL（REST / MCP 进程与 Alembic；嵌入式用 `EngineConfig`，设计器用 `PROCEDO_DESIGNER_DB`）；**CLI 不读它**，用 `--db`（缺省 `./procedo.db`） |
-| `PROCEDO_JOBS` / `PROCEDO_JOB_INTERVAL` | web/REST 进程内置超时调度开关与轮询间隔 |
-| `PROCEDO_ORG` | 组织目录 YAML（角色/委托/候选，取人词汇自动装配） |
-| `PROCEDO_SETUP` | `模块名`：宿主四钩子（自定义节点 / 组织目录 / 表达式函数 / handler）带进独立进程 |
-| `PROCEDO_VOCABULARY` | `模块:工厂`：仅表达式词汇的便捷装配 |
-| `PROCEDO_DEFINITIONS_DIR` | 设计器文件事实源目录 |
-| `PROCEDO_CORS_ORIGINS` | 显式开启跨域（默认不挂） |
+| `PROCEDO_DB` | Database path or URL (REST / MCP processes and Alembic; embedded use takes `EngineConfig`, the designer takes `PROCEDO_DESIGNER_DB`); **the CLI does not read it** — use `--db` (default `./procedo.db`) |
+| `PROCEDO_JOBS` / `PROCEDO_JOB_INTERVAL` | Built-in timeout scheduler switch and polling interval for the web / REST processes |
+| `PROCEDO_ORG` | Organization directory YAML (roles / delegation / candidates; participant vocabulary is assembled automatically) |
+| `PROCEDO_SETUP` | `module_name`: brings the four host hooks (custom nodes / organization directory / expression functions / handlers) into a standalone process |
+| `PROCEDO_VOCABULARY` | `module:factory`: a shortcut for assembling expression vocabulary only |
+| `PROCEDO_DEFINITIONS_DIR` | Directory that is the file-based source of truth for the designer |
+| `PROCEDO_CORS_ORIGINS` | Explicitly enable CORS (off by default) |
 
-### 安全边界（部署必读）
+### Security boundary (read before deploying)
 
-引擎**不做鉴权**——这是刻意的设计边界：引擎只忠实记录「谁做了什么」
-（每个动作必须带 `actor`，归因字段 `acted_by`），「这个人是不是真的是他、
-能不能办这个任务」由宿主的身份与权限系统把关。对接 REST 时，`X-Procedo-Actor`
-头必须由宿主网关设置并校验，不能让客户端自带。详见
-[docs/integration.md](docs/integration.md)。
+The engine **does not do auth** — a deliberate design boundary. It faithfully records *who did what*
+(every action must carry an `actor`, stored in the `acted_by` field); deciding whether that person
+really is who they claim to be, and whether they may act on a task, belongs to the host's identity and
+permission system. When integrating over REST, the `X-Procedo-Actor` header must be set and verified by
+the host gateway — never taken from the client. See [docs/integration.md](docs/integration.md).
 
-## 架构分层
+## Architecture
 
 ```
-宿主应用 / 前端 / AI Agent
+Host application / front end / AI agent
         │
 ┌───────┴────────────────────────────────────────────────┐
-│ 投影与接入层（只做翻译，无业务逻辑）                       │
-│ CLI · REST /v2 · MCP · 设计器 web · 表达式词汇扩展        │
+│Projection & integration layer (translation only,       │
+│no business logic)                                      │
+│CLI · REST /v2 · MCP · designer web · expression vocab  │
 └───────┬────────────────────────────────────────────────┘
-        │ 只准 import procedo.api
-════════ procedo.api 公开门面（97 符号冻结，快照测试守卫）════════
+        │ may import only procedo.api
+════════ procedo.api public facade (98 public symbols, frozen; snapshot-tested) ════════
         │
 ┌───────┴────────────────────────────────────────────────┐
-│ 内核                                                    │
-│ definitions 定义+校验   runtime 注册表+节点行为           │
-│ expr CEL 沙箱+词汇目录  engine 推进/路由/汇聚/钩子        │
-│ tasks 任务动作/候选/表决 events 45 领域事件+outbox        │
-│ directory 组织/角色/委托  jobs 超时调度                   │
+│Kernel                                                  │
+│definitions  models + validation                        │
+│runtime      registry + node behaviors                  │
+│expr         CEL sandbox + vocabulary                   │
+│engine       advance / route / join / hooks             │
+│tasks        actions / candidates / votes               │
+│events       45 domain events + outbox                  │
+│directory    org / roles / delegation                   │
+│jobs         timeout scheduling                         │
 └───────┬────────────────────────────────────────────────┘
-        │ SPI 端口（可插拔）
-        │ ExpressionFunctions 表达式函数 · OrgDirectoryLike 组织目录
+        │ SPI ports (pluggable)
+        │ ExpressionFunctions · OrgDirectoryLike
         ▼
-SQLAlchemy 2：SQLite / PostgreSQL · Alembic 迁移
+SQLAlchemy 2: SQLite / PostgreSQL · Alembic migrations
 ```
 
-分层纪律由 import-linter 强制：内核禁止 import 任何接入层与官方扩展包；接入层
-只准经 `procedo.api` 使用内核。**扩展一种节点类型不需要改引擎**——注册 Spec（数据）+
-Behavior（行为）即可，引擎核心没有节点 kind 的 if/else 分支：
+The layering discipline is enforced by import-linter: the kernel may not import any integration
+layer or official extension package; integration layers may use the kernel only through `procedo.api`.
+**Adding a node type does not touch the engine** — register a Spec (data) + a Behavior, and you are done;
+the engine core has no if/else on node kinds:
 
 ```python
 from procedo.api import FlowNode, NodeBehavior
@@ -380,63 +456,82 @@ class MyBehavior(NodeBehavior):
         ctx.variables["my_result"] = "done"
 ```
 
-## 仓库目录地图
+## Repository layout
 
 ```
-procedo/     引擎内核 + 官方接入面（REST /v2 · MCP · 设计器 web · 表达式词汇）
-designer/    流程信任面前端（React Flow：检视/调整/模拟；源码分发——拷进去改造）
-skills/      AI coding agent 集成技能（procedo-integration/SKILL.md，集成首选入口）
-examples/    可抄资产：流程模板 · 参考应用（todo_center）· 演练/场景剧本 · 引擎 demo
-             （分类说明见 examples/README.md）
-docs/        手册 12 章 · API 参考 · 集成部署指南 · 产品规格（docs/product/README.md 是产品文档地图）
-tests/       质量防线：构造矩阵 / 随机生成 / 故障注入 / 竞态 / 黑盒验收 / 走查
-migrations/  Alembic 迁移（基线 0001 起步）
-AGENTS.md    工程约定与包结构地图（改代码必读）
-llms.txt     AI 文档索引
+procedo/     Engine kernel + official integration surfaces (REST /v2 · MCP · designer web · expression vocabulary)
+designer/    Trust-surface front end for processes (React Flow: inspect / adjust / simulate; distributed as source — copy and adapt)
+skills/      Integration skill for AI coding agents (procedo-integration/SKILL.md — the preferred entry point)
+examples/    Copyable assets: process templates · reference app (todo_center) · walkthrough & scenario scripts · engine demos
+             (classified in examples/README.md)
+docs/        12-chapter manual · API reference · integration & deployment guide · product specs (docs/product/README.md is the product doc map)
+tests/       Quality defenses: construction matrices / random generation / fault injection / races / black-box acceptance / walkthroughs
+migrations/  Alembic migrations (baseline starts at 0001)
+AGENTS.md    Engineering conventions and package map (read before changing code)
+llms.txt     Documentation index for AI
 ```
 
-## 文档地图
+README.md and README.zh-CN.md mirror each other (English / Simplified Chinese); when you change one, update the other.
 
-| 文档 | 内容 |
+## Documentation map
+
+The in-depth documentation (manual, API reference, integration guide) is currently written in Chinese; English versions will follow.
+
+| Document | Contents |
 |---|---|
-| [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md) | **AI/Agent 集成技能（集成首选入口）**：装配配方/定义 JSON/CEL 铁律/错误表/验收收尾 |
-| [docs/manual/](docs/manual/README.md) | **内核手册（使用者视角，12 章）**：五分钟跑通 → 概念 → 定义 → 发布 → 表达式 → 任务 → 实例 → 异步 → 观测 → 扩展 → 部署 → FAQ；示例全部实跑验证 |
-| [docs/API.md](docs/API.md) | Python API 速查字典（四服务 + 消息/Job + 扩展点） |
-| [docs/integration.md](docs/integration.md) | 集成部署：表结构、超时调度、并发模型、运维 |
-| [docs/product/README.md](docs/product/README.md) | 产品文档地图（范围权威：engine-v1 收敛版 + kernel-v2 spec；设计稿；归档） |
-| [AGENTS.md](AGENTS.md) | 工程约定：构建测试命令、包结构地图、硬约束（改代码必读） |
-| [llms.txt](llms.txt) | 文档索引（AI 友好入口） |
+| [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md) | **AI / agent integration skill (the preferred entry point)**: assembly recipes / definition JSON / CEL rules / error table / acceptance & wrap-up |
+| [docs/manual/](docs/manual/README.md) | **Kernel manual (user's point of view, 12 chapters)**: five-minute start → concepts → definitions → publishing → expressions → tasks → instances → async → observing → extending → deployment → FAQ; all examples executed as part of verification |
+| [docs/API.md](docs/API.md) | Python API reference (four services + messages/jobs + extension points) |
+| [docs/integration.md](docs/integration.md) | Integration & deployment: table schemas, timeout scheduling, concurrency model, operations |
+| [docs/product/README.md](docs/product/README.md) | Product documentation map (scope authority: engine-v1 converged definition + kernel-v2 spec; design notes; archive) |
+| [AGENTS.md](AGENTS.md) | Engineering conventions: build & test commands, package map, hard constraints (read before changing code) |
+| [llms.txt](llms.txt) | Documentation index (AI-friendly entry point) |
 
-## 开发
+## Development
 
 ```bash
-uv run pytest                        # 全量测试（必须全绿才能提交）
-uv run pytest -m randomized          # 随机结构生成测试（显式开门）
-uv run pytest -m needs_postgres      # PostgreSQL 冒烟（自动 docker 起删容器）
+uv run pytest                        # Full test suite (must be green to commit)
+uv run pytest -m randomized          # Random structure generation tests (opt-in)
+uv run pytest -m needs_postgres      # PostgreSQL smoke tests (starts and removes a docker container automatically)
 uv run ruff check procedo tests examples migrations
 uv run ruff format procedo tests examples migrations
 uv run mypy procedo                  # strict
-uv run lint-imports                  # 分层契约门禁
+uv run lint-imports                  # Layering contract gate
 ```
 
-提交纪律五道门全绿：pytest / ruff check / ruff format --check / mypy / lint-imports。
+Five gates must be green before committing: pytest / ruff check / ruff format --check / mypy / lint-imports.
 
-当前质量水位：**1400+ 个测试全绿**（当前 1467；另有随机结构、PG 冒烟等三档重测试显式开门），
-mypy strict 零错误，内核 `procedo/` 单文件 ≤300 行（examples 参考实现除外），覆盖率作照明指标不作门禁。引擎经历过
-浸泡对打（多进程对同一文件库、922 实例账本逐实例核对）、kill -9 崩溃恢复、
-NTP 回拨、PG 断连重连等混沌演练，以及不讲理客户端与多智能体对打。
+Current quality level: **1700+ tests green** (the default suite; heavier tiers such as random structure
+and PostgreSQL smoke tests are opt-in), zero errors under mypy strict, every kernel file in `procedo/`
+at most 300 lines (reference implementations under examples excepted), coverage tracked as a light, not a gate.
+The numbers quoted in this README (public-surface symbol count, event count, MCP tool count and list) are
+pinned to the code by a guard test and turn red on drift. The engine has been through soak runs (multiple
+processes against one file database, 922 instances reconciled one by one), kill -9 crash recovery, NTP
+clock rollback, PostgreSQL disconnect and reconnect, and other chaos drills, as well as hostile clients
+and multi-agent battles.
 
-## 状态与路线
+## Project status
 
-- **内核 v2（完成）**：CEL 单轨、SPI 端口、版本判定、消息/等待/子流程、错误二分、
-  表达式数据面、候选认领制、多实例子流程、事件面全链路。
-- **产品 v1（完成）**：REST /v2 与 MCP（21 工具）开放面、目录与候选认领、模拟测试
-  套件、设计器信任面均已落地。
-- **AI 集成脚手架（完成）**：集成技能 SKILL.md、待办中心参考实现、业务数据蓝图、
-  Mermaid 导出、designer 源码嵌入配方——「AI 生成应用时把 procedo 引进来当 BPM」
-  的全部配套资产就位，冷启动实测一次通过。
-- 设计器定位为**开发者的流程信任面**（检视 / 调整 / 模拟），源码分发、随宿主改造；
-  发布动作归 CI/CD 管线。
+Current version **0.3.0** (pre-1.0): the kernel semantics are stable and have been through several
+rounds of adversarial testing; the Python public surface `procedo.api` is frozen by a snapshot test.
+Minor versions before 1.0 may still carry incompatible adjustments.
+
+**Done**: the full kernel-v2 scope (CEL single track, version verdicts, messages / wait / sub-processes,
+candidate claiming, multi-instance sub-processes, the complete event surface); the REST /v2 and MCP
+surfaces; the simulation test suite (whole-graph simulation / scenario regression); the designer (a trust
+surface for processes, distributed as source); and the coding-agent assets — integration skill, to-do
+center reference implementation, and Mermaid export — everything needed for "an AI generates an app and
+brings procedo in as its BPM engine".
+
+**Not yet**:
+
+- End-user product UI (to-do pages, admin console) — for now, copy and adapt the reference implementation and the designer source;
+- Webhook event push — events are pull-based today;
+- English versions of the in-depth docs and the CLI (the manual, API reference, integration guide, and `--help` output are in Chinese);
+- A written API freeze and compatibility policy for 1.0.
+
+The designer is positioned as the **developer's trust surface for processes** (inspect / adjust /
+simulate), distributed as source and adapted by each host; publishing belongs to the CI/CD pipeline.
 
 ## License
 

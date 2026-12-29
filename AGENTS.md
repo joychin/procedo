@@ -1347,3 +1347,24 @@ mountProcedoDesigner/.procedo-designer CSS 前缀/lib 产物名，与 web/app.py
 与全部迁移（存量库零迁移）、docs/product/archived/** 历史档案冻结。版本 0.2.0→0.3.0
 （pyproject/包根/designer 四处同步）。改名切换说明入 docs/integration.md；
 GitHub 仓库改名与 PyPI 首发（procedo 0.3.0）随批执行。
+
+**门面双语化+README 审阅批（2026-12-29，GitHub 描述与 README 对齐产品定位；用户要求中英文齐备）**：
+审阅结论——GitHub 描述停在插件生态旧叙事（「插件化扩展…分支条件函数」：条件早已 CEL 单轨、且无英文）；
+全仓零英文门面（README/llms.txt/PyPI 页全中文）；README 一天之内漂移三处（公开面 97→98 符号、MCP 自称
+21 个工具但清单只列 19 个、测试数 1467 对 1712）；两处快速开始照抄即败——REST 节漏「先部署定义」
+（修前起服务即 curl 报 DefinitionNotPublishedError，补 `deploy --db` 后 200）、嵌入式片段依赖仓库内
+examples 路径（pip 用户无此目录）。落地：① README 拆为英文 `README.md`（默认——PyPI/GitHub 面向全球）
++ `README.zh-CN.md`，顶部互链、30 个标题逐一同构；两版同修上述漏步/清单/数字，嵌入式快速开始改内联
+定义（脱离仓库实测到 completed）、「挂进宿主 FastAPI」片段补自包含（39 条 /v2 路由实测挂上）、定义
+示例补全 8 条连线（照抄可部署）；新增「为什么是 procedo」（JSON+CEL 非 BPMN XML／指路型错误／
+available_actions／决定留痕／发布前自证）与「边界：它不做什么」（不做鉴权／非 BPMN／无终端 UI／
+无 webhook 推送／扩展点只讲 Python）；「状态与路线」改写为「项目状态」（0.3.0 预 1.0＋「还没有」清单）；
+去内部编号（R1–R4）与竞品名；架构图按显示宽度对齐（原中文框内行 61–62 列溢出 58 列边框）。
+② `tests/test_readme_facts.py` 守卫 14 例：MCP 工具数与清单／领域事件数／公开面符号数／内置节点表
+对照代码，README·llms.txt 相对链接与页内锚点，jsonc 示例可部署，两版标题同构；红验证＝同一套检查
+打旧 README 抓出 97≠98 与漏两工具。③ PyPI 元数据（下次发版生效）：description 去「token-based／
+pluggable」改定位句、10 个分类（对官方 trove 清单核验）／13 个关键词／五个项目链接——**TOML 坑**：
+`[project.urls]` 表头一开，后面的 `dependencies` 会被归到它名下，子表必须放在 `[project]` 全部键之后。
+④ llms.txt 加英文导语与「Language / 语言」节；integration.md 三处「插件位」→「官方接入面」。
+**对外动作未执行、待用户确认**：GitHub 描述（双语候选 253 字符）／主题标签增补／推送／发 0.3.1 刷新
+PyPI 页。1726 测试全绿，五道门全过。

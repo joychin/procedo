@@ -1,11 +1,38 @@
 [project]
 name = "procedo"
 version = "0.3.0"
-description = "An embeddable BPM workflow engine for Python — token-based kernel, standalone deployment, pluggable REST/MCP surfaces and expression functions."
+description = "Embeddable BPM workflow engine for Python: JSON + CEL process definitions with human tasks, countersign, timeouts and a full audit trail. Runs in-process, standalone over REST /v2 and MCP, or from the CLI."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "procedo" }]
+keywords = [
+    "bpm",
+    "workflow",
+    "workflow-engine",
+    "approval",
+    "approval-workflow",
+    "embeddable",
+    "cel",
+    "human-tasks",
+    "countersign",
+    "audit-trail",
+    "mcp",
+    "ai-agents",
+    "coding-agent",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 dependencies = [
     "pyyaml>=6.0",
     "pydantic>=2.7",
@@ -20,6 +47,13 @@ dependencies = [
     "alembic>=1.13",
     "mcp>=1.10.1,<2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/joychin/procedo"
+Documentation = "https://github.com/joychin/procedo/tree/main/docs/manual"
+Repository = "https://github.com/joychin/procedo"
+Issues = "https://github.com/joychin/procedo/issues"
+Changelog = "https://github.com/joychin/procedo/releases"
 
 [dependency-groups]
 dev = [

@@ -1,8 +1,20 @@
 # procedo
 
-> AI 生成应用时代的 BPM 审批流程引擎。Token 令牌内核，CEL 表达式单轨，用户词汇
-> 无「网关」（条件分支/同时进行/开始条件）。嵌入 Python 应用（`procedo.api` 一个
-> 入口）或独立部署（REST /v2 + MCP 21 工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
+> BPM workflow engine for the age of AI-generated apps — embed it in a Python application
+> or run it standalone (REST /v2 + 21 MCP tools). Process definitions are JSON + CEL;
+> it is not a BPMN engine and has no gateway vocabulary. Python >= 3.11; start on SQLite,
+> switch to PostgreSQL with one line.
+>
+> AI 生成应用时代的 BPM 审批流程引擎。流程定义是 JSON + CEL，不解析 BPMN、没有
+> 「网关」这类词汇。嵌入 Python 应用（`procedo.api` 一个入口）或独立部署（REST /v2 +
+> MCP 21 个工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
+
+## Language / 语言
+
+- [README.md](README.md)：English overview — positioning, quick start, features, architecture
+- [README.zh-CN.md](README.zh-CN.md)：简体中文总览（与英文版同构）
+- In-depth docs (manual / API reference / integration guide) and the CLI are currently Chinese-first.
+  深入文档与 CLI 目前以中文为主。
 
 ## AI / coding agent 入口（集成首选）
 
@@ -15,7 +27,7 @@
 
 ## 使用者文档（示例全部实跑验证）
 
-- [README.md](README.md)：定位、快速开始、特性、架构
+- [README.zh-CN.md](README.zh-CN.md)（[README.md](README.md) 英文版）：定位、快速开始、特性、架构
 - [docs/manual/](docs/manual/README.md)：**内核手册（12 章）**——跑通/概念/定义/发布/
   表达式/任务/实例/异步/观测/扩展/部署/FAQ
 - [docs/API.md](docs/API.md)：Python API 速查（四服务 + 消息/Job + 扩展点）
@@ -29,7 +41,7 @@
 - [docs/product/README.md](docs/product/README.md)：产品文档地图——范围权威
   （[engine-v1/00-收敛版产品定义.md](docs/product/engine-v1/00-收敛版产品定义.md) ·
   [kernel-v2/spec.md](docs/product/kernel-v2/spec.md)）与各专题设计稿索引
-- 关键入口：`procedo/api.py` 公开门面（97 符号冻结，宿主/AI 只准 import 这里）；
+- 关键入口：`procedo/api.py` 公开门面（98 符号冻结，宿主/AI 只准 import 这里）；
   `procedo/definitions/definition.py` 定义模型与 JSON 编解码（内部实现阅读）
 
 ## 仓库布局

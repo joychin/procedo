@@ -34,7 +34,7 @@ v0.3.0 起产品由 flowork 改名 procedo（拉丁语「我推进」，process 
 | 日志根命名空间 | `logging.getLogger("flowork")` | `logging.getLogger("procedo")` |
 | MCP server 名 | `flowork` | `procedo` |
 | 默认库文件名 | `flowork.db` | `procedo.db` |
-| 插件兼容常量 | `REQUIRES_FLOWORK_API` | `REQUIRES_PROCEDO_API` |
+| 扩展包兼容常量 | `REQUIRES_FLOWORK_API` | `REQUIRES_PROCEDO_API` |
 | designer 嵌入 | `mountFloworkDesigner` / `flowork-designer.es.js` | `mountProcedoDesigner` / `procedo-designer.es.js` |
 
 - **数据库零迁移**：表名（`wf_*`/`org_*`）与 schema 全部未动，存量 `flowork.db`
@@ -199,7 +199,7 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 
 ## 与后续系统对接（二期入口已预留）
 
-- **HTTP 服务（REST /v2，已落地）**：`procedo/contrib/rest`（插件位）——对外集成面，
+- **HTTP 服务（REST /v2，已落地）**：`procedo/contrib/rest`（官方接入面）——对外集成面，
   spec §12 全量（七搜索面游标分页/实例与任务动作/变量三端点/anticipate/messages/jobs 长轮询）
   + 发起端点 `POST /v2/instances`（spec 缺口补齐）。四服务方法即路由一一映射；错误体
   `{"error":{code,message,details}}`；actor 走 `X-Procedo-Actor` 头（鉴权归宿主）。
@@ -234,8 +234,8 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   PROCEDO_DB=/path/prod.db uv run python -m procedo.contrib.mcp.server   # stdio
   ```
 
-- **设计器面**：`procedo/contrib/web`（插件位）已上线设计器面（定义草稿/校验/发布/试算，前缀 `/api`）
-  ——设计器内部契约，与对外 `/v2` 面分属两个插件、各自冻结。
+- **设计器面**：`procedo/contrib/web`（官方接入面）已上线设计器面（定义草稿/校验/发布/试算，前缀 `/api`）
+  ——设计器内部契约，与对外 `/v2` 面分属两个接入面、各自冻结。
 - **消息推送**：订阅 `wf_event_outbox`（CloudEvents 信封，按 id 幂等；
   `from procedo.api import OutboxConsumer, IdempotentSink, DomainEvent` 为官方帮手；投递序＝`(occurred_at, id)` 事件全序（2026-10-13 事件面修复批）；
   事件表默认即审计历史（`purge_delivered` 缺省不清理）；事件即内核原生通知面，无独立 notifier 端口）。
