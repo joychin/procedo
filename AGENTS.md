@@ -1447,3 +1447,8 @@ Simple 索引传播滞后数分钟，JSON API 先行）跑通 deploy→办理→
 `tests/test_pypi_readme.py` 七例（改写规则/锚点保留/幂等/代码块豁免/真实 README 改写后零残留/
 工作流接线不被移除）；真实 README 演练＝22 行改写、围栏外零残留。0.3.2 版本五处同步后走
 同一发布链（release 触发 publish → PyPI 页验证，结果随批验证后如实）。
+
+**0.3.2 发布结果补记（同日稍晚）**：publish 运行按 tag 过滤盯（`headBranch=="v0.3.2"`，修前会
+抓到旧运行）；PyPI 页实测＝0.3.2、围栏外相对链接残留 0、GitHub 绝对链接 25 条、页内锚点保留。
+**环境知识点修正**：PyPI 的 JSON API 与 /simple/ 索引各自独立缓存、先后不定（0.3.1 时 JSON 先行、
+0.3.2 时 simple 先行）——自动化等发布应轮询 /simple/（安装走它）再验 JSON。
