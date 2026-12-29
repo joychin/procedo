@@ -119,9 +119,9 @@ def validate(template: Path = typer.Argument(..., help="模板 JSON 文件路径
     definition = load_definition_file(template, registry)
     issues = validate_definition(definition, registry)
     if not issues:
-        console.print(
-            f"[green]✓[/green] {definition.code} v{definition.major}.{definition.revision} 校验通过"
-        )
+        # 不显示版本：validate 只看文件内容不碰库，v1.1 会被误读成已发布版本
+        # （版本判定归 deploy——它才连库给 major/revision 与破坏性清单）
+        console.print(f"[green]✓[/green] {definition.code} 校验通过")
         return
     table = Table(title=f"{template.name} 校验结果")
     table.add_column("级别")
