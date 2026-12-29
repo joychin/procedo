@@ -10,9 +10,9 @@ import itertools
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.validator import IssueLevel, validate_definition
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.validator import IssueLevel, validate_definition
 
 
 def _warning_rules(definition: ProcessDefinition, registry) -> dict[str, list[str]]:
@@ -56,8 +56,8 @@ def test_closed_subgraph_without_exit_warns(registry):
 
 def test_deploy_allows_graph_lint_warnings(tmp_path):
     """带无出口子图的定义仍可发布（WARNING 不拦）——lint 是质量告警非正确性拦截。"""
-    from flowork.engine.config import EngineConfig
-    from flowork.engine.engine import ProcessEngine
+    from procedo.engine.config import EngineConfig
+    from procedo.engine.engine import ProcessEngine
 
     engine = ProcessEngine(EngineConfig(db_file=tmp_path / "lint.db"))
     try:
@@ -166,7 +166,7 @@ def test_large_flow_warns_about_recursion_risk(registry):
     """回归（code-review 2026-10 P1-6 缓解）：节点数超阈值的深直通链给
     WARNING（推进为递归实现，超 Python 栈限 RecursionError 且不经故障单）。
     节点数是粗代理——分支图同规模无碍，只提示拆子流程。"""
-    from flowork.definitions.builder import FlowBuilder
+    from procedo.definitions.builder import FlowBuilder
 
     builder = FlowBuilder("huge").start()
     codes = ["n001"]

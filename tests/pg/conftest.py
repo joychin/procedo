@@ -4,7 +4,7 @@
 SQLite 上，方言行为（行锁并发/JSON 列/时间戳归一/迁移链）从未在真 PG 上
 对照过。本套件补齐该证据面。
 
-连接来源两级：``FLOWORK_TEST_PG_URL`` 优先（现成实例/CI service）；
+连接来源两级：``PROCEDO_TEST_PG_URL`` 优先（现成实例/CI service）；
 未设则用 docker 起一次性容器（``--rm`` 自动删，随机宿主端口），
 docker 不可用时整组 skip（不影响默认全量套件）。
 """
@@ -22,12 +22,12 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import create_engine, text
 
-from flowork.api import EngineConfig, ProcessEngine
-from flowork.clock import utc_now
+from procedo.api import EngineConfig, ProcessEngine
+from procedo.clock import utc_now
 
 PG_IMAGE = "postgres:16-alpine"
-PG_PASSWORD = "flowork"
-PG_DB = "flowork_test"
+PG_PASSWORD = "procedo"
+PG_DB = "procedo_test"
 
 
 class FakeClock:
@@ -78,7 +78,7 @@ def _wait_ready(url: str, *, timeout_seconds: float = 45.0) -> None:
 
 def _start_container() -> tuple[str, str]:
     """起一次性容器，返回 (container_name, url)。"""
-    name = f"flowork-pg-{uuid.uuid4().hex[:8]}"
+    name = f"procedo-pg-{uuid.uuid4().hex[:8]}"
     subprocess.run(
         [
             "docker",
@@ -105,24 +105,24 @@ def _start_container() -> tuple[str, str]:
 
 @pytest.fixture(scope="session")
 def pg_url() -> Iterator[str]:
-    """PG 连接串。优先 FLOWORK_TEST_PG_URL；否则 docker 起删一次性容器。"""
-    provided = os.environ.get("FLOWORK_TEST_PG_URL")
+    """PG 连接串。优先 PROCEDO_TEST_PG_URL；否则 docker 起删一次性容器。"""
+    provided = os.environ.get("PROCEDO_TEST_PG_URL")
     if provided:
         from tests.pg.pg_guard import reset_allowed
 
-        opt_in = os.environ.get("FLOWORK_TEST_PG_RESET_SCHEMA") == "1"
+        opt_in = os.environ.get("PROCEDO_TEST_PG_RESET_SCHEMA") == "1"
         if not reset_allowed(provided, opt_in=opt_in):
             raise pytest.UsageError(
-                "FLOWORK_TEST_PG_URL 指向的库名不含 'test'——本套件每个测试都会执行 "
+                "PROCEDO_TEST_PG_URL 指向的库名不含 'test'——本套件每个测试都会执行 "
                 "DROP SCHEMA public CASCADE。请改用一次性测试库（库名含 test），"
-                "或确认可清空后设置 FLOWORK_TEST_PG_RESET_SCHEMA=1。"
+                "或确认可清空后设置 PROCEDO_TEST_PG_RESET_SCHEMA=1。"
             )
         _wait_ready(provided)
         yield provided
         return
 
     if shutil.which("docker") is None:
-        pytest.skip("无 docker 且未设 FLOWORK_TEST_PG_URL——跳过 PostgreSQL 冒烟套件")
+        pytest.skip("无 docker 且未设 PROCEDO_TEST_PG_URL——跳过 PostgreSQL 冒烟套件")
     probe = subprocess.run(
         ["docker", "info", "--format", "{{.ServerVersion}}"],
         capture_output=True,
@@ -130,7 +130,7 @@ def pg_url() -> Iterator[str]:
         timeout=30,
     )
     if probe.returncode != 0:
-        pytest.skip("docker daemon 不可用且未设 FLOWORK_TEST_PG_URL——跳过 PostgreSQL 冒烟套件")
+        pytest.skip("docker daemon 不可用且未设 PROCEDO_TEST_PG_URL——跳过 PostgreSQL 冒烟套件")
 
     container, url = _start_container()
     try:

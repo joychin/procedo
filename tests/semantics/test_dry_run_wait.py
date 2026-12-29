@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from flowork.api import EngineConfig, load_definition, simulate_route
+from procedo.api import EngineConfig, load_definition, simulate_route
 
 SPEC = {
     "code": "wait_demo",

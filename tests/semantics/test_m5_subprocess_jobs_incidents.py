@@ -6,12 +6,12 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.node import TimeoutPolicy
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.node import TimeoutPolicy
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 
 
 class FakeClock:
@@ -98,7 +98,7 @@ def test_call_activity_blocks_until_sub_completes(engine: ProcessEngine):
         lambda ctx: (
             ctx.session.get(
                 __import__(
-                    "flowork.persistence.orm", fromlist=["ProcessInstanceRow"]
+                    "procedo.persistence.orm", fromlist=["ProcessInstanceRow"]
                 ).ProcessInstanceRow,
                 parent_id,
             ).variables
@@ -183,7 +183,7 @@ def test_timeout_auto_reject_redirects():
             "slow",
             assignee="'u_slow'",
             timeout=__import__(
-                "flowork.definitions.node", fromlist=["TimeoutPolicy"]
+                "procedo.definitions.node", fromlist=["TimeoutPolicy"]
             ).TimeoutPolicy(due_minutes=30, strategy="auto_reject"),
         )
         .end()
@@ -225,12 +225,12 @@ def test_timeout_not_due_yet_noop():
 def test_job_strategy_error_suspends_with_incident(engine: ProcessEngine):
     """策略执行持续失败（路由缺变量）→ 退避重试 → dead_letter。"""
     clock = FakeClock()
-    from flowork.engine.config import EngineConfig as _Cfg
+    from procedo.engine.config import EngineConfig as _Cfg
 
     eng = ProcessEngine(_Cfg(now=clock))
-    from flowork.definitions.builder import FlowBuilder
-    from flowork.definitions.node import TimeoutPolicy
-    from flowork.persistence.orm import JobRow
+    from procedo.definitions.builder import FlowBuilder
+    from procedo.definitions.node import TimeoutPolicy
+    from procedo.persistence.orm import JobRow
 
     flow = (
         FlowBuilder("dl")
@@ -267,7 +267,7 @@ def test_job_strategy_error_suspends_with_incident(engine: ProcessEngine):
 
 def test_dead_letter_job_can_be_requeued(engine: ProcessEngine):
     """死信 Job 人工重派：状态重置、计数清零、可再次执行。"""
-    from flowork.persistence.orm import JobRow
+    from procedo.persistence.orm import JobRow
 
     def _make_dead(ctx):
         ctx.session.add(
@@ -323,7 +323,7 @@ def test_mappings_cel_expressions(engine: ProcessEngine):
         .model_copy(update={"variables": [ProcessVariable(name="amount", type="number")]})
     )
     publish(engine, parent)
-    from flowork.persistence.orm import ProcessInstanceRow
+    from procedo.persistence.orm import ProcessInstanceRow
 
     instance_id = engine.runtime.start_process(
         "parent_expr", start_user="u_maker", variables={"amount": 21}
@@ -380,7 +380,7 @@ def test_output_mapping_missing_bare_ident_is_none(engine: ProcessEngine):
         .model_copy(update={"variables": [ProcessVariable(name="amount", type="number")]})
     )
     publish(engine, parent)
-    from flowork.persistence.orm import ProcessInstanceRow
+    from procedo.persistence.orm import ProcessInstanceRow
 
     instance_id = engine.runtime.start_process("parent_silent", start_user="u_maker")
 
@@ -408,7 +408,7 @@ def test_output_mapping_missing_bare_ident_is_none(engine: ProcessEngine):
 
 def test_input_mapping_expression_error_suspends():
     """映射表达式求值错 → 技术故障（挂起+故障单，spec §8）。"""
-    from flowork.engine.kernel import EngineExecutionError
+    from procedo.engine.kernel import EngineExecutionError
 
     child = (
         FlowBuilder("compliance_bad", "合规坏映射").start().end().connect("start", "end").build()
@@ -503,7 +503,7 @@ def test_incident_resume_advances_parent_when_child_finished_during_suspension(
     child_row = next(i for i in engine.history.instances() if i.parent_id == parent_id)
 
     # 父挂起：activate_node 触碰父后失败（整笔回滚，incident 落库 + suspended）
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.activate_node(parent_id, "trap", actor="boss")
     assert engine.runtime.get_instance(parent_id).state == "suspended"
 

@@ -9,11 +9,11 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, StartMessageDecl
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.persistence.orm import MessageBufferRow, ProcessInstanceRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, StartMessageDecl
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.persistence.orm import MessageBufferRow, ProcessInstanceRow
 
 
 def _flow(code: str = "starter") -> ProcessDefinition:
@@ -177,7 +177,7 @@ def test_input_contract_violation_fails_publish():
         "properties": {"amount": {"type": "number"}},
     }
     _deploy(engine, definition, StartMessageDecl(name="strict"))
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.messages.publish_message("strict", "", {"nothing": 1})
     assert _instances(engine) == []  # 同事务回滚：无实例
     assert _buffered(engine) == 0  # 消息不落库不缓冲（spec §7.1 错误语义）
@@ -186,7 +186,7 @@ def test_input_contract_violation_fails_publish():
 def test_start_declaration_parse_is_cached_per_definition_row() -> None:
     """启动声明解析缓存（第三十二轮）：行内容发布即不可变——按定义行 id 缓存
     解析结果；publish 仍每次查行（retire 即查无），新版本新行独立解析。"""
-    from flowork.engine.message_start import _DECL_CACHE
+    from procedo.engine.message_start import _DECL_CACHE
 
     engine = ProcessEngine()
     _deploy(engine, _flow(), StartMessageDecl(name="evt_cached"))

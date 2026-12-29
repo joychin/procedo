@@ -17,7 +17,7 @@
 - 竞速的超时侧对标 **Step Functions 回调 + TimeoutSeconds**（任务自带超时的二元竞速是全行业主形态；BPMN 阵营要画两个捕获事件+网关才能表达，我们不引入第二个节点类型）；
 - **不做事件网关节点**：多事件竞速用「并行分支 + any 汇聚」图组合表达（内核已有竞速收尾），等齐用「并行分支 + all 汇聚」（放行门已为异步到达设计）——报告 §4.3 结论。
 
-Zeebe 官方文档明确把消息捕获定位为「AI agent 发消息等回复」的构造（要求唯一关联键）——与 flowork 的 agent 治理定位同向。
+Zeebe 官方文档明确把消息捕获定位为「AI agent 发消息等回复」的构造（要求唯一关联键）——与 procedo 的 agent 治理定位同向。
 
 ## 2. 节点定义（kind=`wait`，内置第八种）
 
@@ -93,7 +93,7 @@ wait_signing → 归档       条件: wait.result == "matched"
 
 **5.1 发布反馈**：`MessageService.correlate_message(name, correlation_key, payload, *, message_id)` —— 同步入口，**不缓冲**：命中 open 订阅 → 关联+推进，回传 `(instance_id, node_id)`；未命中返回 None。幂等与 publish 同规（message_id 定格防重并集）。对标 Zeebe `correlate` 端点。api.py 面：MessageService 类已导出，**无新符号、快照契约不动**。
 
-**5.2 等待实例反查**：`MessageService.waiting(name=None, correlation_key=None)` → `[(instance_id, node_id, definition_code, waited_since)]`，查 open 订阅行。CLI：`flowork message waiting`（运维面）。REST/MCP 出面随插件批登记（§12/§13 惯例：先登记不出面）。
+**5.2 等待实例反查**：`MessageService.waiting(name=None, correlation_key=None)` → `[(instance_id, node_id, definition_code, waited_since)]`，查 open 订阅行。CLI：`procedo message waiting`（运维面）。REST/MCP 出面随插件批登记（§12/§13 惯例：先登记不出面）。
 
 **5.3 事件面**：命中=`message_correlated`（既有，node_id 落真实节点）；到时=`timer_fired`（复用，payload 增 kind）；进入等待不发新事件（节点激活本无事件，保持）。
 

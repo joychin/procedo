@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from flowork.clock import utc_now
-from flowork.directory import DirectoryAuditRow, DirectoryError, DirectoryStore
-from flowork.persistence.db import create_db_engine, file_url, session_factory
+from procedo.clock import utc_now
+from procedo.directory import DirectoryAuditRow, DirectoryError, DirectoryStore
+from procedo.persistence.db import create_db_engine, file_url, session_factory
 
 
 @pytest.fixture
@@ -81,9 +81,9 @@ def test_delegation_latest_wins(store: DirectoryStore):
 
 
 def test_resolver_replaces_delegated_assignee(store: DirectoryStore, tmp_path: Path):
-    from flowork.definitions.builder import FlowBuilder
-    from flowork.engine.config import EngineConfig
-    from flowork.engine.engine import ProcessEngine
+    from procedo.definitions.builder import FlowBuilder
+    from procedo.engine.config import EngineConfig
+    from procedo.engine.engine import ProcessEngine
 
     store.create_delegation("u_boss", "u_sub")
     engine = ProcessEngine(EngineConfig(db_file=tmp_path / "wf.db", org=store))

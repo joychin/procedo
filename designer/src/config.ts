@@ -1,6 +1,6 @@
 /** 插件配置面(设计器插件计划批 C2):apiBase/mode/definitionCode 是 npm 包的公开接口。
  *
- * 宿主在挂载前调用 configureDesigner(或经 mountFloworkDesigner 选项);模块级
+ * 宿主在挂载前调用 configureDesigner(或经 mountProcedoDesigner 选项);模块级
  * 单例在挂载前完成配置即可——多个实例共享一份配置(一个页面嵌一个设计器)。
  */
 

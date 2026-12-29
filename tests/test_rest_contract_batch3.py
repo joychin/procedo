@@ -15,9 +15,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flowork.api import FlowBuilder, ProcessEngine, ProcessVariable
-from flowork.contrib.rest.app import create_app
-from flowork.definitions.definition import dump_definition
+from procedo.api import FlowBuilder, ProcessEngine, ProcessVariable
+from procedo.contrib.rest.app import create_app
+from procedo.definitions.definition import dump_definition
 
 
 @pytest.fixture()
@@ -92,7 +92,7 @@ def test_bad_input_shapes_are_422(env: tuple[TestClient, ProcessEngine]) -> None
 
 
 def test_claim_actor_priority_matches_site(env: tuple[TestClient, ProcessEngine]) -> None:
-    """body.actor > X-Flowork-Actor 头 > body.user——与其它动作同一优先级。"""
+    """body.actor > X-Procedo-Actor 头 > body.user——与其它动作同一优先级。"""
     client, _ = env
     definition = (
         FlowBuilder("claim_prio")
@@ -116,7 +116,7 @@ def test_claim_actor_priority_matches_site(env: tuple[TestClient, ProcessEngine]
     claimed = client.post(
         f"/v2/tasks/{task_id}/claim",
         json={"actor": "u_bob"},
-        headers={"X-Flowork-Actor": "u_alice"},
+        headers={"X-Procedo-Actor": "u_alice"},
     )
     assert claimed.status_code == 200, claimed.text
     assert claimed.json()["assignee"] == "u_bob"

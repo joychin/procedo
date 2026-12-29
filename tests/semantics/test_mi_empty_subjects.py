@@ -7,7 +7,7 @@ completion 公式：`child_completed >= 1` 恒假 → 永远返回未完成；�
 
 from __future__ import annotations
 
-from flowork.api import FlowBuilder, ProcessEngine
+from procedo.api import FlowBuilder, ProcessEngine
 
 
 def _deploy_child(engine: ProcessEngine) -> None:

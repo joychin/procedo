@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from flowork import contrib
-from flowork.directory.store import DirectoryStore
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.directory.store import DirectoryStore
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.participants.org_directory import OrgDirectory
 from tests.suite.world_catalog import STATIC_WORLD_CODES, STORE_WORLD_CODES, build_definition
 from tests.suite.world_flows_time import FakeClock
 from tests.suite.world_org import build_directory_store, build_static_org

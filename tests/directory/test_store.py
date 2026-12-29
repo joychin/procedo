@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from flowork.directory import DirectoryError, DirectoryStore
-from flowork.persistence.db import create_db_engine, file_url, session_factory
+from procedo.directory import DirectoryError, DirectoryStore
+from procedo.persistence.db import create_db_engine, file_url, session_factory
 
 
 @pytest.fixture

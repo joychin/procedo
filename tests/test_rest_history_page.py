@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.contrib.rest.app import create_app
-from flowork.definitions.definition import dump_definition
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.contrib.rest.app import create_app
+from procedo.definitions.definition import dump_definition
 
 
 @pytest.fixture()

@@ -12,9 +12,9 @@ import threading
 import pytest
 from sqlalchemy import select
 
-from flowork.api import FlowBuilder, ProcessEngine, ProcessVariable
-from flowork.definitions.node import TaskDeadline
-from flowork.persistence.orm import JobRow
+from procedo.api import FlowBuilder, ProcessEngine, ProcessVariable
+from procedo.definitions.node import TaskDeadline
+from procedo.persistence.orm import JobRow
 
 pytestmark = pytest.mark.needs_postgres
 

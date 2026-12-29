@@ -34,7 +34,7 @@ export function Topbar() {
     return (
       <header className="topbar">
         <div className="brand">
-          <span className="brand-name">flowork</span>
+          <span className="brand-name">procedo</span>
           <span className="brand-sub">流程设计器</span>
         </div>
       </header>
@@ -47,7 +47,7 @@ export function Topbar() {
     <header className="topbar">
       <button className="icon-btn" onClick={back} title="关闭当前流程">←</button>
       <div className="brand">
-        <span className="brand-name">flowork</span>
+        <span className="brand-name">procedo</span>
         <span className="brand-sub">流程设计器</span>
       </div>
       <div className="def-info">

@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import TaskNotAvailableError, UnknownNodeKind
-from flowork.expr.cel import FormulaError, evaluate_formula
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError, UnknownNodeKind
+from procedo.expr.cel import FormulaError, evaluate_formula
 
 
 def _linear(code: str, assignee: str = "'u_a'") -> FlowBuilder:
@@ -181,8 +181,8 @@ def test_deep_chain_50_nodes():
 
 def test_timeout_job_skipped_when_task_done_early():
     """人工先办完 → 到期 Job 跳过（done + skipped），不重试不死信。"""
-    from flowork.definitions.node import TimeoutPolicy
-    from flowork.persistence.orm import JobRow
+    from procedo.definitions.node import TimeoutPolicy
+    from procedo.persistence.orm import JobRow
 
     class FakeClock:
         def __init__(self) -> None:
@@ -234,8 +234,8 @@ def test_timeout_job_skipped_when_task_done_early():
 
 def test_remove_instance_cascades_jobs_links_incidents():
     """remove_instance：身份关联/Job/Incident 全部清理，jobs.tick 不再爆炸。"""
-    from flowork.definitions.node import TimeoutPolicy
-    from flowork.persistence.orm import IdentityLinkRow, IncidentRow, JobRow
+    from procedo.definitions.node import TimeoutPolicy
+    from procedo.persistence.orm import IdentityLinkRow, IncidentRow, JobRow
 
     engine = ProcessEngine()
     definition = (
@@ -293,7 +293,7 @@ def test_unknown_kind_at_load_clear_error():
     with pytest.raises(UnknownNodeKind):
         engine.execute(
             lambda ctx: __import__(
-                "flowork.definitions.definition", fromlist=["load_definition"]
+                "procedo.definitions.definition", fromlist=["load_definition"]
             ).load_definition(json.dumps(payload), engine.config.node_registry)
         )
 

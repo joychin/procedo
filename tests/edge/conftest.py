@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from flowork.clock import utc_now
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo.clock import utc_now
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 
 
 class FakeClock:

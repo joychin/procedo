@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import FlowBuilder, FloworkError, MultiInstance, ProcessEngine
-from flowork.definitions.definition import StartMessageDecl
+from procedo.api import FlowBuilder, MultiInstance, ProcedoError, ProcessEngine
+from procedo.definitions.definition import StartMessageDecl
 
 
 def _events(engine: ProcessEngine, instance_id: str, name: str) -> list[dict]:
@@ -188,7 +188,7 @@ def test_incident_skip_emits_single_node_cancelled():
     )
     iid = engine.runtime.start_process("sig_skip", start_user="u_s")
     task = engine.task.list_tasks(instance_id=iid)[0]
-    with pytest.raises(FloworkError):  # b 的钩子未注册 → 技术故障
+    with pytest.raises(ProcedoError):  # b 的钩子未注册 → 技术故障
         engine.task.complete(task.id, actor="u1")
     # skip 会按路由重进 b——先补注册 handler，隔离「取消咽喉」这一被测对象
     engine.register_handler("nope", lambda ctx, params: None)
@@ -391,7 +391,7 @@ def test_admin_finish_guard_and_node_exited():
 
     # 修前：对已终态实例再调会发假 process_finished_by_admin（complete_instance
     # 静默跳过但事件无条件发）
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.finish_instance(iid, actor="boss")
     assert len(_events(engine, iid, "process_finished_by_admin")) == 1
     engine.close()

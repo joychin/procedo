@@ -68,7 +68,7 @@ function Designer() {
   }, [deleteSelection, undo, redo, readonly])
 
   return (
-    <div className="designer flowork-designer">
+    <div className="designer procedo-designer">
       <Topbar />
       <div className="designer-main">
         {!spec ? (

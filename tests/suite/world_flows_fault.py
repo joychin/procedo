@@ -7,8 +7,8 @@ handler）。四位置：链条中段 / all 汇聚臂上 / 子流程内 / MI 子
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
 
 VARIABLES = [
     ProcessVariable(name="boom", type="boolean", label="引爆开关", sample=True),

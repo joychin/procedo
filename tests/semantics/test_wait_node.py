@@ -10,11 +10,11 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.persistence.orm import (
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.persistence.orm import (
     MessageBufferRow,
     MessageSubscriptionRow,
     ProcessInstanceRow,
@@ -192,14 +192,14 @@ def test_wait_correlation_runtime_error_is_fault():
         update={"variables": [ProcessVariable(name="x", type="string")]}
     )
     engine.repository.deploy(definition)
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("wf", start_user="u_start")  # 激活即求值失败
 
 
 def test_wait_nonstring_correlation_is_fault():
     engine = ProcessEngine()
     engine.repository.deploy(_wait_flow(message={"name": "m1", "correlation_key": "1 + 1"}))
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("wf", start_user="u_start")
 
 
@@ -212,7 +212,7 @@ def test_wait_payload_contract_violation_is_fault():
         "additionalProperties": False,
     }
     instance_id = _deploy_and_start(engine, definition)
-    with pytest.raises(FloworkError):  # node_output 边界拒收 extra
+    with pytest.raises(ProcedoError):  # node_output 边界拒收 extra
         engine.messages.publish_message("m1", payload={"a": 1, "extra": "x"}, message_id="x9")
     assert _buffer_count(engine) == 0  # 消息不落库不缓冲
     assert _open_subscriptions(engine, instance_id)  # 订阅保持，等下一条合法消息
@@ -255,7 +255,7 @@ class _Clock:
 
 
 def _clock_engine() -> tuple[ProcessEngine, _Clock]:
-    from flowork.engine.config import EngineConfig
+    from procedo.engine.config import EngineConfig
 
     clock = _Clock()
     return ProcessEngine(EngineConfig(now=clock)), clock
@@ -337,7 +337,7 @@ def test_terminate_closes_subscription_and_job():
     engine.runtime.terminate_process(instance_id, actor="u_ops")
     assert _open_subscriptions(engine, instance_id) == []
     with engine.session_factory() as session:
-        from flowork.persistence.orm import JobRow
+        from procedo.persistence.orm import JobRow
 
         jobs = list(
             session.scalars(
@@ -530,9 +530,9 @@ def test_suspended_instance_subscription_not_consumed():
     这条消息永远不会再来。"""
     import pytest
 
-    from flowork.definitions.builtin import RouteMode
-    from flowork.errors import FloworkError
-    from flowork.persistence.orm import MessageBufferRow
+    from procedo.definitions.builtin import RouteMode
+    from procedo.errors import ProcedoError
+    from procedo.persistence.orm import MessageBufferRow
 
     engine = ProcessEngine()
     definition = (
@@ -564,7 +564,7 @@ def test_suspended_instance_subscription_not_consumed():
     assert len(_open_subscriptions(engine, instance_id)) == 1
 
     task_a = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task_a.id, actor="u_a")  # boom 炸 → 挂起（命令回滚）
     assert engine.runtime.get_instance(instance_id).state == "suspended"
     assert len(_open_subscriptions(engine, instance_id)) == 1, "订阅仍在（此前命令未动它）"

@@ -8,30 +8,30 @@
 
 - 2026-10-09 用户裁定：REST/MCP = 插件层，内核收口优先。本设计即开放面开工。
 - **spec §15 模块布局中的顶层 `mcp/` 位被本设计取代**——MCP 与 REST 一并进驻
-  `flowork/contrib/`（与 web 同列）；§12 标题「web 包」同步修正为 contrib/rest。
+  `procedo/contrib/`（与 web 同列）；§12 标题「web 包」同步修正为 contrib/rest。
 - 三面关系：`contrib/web /api` = 设计器内部面（已冻结，C3）；`contrib/rest /v2` =
   **对外集成面**（本批冻结）；`contrib/mcp` = AI 工具面（本批冻结清单）。三者互不复用
-  路由/工具代码，只共用 `flowork.api` 门面。
+  路由/工具代码，只共用 `procedo.api` 门面。
 
 ## 1. 目录结构（每文件 ≤300 行，行数红线测试自动辖至 contrib）
 
 ```
-flowork/contrib/rest/
-  __init__.py              create_app / register_rest_routes 再导出 + REQUIRES_FLOWORK_API
-  app.py                   引擎装配、错误处理器、路由注册、调度开关（FLOWORK_JOBS 同 web 语义）
+procedo/contrib/rest/
+  __init__.py              create_app / register_rest_routes 再导出 + REQUIRES_PROCEDO_API
+  app.py                   引擎装配、错误处理器、路由注册、调度开关（PROCEDO_JOBS 同 web 语义）
   _common.py               actor 头、游标分页、错误状态映射、payload 序列化
   routes_definitions.py    definitions 面四端点
   routes_instances.py      instances 面（发起/搜索/动作/signal/变量）
   routes_tasks.py          tasks 面七动作 + search + anticipate
   routes_system.py         messages/jobs/incidents/events
-flowork/contrib/mcp/
+procedo/contrib/mcp/
   __init__.py
   catalog.py               ToolSpec + 19 工具装配 + dispatch（纯同步，可脱离传输测试）
   tools_definitions.py     validate_spec / dry_run / deploy / definition_drift / list_definitions
   tools_runtime.py         start/query/signal/pause/resume_instance + update_instance_variables
                            + publish_message + list_incidents + resolve_incident
   tools_tasks.py           list_my_tasks / claim / complete / reject / anticipate_task
-  server.py                mcp lowlevel Server 传输壳 + stdio 入口（python -m flowork.contrib.mcp.server）
+  server.py                mcp lowlevel Server 传输壳 + stdio 入口（python -m procedo.contrib.mcp.server）
 ```
 
 ## 2. REST /v2 面
@@ -78,12 +78,12 @@ purge 不出 REST（spec 明文，仅 CLI）。另含 `GET /v2/health`（探活�
 JobStateError→409`、`DefinitionError→422`（`InvalidDefinition` 的 issues 进 details）、
 `ConditionError→422`；类名兜底表 `LockConflictError→409`、
 `ParticipantCountMismatchError / ParticipantLimitError / FormulaError→422`；其余
-`FloworkError→500`。按名兜底是因为这些错误家族未在 `flowork.api` 导出——**不为错误
+`ProcedoError→500`。按名兜底是因为这些错误家族未在 `procedo.api` 导出——**不为错误
 映射扩公开面**（§4 天花板原则）；宿主要类型化捕获时再走扩面动作。
 
 ### 2.4 actor 归因与实例级 signal
 
-- actor：`X-Flowork-Actor` 头（缺省 `rest`），body `actor` 可覆盖；**鉴权不在范围**
+- actor：`X-Procedo-Actor` 头（缺省 `rest`），body `actor` 可覆盖；**鉴权不在范围**
   （engine-v1 02：权限归宿主，既定裁定）。**安全警示（2026-10-14 review 批）**：
   body.actor 优先于头——网关若以头为权威身份注入，必须同时剥离请求体里的
   `actor` 键，否则客户端可伪造归因。
@@ -109,8 +109,8 @@ JobStateError→409`、`DefinitionError→422`（`InvalidDefinition` 的 issues 
 
 ### 2.6 装配两形态
 
-- **独立进程**：`create_app()`——`FLOWORK_DB` / `FLOWORK_ORG` / `FLOWORK_JOBS` /
-  `FLOWORK_JOB_INTERVAL` 语义与 web 一致（启动建表、内置调度可关）。
+- **独立进程**：`create_app()`——`PROCEDO_DB` / `PROCEDO_ORG` / `PROCEDO_JOBS` /
+  `PROCEDO_JOB_INTERVAL` 语义与 web 一致（启动建表、内置调度可关）。
 - **挂载**：`register_rest_routes(app, engine)`——宿主自带引擎与鉴权中间件，把 /v2
   路由挂进宿主 FastAPI（引擎多路复用，不重复建调度）。
 
@@ -118,7 +118,7 @@ JobStateError→409`、`DefinitionError→422`（`InvalidDefinition` 的 issues 
 
 - **分层**：`catalog.py` 纯 dispatch（19 工具注册与执行，同步函数，可脱离 stdio 直接
   测试）+ `server.py` 传输壳（mcp SDK lowlevel Server：`list_tools` 回传目录、
-  `call_tool` 转 dispatch 结果为 TextContent；`python -m flowork.contrib.mcp.server`
+  `call_tool` 转 dispatch 结果为 TextContent；`python -m procedo.contrib.mcp.server`
   走 stdio）。传输换壳不动工具层。
 - **19 工具映射**（§13 → 内核）：validate_spec→validate_definition；dry_run→
   simulate_route（**完整模拟 simulate 不在清单内，后置**）；deploy→repository.deploy；
@@ -137,17 +137,17 @@ JobStateError→409`、`DefinitionError→422`（`InvalidDefinition` 的 issues 
 
 ## 4. 公开面扩展点与兼容声明
 
-- **天花板原则**：插件能做什么 = `flowork.api` 有什么（纪律测试强制只准 import 门面）。
+- **天花板原则**：插件能做什么 = `procedo.api` 有什么（纪律测试强制只准 import 门面）。
   新能力需求 = 先扩公开面（快照红=显式动作）再消费。
-- 本批唯一扩面：`flowork.api.API_VERSION = "1"`（str 常量）。语义：增符号 = minor
+- 本批唯一扩面：`procedo.api.API_VERSION = "1"`（str 常量）。语义：增符号 = minor
   （快照更新显式动作）；删/改名 = major 破坏性（api docstring 已立法）。
-- **插件兼容声明**：各插件包暴露 `REQUIRES_FLOWORK_API`，测试断言其 ≤ 当前
+- **插件兼容声明**：各插件包暴露 `REQUIRES_PROCEDO_API`，测试断言其 ≤ 当前
   `API_VERSION`（插件不可运行于更老的内核门面）。
 - backlog（对应能力面落地时先扩公开面，本批不动）：
   `DirectoryStore`（目录管理 REST/MCP 面前置）、`IdempotentSink`/`OutboxConsumer`
   （事件推送面前置）。
-- import-linter 契约二 forbidden 从 `["flowork.cli", "flowork.contrib.web"]` 扩为
-  `["flowork.cli", "flowork.contrib"]`——api 不得 import **任何**插件（新插件进驻即受辖，
+- import-linter 契约二 forbidden 从 `["procedo.cli", "procedo.contrib.web"]` 扩为
+  `["procedo.cli", "procedo.contrib"]`——api 不得 import **任何**插件（新插件进驻即受辖，
   不再逐个点名）。
 
 ## 5. 内核改动清单（本批唯一）

@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 
 
 def _engine_with_failing_action() -> ProcessEngine:
@@ -46,7 +46,7 @@ def _open_incident(engine: ProcessEngine, instance_id: str) -> str:
 def _bring_to_boom(engine: ProcessEngine) -> str:
     instance_id = engine.runtime.start_process("incident_flow", start_user="u_s")
     task = engine.task.list_tasks(instance_id=instance_id)[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u_a")  # boom 炸 → Incident + suspended
     assert engine.runtime.get_instance(instance_id).state == "suspended"
     return instance_id
@@ -103,7 +103,7 @@ def test_fail_terminates_instance():
 
 def test_business_failure_produces_no_incident():
     """业务失败（契约拒收）不产生故障单——错误二分的另一半（spec §8）。"""
-    from flowork.definitions.contract import InputContractError
+    from procedo.definitions.contract import InputContractError
 
     engine = ProcessEngine()
     definition = (
@@ -137,7 +137,7 @@ def test_resolve_emits_incident_resolved_event():
     """收编批 4（2026-10-13 拍板③）：resolve 成功发 incident_resolved（spec §10 补发）。"""
     from sqlalchemy import select
 
-    from flowork.persistence.orm import EventOutboxRow
+    from procedo.persistence.orm import EventOutboxRow
 
     engine = _engine_with_failing_action()
     instance_id = _bring_to_boom(engine)

@@ -9,8 +9,8 @@
 
 from __future__ import annotations
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.tasks.models import TokenInfo
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.tasks.models import TokenInfo
 
 
 def _engine(assignee: str = "'u1'") -> ProcessEngine:
@@ -112,7 +112,7 @@ def test_withdraw_on_paused_instance_names_the_real_reason() -> None:
     """
     import pytest
 
-    from flowork.api import FloworkError
+    from procedo.api import ProcedoError
 
     engine = _engine()
     iid = engine.runtime.start_process("dw", start_user="u0")
@@ -120,7 +120,7 @@ def test_withdraw_on_paused_instance_names_the_real_reason() -> None:
     engine.runtime.pause_process(iid, actor="admin")
     row = engine.history.task_history(iid, limit=100)[0]
 
-    with pytest.raises(FloworkError, match="暂停或挂起"):
+    with pytest.raises(ProcedoError, match="暂停或挂起"):
         engine.task.withdraw(row.task_id, actor="u1")
 
     engine.runtime.resume_process(iid, actor="admin")

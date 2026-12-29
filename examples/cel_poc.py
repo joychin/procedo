@@ -145,7 +145,7 @@ def main() -> int:
 
     # —— 7. 性能对比：celpy 裸 program vs 正式 evaluate_formula（护栏+compile 开销）——
     def _perf() -> str:
-        from flowork.expr.cel import evaluate_formula
+        from procedo.expr.cel import evaluate_formula
 
         program = env.program(env.compile('input.amount > 300 && input.urgency == "high"'))
         rounds = 1_000

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from flowork.definitions.validator import assert_valid
-from flowork.runtime.registry import create_registry
+from procedo.definitions.validator import assert_valid
+from procedo.runtime.registry import create_registry
 from tests.suite.world_catalog import (
     BUILDERS,
     STATIC_WORLD_CODES,

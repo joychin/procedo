@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine, ProcessVariable
-from flowork.definitions.contract import InputContractError
-from flowork.definitions.definition import StartMessageDecl
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.expr.catalog import reserved_identifiers
-from flowork.persistence.orm import ProcessInstanceRow
+from procedo.api import FlowBuilder, ProcessEngine, ProcessVariable
+from procedo.definitions.contract import InputContractError
+from procedo.definitions.definition import StartMessageDecl
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.expr.catalog import reserved_identifiers
+from procedo.persistence.orm import ProcessInstanceRow
 
 
 def _initiator_flow(code: str, *, variables: list | None = None):

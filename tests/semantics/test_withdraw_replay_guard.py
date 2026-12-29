@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import (
+from procedo.api import (
     EngineConfig,
     FlowBuilder,
     FlowNode,
@@ -21,9 +21,9 @@ from flowork.api import (
     ProcessEngine,
     create_registry,
 )
-from flowork.engine.branch import BranchBehavior
-from flowork.errors import TaskNotAvailableError
-from flowork.tasks.behaviors import (
+from procedo.engine.branch import BranchBehavior
+from procedo.errors import TaskNotAvailableError
+from procedo.tasks.behaviors import (
     CallActivityBehavior,
     CcTaskBehavior,
     EndBehavior,
@@ -31,7 +31,7 @@ from flowork.tasks.behaviors import (
     StartBehavior,
     UserTaskBehavior,
 )
-from flowork.tasks.wait import WaitBehavior
+from procedo.tasks.wait import WaitBehavior
 
 
 def _ready(engine: ProcessEngine, instance_id: str, assignee: str):

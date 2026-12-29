@@ -15,11 +15,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
-from flowork.definitions.validator_deploy import check_deploy_references, string_literals
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
+from procedo.definitions.validator_deploy import check_deploy_references, string_literals
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 
 
 def _call_flow(code: str, target: str, binding: str | None = None):

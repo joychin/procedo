@@ -1,19 +1,19 @@
 # 01 五分钟跑通
 
-本章讲三件事：flowork 是什么（一句话）；用 Python 从零跑通一个完整的审批流程
+本章讲三件事：procedo 是什么（一句话）；用 Python 从零跑通一个完整的审批流程
 （部署 → 发起 → 办理 → 结束 → 看事件）；以及不想写代码时可以用的体验命令。
 
-## flowork 是什么
+## procedo 是什么
 
-flowork 是一个**流程引擎内核**：你把业务流程画成一张有向图（谁审批、条件怎么走、
+procedo 是一个**流程引擎内核**：你把业务流程画成一张有向图（谁审批、条件怎么走、
 超时怎么办），交给它部署；之后每次发起一笔业务，它就照着图纸推进——生成待办、
 记录已办、按条件选路、到终点收尾，全程留痕。
 
 「内核」意味着它是一个 Python 库，不是一个大系统。你把它嵌进自己的应用里，
-通过 `flowork.api` 这一个入口使用它：
+通过 `procedo.api` 这一个入口使用它：
 
 ```python
-from flowork.api import ProcessEngine
+from procedo.api import ProcessEngine
 
 engine = ProcessEngine()   # 零配置，默认内存数据库，构造即建表
 ```
@@ -21,7 +21,7 @@ engine = ProcessEngine()   # 零配置，默认内存数据库，构造即建表
 同一份内核有三种用法形态，本手册以第一种为主线：
 
 1. **嵌入式 Python**（本手册主线）：宿主应用直接持有 `ProcessEngine`，走 Python API。
-2. **命令行**：`flowork demo` 等命令，无代码体验与运维操作（见第 11 章速查表）。
+2. **命令行**：`procedo demo` 等命令，无代码体验与运维操作（见第 11 章速查表）。
 3. **独立服务**：REST `/v2` 与 MCP 两层插件把内核包成 HTTP / AI 工具面（第 11 章概览）。
 
 ## 跑通第一个流程
@@ -33,7 +33,7 @@ engine = ProcessEngine()   # 零配置，默认内存数据库，构造即建表
 ### 第 1 步：建引擎
 
 ```python
-from flowork.api import ProcessEngine
+from procedo.api import ProcessEngine
 
 engine = ProcessEngine()
 ```
@@ -44,7 +44,7 @@ engine = ProcessEngine()
 ### 第 2 步：部署流程定义
 
 ```python
-from flowork.api import create_registry, load_definition_file
+from procedo.api import create_registry, load_definition_file
 
 definition = load_definition_file(
     "examples/01_simple_approval.json", create_registry()
@@ -117,8 +117,8 @@ process_completed {'end_status': 'completed'}
 仓库提供了两条体验命令（在源码仓库内运行）：
 
 ```bash
-uv run flowork demo        # 跑通示例 01：发起 → 经理审批 → 财务复核 → 结束，回放事件表
-uv run flowork demo-full   # 全语义演示：条件分支 → 会签 → 驳回 → 重提 → 传阅 → 流转轨迹表
+uv run procedo demo        # 跑通示例 01：发起 → 经理审批 → 财务复核 → 结束，回放事件表
+uv run procedo demo-full   # 全语义演示：条件分支 → 会签 → 驳回 → 重提 → 传阅 → 流转轨迹表
 ```
 
 `demo-full` 覆盖了审批引擎最核心的几个语义（分支怎么选路、会签怎么数票、
@@ -128,12 +128,12 @@ uv run flowork demo-full   # 全语义演示：条件分支 → 会签 → 驳�
 每步打印一张「步单」（路由怎么选的、变量怎么变的、发了什么事件）：
 
 ```bash
-uv run flowork walkthrough examples/04_expense_claim.json --script examples/04_expense_walkthrough.json
+uv run procedo walkthrough examples/04_expense_claim.json --script examples/04_expense_walkthrough.json
 ```
 
 ## 本章小结
 
-- 一切从 `from flowork.api import ...` 开始：`ProcessEngine` 是引擎门面，
+- 一切从 `from procedo.api import ...` 开始：`ProcessEngine` 是引擎门面，
   挂着 `repository`（定义）、`runtime`（实例）、`task`（任务）、`history`（历史）
   等服务。
 - 生命周期五步：建引擎 → 部署定义 → 发起实例 → 办理任务 → 查状态与事件。

@@ -20,9 +20,9 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from flowork.definitions.definition import ProcessDefinition
-from flowork.definitions.validator import assert_valid
-from flowork.runtime.registry import create_registry
+from procedo.definitions.definition import ProcessDefinition
+from procedo.definitions.validator import assert_valid
+from procedo.runtime.registry import create_registry
 from tests.suite.random_blocks import Step, _Block, _ChildShape, activated_arms
 from tests.suite.random_emit import emit_definitions
 from tests.suite.world_org import DELEGATION

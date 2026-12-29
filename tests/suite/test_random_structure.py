@@ -4,7 +4,7 @@
 全库账本（批次一全家）、路由行必有择道、子实例存在性与计划一致、
 call 输出映射回传、mi_call collect 名单对齐。
 失败时三段日志（种子+定义 JSON+执行计划并标卡点），可直接复现：
-generate(seed) 重放即得同一结构。迭代数 FLOWORK_RANDOM_ITER（默认 30）。
+generate(seed) 重放即得同一结构。迭代数 PROCEDO_RANDOM_ITER（默认 30）。
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from flowork import contrib
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo import contrib
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 from tests.suite.invariants import assert_full_ledger
 from tests.suite.random_gen import STARTER, Generated, Step, generate
 from tests.suite.sequence_audit import route_rows
@@ -27,7 +27,7 @@ BASE_SEED = 20261009
 
 
 def _iter_count() -> int:
-    return int(os.environ.get("FLOWORK_RANDOM_ITER", "30"))
+    return int(os.environ.get("PROCEDO_RANDOM_ITER", "30"))
 
 
 def _engine() -> ProcessEngine:

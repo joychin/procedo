@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import (
+from procedo.api import (
     FlowBuilder,
     MultiInstance,
     ProcessEngine,

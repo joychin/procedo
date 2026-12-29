@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import TaskNotAvailableError
-from flowork.events.domain import DomainEvent
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError
+from procedo.events.domain import DomainEvent
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, reject_of
 

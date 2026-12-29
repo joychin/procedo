@@ -20,10 +20,10 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.orm import CcItemRow, JobRow, TaskRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.orm import CcItemRow, JobRow, TaskRow
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ def test_simulation_completes_with_stub_and_no_side_effects(engine: ProcessEngin
             session.scalars(select(TaskRow).where(TaskRow.instance_id == report.instance_id)).all()
             == []
         )
-        from flowork.persistence.orm import TaskHistoryRow
+        from procedo.persistence.orm import TaskHistoryRow
 
         done = session.scalars(
             select(TaskHistoryRow).where(TaskHistoryRow.instance_id == report.instance_id)
@@ -106,7 +106,7 @@ def test_simulation_condition_evaluated_with_variables(engine: ProcessEngine):
 
 
 def test_simulation_stalls_at_wait_node(engine: ProcessEngine):
-    from flowork.definitions.wait_node import WaitMessage
+    from procedo.definitions.wait_node import WaitMessage
 
     flow = (
         FlowBuilder("simwait")
@@ -222,7 +222,7 @@ def test_simulation_candidate_tasks_hidden_from_claimable(engine: ProcessEngine)
 
 def test_simulation_robot_drives_countersign_to_completion(engine: ProcessEngine):
     """并签会签：机器人逐票全通过，出口计数走真实会签机件（缺省=全员同意）。"""
-    from flowork.definitions.node import MultiInstance
+    from procedo.definitions.node import MultiInstance
 
     flow = (
         FlowBuilder("simcs")
@@ -240,7 +240,7 @@ def test_simulation_robot_drives_countersign_to_completion(engine: ProcessEngine
     report = engine.runtime.simulate("simcs")
     assert report.final_state == "completed"
     with engine.session_factory() as session:
-        from flowork.persistence.orm import TaskHistoryRow
+        from procedo.persistence.orm import TaskHistoryRow
 
         done = session.scalars(
             select(TaskHistoryRow).where(TaskHistoryRow.instance_id == report.instance_id)
@@ -251,7 +251,7 @@ def test_simulation_robot_drives_countersign_to_completion(engine: ProcessEngine
 
 def test_simulation_deadline_jobs_stay_virtual(engine: ProcessEngine):
     """deadline Job 照建但置 virtual（真实调度器不可见，批 2 虚拟时钟兑现）。"""
-    from flowork.definitions.node import TaskDeadline
+    from procedo.definitions.node import TaskDeadline
 
     flow = (
         FlowBuilder("simdl")
@@ -305,7 +305,7 @@ def test_simulation_midflow_failure_lands_in_notes(engine: ProcessEngine):
 
 def _draft_spec_dict(engine: ProcessEngine, code: str) -> dict[str, Any]:
     """构造未部署的草稿 spec dict（模拟的直通入参形态与设计器一致）。"""
-    from flowork.definitions.definition import dump_definition
+    from procedo.definitions.definition import dump_definition
 
     flow = (
         FlowBuilder(code)
@@ -339,7 +339,7 @@ def test_simulation_draft_spec_never_deploys(engine: ProcessEngine):
     assert report.definition_code == "simdraft"
     assert report.visited == ["start", "a", "route", "svc", "b", "notify", "end"]
     assert report.stubbed == ["svc"]
-    from flowork.errors import DefinitionNotPublishedError
+    from procedo.errors import DefinitionNotPublishedError
 
     with pytest.raises(DefinitionNotPublishedError):
         engine.repository.get_definition("simdraft")
@@ -378,7 +378,7 @@ def test_simulation_draft_spec_wins_over_published(engine: ProcessEngine):
         .model_copy(update={"variables": [ProcessVariable(name="amount", type="number")]})
     )
     # 草稿把阈值改到 10：amount=50 发布版走 low、草稿走 high
-    from flowork.definitions.definition import dump_definition
+    from procedo.definitions.definition import dump_definition
 
     draft = dump_definition(
         FlowBuilder("simboth")
@@ -406,7 +406,7 @@ def test_simulation_draft_spec_wins_over_published(engine: ProcessEngine):
 
 def test_simulation_draft_spec_enforces_input_contract(engine: ProcessEngine):
     """草稿模拟同受 input 契约把关（start 边界）：缺必填键报错不入库。"""
-    from flowork.definitions.contract import InputContractError
+    from procedo.definitions.contract import InputContractError
 
     spec = _draft_spec_dict(engine, "simcontract")
     spec["input"] = {
@@ -423,7 +423,7 @@ def test_simulation_draft_spec_enforces_input_contract(engine: ProcessEngine):
 
 
 def test_simulation_draft_spec_rejects_junk(engine: ProcessEngine):
-    from flowork.definitions.definition import InvalidDefinitionData
+    from procedo.definitions.definition import InvalidDefinitionData
 
     with pytest.raises(InvalidDefinitionData):
         engine.runtime.simulate("simjunk", spec={"nodes": "not-a-list"})

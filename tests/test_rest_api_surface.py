@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from fastapi.routing import APIRoute
 
-import flowork.api
-from flowork.contrib.rest import REQUIRES_FLOWORK_API
-from flowork.contrib.rest.app import create_app
+import procedo.api
+from procedo.contrib.rest import REQUIRES_PROCEDO_API
+from procedo.contrib.rest.app import create_app
 
 # 冻结清单（格式 "METHOD path"；spec §12 全量 + 设计 §2.1 补缺的发起端点 + health）
 EXPECTED: set[str] = {
@@ -79,7 +79,7 @@ def test_rest_plugin_compat_declaration() -> None:
     """插件兼容声明 ≤ 当前门面版本（openface-plugin-design.md §4）。"""
     from tests.version_tuple import version_tuple
 
-    assert version_tuple(REQUIRES_FLOWORK_API) <= version_tuple(flowork.api.API_VERSION)
+    assert version_tuple(REQUIRES_PROCEDO_API) <= version_tuple(procedo.api.API_VERSION)
 
 
 def test_route_table_spec_coverage() -> None:

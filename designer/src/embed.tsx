@@ -2,9 +2,9 @@
  *
  * 宿主三行代码嵌入只读审计视图::
  *
- *     import { mountFloworkDesigner } from '@flowork/designer'
- *     import '@flowork/designer/style.css'
- *     mountFloworkDesigner('#audit', { apiBase: '/api', mode: 'readonly', definitionCode: 'leave' })
+ *     import { mountProcedoDesigner } from '@procedo/designer'
+ *     import '@procedo/designer/style.css'
+ *     mountProcedoDesigner('#audit', { apiBase: '/api', mode: 'readonly', definitionCode: 'leave' })
  */
 
 import { createRoot, type Root } from 'react-dom/client'
@@ -21,10 +21,10 @@ export type MountOptions = {
   definitionCode?: string | null
 }
 
-export function mountFloworkDesigner(el: HTMLElement | string, opts: MountOptions = {}): { unmount: () => void } {
+export function mountProcedoDesigner(el: HTMLElement | string, opts: MountOptions = {}): { unmount: () => void } {
   configureDesigner(opts)
   const host = typeof el === 'string' ? document.querySelector<HTMLElement>(el) : el
-  if (!host) throw new Error('mountFloworkDesigner: 挂载点不存在')
+  if (!host) throw new Error('mountProcedoDesigner: 挂载点不存在')
   const root: Root = createRoot(host)
   root.render(<App />)
   return { unmount: () => root.unmount() }

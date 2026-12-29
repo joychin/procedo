@@ -114,7 +114,7 @@ engine.messages.publish_message("order_created",
 ```
 
 **载荷缺键的处置**：声明里的表达式在消息上下文求值，载荷少了引用的键会抛
-`FloworkError`——按 **publish 技术故障**处理（不是静默不启动）。外部发布方应
+`ProcedoError`——按 **publish 技术故障**处理（不是静默不启动）。外部发布方应
 先校验载荷形状再发布；REST/MCP 的错误通道会如实回传该错误。
 
 ## 子流程（call_activity）

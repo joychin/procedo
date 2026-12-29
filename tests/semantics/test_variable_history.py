@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.orm import EventOutboxRow, VariableHistoryRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.orm import EventOutboxRow, VariableHistoryRow
 
 
 @pytest.fixture

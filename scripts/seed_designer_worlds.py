@@ -10,7 +10,7 @@ layout 时前端自动分层布局，无需预置坐标）。
     uv run python scripts/seed_designer_worlds.py suite_expense suite_purchase
     uv run python scripts/seed_designer_worlds.py --db /tmp/f.db
 
-幂等可重跑：update_draft 就地覆盖。DB 解析与 web 后端同源（--db > FLOWORK_DB > designer.db）。
+幂等可重跑：update_draft 就地覆盖。DB 解析与 web 后端同源（--db > PROCEDO_DB > designer.db）。
 """
 
 from __future__ import annotations
@@ -41,10 +41,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("codes", nargs="*", help="世界 code（缺省=九个业务流程）")
     parser.add_argument("--all", action="store_true", help="全部世界（含构造矩阵/故障注入）")
-    parser.add_argument("--db", default=None, help="SQLite 文件（缺省 FLOWORK_DB/designer.db）")
+    parser.add_argument("--db", default=None, help="SQLite 文件（缺省 PROCEDO_DB/designer.db）")
     args = parser.parse_args()
 
-    from flowork.api import EngineConfig, ProcessEngine
+    from procedo.api import EngineConfig, ProcessEngine
     from tests.suite.world_catalog import BUILDERS, build_definition
 
     codes = sorted(BUILDERS) if args.all else (args.codes or BUSINESS_CODES)
@@ -53,7 +53,7 @@ def main() -> int:
         print(f"未知世界 code：{unknown}；可选：{sorted(BUILDERS)}")
         return 1
 
-    db_path = Path(args.db or os.environ.get("FLOWORK_DB", "designer.db"))
+    db_path = Path(args.db or os.environ.get("PROCEDO_DB", "designer.db"))
     engine = ProcessEngine(EngineConfig(db_file=db_path))
     try:
         for code in codes:

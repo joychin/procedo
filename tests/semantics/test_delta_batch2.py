@@ -12,11 +12,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import TaskNotAvailableError
-from flowork.persistence.orm import TaskRow
-from flowork.tasks.actions import allowed_actions
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError
+from procedo.persistence.orm import TaskRow
+from procedo.tasks.actions import allowed_actions
 
 
 @pytest.fixture
@@ -190,9 +190,9 @@ def test_candidate_task_cannot_transfer(engine: ProcessEngine):
 
 
 def test_work_calendar_removed_from_public_surface():
-    import flowork.api
+    import procedo.api
 
-    assert not hasattr(flowork.api, "WorkCalendar")
+    assert not hasattr(procedo.api, "WorkCalendar")
 
 
 def test_withdraw_preserves_pending_parallel_sibling(engine: ProcessEngine):
@@ -201,7 +201,7 @@ def test_withdraw_preserves_pending_parallel_sibling(engine: ProcessEngine):
     cancelled），兄弟审批权被静默作废、join 提前放行。"""
     from sqlalchemy import select
 
-    from flowork.persistence.orm import TokenRow
+    from procedo.persistence.orm import TokenRow
 
     flow = (
         FlowBuilder("b2_par")
@@ -254,7 +254,7 @@ def test_withdraw_on_countersign_retracts_vote_and_reuses_token(engine: ProcessE
     双令牌双推进（下游出现重复待办）。"""
     from sqlalchemy import select
 
-    from flowork.persistence.orm import TokenRow
+    from procedo.persistence.orm import TokenRow
 
     flow = (
         FlowBuilder("wd_cs")
@@ -274,7 +274,7 @@ def test_withdraw_on_countersign_retracts_vote_and_reuses_token(engine: ProcessE
         engine.task.complete(task.id, actor=assignee)
 
     complete("u_a")  # 1/3，出口未达成
-    from flowork.persistence.orm import TaskHistoryRow
+    from procedo.persistence.orm import TaskHistoryRow
 
     a_history = None
     with engine.session_factory() as session:
@@ -305,7 +305,7 @@ def test_withdraw_on_sequential_countersign_rejected(engine: ProcessEngine):
     纠缠）——指路驳回。"""
     from sqlalchemy import select
 
-    from flowork.definitions.node import MultiInstance
+    from procedo.definitions.node import MultiInstance
 
     flow = (
         FlowBuilder("wd_seq")
@@ -323,7 +323,7 @@ def test_withdraw_on_sequential_countersign_rejected(engine: ProcessEngine):
     instance_id = engine.runtime.start_process("wd_seq", start_user="u_s")
     task = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
     engine.task.complete(task.id, actor="u_a")  # 换棒给 u_b
-    from flowork.persistence.orm import TaskHistoryRow
+    from procedo.persistence.orm import TaskHistoryRow
 
     with engine.session_factory() as session:
         history = session.scalars(

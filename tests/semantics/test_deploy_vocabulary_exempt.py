@@ -7,9 +7,9 @@
 
 from __future__ import annotations
 
-from flowork import contrib
-from flowork.api import EngineConfig, FlowBuilder, MultiInstance, ProcessEngine
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.api import EngineConfig, FlowBuilder, MultiInstance, ProcessEngine
+from procedo.participants.org_directory import OrgDirectory
 
 ORG = OrgDirectory.from_dict(
     {

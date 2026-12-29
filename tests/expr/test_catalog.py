@@ -8,12 +8,12 @@ from __future__ import annotations
 from datetime import datetime
 from types import SimpleNamespace
 
-from flowork.definitions.flow import SequenceFlow
-from flowork.engine.routing import evaluation_variables, select_outgoing
-from flowork.expr.catalog import identifier_entries, positions_of, reserved_identifiers
-from flowork.expr.cel import evaluate_formula_value
-from flowork.expr.context import expression_context
-from flowork.spi.ports import FunctionSignature
+from procedo.definitions.flow import SequenceFlow
+from procedo.engine.routing import evaluation_variables, select_outgoing
+from procedo.expr.catalog import identifier_entries, positions_of, reserved_identifiers
+from procedo.expr.cel import evaluate_formula_value
+from procedo.expr.context import expression_context
+from procedo.spi.ports import FunctionSignature
 
 
 def test_catalog_reserved_identifiers_and_positions():
@@ -43,7 +43,7 @@ def test_catalog_reserved_identifiers_and_positions():
 
 def test_engine_function_catalog():
     """F2：引擎注入函数目录（node）——validator 静态检查的对照源。"""
-    from flowork.expr.catalog import engine_functions
+    from procedo.expr.catalog import engine_functions
 
     entry = engine_functions()["node"]
     assert entry.params == ("string",) and entry.returns == "map"
@@ -72,7 +72,7 @@ def test_function_signature_label_defaults_empty():
 
 def test_contrib_vocabulary_signatures_carry_labels():
     """F0：注册面签名带中文标签（函数目录树下发的原料，expression-dataface §5）。"""
-    from flowork.contrib import cel_vocabulary
+    from procedo.contrib import cel_vocabulary
 
     table = cel_vocabulary(None).functions()  # type: ignore[arg-type]
     labels = {name: registered.signature.label for name, registered in table.items()}
@@ -104,7 +104,7 @@ def test_routing_pins_one_moment(monkeypatch):
     t1 = datetime(2026, 1, 1, 0, 0, 0)
     t2 = datetime(2026, 1, 2, 0, 0, 0)
     times = iter([t1, t2, datetime(2026, 1, 3)])
-    monkeypatch.setattr("flowork.expr.context.utc_now", lambda: next(times))
+    monkeypatch.setattr("procedo.expr.context.utc_now", lambda: next(times))
     instance = SimpleNamespace(start_user="u_start", id="i_e5", started_at=t1, business_key=None)
     flows = [
         SequenceFlow(

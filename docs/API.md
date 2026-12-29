@@ -1,21 +1,21 @@
-# flowork API 参考（对齐 API_VERSION 1.1——门面契约版本见 flowork.api）
+# procedo API 参考（对齐 API_VERSION 1.1——门面契约版本见 procedo.api）
 
 > 入口：`ProcessEngine(config?)` → 四服务 `engine.repository / runtime / task / history` + `engine.jobs / engine.messages / engine.worker_jobs`。
 > 所有写操作带 `actor` 归因（acted_by 落历史/流水，人/AI 一律裸 id——引擎不区分主体类型）。
-> **公开面纪律**：宿主/扩展只准 `from flowork.api import …`（符号快照冻结）；内部深路径随时可变，不构成兼容承诺。
+> **公开面纪律**：宿主/扩展只准 `from procedo.api import …`（符号快照冻结）；内部深路径随时可变，不构成兼容承诺。
 
 ## 装配
 
 ```python
-from flowork.api import EngineConfig, ProcessEngine, StaticOrgDirectory
+from procedo.api import EngineConfig, ProcessEngine, StaticOrgDirectory
 
 engine = ProcessEngine(EngineConfig(
-    db_file="flowork.db",                     # 默认内存 SQLite
+    db_file="procedo.db",                     # 默认内存 SQLite
     org=StaticOrgDirectory.from_yaml("org.yaml"),  # 参与者体系（可选；取人词汇数据源）
     history_level="full",                     # none / activity / audit / full（audit 当前同 full 全记）
 ))
 # DB 版目录（与引擎共用会话工厂，写操作留审计痕）：宿主经门面构造后挂 org——
-from flowork.api import DirectoryStore
+from procedo.api import DirectoryStore
 store = DirectoryStore(engine.session_factory)
 engine.config.org = store
 engine.register_handler("my_action", handler) # ServiceTask 动作 / 声明式钩子
@@ -100,7 +100,7 @@ engine.close()
 | `list_messages(*, name=None, correlation_key=None, kind=None, state=None, offset=0, limit=50)` | 消息检索（spec §12 messages/search 数据源；未消费缓冲∪已消费订阅两源合并，时间倒序） |
 | `subscribe(instance_id, token_id, node_id, name, correlation_key="") -> bool` | 登记订阅；命中缓冲未过期消息立即关联（先到竞态） |
 | `signal(name) -> int` | 广播信号（唤醒全部同名订阅） |
-| `waiting(name=None, correlation_key=None) -> list[dict]` | 等待实例反查（open 订阅）：实例/节点/消息名/关联键/流程/业务键/等待起时——运维面；CLI `flowork message waiting` |
+| `waiting(name=None, correlation_key=None) -> list[dict]` | 等待实例反查（open 订阅）：实例/节点/消息名/关联键/流程/业务键/等待起时——运维面；CLI `procedo message waiting` |
 | `close_subscriptions(instance_id, *, node_id=None) -> int` | 关闭订阅（节点离开等待态） |
 
 等待节点（`kind="wait"`，spec §7.2）：`message`（{name, correlation_key?}，进入时求值快照）/ `output_mappings`（载荷→变量，缺省全量合并）/ `timeout`（{after_minutes}）三模式合一；结果词汇 `wait.result`（matched|elapsed）仅出边条件；到时发 `timer_fired`；周期触发不做（调度域）。
@@ -125,13 +125,13 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 - **声明式钩子**：节点 `hooks={"on_exit": {"handler": "name", "params": {...}}}` + `engine.register_handler("name", fn)`。
 - **表达式函数（全位点 CEL 词汇）**：经 `ExpressionFunctions` 端口注册（必须带 FunctionSignature 签名，纯读闭包无 ctx）；一行挂官方词汇：`config.expression_functions = contrib.cel_vocabulary(org)`（manager_of/manager_chain/manager_at/users_with_role/users_in_org/has_role——六词汇；`manager_of` 为纯人语义：人→部门主管、`org:`→部门负责人，查无返回 None；`manager_chain(user, n)→users` / `manager_at(user, n)→one_user` 沿管理链逐级上溯，n>0 取到第 n 级、chain 的 n<0 直到顶层，防环，`manager_at` 链不够长返回 None，起点须是人）。取人/传阅/改派+升级/连线条件/子流程映射共用同一注册面。
 - **判断面事实**：公式可用 `now`/`prev_task`/`node("code")`（引擎注入，词汇目录见 spec §4.3/C.4，权威在 `expr/catalog.py`）。
-- **事件消费**：消费 `wf_event_outbox`（CloudEvents 信封，按 id 幂等；`from flowork.api import OutboxConsumer, IdempotentSink, DomainEvent` 为官方帮手——至少一次分发 + 按 id 幂等去重 + 引擎自发事件全集枚举，2026-10-13 起在门面上）。口径：投递序＝`(occurred_at, id)` 事件全序；事件表默认即审计历史（`purge_delivered` 缺省不清理，显式传 `retention_days` 才删）；消费器无 SKIP LOCKED——多副本同跑会重复投递（契约内），跨进程去重由业务侧落库幂等兜底；`history_level=activity` 只记 process_/node_/incident_ 前缀事件。
+- **事件消费**：消费 `wf_event_outbox`（CloudEvents 信封，按 id 幂等；`from procedo.api import OutboxConsumer, IdempotentSink, DomainEvent` 为官方帮手——至少一次分发 + 按 id 幂等去重 + 引擎自发事件全集枚举，2026-10-13 起在门面上）。口径：投递序＝`(occurred_at, id)` 事件全序；事件表默认即审计历史（`purge_delivered` 缺省不清理，显式传 `retention_days` 才删）；消费器无 SKIP LOCKED——多副本同跑会重复投递（契约内），跨进程去重由业务侧落库幂等兜底；`history_level=activity` 只记 process_/node_/incident_ 前缀事件。
 
 ## 传输面扩展（REST /v2 与 MCP，openface-plugin-design.md）
 
-内核四服务之上的两个官方传输面（进驻 `flowork/contrib/`，全经本公开门面）：
+内核四服务之上的两个官方传输面（进驻 `procedo/contrib/`，全经本公开门面）：
 
-- **REST /v2**（`flowork/contrib/rest`）：spec §12 对外集成面——七搜索面（offset 游标）
+- **REST /v2**（`procedo/contrib/rest`）：spec §12 对外集成面——七搜索面（offset 游标）
   ＋已办查询 `POST /v2/tasks/history/search`、实例详情 `GET /v2/instances/{id}`、任务动作
   全集（claim/unclaim/complete/reject/transfer/assist/complete_assist/consult/
   complete_consult/add_countersigner/withdraw；后四动作与已办/详情端点为 2026-10-24
@@ -141,18 +141,18 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   部署期 L3/L4 一次看全，与 deploy 同入参同严格度）；deploy 响应新增 `warnings`
   （ERROR 照旧 422 拦）；`POST /v2/incidents/{id}/resolve`（五动作处置故障单，
   此前只有 MCP 能走）。【2026-12-28 契约面批】`claim/unclaim` 认领人优先级与全站
-  一致：`body.actor` > `X-Flowork-Actor` 头 > `body.user`（历史写法兼容；全缺 422
+  一致：`body.actor` > `X-Procedo-Actor` 头 > `body.user`（历史写法兼容；全缺 422
   指路）；messages search 分页由路由层按 offset 切片（修前第二页恒第一页）；全部
   搜索 filter 与消息/任务动作入参做形状守卫（坏输入 422，不再裸 500 或静默降级）；
   reject 支持 `variables`；孤儿故障单 `skip` 返回 409 并指路 resume/retry。
-  独立进程 `uvicorn flowork.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
+  独立进程 `uvicorn procedo.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
   挂载。快照守卫 `tests/test_rest_api_surface.py`。
-- **MCP**（`flowork/contrib/mcp`）：spec §13 的 21 工具（validate_spec / dry_run /
+- **MCP**（`procedo/contrib/mcp`）：spec §13 的 21 工具（validate_spec / dry_run /
   deploy / definition_drift / list_definitions / start_instance / query_instance /
   signal_instance / publish_message / update_instance_variables / list_my_tasks /
   claim_task / complete_task / reject_task / anticipate_task / pause_instance /
   resume_instance / cancel_instance / terminate_instance / list_incidents /
-  resolve_incident）。stdio：`python -m flowork.contrib.mcp.server`。快照守卫
+  resolve_incident）。stdio：`python -m procedo.contrib.mcp.server`。快照守卫
   `tests/test_mcp_tool_surface.py`。错误通道：业务/参数错误一律
   `CallToolResult(isError=True)`＋统一 `{"error":{code,message,details}}` JSON 体；
   写工具 `actor` 必填（裸 id，无缺省）；三个查询工具带 limit/offset 分页
@@ -166,21 +166,21 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   一律 422——数字字段只收整数/数值（字符串与小数不再静默收下），文本字段不再
   `str()` 强转（`to_user`/`comment`/`reason`/`actor` 等传对象即 422）。
 
-两个传输面共享同一服务层（`flowork.api`），按协议与进程模型分居两个子包、**不合并**：
+两个传输面共享同一服务层（`procedo.api`），按协议与进程模型分居两个子包、**不合并**：
 REST 是 HTTP/ASGI（宿主可挂载），MCP 是 stdio JSON-RPC（独立进程）；合并会让 REST
 进程背上 MCP SDK 依赖、MCP 进程背上 FastAPI，且两者的对外契约快照互不相干。
 MCP 冻结在 21 工具不再扩——2026-12-28 用户拍板：与 REST 三面同构优先，补
 `cancel_instance`/`terminate_instance`（此前 MCP 只有暂停/恢复，AI 起的实例走错只能
 换通道收尾）；其余不扩，AI 集成者走 Python 门面，MCP 只服务运行时操作者。
 
-门面契约版本 `flowork.api.API_VERSION`（当前 "1.1"，整数元组比较）：增符号=minor
-（同步快照）、删/改名=major；扩展包以 `REQUIRES_FLOWORK_API` 声明依赖版本。
+门面契约版本 `procedo.api.API_VERSION`（当前 "1.1"，整数元组比较）：增符号=minor
+（同步快照）、删/改名=major；扩展包以 `REQUIRES_PROCEDO_API` 声明依赖版本。
 排练三符号与 ScenarioStore 于 2026-10-16 加入、2026-10-18 移除，同处预发布
 窗口从未对外发布，该删除不升 major。
 
 ## 错误族与返回模型（2026-10-21 扩面）
 
-门面现导出会从公开方法逃逸的错误族——宿主 `from flowork.api import` 后即可
+门面现导出会从公开方法逃逸的错误族——宿主 `from procedo.api import` 后即可
 按类型编程分流，不必捕基类再解析消息文本：
 
 | 类 | 含义 | 处置建议 |

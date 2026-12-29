@@ -8,11 +8,11 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.persistence.orm import EventOutboxRow, TaskRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.persistence.orm import EventOutboxRow, TaskRow
 
 
 @pytest.fixture
@@ -142,7 +142,7 @@ def test_anticipate_rejects_unavailable_task(engine: ProcessEngine):
     instance_id = engine.runtime.start_process("cs_flow", start_user="u_s")
     task = engine.task.list_tasks(instance_id=instance_id)[0]
     engine.task.complete(task.id, actor=task.assignee)
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.anticipate(task.id, outcome="agree")  # 已处理不可预判
     with pytest.raises(ValueError):
         engine.task.anticipate(
@@ -156,8 +156,8 @@ def test_anticipate_treats_wait_as_blocking():
     修前 waiting_specs 漏 WaitSpec：下游有等待节点时误报
     node_exit/instance_complete 均为 True。
     """
-    from flowork.definitions.builder import FlowBuilder
-    from flowork.engine.engine import ProcessEngine
+    from procedo.definitions.builder import FlowBuilder
+    from procedo.engine.engine import ProcessEngine
 
     local = ProcessEngine()
     local.repository.deploy(

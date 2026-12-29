@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 
 REPO = Path(__file__).parent.parent.parent
 
@@ -85,7 +85,7 @@ def test_archive_instance_exports_full_state():
 
 def test_archive_missing_instance_raises():
     engine = _simple_engine()
-    from flowork.errors import InstanceNotFoundError
+    from procedo.errors import InstanceNotFoundError
 
     with pytest.raises(InstanceNotFoundError):
         engine.history.archive_instance("no-such")
@@ -93,7 +93,7 @@ def test_archive_missing_instance_raises():
 
 def test_cli_demo_full_runs():
     result = subprocess.run(
-        [sys.executable, "-m", "flowork.cli.app", "demo-full"],
+        [sys.executable, "-m", "procedo.cli.app", "demo-full"],
         capture_output=True,
         text=True,
         check=False,
@@ -106,7 +106,7 @@ def test_cli_demo_full_runs():
 
 def test_cli_validate_ok():
     result = subprocess.run(
-        [sys.executable, "-m", "flowork.cli.app", "validate", "examples/01_simple_approval.json"],
+        [sys.executable, "-m", "procedo.cli.app", "validate", "examples/01_simple_approval.json"],
         capture_output=True,
         text=True,
         check=False,
@@ -119,7 +119,7 @@ def test_cli_validate_bad_template(tmp_path: Path):
     bad = tmp_path / "bad.json"
     bad.write_text('{"code": "bad", "nodes": [], "flows": []}', encoding="utf-8")
     result = subprocess.run(
-        [sys.executable, "-m", "flowork.cli.app", "validate", str(bad)],
+        [sys.executable, "-m", "procedo.cli.app", "validate", str(bad)],
         capture_output=True,
         text=True,
         check=False,

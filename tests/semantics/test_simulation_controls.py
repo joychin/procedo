@@ -11,12 +11,12 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.wait_node import WaitMessage
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.persistence.orm import TaskHistoryRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.wait_node import WaitMessage
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.persistence.orm import TaskHistoryRow
 
 
 @pytest.fixture
@@ -244,18 +244,18 @@ def test_robot_when_no_decisions_given(engine: ProcessEngine):
 
 
 def test_parse_controls_rejects_junk(engine: ProcessEngine):
-    """控制面校验：未知动作/坏形状报 FloworkError（web 层 422 的内核依据）。"""
-    with pytest.raises(FloworkError, match="决策动作未知"):
+    """控制面校验：未知动作/坏形状报 ProcedoError（web 层 422 的内核依据）。"""
+    with pytest.raises(ProcedoError, match="决策动作未知"):
         engine.runtime.simulate(
             "whatever",
             spec={"code": "x"},
             controls={"decisions": [{"node": "a", "action": "hack"}]},
         )
-    with pytest.raises(FloworkError, match="matched/elapsed"):
+    with pytest.raises(ProcedoError, match="matched/elapsed"):
         engine.runtime.simulate(
             "whatever", spec={"code": "x"}, controls={"waits": {"w": "someday"}}
         )
-    with pytest.raises(FloworkError, match="变量对象"):
+    with pytest.raises(ProcedoError, match="变量对象"):
         engine.runtime.simulate(
             "whatever", spec={"code": "x"}, controls={"stubs": {"s": "not-a-dict"}}
         )

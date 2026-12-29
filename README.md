@@ -1,16 +1,16 @@
 <div align="center">
 
-# flowork
+# procedo
 
 **AI 生成应用时代的 BPM 引擎——嵌进你的应用，也能独立部署**
 
 你（或你的 coding agent）在生成一个应用，需要审批流：提交→经理审批→超时改派→
-全程留痕。别手写状态机——把 flowork 引进来，流程定义是一份 JSON，引擎把剩下的事
+全程留痕。别手写状态机——把 procedo 引进来，流程定义是一份 JSON，引擎把剩下的事
 全部办了：生成待办、按条件选路、数会签票、驳回回退、超时兑现、事件审计。
 Python 应用直接嵌入；Node/任意栈经 REST /v2 旁挂；AI 运行时经 MCP 21 个工具操作；
-集成代码走 Python 门面（[SKILL.md](skills/flowork-integration/SKILL.md) 有完整配方）。
+集成代码走 Python 门面（[SKILL.md](skills/procedo-integration/SKILL.md) 有完整配方）。
 
-[AI 集成技能](skills/flowork-integration/SKILL.md) · [快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [产品文档地图](docs/product/README.md)
+[AI 集成技能](skills/procedo-integration/SKILL.md) · [快速开始](#快速开始) · [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [产品文档地图](docs/product/README.md)
 
 Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
@@ -20,15 +20,15 @@ Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
 
 ## 它是什么
 
-flowork 是一个**可嵌入 Python 的 BPM 流程引擎**：你把业务流程定义成一张有向图
+procedo 是一个**可嵌入 Python 的 BPM 流程引擎**：你把业务流程定义成一张有向图
 （谁审批、条件怎么走、超时怎么办），交给它部署；之后每发起一笔业务，它就照着
 图纸推进——生成待办、记录已办、按条件选路、到终点收尾，每个动作都带办理人归因，
 全程可审计、可回放。
 
 嵌入与独立部署用同一份内核：
 
-1. **嵌入式 Python（首选）**：`ProcessEngine()` 直接嵌进宿主应用，`from flowork.api import ...` 一个入口。
-2. **命令行**：无代码体验、流程发布、实例运维（`flowork demo` 起步）。
+1. **嵌入式 Python（首选）**：`ProcessEngine()` 直接嵌进宿主应用，`from procedo.api import ...` 一个入口。
+2. **命令行**：无代码体验、流程发布、实例运维（`procedo demo` 起步）。
 3. **独立部署**：RESTful API 与 MCP 把同一份内核包成 HTTP / AI 工具面。
 
 扩展点全部走官方扩展包，不进内核、按需挂载：
@@ -48,26 +48,26 @@ flowork 是一个**可嵌入 Python 的 BPM 流程引擎**：你把业务流程�
 | **同时进行** | 多条无条件出边 | 无需专门节点，引擎默认全部激活 |
 | **开始条件**（`advance_policy`） | 多入边节点 | `any` 任一前置到达即开始（缺省，竞速并取消兄弟挂起分支）/ `all` 等全部到齐 |
 
-## 给 AI coding agent：把 flowork 装进你生成的应用
+## 给 AI coding agent：把 procedo 装进你生成的应用
 
-flowork 的第一受众场景：**AI 生成应用时，把它引入当流程引擎**。为此仓库自带
+procedo 的第一受众场景：**AI 生成应用时，把它引入当流程引擎**。为此仓库自带
 一套面向 coding agent 的集成资产（人类开发者同样受用）：
 
-- **[AI 集成技能](skills/flowork-integration/SKILL.md)**（`skills/flowork-integration/SKILL.md`）：
+- **[AI 集成技能](skills/procedo-integration/SKILL.md)**（`skills/procedo-integration/SKILL.md`）：
   装配配方（可直接抄）、定义 JSON 骨架、CEL 取人三条铁律、错误处理表、待办中心
   六条契约、验收与收尾清单——每条配方都经 API 探针实跑验证。
 - **[文档面](llms.txt)**：手册 12 章 + API 参考 + 集成指南，示例全部实跑验证；
   `llms.txt` 是 AI 的文档索引入口。
 - **参考实现**：[examples/todo_center/](examples/todo_center/todo_center.py)——单文件待办中心
   （发起/待办/办理/证据四页动作），照抄改造即可上线。
-- **自证闭环**：`flowork graph` 出 Mermaid 图、场景回归（`flowork scenario run`）
+- **自证闭环**：`procedo graph` 出 Mermaid 图、场景回归（`procedo scenario run`）
   与模拟试跑让 agent 自己证明「流程真跑通了」。
 
-**实测**：一个对 flowork 一无所知的 coding agent（opencode + DeepSeek，只给公开
+**实测**：一个对 procedo 一无所知的 coding agent（opencode + DeepSeek，只给公开
 文档），从空目录到「报销审批 Web 应用」——定义、组织、后端、待办页、测试、
 端到端证据——**一次通过，约 8 分钟**，全程仅 3 个 API 签名级报错（内部对打实测，过程记录本地留档）。
 给 agent 的建议提示词：把仓库给它（SKILL.md 与文档随仓库分发），说
-「用 flowork 做审批流」即可，剩下交给技能文件。
+「用 procedo 做审批流」即可，剩下交给技能文件。
 
 ## 特性一览
 
@@ -92,23 +92,23 @@ flowork 的第一受众场景：**AI 生成应用时，把它引入当流程引�
 ### 安装
 
 ```bash
-git clone https://github.com/joychin/flowork.git
-cd flowork
+git clone https://github.com/joychin/procedo.git
+cd procedo
 uv sync            # 安装依赖（Python >= 3.11，uv 管理）
 ```
 
 ### 30 秒体验（不写代码）
 
 ```bash
-uv run flowork demo        # 示例 01：发起 → 经理审批 → 财务复核 → 结束，回放事件表
-uv run flowork demo-full   # 全语义演示：条件分支 → 会签 → 驳回 → 重提 → 传阅 → 流转轨迹表
+uv run procedo demo        # 示例 01：发起 → 经理审批 → 财务复核 → 结束，回放事件表
+uv run procedo demo-full   # 全语义演示：条件分支 → 会签 → 驳回 → 重提 → 传阅 → 流转轨迹表
 ```
 
 还有一个「流程演练台」——用剧本驱动一个真实实例逐步走查，每步打印一张步单
 （路由怎么选的、变量怎么变的、发了什么事件）：
 
 ```bash
-uv run flowork walkthrough examples/04_expense_claim.json --script examples/04_expense_walkthrough.json
+uv run procedo walkthrough examples/04_expense_claim.json --script examples/04_expense_walkthrough.json
 ```
 
 ### 嵌入式 Python：跑通第一个流程
@@ -116,7 +116,7 @@ uv run flowork walkthrough examples/04_expense_claim.json --script examples/04_e
 完整可跑（仓库根目录执行 `uv run python`），对照 `examples/01_simple_approval.json`：
 
 ```python
-from flowork.api import ProcessEngine, create_registry, load_definition_file
+from procedo.api import ProcessEngine, create_registry, load_definition_file
 
 # 1. 建引擎：零配置，默认内存数据库，构造即建表，进程结束数据即消失
 engine = ProcessEngine()
@@ -153,28 +153,28 @@ engine.close()
 
 ```bash
 # 文件库 + 内置调度（超时 Job 到点自动兑现）
-FLOWORK_DB=/tmp/flowork.db uv run uvicorn flowork.contrib.rest.app:app --port 8900
+PROCEDO_DB=/tmp/procedo.db uv run uvicorn procedo.contrib.rest.app:app --port 8900
 ```
 
 ```bash
 # 发起一笔实例（actor 经请求头归因）
 curl -X POST http://localhost:8900/v2/instances \
-  -H "Content-Type: application/json" -H "X-Flowork-Actor: u_zhang" \
+  -H "Content-Type: application/json" -H "X-Procedo-Actor: u_zhang" \
   -d '{"code": "simple_approval", "start_user": "u_zhang", "variables": {"amount": 500}}'
 ```
 
 要点：统一错误体 `{"error": {code, message, details}}`；游标分页；actor 归因经
-`X-Flowork-Actor` 头。也可以不独立部署，把 `/v2` 挂进你自己的 FastAPI：
+`X-Procedo-Actor` 头。也可以不独立部署，把 `/v2` 挂进你自己的 FastAPI：
 
 ```python
-from flowork.contrib.rest import register_rest_routes
+from procedo.contrib.rest import register_rest_routes
 register_rest_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
 ```
 
 ### MCP：给 AI 运行时用
 
 ```bash
-python -m flowork.contrib.mcp.server   # stdio 传输，21 个工具
+python -m procedo.contrib.mcp.server   # stdio 传输，21 个工具
 ```
 
 工具覆盖从定义到办结的全生命周期：`deploy` / `validate_spec` / `definition_drift` /
@@ -190,18 +190,18 @@ python -m flowork.contrib.mcp.server   # stdio 传输，21 个工具
 
 React Flow 可视化界面，定位是**流程的信任面**：检视、调整编辑、模拟测试
 （路由预演 / 整图模拟 / 场景回归 / 草稿与已发布版对比）。定义从本地文件读取
-（`FLOWORK_DEFINITIONS_DIR`），引擎跑在内存库——设计器进程不碰你的业务数据库。
+（`PROCEDO_DEFINITIONS_DIR`），引擎跑在内存库——设计器进程不碰你的业务数据库。
 
 ```bash
 # 后端
-FLOWORK_DEFINITIONS_DIR=./examples uv run uvicorn flowork.contrib.web.app:app --port 8901
+PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app --port 8901
 # 前端
 cd designer && npm install && npm run dev    # http://localhost:5173
 ```
 
 designer 按**源码分发**：`designer/` 目录就是全部源码，拷进你的应用改造（默认
 只读态）；也可把设计器 API 面挂到宿主 FastAPI（`register_designer_routes`）。
-详见 [designer/README.md](designer/README.md) 与 [AI 集成技能](skills/flowork-integration/SKILL.md)的「流程图怎么看」。
+详见 [designer/README.md](designer/README.md) 与 [AI 集成技能](skills/procedo-integration/SKILL.md)的「流程图怎么看」。
 
 ## 一个流程定义长什么样
 
@@ -241,7 +241,7 @@ designer 按**源码分发**：`designer/` 目录就是全部源码，拷进你�
   （整数乘法精确等价百分比取整语义）。
 - `reject_target` 让经理驳回时把流程拉回「填写报销申请」节点，原办理人复活待办。
 
-完整字段参考见[手册第 3 章](docs/manual/03-definition.md)；`uv run flowork graph examples/04_expense_claim.json`
+完整字段参考见[手册第 3 章](docs/manual/03-definition.md)；`uv run procedo graph examples/04_expense_claim.json`
 直接把它导出成 Mermaid 图（贴 README/评审/任意 Markdown 页）。
 
 ## 内置节点（八种）
@@ -259,7 +259,7 @@ designer 按**源码分发**：`designer/` 目录就是全部源码，拷进你�
 
 ## 人工任务的完整动词面
 
-审批场景是 flowork 的主场，任务动作在服务端按 `(状态 × 任务类型 × 认领态)` 声明，
+审批场景是 procedo 的主场，任务动作在服务端按 `(状态 × 任务类型 × 认领态)` 声明，
 `available_actions` 随任务下发——前端和 AI 拿到任务就知道能做什么：
 
 - **认领制**：任务可配候选池（人/角色/部门），候选待办有专门的「我可认领」查询维度；
@@ -295,7 +295,7 @@ designer 按**源码分发**：`designer/` 目录就是全部源码，拷进你�
   桩掉外部系统（`stubs`）、假设等待结果（`waits`）、推虚拟时钟（`clock`），
   输出终态/令牌时间线/路由轨迹/桩清单/停点说明；
 - **场景回归**：一份脚本三类步骤（办理 / 等待 / 推钟）+ 六型断言，同一份脚本
-  在设计器、CLI（`flowork scenario run`，退出码 CI 友好）、pytest 里都能跑；
+  在设计器、CLI（`procedo scenario run`，退出码 CI 友好）、pytest 里都能跑；
   还支持**草稿与已发布版并排对比**——改了流程之后，老场景结论是否漂移一目了然；
 - 超时改派这类「时间相关」语义在虚拟时钟下端到端可验证（不用真等一天）。
 
@@ -306,7 +306,7 @@ designer 按**源码分发**：`designer/` 目录就是全部源码，拷进你�
 | 形态 | 说明 |
 |---|---|
 | 内存 SQLite | 零配置，试验/测试/设计器模拟用，进程结束即消失（单连接，并发命令在连接层串行化） |
-| 文件 SQLite | 单文件即生产可用（WAL 模式），`FLOWORK_DB=/path/db.sqlite3` |
+| 文件 SQLite | 单文件即生产可用（WAL 模式），`PROCEDO_DB=/path/db.sqlite3` |
 | PostgreSQL | 同一 URL 通道切换；多副本部署建议 PG |
 
 ```bash
@@ -316,26 +316,26 @@ uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引
 ### 并发与多副本
 
 写命令乐观锁全覆盖（版本冲突＝可重试信号）；超时 Job 用 CAS 原子认领，
-多副本同时跑 `flowork tick` 或共享内置调度也恰好执行一次；同步推进链路
+多副本同时跑 `procedo tick` 或共享内置调度也恰好执行一次；同步推进链路
 零外部 I/O，SQLite WAL 下即可支撑单机多进程。
 
 ### 环境变量
 
 | 变量 | 说明 |
 |---|---|
-| `FLOWORK_DB` | 数据库路径或 URL（REST / MCP 进程与 Alembic；嵌入式用 `EngineConfig`，设计器用 `FLOWORK_DESIGNER_DB`）；**CLI 不读它**，用 `--db`（缺省 `./flowork.db`） |
-| `FLOWORK_JOBS` / `FLOWORK_JOB_INTERVAL` | web/REST 进程内置超时调度开关与轮询间隔 |
-| `FLOWORK_ORG` | 组织目录 YAML（角色/委托/候选，取人词汇自动装配） |
-| `FLOWORK_SETUP` | `模块名`：宿主四钩子（自定义节点 / 组织目录 / 表达式函数 / handler）带进独立进程 |
-| `FLOWORK_VOCABULARY` | `模块:工厂`：仅表达式词汇的便捷装配 |
-| `FLOWORK_DEFINITIONS_DIR` | 设计器文件事实源目录 |
-| `FLOWORK_CORS_ORIGINS` | 显式开启跨域（默认不挂） |
+| `PROCEDO_DB` | 数据库路径或 URL（REST / MCP 进程与 Alembic；嵌入式用 `EngineConfig`，设计器用 `PROCEDO_DESIGNER_DB`）；**CLI 不读它**，用 `--db`（缺省 `./procedo.db`） |
+| `PROCEDO_JOBS` / `PROCEDO_JOB_INTERVAL` | web/REST 进程内置超时调度开关与轮询间隔 |
+| `PROCEDO_ORG` | 组织目录 YAML（角色/委托/候选，取人词汇自动装配） |
+| `PROCEDO_SETUP` | `模块名`：宿主四钩子（自定义节点 / 组织目录 / 表达式函数 / handler）带进独立进程 |
+| `PROCEDO_VOCABULARY` | `模块:工厂`：仅表达式词汇的便捷装配 |
+| `PROCEDO_DEFINITIONS_DIR` | 设计器文件事实源目录 |
+| `PROCEDO_CORS_ORIGINS` | 显式开启跨域（默认不挂） |
 
 ### 安全边界（部署必读）
 
 引擎**不做鉴权**——这是刻意的设计边界：引擎只忠实记录「谁做了什么」
 （每个动作必须带 `actor`，归因字段 `acted_by`），「这个人是不是真的是他、
-能不能办这个任务」由宿主的身份与权限系统把关。对接 REST 时，`X-Flowork-Actor`
+能不能办这个任务」由宿主的身份与权限系统把关。对接 REST 时，`X-Procedo-Actor`
 头必须由宿主网关设置并校验，不能让客户端自带。详见
 [docs/integration.md](docs/integration.md)。
 
@@ -348,8 +348,8 @@ uv run alembic upgrade head     # 建表/升级迁移（空库亦可直接由引
 │ 投影与接入层（只做翻译，无业务逻辑）                       │
 │ CLI · REST /v2 · MCP · 设计器 web · 表达式词汇扩展        │
 └───────┬────────────────────────────────────────────────┘
-        │ 只准 import flowork.api
-════════ flowork.api 公开门面（97 符号冻结，快照测试守卫）════════
+        │ 只准 import procedo.api
+════════ procedo.api 公开门面（97 符号冻结，快照测试守卫）════════
         │
 ┌───────┴────────────────────────────────────────────────┐
 │ 内核                                                    │
@@ -365,11 +365,11 @@ SQLAlchemy 2：SQLite / PostgreSQL · Alembic 迁移
 ```
 
 分层纪律由 import-linter 强制：内核禁止 import 任何接入层与官方扩展包；接入层
-只准经 `flowork.api` 使用内核。**扩展一种节点类型不需要改引擎**——注册 Spec（数据）+
+只准经 `procedo.api` 使用内核。**扩展一种节点类型不需要改引擎**——注册 Spec（数据）+
 Behavior（行为）即可，引擎核心没有节点 kind 的 if/else 分支：
 
 ```python
-from flowork.api import FlowNode, NodeBehavior
+from procedo.api import FlowNode, NodeBehavior
 
 class MySpec(FlowNode):
     kind: str = "my_node"
@@ -383,9 +383,9 @@ class MyBehavior(NodeBehavior):
 ## 仓库目录地图
 
 ```
-flowork/     引擎内核 + 官方接入面（REST /v2 · MCP · 设计器 web · 表达式词汇）
+procedo/     引擎内核 + 官方接入面（REST /v2 · MCP · 设计器 web · 表达式词汇）
 designer/    流程信任面前端（React Flow：检视/调整/模拟；源码分发——拷进去改造）
-skills/      AI coding agent 集成技能（flowork-integration/SKILL.md，集成首选入口）
+skills/      AI coding agent 集成技能（procedo-integration/SKILL.md，集成首选入口）
 examples/    可抄资产：流程模板 · 参考应用（todo_center）· 演练/场景剧本 · 引擎 demo
              （分类说明见 examples/README.md）
 docs/        手册 12 章 · API 参考 · 集成部署指南 · 产品规格（docs/product/README.md 是产品文档地图）
@@ -399,7 +399,7 @@ llms.txt     AI 文档索引
 
 | 文档 | 内容 |
 |---|---|
-| [skills/flowork-integration/SKILL.md](skills/flowork-integration/SKILL.md) | **AI/Agent 集成技能（集成首选入口）**：装配配方/定义 JSON/CEL 铁律/错误表/验收收尾 |
+| [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md) | **AI/Agent 集成技能（集成首选入口）**：装配配方/定义 JSON/CEL 铁律/错误表/验收收尾 |
 | [docs/manual/](docs/manual/README.md) | **内核手册（使用者视角，12 章）**：五分钟跑通 → 概念 → 定义 → 发布 → 表达式 → 任务 → 实例 → 异步 → 观测 → 扩展 → 部署 → FAQ；示例全部实跑验证 |
 | [docs/API.md](docs/API.md) | Python API 速查字典（四服务 + 消息/Job + 扩展点） |
 | [docs/integration.md](docs/integration.md) | 集成部署：表结构、超时调度、并发模型、运维 |
@@ -413,16 +413,16 @@ llms.txt     AI 文档索引
 uv run pytest                        # 全量测试（必须全绿才能提交）
 uv run pytest -m randomized          # 随机结构生成测试（显式开门）
 uv run pytest -m needs_postgres      # PostgreSQL 冒烟（自动 docker 起删容器）
-uv run ruff check flowork tests examples migrations
-uv run ruff format flowork tests examples migrations
-uv run mypy flowork                  # strict
+uv run ruff check procedo tests examples migrations
+uv run ruff format procedo tests examples migrations
+uv run mypy procedo                  # strict
 uv run lint-imports                  # 分层契约门禁
 ```
 
 提交纪律五道门全绿：pytest / ruff check / ruff format --check / mypy / lint-imports。
 
 当前质量水位：**1400+ 个测试全绿**（当前 1467；另有随机结构、PG 冒烟等三档重测试显式开门），
-mypy strict 零错误，内核 `flowork/` 单文件 ≤300 行（examples 参考实现除外），覆盖率作照明指标不作门禁。引擎经历过
+mypy strict 零错误，内核 `procedo/` 单文件 ≤300 行（examples 参考实现除外），覆盖率作照明指标不作门禁。引擎经历过
 浸泡对打（多进程对同一文件库、922 实例账本逐实例核对）、kill -9 崩溃恢复、
 NTP 回拨、PG 断连重连等混沌演练，以及不讲理客户端与多智能体对打。
 
@@ -433,7 +433,7 @@ NTP 回拨、PG 断连重连等混沌演练，以及不讲理客户端与多智�
 - **产品 v1（完成）**：REST /v2 与 MCP（21 工具）开放面、目录与候选认领、模拟测试
   套件、设计器信任面均已落地。
 - **AI 集成脚手架（完成）**：集成技能 SKILL.md、待办中心参考实现、业务数据蓝图、
-  Mermaid 导出、designer 源码嵌入配方——「AI 生成应用时把 flowork 引进来当 BPM」
+  Mermaid 导出、designer 源码嵌入配方——「AI 生成应用时把 procedo 引进来当 BPM」
   的全部配套资产就位，冷启动实测一次通过。
 - 设计器定位为**开发者的流程信任面**（检视 / 调整 / 模拟），源码分发、随宿主改造；
   发布动作归 CI/CD 管线。

@@ -2,7 +2,7 @@
 
 来源：spec §14 尾注（Alembic 基线）此前只在 SQLite 上验证；且 0002/0003
 的 ``op.add_column`` 与 create_all 路径在 PG 上的 DDL 差异（server_default
-vs Python default）从未对照过。本文件另验证 FLOWORK_DB URL 通道三处接线。
+vs Python default）从未对照过。本文件另验证 PROCEDO_DB URL 通道三处接线。
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.persistence.orm import Base
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.persistence.orm import Base
 
 pytestmark = pytest.mark.needs_postgres
 
@@ -87,9 +87,9 @@ def test_migration_columns_exist_under_create_all(pg_clean: str) -> None:
         db.dispose()
 
 
-def test_flowork_db_env_url_drives_alembic(pg_clean: str, monkeypatch) -> None:
-    """migrations/env.py 的 FLOWORK_DB URL 分支：不设 alembic 显式 url 也连得上 PG。"""
-    monkeypatch.setenv("FLOWORK_DB", pg_clean)
+def test_procedo_db_env_url_drives_alembic(pg_clean: str, monkeypatch) -> None:
+    """migrations/env.py 的 PROCEDO_DB URL 分支：不设 alembic 显式 url 也连得上 PG。"""
+    monkeypatch.setenv("PROCEDO_DB", pg_clean)
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
     command.upgrade(cfg, "head")
@@ -101,7 +101,7 @@ def test_cli_db_option_accepts_url(pg_clean: str) -> None:
     """CLI --db 传入 PG URL：建库成功（参数为 str，不折叠 ://）。"""
     from typer.testing import CliRunner
 
-    from flowork.cli.app import app
+    from procedo.cli.app import app
 
     result = CliRunner().invoke(app, ["init", "--db", pg_clean])
     assert result.exit_code == 0, result.output
@@ -110,7 +110,7 @@ def test_cli_db_option_accepts_url(pg_clean: str) -> None:
 
 def test_web_app_accepts_pg_url(pg_clean: str) -> None:
     """create_app(db_file=<PG URL>)：web 装配通道建库成功。"""
-    from flowork.contrib.web.app import create_app
+    from procedo.contrib.web.app import create_app
 
     app = create_app(db_file=pg_clean)
     try:

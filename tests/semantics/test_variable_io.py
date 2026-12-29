@@ -9,12 +9,12 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.contract import InputContractError
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import InstanceNotFoundError
-from flowork.persistence.orm import EventOutboxRow, VariableHistoryRow, VariableIndexRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.contract import InputContractError
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import InstanceNotFoundError
+from procedo.persistence.orm import EventOutboxRow, VariableHistoryRow, VariableIndexRow
 
 
 @pytest.fixture

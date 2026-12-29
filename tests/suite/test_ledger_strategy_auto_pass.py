@@ -11,7 +11,7 @@ outcome=auto_pass、事件 reason=strategy——不在表决行口径内。``ass
 
 from __future__ import annotations
 
-from flowork.api import FlowBuilder, MultiInstance, ProcessEngine
+from procedo.api import FlowBuilder, MultiInstance, ProcessEngine
 from tests.suite.invariants import assert_vote_ledger
 
 

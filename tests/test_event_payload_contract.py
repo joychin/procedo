@@ -14,8 +14,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from flowork.api import EngineConfig, FlowBuilder, FloworkError, ProcessEngine
-from flowork.definitions.node import TaskDeadline
+from procedo.api import EngineConfig, FlowBuilder, ProcedoError, ProcessEngine
+from procedo.definitions.node import TaskDeadline
 
 
 def _engine_with_flow() -> ProcessEngine:
@@ -162,7 +162,7 @@ def test_incident_raised_carries_incident_id():
     )
     iid = engine.runtime.start_process("payload_inc", start_user="u_s")
     task = engine.task.list_tasks(instance_id=iid)[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u1")
     raised = _events_of(engine, iid, "incident_raised")[0]
     assert raised["incident_id"]  # 修前载荷无此键，故障发生与修复无法配对
@@ -384,7 +384,7 @@ def test_suspension_emits_process_suspended_and_resumed():
         .build()
     )
     iid = engine.runtime.start_process("payload_susp", start_user="u_s")
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(  # 推进到 b → 钩子未注册 → 回滚 + 挂起
             engine.task.list_tasks(instance_id=iid)[0].id, actor="u1"
         )
@@ -409,7 +409,7 @@ def test_task_created_payload_carries_notification_facts():
     「你有新待办」须再回查任务与实例各一次。现补 name/due_at/definition_code/
     business_key/start_user，主路径与克隆路径同形。
     """
-    from flowork.engine.engine import ProcessEngine
+    from procedo.engine.engine import ProcessEngine
 
     local = ProcessEngine()
     local.repository.deploy(

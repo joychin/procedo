@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from flowork.definitions.definition import (
+from procedo.definitions.definition import (
     dump_definition,
     load_definition,
     load_definition_file,
@@ -30,7 +30,7 @@ def test_examples_roundtrip_json_string(registry, examples_dir):
 
 def test_nodes_resolved_to_spec_classes(registry, examples_dir):
     """加载后节点应是注册的 Spec 类型（UserTaskSpec 等），而非裸 FlowNode。"""
-    from flowork.definitions.builtin import UserTaskSpec
+    from procedo.definitions.builtin import UserTaskSpec
 
     definition = load_definition_file(examples_dir / "01_simple_approval.json", registry)
     manager = definition.node("manager")

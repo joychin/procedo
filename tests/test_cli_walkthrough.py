@@ -11,7 +11,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from flowork.cli.app import app
+from procedo.cli.app import app
 
 runner = CliRunner()
 EXAMPLES = Path(__file__).parent.parent / "examples"

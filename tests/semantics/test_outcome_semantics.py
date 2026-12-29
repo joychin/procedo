@@ -19,11 +19,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.orm import ProcessInstanceRow
-from flowork.tasks.facts import node_facts, prev_task_snapshot
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.orm import ProcessInstanceRow
+from procedo.tasks.facts import node_facts, prev_task_snapshot
 
 
 @pytest.fixture

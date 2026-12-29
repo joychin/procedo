@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.contract import InputContractError
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.variable_index import instances_by_variable
+from procedo.definitions.contract import InputContractError
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.variable_index import instances_by_variable
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, expect_position
 

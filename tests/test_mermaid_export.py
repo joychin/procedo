@@ -1,4 +1,4 @@
-"""Mermaid 只读导出投影（flowork.definitions.mermaid）的形状与转义测试。
+"""Mermaid 只读导出投影（procedo.definitions.mermaid）的形状与转义测试。
 
 覆盖：八种 kind 的形状映射、条件边公式标签（管道/引号转义）、缺省边虚线、
 多实例/候选池标注、标签引号转义、examples 全模板可渲染。
@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from flowork.api import create_registry, export_mermaid, load_definition, load_definition_file
+from procedo.api import create_registry, export_mermaid, load_definition, load_definition_file
 
 # 全 kind 定义（覆盖八种形状映射；service_task handler 未注册不影响导出）
 _ALL_KINDS = {
@@ -123,7 +123,7 @@ def test_all_examples_render() -> None:
     examples/ 里还有场景/演练剧本（*_scenario.json 等，非流程定义）——加载
     失败且无 nodes 键的按剧本型跳过；有 nodes 键而加载失败＝真坏模板，照常红。
     """
-    from flowork.errors import FloworkError
+    from procedo.errors import ProcedoError
 
     examples = sorted((Path(__file__).parent.parent / "examples").glob("*.json"))
     assert examples, "examples 模板缺失"
@@ -131,7 +131,7 @@ def test_all_examples_render() -> None:
         raw = json.loads(path.read_text())
         try:
             spec = load_definition_file(path, create_registry())
-        except FloworkError:
+        except ProcedoError:
             assert "nodes" not in raw, f"{path.name}: 有 nodes 却不是合法定义"
             continue
         text = export_mermaid(spec)

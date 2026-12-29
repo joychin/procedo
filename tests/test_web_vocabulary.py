@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from flowork.api import ExpressionFunction, FunctionSignature
-from flowork.contrib.web.app import create_app
-from flowork.contrib.web.vocabulary import load_vocabulary
+from procedo.api import ExpressionFunction, FunctionSignature
+from procedo.contrib.web.app import create_app
+from procedo.contrib.web.vocabulary import load_vocabulary
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -87,7 +87,7 @@ def test_without_vocabulary_custom_function_fails_loudly() -> None:
 
 def test_org_directory_installs_default_vocabulary(monkeypatch: pytest.MonkeyPatch) -> None:
     """配了组织目录即装 contrib.cel_vocabulary——与宿主标准写法一致。"""
-    monkeypatch.setenv("FLOWORK_ORG", str(EXAMPLES / "org.yaml"))
+    monkeypatch.setenv("PROCEDO_ORG", str(EXAMPLES / "org.yaml"))
     app = create_app()
     with TestClient(app, raise_server_exceptions=False) as client:
         runtime = client.get("/api/runtime").json()
@@ -144,8 +144,8 @@ def test_vocabulary_env_module_spec(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     """环境变量形态：模块:工厂。用临时模块验证真能导入并调用。"""
     module = tmp_path / "host_vocab.py"
     module.write_text(
-        "from flowork.api import ExpressionFunction, FunctionSignature\n"
-        "from flowork.contrib._registry import FixedFunctions\n"
+        "from procedo.api import ExpressionFunction, FunctionSignature\n"
+        "from procedo.contrib._registry import FixedFunctions\n"
         "\n"
         "def build():\n"
         "    return FixedFunctions({'manager_of': ExpressionFunction(\n"
@@ -155,25 +155,25 @@ def test_vocabulary_env_module_spec(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv("FLOWORK_VOCABULARY", "host_vocab:build")
+    monkeypatch.setenv("PROCEDO_VOCABULARY", "host_vocab:build")
     port, source = load_vocabulary()
     assert port is not None
-    assert source == "FLOWORK_VOCABULARY=host_vocab:build"
+    assert source == "PROCEDO_VOCABULARY=host_vocab:build"
     assert sorted(port.functions()) == ["manager_of"]
 
 
 def test_vocabulary_env_bad_spec_is_loud(monkeypatch: pytest.MonkeyPatch) -> None:
-    from flowork.api import FloworkError
+    from procedo.api import ProcedoError
 
-    monkeypatch.setenv("FLOWORK_VOCABULARY", "只写模块名没有工厂")
-    with pytest.raises(FloworkError, match="模块路径:工厂函数名"):
+    monkeypatch.setenv("PROCEDO_VOCABULARY", "只写模块名没有工厂")
+    with pytest.raises(ProcedoError, match="模块路径:工厂函数名"):
         load_vocabulary()
 
 
 def test_vocabulary_rejects_non_port(monkeypatch: pytest.MonkeyPatch) -> None:
-    from flowork.api import FloworkError
+    from procedo.api import ProcedoError
 
-    with pytest.raises(FloworkError, match="ExpressionFunctions"):
+    with pytest.raises(ProcedoError, match="ExpressionFunctions"):
         load_vocabulary(explicit=object())  # type: ignore[arg-type]
 
 
@@ -181,17 +181,17 @@ def _org_app():
     """带组织目录的应用（会话内装配 contrib 词汇）。"""
     import os
 
-    from flowork.contrib.web.app import create_app as build
+    from procedo.contrib.web.app import create_app as build
 
-    previous = os.environ.get("FLOWORK_ORG")
-    os.environ["FLOWORK_ORG"] = str(EXAMPLES / "org.yaml")
+    previous = os.environ.get("PROCEDO_ORG")
+    os.environ["PROCEDO_ORG"] = str(EXAMPLES / "org.yaml")
     try:
         return build()
     finally:
         if previous is None:
-            os.environ.pop("FLOWORK_ORG", None)
+            os.environ.pop("PROCEDO_ORG", None)
         else:
-            os.environ["FLOWORK_ORG"] = previous
+            os.environ["PROCEDO_ORG"] = previous
 
 
 def test_runtime_reports_source_even_when_absent() -> None:
@@ -204,7 +204,7 @@ def test_runtime_reports_source_even_when_absent() -> None:
 
 
 def test_example_org_yaml_exists() -> None:
-    """文档里让用户跑的 FLOWORK_ORG=examples/org.yaml 必须真的在。"""
+    """文档里让用户跑的 PROCEDO_ORG=examples/org.yaml 必须真的在。"""
     assert (EXAMPLES / "org.yaml").is_file()
     data = (EXAMPLES / "org.yaml").read_text(encoding="utf-8")
     assert "u_zhang" in data

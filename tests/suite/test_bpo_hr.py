@@ -7,7 +7,7 @@ E签宝对接、档案专员确认与归档）。
 
 from __future__ import annotations
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 from tests.suite.features import covers, covers_node
 from tests.suite.invariants import assert_no_dangling
 from tests.suite.walkthrough import complete_of, reject_of

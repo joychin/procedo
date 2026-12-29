@@ -16,10 +16,10 @@ from typing import Any
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.clock import utc_now
-from flowork.errors import FloworkError
-from flowork.persistence.orm import JobRow
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.clock import utc_now
+from procedo.errors import ProcedoError
+from procedo.persistence.orm import JobRow
 
 pytestmark = pytest.mark.needs_postgres
 
@@ -38,16 +38,16 @@ class _Clock:
 
 
 def _race(calls: list[Callable[[], object]]) -> list[tuple[bool, object]]:
-    """真线程并发（判定纪律同 tests/edge：只接受 FloworkError 作败方）。"""
+    """真线程并发（判定纪律同 tests/edge：只接受 ProcedoError 作败方）。"""
     threads: list[threading.Thread] = []
     results: list[Any] = [None] * len(calls)
 
     def _run(index: int, call: Callable[[], object]) -> None:
         try:
             results[index] = (True, call())
-        except FloworkError as exc:
+        except ProcedoError as exc:
             results[index] = (False, type(exc))
-        except Exception as exc:  # 非 FloworkError 也是失败，交由断言暴露
+        except Exception as exc:  # 非 ProcedoError 也是失败，交由断言暴露
             results[index] = (False, exc)
 
     for index, call in enumerate(calls):
@@ -214,7 +214,7 @@ def test_optimistic_lock_conflict_rejects_or_retries(
 
     # 快照 A 读出（未提交的陈旧视图）后 B 推进；A 再写应被版本守卫拦截
     def _read_version(ctx: Any) -> int:
-        from flowork.persistence.orm import ProcessInstanceRow
+        from procedo.persistence.orm import ProcessInstanceRow
 
         row = ctx.session.get(ProcessInstanceRow, instance_id)
         assert row is not None

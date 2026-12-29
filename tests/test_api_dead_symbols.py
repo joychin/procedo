@@ -1,4 +1,4 @@
-"""公开面零消费守卫：flowork.api 每个符号都必须有真实消费方。
+"""公开面零消费守卫：procedo.api 每个符号都必须有真实消费方。
 
 背景（2026-10-12 死符号收口批）：盘点发现 Clock / EventSink / NodeLifecycle
 三个公开面符号全仓零消费、InstanceState 零引用（内核全用字符串字面量）——
@@ -7,8 +7,8 @@
 本测试把盘点规则固化：新增公开面符号后若全仓无人引用，此处红灯。
 
 判定（AST 绑定感知，避免同名不同物误判）：符号「被消费」＝ 存在一处 Load/属性
-访问，其名字绑定到该符号的来源模块或 flowork.api 门面（含 `from flowork.api
-import X`、`from <来源模块> import X`、`api.X`、`flowork.api.X` 四种形态）。
+访问，其名字绑定到该符号的来源模块或 procedo.api 门面（含 `from procedo.api
+import X`、`from <来源模块> import X`、`api.X`、`procedo.api.X` 四种形态）。
 仅来源模块内部引用（构造返回模型/子类化基类，无需 import）不算外部消费——
 这类符号走显式豁免清单（附理由），清单与实测必须严格互等（消费方出现后
 豁免条目即陈旧，测试会逼你摘除）。
@@ -19,7 +19,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-API_PATH = Path(__file__).resolve().parent.parent / "flowork" / "api.py"
+API_PATH = Path(__file__).resolve().parent.parent / "procedo" / "api.py"
 REPO_ROOT = API_PATH.parent.parent
 SKIP_DIRS = {
     ".venv",
@@ -56,7 +56,7 @@ _INTERNAL_CONSTRUCTED = {
 _FACADE_CONSTANTS = {
     "API_VERSION": (
         "门面契约版本常量（openface-plugin-design.md §4）：插件包以 "
-        "REQUIRES_FLOWORK_API 声明依赖版本、兼容性断言在插件侧——仓内暂零消费方，"
+        "REQUIRES_PROCEDO_API 声明依赖版本、兼容性断言在插件侧——仓内暂零消费方，"
         "属契约而非实现符号"
     ),
 }
@@ -74,7 +74,7 @@ def _surface_origins() -> tuple[list[str], dict[str, tuple[str, str]]]:
             getattr(t, "id", None) == "__all__" for t in node.targets
         ):
             surface = [ast.literal_eval(e) for e in node.value.elts]
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("flowork"):
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("procedo"):
             for alias in node.names:
                 origins[alias.asname or alias.name] = (node.module, alias.name)
     return surface, origins
@@ -91,14 +91,14 @@ def _scan_file(path: Path, surface: list[str], origins: dict[str, tuple[str, str
         if isinstance(node, ast.ImportFrom) and node.module:
             for alias in node.names:
                 bindings[alias.asname or alias.name] = (node.module, alias.name)
-            if node.module == "flowork":
-                for alias in node.names:  # from flowork import api（门面别名）
+            if node.module == "procedo":
+                for alias in node.names:  # from procedo import api（门面别名）
                     if alias.name == "api":
-                        bindings[alias.asname or "api"] = ("flowork.api", "api")
+                        bindings[alias.asname or "api"] = ("procedo.api", "api")
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name == "flowork.api":
-                    bindings[alias.asname or "flowork"] = ("flowork.api", "api")
+                if alias.name == "procedo.api":
+                    bindings[alias.asname or "procedo"] = ("procedo.api", "api")
 
     rel = path.relative_to(REPO_ROOT)
     found: dict[str, list[str]] = {}
@@ -125,7 +125,7 @@ def _scan_file(path: Path, surface: list[str], origins: dict[str, tuple[str, str
         bound = bindings.get(base)
         if isinstance(node, ast.Name) and bound is None:
             kind = "self" if rel == origin_path else None  # 模块内直用（定义/构造）
-        elif bound is not None and bound[0] in (module, "flowork.api"):
+        elif bound is not None and bound[0] in (module, "procedo.api"):
             kind = "ext"
         else:
             kind = None

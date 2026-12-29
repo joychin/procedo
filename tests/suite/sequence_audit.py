@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 
 
 def route_rows(engine: ProcessEngine, instance_id: str) -> list[dict[str, Any]]:

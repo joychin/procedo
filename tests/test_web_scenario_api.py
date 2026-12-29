@@ -1,6 +1,6 @@
 """场景 web 面：脚本存文件（与定义同目录）、读写删、直跑。
 
-场景是可复跑的审阅资产：文件为事实源，CLI `flowork scenario run` 读同一份。
+场景是可复跑的审阅资产：文件为事实源，CLI `procedo scenario run` 读同一份。
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from flowork.contrib.web.app import create_app
+from procedo.contrib.web.app import create_app
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 

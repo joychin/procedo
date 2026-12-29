@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from examples.ai_review_demo import AI_REVIEW_KIND, build_definition, run_demo
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.runtime.registry import create_registry
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.runtime.registry import create_registry
 
 
 @pytest.fixture(scope="module")

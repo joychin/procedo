@@ -10,15 +10,15 @@ from datetime import datetime
 
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable, dump_definition, load_definition
-from flowork.definitions.node import TaskDeadline, TimeoutPolicy, effective_deadlines
-from flowork.definitions.semantic_diff import semantic_diff
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.events.domain import DomainEvent
-from flowork.participants.org_directory import OrgDirectory
-from flowork.persistence.orm import EventOutboxRow, IncidentRow, TaskRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable, dump_definition, load_definition
+from procedo.definitions.node import TaskDeadline, TimeoutPolicy, effective_deadlines
+from procedo.definitions.semantic_diff import semantic_diff
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.events.domain import DomainEvent
+from procedo.participants.org_directory import OrgDirectory
+from procedo.persistence.orm import EventOutboxRow, IncidentRow, TaskRow
 
 
 class FakeClock:
@@ -149,7 +149,7 @@ def test_escalate_goes_to_expression_target_and_failure_raises_incident():
     引擎不含「上级」概念（spec §5.5 分工铁律）——科层组织在图纸里写
     `manager_of(task.assignee)`；求值出空 → 故障单（不静默丢）。
     """
-    from flowork import contrib
+    from procedo import contrib
 
     org = OrgDirectory.from_dict(
         {"users": {"u_a": {"manager": "u_boss"}, "u_b": {}}, "departments": {}}
@@ -270,7 +270,7 @@ def test_legacy_timeout_field_equivalent():
     )
     modern.nodes[1].code = "a"
     registry = None
-    from flowork.runtime.registry import create_registry
+    from procedo.runtime.registry import create_registry
 
     registry = create_registry()
     legacy_def = load_definition(
@@ -335,7 +335,7 @@ def test_instance_deadline_mark_cancel_terminate():
         assert events_named(engine, DomainEvent.INSTANCE_DEADLINE_REACHED.value)
         if strategy == "mark":
             with engine.session_factory() as session:
-                from flowork.persistence.orm import ProcessInstanceRow
+                from procedo.persistence.orm import ProcessInstanceRow
 
                 row = session.get(ProcessInstanceRow, instance_id)
                 assert row is not None and row.deadline_marked is True
@@ -388,9 +388,9 @@ def test_instance_deadline_cancel_emits_terminal_event():
 
 def test_reassign_expression_with_task_context():
     """改派表达式 fire 时求值（spec §4.2/C.4）：manager_of(task.assignee) 用当前办理人。"""
-    from flowork import contrib
-    from flowork.engine.config import EngineConfig
-    from flowork.participants.org_directory import OrgDirectory
+    from procedo import contrib
+    from procedo.engine.config import EngineConfig
+    from procedo.participants.org_directory import OrgDirectory
 
     org = OrgDirectory.from_dict({"users": {"u_clerk": {"manager": "u_boss"}, "u_boss": {}}})
     clock = FakeClock()
@@ -451,7 +451,7 @@ def test_reassign_expression_error_becomes_incident():
     engine.jobs.tick()
     from sqlalchemy import select as _select
 
-    from flowork.persistence.orm import JobRow as _JobRow
+    from procedo.persistence.orm import JobRow as _JobRow
 
     session = engine.session_factory()
     job = session.scalars(_select(_JobRow)).first()
@@ -470,9 +470,9 @@ def test_suspended_instance_deadline_frozen_not_swallowed():
     """
     import pytest
 
-    from flowork.definitions.builtin import RouteMode
-    from flowork.errors import FloworkError
-    from flowork.persistence.orm import JobRow
+    from procedo.definitions.builtin import RouteMode
+    from procedo.errors import ProcedoError
+    from procedo.persistence.orm import JobRow
 
     engine, clock = build_engine()
     deploy(
@@ -506,7 +506,7 @@ def test_suspended_instance_deadline_frozen_not_swallowed():
     tasks = {t.activity_code: t for t in engine.task.list_tasks(instance_id=instance_id)}
     assert set(tasks) == {"a", "b"}
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(tasks["b"].id, actor="u_b")  # 触发 boom → 挂起
     assert engine.runtime.get_instance(instance_id).state == "suspended"
     task_a = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
@@ -539,7 +539,7 @@ def test_unclaimed_candidate_auto_approve_fires_via_system_claim():
     system:timeout 代认领后走统一执行路径。修复前四策略对未认领任务
     全部被静默 skip 消费（一次性 Job 结案，SLA 永久失效）。
     """
-    from flowork.persistence.orm import JobRow
+    from procedo.persistence.orm import JobRow
 
     engine, clock = build_engine()
     deploy(
@@ -576,7 +576,7 @@ def test_unclaimed_candidate_auto_approve_fires_via_system_claim():
 
 def _serial_mi_engine():
     """串行会签三人 u_p1/u_p2/u_p3 + auto_approve@30（节点级 SLA）。"""
-    from flowork.definitions.node import MultiInstance
+    from procedo.definitions.node import MultiInstance
 
     engine, clock = build_engine()
     deploy(
@@ -598,7 +598,7 @@ def _serial_mi_engine():
 
 
 def _scheduled_jobs(engine, instance_id):
-    from flowork.persistence.orm import JobRow
+    from procedo.persistence.orm import JobRow
 
     with engine.session_factory() as session:
         return [
@@ -639,7 +639,7 @@ def test_serial_countersign_next_runner_carries_deadline():
 def test_added_countersigner_gets_deadline():
     """回归（code-review 2026-10 P2-9）：加签克隆任务排 deadline——
     加签人不办不再无限期悬挂（新票人按并行同款独立满档）。"""
-    from flowork.definitions.node import MultiInstance
+    from procedo.definitions.node import MultiInstance
 
     engine, clock = build_engine()
     deploy(
@@ -678,7 +678,7 @@ def test_deadline_defers_while_consult_open_then_fires():
 
     「时钟照走」语义＝意见交回后策略如期触发；修复前 Job 被消费、咨询后零时限。
     """
-    from flowork.persistence.orm import JobRow
+    from procedo.persistence.orm import JobRow
 
     engine, clock = build_engine()
     deploy(
@@ -720,8 +720,8 @@ def test_deadline_defers_while_consult_open_then_fires():
 def test_deadline_strategy_defers_on_frozen_instance_race_window():
     """回归（code-review 2026-10 P1-12）：策略执行面复验实例态——collect→claim
     竞态窗插队的 paused/suspended 推迟不消费（直接驱动 _apply_strategy 复现窗口）。"""
-    from flowork.definitions.node import MultiInstance
-    from flowork.persistence.orm import JobRow
+    from procedo.definitions.node import MultiInstance
+    from procedo.persistence.orm import JobRow
 
     engine, clock = build_engine()
     deploy(
@@ -772,8 +772,8 @@ def test_withdraw_vote_revert_carries_deadline():
     到期被策略静默 skipped——被撤回那一票的 SLA 消失（transfer/串行换棒
     的同类修复漏了这条分支）。
     """
-    from flowork.definitions.builtin import MultiInstance
-    from flowork.persistence.orm import JobRow
+    from procedo.definitions.builtin import MultiInstance
+    from procedo.persistence.orm import JobRow
 
     engine, _clock = build_engine()
     deploy(

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from flowork.expr.context import expression_context
+from procedo.expr.context import expression_context
 
 
 def test_returns_copy_not_same_dict():
@@ -31,7 +31,7 @@ def test_no_start_user_no_initiator():
 def test_now_injected_from_clock(monkeypatch):
     """now 缺省取统一时钟（naive UTC）；一次装配即钉死（expression-dataface E5）。"""
     frozen = datetime(2026, 10, 8, 12, 0, 0)
-    monkeypatch.setattr("flowork.expr.context.utc_now", lambda: frozen)
+    monkeypatch.setattr("procedo.expr.context.utc_now", lambda: frozen)
     assert expression_context({"amount": 1})["now"] == frozen
 
 

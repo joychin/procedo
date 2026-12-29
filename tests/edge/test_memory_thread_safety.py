@@ -12,8 +12,8 @@ import threading
 
 from sqlalchemy import select
 
-from flowork.api import EngineExecutionError, FlowBuilder, FloworkError, ProcessEngine
-from flowork.persistence.orm import TaskHistoryRow
+from procedo.api import EngineExecutionError, FlowBuilder, ProcedoError, ProcessEngine
+from procedo.persistence.orm import TaskHistoryRow
 
 
 def _deploy_pause_flow(engine: ProcessEngine, handler) -> str:
@@ -106,7 +106,7 @@ def test_concurrent_completes_exactly_one_wins_on_memory() -> None:
         try:
             engine.task.complete(task.id, actor="u1", comment=f"c{i}")
             verdict = "ok"
-        except FloworkError:
+        except ProcedoError:
             verdict = "rejected"
         except Exception as exc:
             verdict = f"unexpected:{type(exc).__name__}"

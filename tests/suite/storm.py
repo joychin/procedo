@@ -3,7 +3,7 @@
 与 random_gen（结构随机）互补——这里结构固定（knot 等复杂世界），随机的是
 **人对流程的折腾**：complete/reject/transfer/assist/consult/加签/claim/unclaim/
 withdraw/暂停/恢复/终止/取消/时钟推进，任意组合。
-裁决规则：动作要么成功、要么收 FloworkError 家族领域拒绝；其他异常=失败。
+裁决规则：动作要么成功、要么收 ProcedoError 家族领域拒绝；其他异常=失败。
 oracle=引擎自己的动作表（TaskInfo.available_actions，服务端算完下发）：
 合法动作只从可用集挑；另有低概率非法探针（不在可用集的动作必须被
 TaskNotAvailableError 拒绝——引擎若照做即违规）。
@@ -17,8 +17,8 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError, TaskNotAvailableError
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError, TaskNotAvailableError
 from tests.suite.invariants import (
     TERMINAL_INSTANCE_STATES,
     assert_child_tree_closed,
@@ -115,7 +115,7 @@ def drain(engine: ProcessEngine, iid: str, *, max_rounds: int = 400) -> list[str
             else:
                 engine.task.complete(pick.id, actor=pick.assignee)
             log.append(f"drain {pick.activity_code}#{pick.id[:8]}")
-        except FloworkError as exc:  # 清场撞领域拒绝=状态变了，下一轮重判
+        except ProcedoError as exc:  # 清场撞领域拒绝=状态变了，下一轮重判
             log.append(f"drain-rejected {pick.activity_code}：{exc}")
     raise AssertionError(
         f"清场超时：实例 {iid} 仍 {engine.runtime.get_instance(iid).state}，日志尾={log[-8:]}"
@@ -209,7 +209,7 @@ def _dispatch(
     except TaskNotAvailableError as exc:
         if not probe:
             log.append(f"  ↳ 领域拒绝：{exc}")
-    except FloworkError as exc:
+    except ProcedoError as exc:
         if probe:
             log.append(f"  ↳ 探针领域拒绝（非动作表路径）：{exc}")
         else:
@@ -230,7 +230,7 @@ def _try_withdraw(engine: ProcessEngine, rng: random.Random, iid: str, log: list
     log.append(f"do withdraw {row.activity_code}#{row.task_id[:8]} by {row.assignee}")
     try:
         engine.task.withdraw(row.task_id, actor=row.assignee)
-    except FloworkError as exc:
+    except ProcedoError as exc:
         log.append(f"  ↳ 领域拒绝：{exc}")
 
 
@@ -256,7 +256,7 @@ def _instance_action(engine: ProcessEngine, rng: random.Random, iid: str, log: l
             engine.runtime.terminate_process(iid, actor="storm:walker")
         else:
             engine.runtime.cancel_process(iid, actor="storm:walker")
-    except FloworkError as exc:
+    except ProcedoError as exc:
         log.append(f"  ↳ 领域拒绝：{exc}")
 
 
@@ -274,7 +274,7 @@ def _illegal_probe(engine: ProcessEngine, rng: random.Random, log: list[str]) ->
         log.append(f"probe complete 已办 {row.activity_code}#{row.task_id[:8]}")
         try:
             engine.task.complete(row.task_id, actor=row.assignee)
-        except FloworkError as exc:
+        except ProcedoError as exc:
             log.append(f"  ↳ 探针领域拒绝：{exc}")
         else:
             raise AssertionError(f"已办任务 {row.task_id} 仍可 complete——状态守卫失守")

@@ -16,12 +16,12 @@ from typing import Any
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine, ProcessVariable
-from flowork.contrib.mcp.catalog import McpToolError, dispatch
-from flowork.contrib.mcp.server import call_tool_result
-from flowork.definitions.definition import dump_definition
+from procedo.api import FlowBuilder, ProcessEngine, ProcessVariable
+from procedo.contrib.mcp.catalog import McpToolError, dispatch
+from procedo.contrib.mcp.server import call_tool_result
+from procedo.definitions.definition import dump_definition
 
-MCP_DIR = Path(__file__).resolve().parents[1] / "flowork" / "contrib" / "mcp"
+MCP_DIR = Path(__file__).resolve().parents[1] / "procedo" / "contrib" / "mcp"
 SCANNED = [MCP_DIR / "catalog.py", *sorted(MCP_DIR.glob("tools_*.py"))]
 
 
@@ -144,12 +144,12 @@ def _engine() -> tuple[ProcessEngine, dict[str, str]]:
         .build(variables=[ProcessVariable(name="reject_reason", type="string")])
     )
     engine.repository.deploy(
-        __import__("flowork.api", fromlist=["load_definition"]).load_definition(
+        __import__("procedo.api", fromlist=["load_definition"]).load_definition(
             wait_spec, engine.config.node_registry
         )
     )
     engine.repository.deploy(
-        __import__("flowork.api", fromlist=["load_definition"]).load_definition(
+        __import__("procedo.api", fromlist=["load_definition"]).load_definition(
             task_spec, engine.config.node_registry
         )
     )
@@ -186,7 +186,7 @@ def test_unexpected_exception_goes_through_is_error_channel(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """非业务异常（修前以协议级错误穿出）走 isError=True 的统一错误体，不带内部细节。"""
-    import flowork.contrib.mcp.server as server_mod
+    import procedo.contrib.mcp.server as server_mod
 
     engine, _ids = _engine()
 

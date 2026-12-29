@@ -9,7 +9,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 from tests.suite.demo_kit import (
     archived,
     make_static_engine,
@@ -207,7 +207,7 @@ def scenario_purchase_parallel(engine: ProcessEngine) -> None:
 
 def main() -> None:
     print("═" * 72)
-    print("flowork 走查演示·顺路场景（每步位置快照 + 硬校验）")
+    print("procedo 走查演示·顺路场景（每步位置快照 + 硬校验）")
     print("═" * 72)
     with tempfile.TemporaryDirectory() as tmp_name:
         store_engine = make_store_engine(Path(tmp_name))

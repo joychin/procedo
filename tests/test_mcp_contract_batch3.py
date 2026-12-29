@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import FlowBuilder, FloworkError, ProcessEngine, ProcessVariable
-from flowork.contrib.mcp.catalog import McpToolError, dispatch
-from flowork.definitions.definition import dump_definition
+from procedo.api import FlowBuilder, ProcedoError, ProcessEngine, ProcessVariable
+from procedo.contrib.mcp.catalog import McpToolError, dispatch
+from procedo.definitions.definition import dump_definition
 
 
 @pytest.fixture()
@@ -84,7 +84,7 @@ def test_resolve_incident_rejects_unknown_action(engine: ProcessEngine) -> None:
         .connect("boom", "end")
         .build()
     )
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("mcp_inc", start_user="u1")
     incident = dispatch(engine, "list_incidents", {})["items"][0]
     with pytest.raises(McpToolError, match=r"action|动作"):

@@ -26,9 +26,9 @@ jobs:
 
       - name: Lint & types (ruff check / ruff format --check / mypy / lint-imports)
         run: |
-          uv run ruff check flowork tests examples migrations
-          uv run ruff format --check flowork tests examples migrations
-          uv run mypy flowork
+          uv run ruff check procedo tests examples migrations
+          uv run ruff format --check procedo tests examples migrations
+          uv run mypy procedo
           uv run lint-imports
 
       - name: Tests (default suite)
@@ -80,8 +80,8 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: flowork
-          POSTGRES_DB: flowork_test
+          POSTGRES_PASSWORD: procedo
+          POSTGRES_DB: procedo_test
         ports:
           - 5432:5432
         options: >-
@@ -90,7 +90,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      FLOWORK_TEST_PG_URL: postgresql+psycopg://postgres:flowork@127.0.0.1:5432/flowork_test
+      PROCEDO_TEST_PG_URL: postgresql+psycopg://postgres:procedo@127.0.0.1:5432/procedo_test
     steps:
       - uses: actions/checkout@v4
 

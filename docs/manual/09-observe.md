@@ -11,7 +11,7 @@
 引擎自带消费参考实现（`OutboxConsumer` + `IdempotentSink`）：
 
 ```python
-from flowork.api import IdempotentSink, OutboxConsumer
+from procedo.api import IdempotentSink, OutboxConsumer
 
 delivered = []
 consumer = OutboxConsumer(engine.session_factory, IdempotentSink(delivered.append))
@@ -38,7 +38,7 @@ def handle(envelope):
 consumer = OutboxConsumer(engine.session_factory, IdempotentSink(handle))
 ```
 
-事件名按 `DomainEvent` 枚举编程（`from flowork.api import DomainEvent`）——
+事件名按 `DomainEvent` 枚举编程（`from procedo.api import DomainEvent`）——
 引擎自发事件的枚举即全集，不会悄悄冒出新名字。按粒度需求配
 `EngineConfig.history_level`：`full`（默认全记）/ `audit` / `activity`
 （只记 process_/node_/incident_ 前缀）/ `none`。

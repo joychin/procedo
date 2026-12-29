@@ -77,7 +77,7 @@ engine.register_handler("stamp_entry",
 `examples/ai_review_demo.py`）：
 
 ```python
-from flowork.api import (
+from procedo.api import (
     FlowNode, InMemoryNodeContext, NodeBehavior, ProcessEngine,
 )
 
@@ -114,7 +114,7 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
 直达终点——自定义节点的行为产出像内置节点一样参与条件路由。
 
 `NodeBehavior` 的关键方法（全部可选，按需覆写；这里列常用面，全量见
-`flowork/runtime/behavior.py`）：
+`procedo/runtime/behavior.py`）：
 
 - `on_enter(ctx)`：进入节点时执行（写变量、发事件）；
 - `try_complete(ctx) -> bool`：节点算不算完——返回 False 就停在 `unfinished`
@@ -140,7 +140,7 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
 **DB 版目录**（`DirectoryStore`）——目录数据落在引擎同一个库里，可编程增改：
 
 ```python
-from flowork.api import DirectoryStore, FlowBuilder, ProcessEngine
+from procedo.api import DirectoryStore, FlowBuilder, ProcessEngine
 
 engine = ProcessEngine()
 store = DirectoryStore(engine.session_factory)   # 与引擎共用同一会话工厂

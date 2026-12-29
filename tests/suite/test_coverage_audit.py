@@ -9,7 +9,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from flowork.runtime.registry import create_registry
+from procedo.runtime.registry import create_registry
 from tests.suite.features import all_features
 from tests.suite.world_catalog import all_nodes
 
@@ -17,25 +17,25 @@ SUITE_DIR = Path(__file__).parent
 PILOT_DIR = SUITE_DIR.parent / "pilot"
 
 # 黑盒白名单：套件只允许 import 公共面（引擎门面/目录/定义层/错误/事件/装配工具）
-ALLOWED_FLOWORK_MODULES = {
-    "flowork.api",  # 唯一公开门面（宿主自定义词汇/端口需经它取类型）
-    "flowork.contrib",
-    "flowork.definitions.builtin",
-    "flowork.definitions.builder",
-    "flowork.definitions.contract",
-    "flowork.definitions.definition",
-    "flowork.definitions.flow",
-    "flowork.definitions.node",
-    "flowork.definitions.validator",
-    "flowork.directory.store",
-    "flowork.engine.config",
-    "flowork.engine.engine",
-    "flowork.errors",
-    "flowork.events.domain",
-    "flowork.participants.org_directory",
-    "flowork.persistence.db",
-    "flowork.persistence.variable_index",
-    "flowork.runtime.registry",
+ALLOWED_PROCEDO_MODULES = {
+    "procedo.api",  # 唯一公开门面（宿主自定义词汇/端口需经它取类型）
+    "procedo.contrib",
+    "procedo.definitions.builtin",
+    "procedo.definitions.builder",
+    "procedo.definitions.contract",
+    "procedo.definitions.definition",
+    "procedo.definitions.flow",
+    "procedo.definitions.node",
+    "procedo.definitions.validator",
+    "procedo.directory.store",
+    "procedo.engine.config",
+    "procedo.engine.engine",
+    "procedo.errors",
+    "procedo.events.domain",
+    "procedo.participants.org_directory",
+    "procedo.persistence.db",
+    "procedo.persistence.variable_index",
+    "procedo.runtime.registry",
 }
 
 
@@ -74,20 +74,20 @@ def _decorator_strings() -> tuple[set[str], set[tuple[str, str]]]:
     return features, nodes
 
 
-def _flowork_imports() -> set[str]:
+def _procedo_imports() -> set[str]:
     modules: set[str] = set()
     for path in _suite_sources():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for item in ast.walk(tree):
             if isinstance(item, ast.Import):
                 modules.update(
-                    alias.name for alias in item.names if alias.name.startswith("flowork")
+                    alias.name for alias in item.names if alias.name.startswith("procedo")
                 )
             elif isinstance(item, ast.ImportFrom) and item.module:
-                if not item.module.startswith("flowork"):
+                if not item.module.startswith("procedo"):
                     continue
-                if item.module == "flowork":
-                    modules.update(f"flowork.{alias.name}" for alias in item.names)
+                if item.module == "procedo":
+                    modules.update(f"procedo.{alias.name}" for alias in item.names)
                 else:
                     modules.add(item.module)
     return modules
@@ -113,7 +113,7 @@ def test_every_world_node_walked() -> None:
 
 
 def test_blackbox_import_purity() -> None:
-    violations = _flowork_imports() - ALLOWED_FLOWORK_MODULES
+    violations = _procedo_imports() - ALLOWED_PROCEDO_MODULES
     assert not violations, f"套件 import 了白名单外的内核模块（污染黑盒边界）：{sorted(violations)}"
 
 

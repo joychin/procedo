@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.node import MultiInstance
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.kernel import EngineExecutionError
-from flowork.runtime.registry import create_registry
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.node import MultiInstance
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.kernel import EngineExecutionError
+from procedo.runtime.registry import create_registry
 
 
 @pytest.fixture

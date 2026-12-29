@@ -1,6 +1,6 @@
-# flowork 内核 v2 规划：内核内容与对外暴露面
+# procedo 内核 v2 规划：内核内容与对外暴露面
 
-> 2026-10-07 定稿讨论稿。依据：①对 Temporal / Zeebe(Camunda 8) / Camunda 7(Flowable) / LittleHorse 四引擎官方文档的内核概念与 API 调研；②flowork M0–M6 现有代码盘点；③已定架构决议（内核只管流转+真相、插件管业务形状、AI 站在注册表前、CEL/JSON Schema/SCIM 标准选型、快照原则）。
+> 2026-10-07 定稿讨论稿。依据：①对 Temporal / Zeebe(Camunda 8) / Camunda 7(Flowable) / LittleHorse 四引擎官方文档的内核概念与 API 调研；②procedo M0–M6 现有代码盘点；③已定架构决议（内核只管流转+真相、插件管业务形状、AI 站在注册表前、CEL/JSON Schema/SCIM 标准选型、快照原则）。
 
 ## 0. 一句话结论
 

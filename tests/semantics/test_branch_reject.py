@@ -6,13 +6,13 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.builtin import RouteMode
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.kernel import DeadLoopError, RouteError
-from flowork.expr.cel import FormulaError, evaluate_formula
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.builtin import RouteMode
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.kernel import DeadLoopError, RouteError
+from procedo.expr.cel import FormulaError, evaluate_formula
 
 
 @pytest.fixture
@@ -261,8 +261,8 @@ def test_formula_via_branch(engine: ProcessEngine):
 
 def test_condition_error_wrapped(engine: ProcessEngine):
     """公式引用未提供变量 → 技术故障：命令失败回滚（实例行不落库）+ 故障单（单轨语义，spec §8）。"""
-    from flowork.engine.kernel import EngineExecutionError
-    from flowork.errors import InstanceNotFoundError
+    from procedo.engine.kernel import EngineExecutionError
+    from procedo.errors import InstanceNotFoundError
 
     definition = (
         FlowBuilder("cerr")

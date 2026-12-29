@@ -52,7 +52,7 @@ JSON 块为该文件节选，略去 `version` / `status` 两字段）：
 ```
 
 ```python
-from flowork.api import FlowBuilder
+from procedo.api import FlowBuilder
 
 definition = (
     FlowBuilder("simple_approval", "串行审批")
@@ -73,7 +73,7 @@ definition = (
 两条装载路径：
 
 ```python
-from flowork.api import create_registry, load_definition, load_definition_file
+from procedo.api import create_registry, load_definition, load_definition_file
 
 definition = load_definition_file("examples/01_simple_approval.json", create_registry())
 definition = load_definition(json_dict_or_text, create_registry())   # 内存态 / CI 生成
@@ -357,8 +357,8 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 （默认容忍多余键，`false`＝拒收）。实测（`amount` 必填 number）：
 
 ```text
-缺必填   -> FloworkError: input 契约校验失败（边界=start，位置=<root>）：'amount' is a required...
-类型错   -> FloworkError: input 契约校验失败（边界=start，位置=amount）：'很多' is not of type...
+缺必填   -> ProcedoError: input 契约校验失败（边界=start，位置=<root>）：'amount' is a required...
+类型错   -> ProcedoError: input 契约校验失败（边界=start，位置=amount）：'很多' is not of type...
 多余键   -> 放行（additionalProperties 默认容忍）
 ```
 

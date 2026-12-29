@@ -12,10 +12,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.orm import EventOutboxRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.orm import EventOutboxRow
 
 
 class FakeClock:

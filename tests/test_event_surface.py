@@ -3,7 +3,7 @@
 背景（内核完善评估实证）：此前 12+ 个事件以裸字符串实发、不在官方枚举
 （task_consult_finished/task_withdrawn/task_countersigner_added/timeout_warned/
 token_moved_by_admin 等）——订阅方按 ``DomainEvent`` 编程会静默漏收这五类
-通知且零报错。本守卫静态扫描 flowork/ 全部 ``record_event``/``emit`` 调用：
+通知且零报错。本守卫静态扫描 procedo/ 全部 ``record_event``/``emit`` 调用：
 字符串字面量实参必须 ∈ DomainEvent 值集（防名单再漂移）。
 
 端口口径：``ctx.emit`` 对宿主仍是**开放事件名**（tests/pilot 与 tests/suite
@@ -17,7 +17,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from flowork.events.domain import DomainEvent
+from procedo.events.domain import DomainEvent
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KNOWN_EVENT_NAMES = {member.value for member in DomainEvent}
@@ -25,7 +25,7 @@ KNOWN_EVENT_NAMES = {member.value for member in DomainEvent}
 
 def test_every_string_event_name_is_in_domain_enum():
     violations: list[str] = []
-    for path in sorted((REPO_ROOT / "flowork").rglob("*.py")):
+    for path in sorted((REPO_ROOT / "procedo").rglob("*.py")):
         if "__pycache__" in path.parts:
             continue
         rel = path.relative_to(REPO_ROOT)
@@ -63,9 +63,9 @@ def test_dynamic_event_sites_use_enum_members():
     成员（改成裸字符串时本测试先红）；message 面经 emit_message_event 形参
     类型 DomainEvent 收口（mypy strict 兜住调用侧）。
     """
-    src = (REPO_ROOT / "flowork/engine/terminate_cascade.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "procedo/engine/terminate_cascade.py").read_text(encoding="utf-8")
     assert "DomainEvent.PROCESS_TERMINATED" in src
     assert "DomainEvent.PROCESS_CANCELLED" in src
-    strategies_src = (REPO_ROOT / "flowork/jobs/strategies.py").read_text(encoding="utf-8")
+    strategies_src = (REPO_ROOT / "procedo/jobs/strategies.py").read_text(encoding="utf-8")
     assert "DomainEvent.PROCESS_TERMINATED" in strategies_src
     assert "DomainEvent.PROCESS_CANCELLED" in strategies_src

@@ -9,9 +9,9 @@
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.engine.engine import ProcessEngine
 
 
 def branch_matrix_definition() -> ProcessDefinition:

@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from flowork.contrib.web.app import create_app
+from procedo.contrib.web.app import create_app
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -175,11 +175,11 @@ def test_handlers_surface(client: TestClient) -> None:
 
 
 def test_directory_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """目录摘要:FLOWORK_ORG 装配静态目录时下发用户/部门/角色;未配置时降级。"""
+    """目录摘要:PROCEDO_ORG 装配静态目录时下发用户/部门/角色;未配置时降级。"""
     with TestClient(create_app(db_file=tmp_path / "meta.db")) as bare:
         assert bare.get("/api/directory/summary").json()["configured"] is False
 
-    monkeypatch.setenv("FLOWORK_ORG", str(EXAMPLES / "org.yaml"))
+    monkeypatch.setenv("PROCEDO_ORG", str(EXAMPLES / "org.yaml"))
     with TestClient(create_app(db_file=tmp_path / "meta.db")) as configured:
         body = configured.get("/api/directory/summary").json()
     assert body["configured"] is True

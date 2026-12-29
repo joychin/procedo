@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
 
 FIXED = datetime(2026, 1, 1, 9, 0, 0)
 
@@ -67,7 +67,7 @@ def test_filters_by_flow_code_priority_and_due_before() -> None:
 
 def test_priority_is_declared_range_checked() -> None:
     """priority 声明面：0–100（spec C.5）——越界在部署期（节点结构校验）被拦。"""
-    from flowork.api import DefinitionError
+    from procedo.api import DefinitionError
 
     engine = _engine()
     with pytest.raises(DefinitionError):

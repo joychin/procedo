@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.errors import FloworkError
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.errors import ProcedoError
 
 
 def test_simulate_failure_leaves_no_instance() -> None:
@@ -28,7 +28,7 @@ def test_simulate_failure_leaves_no_instance() -> None:
         .build()
     )
     engine.repository.deploy(spec)
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.simulate("simfail")
     assert engine.history.instances(include_simulated=True) == []
     engine.close()
@@ -52,7 +52,7 @@ def test_host_handler_reading_inside_command_keeps_atomicity() -> None:
         .build()
     )
     engine.repository.deploy(spec)
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("atomic_fail", start_user="u")
     assert engine.history.instances(include_simulated=True) == []
     engine.close()

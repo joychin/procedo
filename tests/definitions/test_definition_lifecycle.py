@@ -10,9 +10,9 @@ import json
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import DefinitionNotPublishedError, DefinitionRetiredError
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import DefinitionNotPublishedError, DefinitionRetiredError
 
 
 def _linear(code: str = "lc"):
@@ -73,7 +73,7 @@ def test_definition_drift_three_lists(tmp_path):
     engine.repository.deploy(_linear("changed"))  # 库有，文件将改内容 → 库落后
     engine.repository.deploy(_linear("orphan"))  # 库有，目录无文件 → 库多余
 
-    from flowork.definitions.definition import dump_definition
+    from procedo.definitions.definition import dump_definition
 
     (tmp_path / "kept.json").write_text(
         json.dumps(dump_definition(_linear("kept"))), encoding="utf-8"

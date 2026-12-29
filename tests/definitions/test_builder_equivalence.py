@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.builtin import RouteMode
-from flowork.definitions.definition import ProcessVariable, load_definition_file
-from flowork.definitions.node import MultiInstance
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.builtin import RouteMode
+from procedo.definitions.definition import ProcessVariable, load_definition_file
+from procedo.definitions.node import MultiInstance
 
 
 def test_builder_matches_json_simple(registry, examples_dir):

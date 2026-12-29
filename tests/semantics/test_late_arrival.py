@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
 
 
 @pytest.fixture

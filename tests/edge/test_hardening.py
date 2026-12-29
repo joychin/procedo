@@ -17,12 +17,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm.exc import StaleDataError
 
-from flowork.clock import utc_now
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance, TimeoutPolicy
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.orm import ProcessInstanceRow, TokenRow
+from procedo.clock import utc_now
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance, TimeoutPolicy
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.orm import ProcessInstanceRow, TokenRow
 
 
 class FakeClock:
@@ -288,7 +288,7 @@ def test_write_op_bumps_instance_version(tmp_path: Path, op_name: str):
 
 def test_claim_lost_update_blocked_by_optimistic_lock(tmp_path: Path):
     """基于旧快照的并发写：第二笔提交触发 StaleDataError（而非静默覆盖）。"""
-    from flowork.persistence.orm import TaskRow
+    from procedo.persistence.orm import TaskRow
 
     engine = _engine(tmp_path / "lost.db")
     try:
@@ -410,7 +410,7 @@ def test_tick_skips_job_not_in_scheduled_state(tmp_path: Path):
     """非 scheduled 状态（如已被认领的 running）不被重复执行。"""
     from sqlalchemy import update
 
-    from flowork.persistence.orm import JobRow
+    from procedo.persistence.orm import JobRow
 
     clock = FakeClock()
     db = tmp_path / "tick_skip.db"
@@ -446,12 +446,12 @@ def test_default_clock_is_naive_utc():
 
 
 def test_web_app_starts_and_stops_scheduler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """设计器的会话库缺省不跑调度（临时库里没有要推进的 Job），显式 FLOWORK_JOBS=on 才开。"""
+    """设计器的会话库缺省不跑调度（临时库里没有要推进的 Job），显式 PROCEDO_JOBS=on 才开。"""
     from fastapi.testclient import TestClient
 
-    from flowork.contrib.web.app import create_app
+    from procedo.contrib.web.app import create_app
 
-    monkeypatch.setenv("FLOWORK_JOBS", "on")
+    monkeypatch.setenv("PROCEDO_JOBS", "on")
     app = create_app(db_file=tmp_path / "web.db")
     with TestClient(app) as client:
         assert client.get("/api/health").status_code == 200
@@ -462,9 +462,9 @@ def test_web_app_starts_and_stops_scheduler(tmp_path: Path, monkeypatch: pytest.
 def test_web_app_scheduler_off_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from fastapi.testclient import TestClient
 
-    from flowork.contrib.web.app import create_app
+    from procedo.contrib.web.app import create_app
 
-    monkeypatch.delenv("FLOWORK_JOBS", raising=False)
+    monkeypatch.delenv("PROCEDO_JOBS", raising=False)
     app = create_app(db_file=tmp_path / "web_off.db")
     with TestClient(app) as client:
         assert client.get("/api/health").status_code == 200
@@ -474,7 +474,7 @@ def test_web_app_scheduler_off_by_default(tmp_path: Path, monkeypatch: pytest.Mo
 def test_cli_tick_processes_due_jobs(tmp_path: Path):
     from typer.testing import CliRunner
 
-    from flowork.cli.app import app as cli_app
+    from procedo.cli.app import app as cli_app
 
     clock = FakeClock()
     db = tmp_path / "cli.db"
@@ -490,7 +490,7 @@ def test_cli_tick_processes_due_jobs(tmp_path: Path):
     try:
 
         def _remaining(ctx: Any) -> int:
-            from flowork.persistence.orm import JobRow
+            from procedo.persistence.orm import JobRow
 
             return len(list(ctx.session.scalars(select(JobRow).where(JobRow.state == "scheduled"))))
 

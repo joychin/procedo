@@ -7,9 +7,9 @@
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.node import MultiInstance
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.node import MultiInstance
 
 HIGH_AMOUNT = 5000  # 报销高额阈值（分支依据）
 

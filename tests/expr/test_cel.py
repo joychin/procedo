@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.expr.cel import (
+from procedo.expr.cel import (
     MAX_BINARY_OPS,
     FormulaError,
     collect_references,
@@ -91,7 +91,7 @@ def test_errors_normalized_to_formula_error(formula, variables):
 
 def test_recursion_error_normalized(monkeypatch):
     """RecursionError 归一 FormulaError（链项护栏之前的兜底）。"""
-    import flowork.expr.cel as cel_mod
+    import procedo.expr.cel as cel_mod
 
     def _boom(*args: object, **kwargs: object) -> object:
         raise RecursionError("deep")
@@ -110,7 +110,7 @@ def test_empty_formula_rejected():
 
 
 def test_guard_formula_length_2kb():
-    from flowork.definitions.flow import MAX_FORMULA_LENGTH
+    from procedo.definitions.flow import MAX_FORMULA_LENGTH
 
     assert MAX_FORMULA_LENGTH == 2048
     long_formula = "1 + " * 700 + "1"  # ~2800B > 2048

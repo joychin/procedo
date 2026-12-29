@@ -11,11 +11,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from flowork.clock import utc_now
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.job_service import JobStateError
-from flowork.persistence.orm import IncidentRow, JobRow
+from procedo.clock import utc_now
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.job_service import JobStateError
+from procedo.persistence.orm import IncidentRow, JobRow
 
 
 @pytest.fixture

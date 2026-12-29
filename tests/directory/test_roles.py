@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.definition import load_definition
-from flowork.directory import DirectoryError, DirectoryStore
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.db import create_db_engine, file_url, session_factory
+from procedo import contrib
+from procedo.definitions.definition import load_definition
+from procedo.directory import DirectoryError, DirectoryStore
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.db import create_db_engine, file_url, session_factory
 
 
 @pytest.fixture

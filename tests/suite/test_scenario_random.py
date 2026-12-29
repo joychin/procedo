@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import random
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 from tests.suite.invariants import (
     assert_child_tree_closed,
     assert_full_ledger,

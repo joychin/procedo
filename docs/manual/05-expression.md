@@ -25,7 +25,7 @@ null                                 空值，判空用 x != null
 想独立试一条公式的值（比如做表单试算），宿主可以直接调：
 
 ```python
-from flowork.api import evaluate_formula_value
+from procedo.api import evaluate_formula_value
 
 evaluate_formula_value(
     "amount > 5000 && level != 'C'",
@@ -42,7 +42,7 @@ evaluate_formula_value(
 `InputContractError`）——同名变量会遮蔽引擎注入值。完整目录可以用 API 枚举：
 
 ```python
-from flowork.api import identifier_entries, engine_functions, port_function_entries
+from procedo.api import identifier_entries, engine_functions, port_function_entries
 
 for entry in identifier_entries():   # 10 个保留标识符
     print(entry.name, entry.label, entry.positions)
@@ -104,8 +104,8 @@ port_function_entries(engine.config.expression_functions)
 一个完整的候选认领例子（实测跑通，注意第 5 行的委托现象）：
 
 ```python
-from flowork import contrib
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine, StaticOrgDirectory
+from procedo import contrib
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine, StaticOrgDirectory
 
 org = StaticOrgDirectory.from_yaml("examples/org.yaml")
 engine = ProcessEngine(
@@ -169,8 +169,8 @@ engine.task.complete(claimed.id, actor="u_fin1")
 官方词汇插件 `contrib.cel_vocabulary`，需要配一个组织目录才有数据：
 
 ```python
-from flowork import contrib
-from flowork.api import EngineConfig, ProcessEngine, StaticOrgDirectory
+from procedo import contrib
+from procedo.api import EngineConfig, ProcessEngine, StaticOrgDirectory
 
 org = StaticOrgDirectory.from_yaml("examples/org.yaml")   # YAML 静态目录
 engine = ProcessEngine(
@@ -228,7 +228,7 @@ admins: [u_admin]
 返回类型（设计期校验据此检查函数名与元数）：
 
 ```python
-from flowork.api import (
+from procedo.api import (
     EngineConfig, ExpressionFunction, FlowBuilder, FunctionSignature, ProcessEngine,
 )
 

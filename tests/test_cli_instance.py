@@ -7,11 +7,11 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-from flowork.cli.app import app
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo.cli.app import app
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 
 runner = CliRunner()
 

@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from flowork.api import FlowBuilder, IdempotentSink, OutboxConsumer, ProcessEngine
-from flowork.engine.config import EngineConfig
+from procedo.api import FlowBuilder, IdempotentSink, OutboxConsumer, ProcessEngine
+from procedo.engine.config import EngineConfig
 
 
 class FakeClock:

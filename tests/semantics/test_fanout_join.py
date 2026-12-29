@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine.engine import ProcessEngine
 
 
 @pytest.fixture

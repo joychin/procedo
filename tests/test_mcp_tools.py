@@ -9,15 +9,15 @@ from typing import Any
 
 import pytest
 
-from flowork.api import (
+from procedo.api import (
     EngineConfig,
     FlowBuilder,
-    FloworkError,
+    ProcedoError,
     ProcessEngine,
     ProcessVariable,
 )
-from flowork.contrib.mcp.catalog import dispatch
-from flowork.definitions.definition import dump_definition
+from procedo.contrib.mcp.catalog import dispatch
+from procedo.definitions.definition import dump_definition
 
 
 @pytest.fixture()
@@ -177,7 +177,7 @@ def test_pause_and_incident_tools(engine: ProcessEngine) -> None:
     assert view["instance"]["state"] == "running"
 
     assert dispatch(engine, "list_incidents", {})["items"] == []
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         dispatch(engine, "resolve_incident", {"incident_id": "nope", "action": "resume"})
 
 

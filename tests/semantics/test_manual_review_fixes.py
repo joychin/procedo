@@ -13,14 +13,14 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.definitions.validator import (
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.definitions.validator import (
     InvalidDefinition,
     IssueLevel,
     validate_definition,
 )
-from flowork.engine.kernel import EngineExecutionError
-from flowork.errors import FloworkError
+from procedo.engine.kernel import EngineExecutionError
+from procedo.errors import ProcedoError
 
 
 def _rules_of(engine: ProcessEngine, definition: object) -> set[tuple[str, IssueLevel]]:
@@ -131,9 +131,9 @@ def test_input_contract_normal_property_still_passes():
 def test_target_major_without_published_versions_rejected():
     engine = ProcessEngine()
     engine.repository.deploy(_flow("mrv_tm", "A"))  # (1, 1)
-    with pytest.raises(FloworkError, match="target_major=3"):
+    with pytest.raises(ProcedoError, match="target_major=3"):
         engine.repository.deploy(_flow("mrv_tm", "B"), target_major=3)
-    with pytest.raises(FloworkError, match="target_major=3"):
+    with pytest.raises(ProcedoError, match="target_major=3"):
         engine.repository.verdict(_flow("mrv_tm", "B"), target_major=3)
     # 正常维护分支不受影响
     v = engine.repository.deploy(_flow("mrv_tm", "C"), target_major=1)

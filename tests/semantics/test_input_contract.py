@@ -9,10 +9,10 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.contract import InputContractError
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.orm import ProcessInstanceRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.contract import InputContractError
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.orm import ProcessInstanceRow
 
 SCHEMA = {
     "type": "object",

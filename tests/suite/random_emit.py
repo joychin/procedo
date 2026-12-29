@@ -8,9 +8,9 @@ MI call subjects 非空、completion="all"、input 键含 subject 投影。
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.node import MultiInstance
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.node import MultiInstance
 from tests.suite.random_blocks import ARMS, _Block, _ChildShape
 
 

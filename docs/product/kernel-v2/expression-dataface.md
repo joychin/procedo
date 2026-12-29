@@ -21,11 +21,11 @@
 - **SaaS 基准产品（闭源，行为对拍）**：判断面极瘦——条件环境仅"发起人三件套 + 表单数据"，审批意见/耗时/票数/动作记录均不进公式，历史进入公式只有按节点取人的窄缝；查询面极肥（已办/聚合多维查询 Facade）。会签出口只能 "N / N%" 单值，不能与业务字段复合。
 - **Camunda 8 / Zeebe**：表达式只看变量 + 内置函数，连实例 key 都不暴露（官方 open issue）；多实例计数（nrOfCompletedInstances 等）只在会签进行中的完成条件可见，**会签一结束下游拿不到**。
 - **Temporal**：Query（只读）/ Update（带校验的写、同步返回）/ Signal 三件套——对应本仓读写面设计（variable-io-api）。
-- **公式能力实测**（2026-10-08 探针，经 flowork 求值入口真跑）：timestamp 解析/比较/相减得时长、duration 互比与 getHours、变量携带 datetime 直接比、contains/startsWith/endsWith/matches/拼接/size（中文 OK）、四则/取模/in/exists 宏、宿主函数注册——全部通过；`now()`/split/substring/upper/abs/max **没有**（CEL 标准刻意极简，now 缺失靠引擎注入解决）。
+- **公式能力实测**（2026-10-08 探针，经 procedo 求值入口真跑）：timestamp 解析/比较/相减得时长、duration 互比与 getHours、变量携带 datetime 直接比、contains/startsWith/endsWith/matches/拼接/size（中文 OK）、四则/取模/in/exists 宏、宿主函数注册——全部通过；`now()`/split/substring/upper/abs/max **没有**（CEL 标准刻意极简，now 缺失靠引擎注入解决）。
 
 **四条行业共识**：①判断面精选、查询面全量，两分；②事实目录是一次对外承诺，必须版本化；③同行几乎都选"结果回写变量"，我们因已办记录同库且只追加，可选**现查派生**（口径唯一、免配置）；④复杂多步逻辑归流程图（分支+节点）或决策表，不归公式。
 
-**差异化机会**：会签票数、审批意见、时效的**下游节点引用**是 Camunda 与 SaaS 流派的共同空白，而 flowork 的 token 三计数 + 只追加已办记录数据已齐——按本设计落地即为卖点（招标流程：投票环节票数驱动后续分支与审批人）。
+**差异化机会**：会签票数、审批意见、时效的**下游节点引用**是 Camunda 与 SaaS 流派的共同空白，而 procedo 的 token 三计数 + 只追加已办记录数据已齐——按本设计落地即为卖点（招标流程：投票环节票数驱动后续分支与审批人）。
 
 ## 2. 注入清单（判断面词汇，全量）
 

@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import InstanceDeadline, ProcessDefinition
-from flowork.definitions.node import TaskDeadline
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import InstanceDeadline, ProcessDefinition
+from procedo.definitions.node import TaskDeadline
 
 
 class FakeClock:

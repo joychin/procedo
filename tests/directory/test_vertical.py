@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flowork import contrib
-from flowork.definitions.definition import load_definition
-from flowork.directory import DirectoryStore
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo import contrib
+from procedo.definitions.definition import load_definition
+from procedo.directory import DirectoryStore
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 
 DEFINITION = {
     "code": "dir_vertical",

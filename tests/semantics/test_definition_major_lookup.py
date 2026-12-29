@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.errors import FloworkError
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.errors import ProcedoError
 
 
 def _spec(version_note: str):
@@ -39,6 +39,6 @@ def test_major_only_picks_latest_revision() -> None:
 def test_revision_only_is_rejected() -> None:
     engine = ProcessEngine()
     engine.repository.deploy(_spec("v1.0"))
-    with pytest.raises(FloworkError, match="major"):
+    with pytest.raises(ProcedoError, match="major"):
         engine.repository.get_definition("ver_lookup", revision=1)
     engine.close()

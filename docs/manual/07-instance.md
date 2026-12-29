@@ -21,7 +21,7 @@ fail 动作）；中间还有两个冻结态：`paused`（人工暂停）与 `su
 
 ```text
 pause_process  ->  state=paused
-暂停期间 complete  ->  FloworkError: 实例已暂停，恢复后才可办理
+暂停期间 complete  ->  ProcedoError: 实例已暂停，恢复后才可办理
 resume_process ->  state=running
 ```
 
@@ -81,7 +81,7 @@ engine.register_handler("explode", explode)
 
 t = engine.task.list_tasks(instance_id=iid)[0]
 engine.task.complete(t.id, actor="u_a")
-# -> 抛 FloworkError：失败命令整笔回滚（A 的任务还在待办）
+# -> 抛 ProcedoError：失败命令整笔回滚（A 的任务还在待办）
 # -> 但实例已转 suspended，且落了一张故障单
 
 engine.runtime.get_instance(iid).state           # 'suspended'

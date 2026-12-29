@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.participants.org_directory import OrgDirectory
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.participants.org_directory import OrgDirectory
 
 
 def _flow(code: str = "snap"):

@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from flowork.api import FlowBuilder, MultiInstance, ProcessEngine
+from procedo.api import FlowBuilder, MultiInstance, ProcessEngine
 
 
 def test_countersign_complete_keeps_other_root_assist() -> None:

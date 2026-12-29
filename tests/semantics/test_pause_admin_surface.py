@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import InstanceNotFoundError, TaskNotAvailableError
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import InstanceNotFoundError, TaskNotAvailableError
 
 
 @pytest.fixture

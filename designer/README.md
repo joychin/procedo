@@ -1,6 +1,6 @@
-# flowork Designer(流程设计器)
+# procedo Designer(流程设计器)
 
-React + TypeScript + React Flow 实现的 flowork 流程界面。定位(2026-10-16 拍板)＝**流程的信任面**:
+React + TypeScript + React Flow 实现的 procedo 流程界面。定位(2026-10-16 拍板)＝**流程的信任面**:
 ① **可视化检视**——AI 能审,人看一眼仍不可替代;② **调整编辑**——不是主战场,保留全套能力;
 ③ **模拟测试**——发布前拿证据(路由预演/整图模拟,补全计划见 `docs/product/designer-simulation-plan.md`)。
 画布/表单仍是 **Spec(模板 JSON)的编辑视图**,与 CLI / API / AI 写路径等价。
@@ -9,7 +9,7 @@ React + TypeScript + React Flow 实现的 flowork 流程界面。定位(2026-10-
 
 ```
 ┌──────────────┐  PUT/POST(JSON)   ┌───────────────────┐   四服务    ┌────────────┐
-│  designer/   │ ────────────────→ │ flowork/contrib/web │ ─────────→ │  引擎内核   │
+│  designer/   │ ────────────────→ │ procedo/contrib/web │ ─────────→ │  引擎内核   │
 │  React Flow  │ ←──────────────── │  (薄 FastAPI 传输层)│            │ repository  │
 │  纯视图+编辑  │  JSON(Spec/Issues)│  无业务逻辑         │            │ validate…   │
 └──────────────┘                   └───────────────────┘            └────────────┘
@@ -27,7 +27,7 @@ React + TypeScript + React Flow 实现的 flowork 流程界面。定位(2026-10-
 
 ```bash
 # 1. 后端 API(仓库根目录;不连任何用户数据库——见下)
-FLOWORK_DEFINITIONS_DIR=./examples uv run uvicorn flowork.contrib.web.app:app --port 8901
+PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app --port 8901
 
 # 2. 前端(本目录)
 npm install
@@ -44,13 +44,13 @@ npm run dev        # http://localhost:5173,/api 代理到 8901
 全跟引擎来,不需要再配任何东西:
 
 ```python
-from flowork.contrib.web.app import register_designer_routes
+from procedo.contrib.web.app import register_designer_routes
 register_designer_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
 ```
 
 注意:模拟实例会写传入引擎的库(simulated 隔离);CORS/鉴权/生命周期归宿主。
 
-**独立进程**——`FLOWORK_SETUP=模块` 一次配齐四钩子(全可选):
+**独立进程**——`PROCEDO_SETUP=模块` 一次配齐四钩子(全可选):
 
 ```python
 # myapp/designer_setup.py
@@ -60,16 +60,16 @@ def handlers(engine): ...       # engine.register_handler(name, fn)
 ```
 
 ```bash
-FLOWORK_SETUP=myapp.designer_setup FLOWORK_ORG=./examples/org.yaml \
-  FLOWORK_DEFINITIONS_DIR=./examples uv run uvicorn flowork.contrib.web.app:app
+PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
+  PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app
 ```
 
-词汇优先级:显式参数 > `setup.vocabulary` > `FLOWORK_VOCABULARY`(便捷子集,仅函数)
+词汇优先级:显式参数 > `setup.vocabulary` > `PROCEDO_VOCABULARY`(便捷子集,仅函数)
 
 跨域（默认不挂 CORS——开发走 vite 代理、lib 嵌入同源；需要跨域的宿主显式给
-`FLOWORK_CORS_ORIGINS=逗号清单`，'*' 恢复旧行为但注意文件写面暴露）
+`PROCEDO_CORS_ORIGINS=逗号清单`，'*' 恢复旧行为但注意文件写面暴露）
 > 配了组织目录时 `contrib.cel_vocabulary`。REST 独立进程(`contrib/rest`)同走
-同一装配——`FLOWORK_SETUP` 对 /v2 面同样生效。
+同一装配——`PROCEDO_SETUP` 对 /v2 面同样生效。
 
 **目录自动下发**:装配的表达式函数从签名推导目录条目(`/api/catalog`),连线条件
 编辑器的点选列表自动出现宿主函数(带中文标签与签名)——编辑器与校验器看同一个
@@ -86,16 +86,16 @@ FLOWORK_SETUP=myapp.designer_setup FLOWORK_ORG=./examples/org.yaml \
 ### 设计器不碰用户数据库
 
 设计器自己的引擎是一份**进程内临时库**(内存 SQLite),只装本次会话的模拟/场景执行痕迹,
-进程退出即消失。`FLOWORK_DB`(宿主的运行时库)被**有意忽略**——设了会在启动时打一行提示。
-需要留存会话痕迹时才用 `FLOWORK_DESIGNER_DB` 指向一个与生产库**物理分开**的专用临时库。
+进程退出即消失。`PROCEDO_DB`(宿主的运行时库)被**有意忽略**——设了会在启动时打一行提示。
+需要留存会话痕迹时才用 `PROCEDO_DESIGNER_DB` 指向一个与生产库**物理分开**的专用临时库。
 
 定义的事实源有两种:
 
-| | 无 `FLOWORK_DEFINITIONS_DIR` | 有 `FLOWORK_DEFINITIONS_DIR` |
+| | 无 `PROCEDO_DEFINITIONS_DIR` | 有 `PROCEDO_DEFINITIONS_DIR` |
 |---|---|---|
 | 打开对话框列什么 | 本会话打开过的定义 | 目录里的 `*.json` |
 | 保存写到哪 | 会话临时库(关掉即失) | **写回那个 JSON 文件**(git 立刻可见) |
-| 发布按钮 | 有(写会话库,不影响生产) | **没有**——进生产是 CI/CD 的 `flowork deploy` |
+| 发布按钮 | 有(写会话库,不影响生产) | **没有**——进生产是 CI/CD 的 `procedo deploy` |
 | 适用 | 临时试画一份图 | 日常开发 |
 
 文件形态的三条纪律:写入前过装载与设计期校验(带病不落盘);同一 `code` 只能有一份文件;
@@ -152,23 +152,23 @@ FLOWORK_SETUP=myapp.designer_setup FLOWORK_ORG=./examples/org.yaml \
 | GET  | `/api/definitions/{code}/versions` | 已发布版本列表(新→旧) |
 | GET  | `/api/definitions/{code}/versions/{major}` | 按版本取已发布 spec(`?revision=`;只读模式的数据前提) |
 | GET  | `/api/handlers` | 已注册 handler 名录(服务任务动作下拉数据源) |
-| GET  | `/api/directory/summary` | 组织目录只读摘要(`FLOWORK_ORG=org.yaml` 装配;未配置降级) |
+| GET  | `/api/directory/summary` | 组织目录只读摘要(`PROCEDO_ORG=org.yaml` 装配;未配置降级) |
 | GET  | `/api/definitions/{code}/scenario` | 读场景文件（`<code>.scenario.json`，与定义同目录；没有则 404） |
 | PUT  | `/api/definitions/{code}/scenario` | 写场景文件（校验脚本形状后原子落盘，进 git） |
 | DELETE | `/api/definitions/{code}/scenario` | 删除场景文件 |
 | POST | `/api/definitions/{code}/scenarios/run` | 直跑脚本（`{script, spec?}`，零副作用；CI/临时验证口） |
 
-## 源码嵌入(`@flowork/designer`)
+## 源码嵌入(`@procedo/designer`)
 
 设计器可构建为可嵌入包(`npm run build:lib` → `dist-lib/`):ESM 单文件 + CSS,
 宿主三行代码嵌入只读审计视图——
 
 ```html
-<link rel="stylesheet" href="/designer-lib/flowork-designer.css">
+<link rel="stylesheet" href="/designer-lib/procedo-designer.css">
 <div id="audit" style="height:100vh"></div>
 <script type="module">
-  import { mountFloworkDesigner } from '/designer-lib/flowork-designer.es.js'
-  mountFloworkDesigner('#audit', { apiBase: '', mode: 'readonly', definitionCode: 'leave' })
+  import { mountProcedoDesigner } from '/designer-lib/procedo-designer.es.js'
+  mountProcedoDesigner('#audit', { apiBase: '', mode: 'readonly', definitionCode: 'leave' })
 </script>
 ```
 

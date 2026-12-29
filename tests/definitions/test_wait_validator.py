@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.validator import IssueLevel, validate_definition
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.validator import IssueLevel, validate_definition
 
 
 def error_rules(definition: ProcessDefinition, registry) -> set[str]:
@@ -151,7 +151,7 @@ def test_wait_output_mapping_skips_variable_check(registry):
 def test_wait_self_loop_rejected(registry):
     """回归（code-review 2026-10 P2-10 便宜解）：等待节点出边指回自身＝
     设计期 ERROR——等待收尾绕过推进死循环守卫，到时/命中即无限重入。"""
-    from flowork.definitions.builder import FlowBuilder
+    from procedo.definitions.builder import FlowBuilder
 
     definition = (
         FlowBuilder("wait_loop")

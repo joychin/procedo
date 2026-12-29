@@ -16,7 +16,7 @@
 - **编辑能力保留**：仓库自身开发时全功能；宿主嵌入默认只读，按配置开放编辑。
 - **产品分工**：设计器插件 = 开发者审计面；任务页（M-C 主线）= 业务办理面。数据同源，受众不同。
 - **数据源不变**：库是唯一事实源；设计器无私有存储，一切经 web 层走内核仓储；文件仅为种子与导入导出旁路。
-- **契约纪律**：插件消费的 `/api` 面之于设计器，如同 `flowork.api` 之于宿主——发包前冻结最小契约并加快照守卫。
+- **契约纪律**：插件消费的 `/api` 面之于设计器，如同 `procedo.api` 之于宿主——发包前冻结最小契约并加快照守卫。
 - **模拟语义拍板（2026-10-11）**：「只对已发布流程模拟没有意义」——模拟的主场景是**草稿**（AI 改完草稿 → 人模拟拿证据 → 拍板发布）。证据必须在拍板之前存在。
 
 ## 2. 现状盘点（2026-10-11，已逐项对代码核实）
@@ -68,7 +68,7 @@ tests/test_web_audit_api.py）。
 - **A4 版本面**：`GET /api/definitions/{code}/versions`（已发布版本列表）+ **按版本取发布 spec 的详情端点**
   （形状抄 spec §12 的 `GET /v2/definitions/{code}?major=&revision=`）——只读模式（C2）没有草稿，
   此端点是 readonly 视图的数据前提。
-- 纪律：批 A 端点拆独立路由模块（preview_routes.py 先例，守 app.py ≤300 行）；一律经 `flowork.api`
+- 纪律：批 A 端点拆独立路由模块（preview_routes.py 先例，守 app.py ≤300 行）；一律经 `procedo.api`
   （投影纪律测试已守）；web API 测试先行。
 
 ### 批 B · 审计呈现（前端）✅ 已落地（浏览器走查全过）
@@ -107,7 +107,7 @@ process.env.NODE_ENV 显式 define——浏览器裸 process ReferenceError 踩�
 `src/embed.tsx` 挂载入口 + 引擎可选托管（dist-lib 存在即挂 /designer-lib，示例页
 /designer-demo）。浏览器验证：只读嵌入页深链直开、编辑面全隐藏。
 
-- **C1** 构建：Vite library mode 出 npm 包（名待定，如 `@flowork/designer`）；引擎 contrib/web 可选托管
+- **C1** 构建：Vite library mode 出 npm 包（名待定，如 `@procedo/designer`）；引擎 contrib/web 可选托管
   构建产物（单进程零配置 demo 模式）。
 - **C2** 配置面 = 包的公开接口：`apiBase`、`mode: "edit" | "readonly"`（默认 readonly）、挂载容器。
   readonly 模式视图目标=已发布版本（数据来自 A4 版本详情端点），非草稿。
@@ -120,7 +120,7 @@ process.env.NODE_ENV 显式 define——浏览器裸 process ReferenceError 踩�
 
 落地实录：D2=`GET /api/handlers`（注册表 names 排序下发）；D1=`GET /api/directory/summary`
 （duck-typing 探测静态目录 users/departments/roles，未配置降级 configured=false；
-`FLOWORK_ORG=org.yaml` 装配）+ 前端 `src/options.ts` 建议缓存（用户建议带 CEL 引号
+`PROCEDO_ORG=org.yaml` 装配）+ 前端 `src/options.ts` 建议缓存（用户建议带 CEL 引号
 `'u_zhang'` 且 label 附部门/角色翻译；candidate_groups 建议 `role:`/`org:` 合法组引用）
 + SchemaForm 取人/动作字段 datalist（单值输入与标签输入两形态）。**D3 公式中文投影
 未做**（计划既定的可选降级项，受众为开发人员非必需——待需要时另批）。
@@ -151,4 +151,4 @@ process.env.NODE_ENV 显式 define——浏览器裸 process ReferenceError 踩�
 ## 6. 工程纪律
 
 每批一提交（conventional commits）；测试先行（含 A1 内核直通的内核测试）；五道门全绿；
-web 层一律经 `flowork.api`；单文件 ≤300 行；范围再变化记《本期建设边界》backlog 附录。
+web 层一律经 `procedo.api`；单文件 ≤300 行；范围再变化记《本期建设边界》backlog 附录。

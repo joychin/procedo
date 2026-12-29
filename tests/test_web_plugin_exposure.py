@@ -2,7 +2,7 @@
 
 1. **目录下发**：宿主注册的表达式函数从签名推导目录条目（含中文标签与位点），
    /api/catalog 合并下发——编辑器点选与校验器看同一个世界；
-2. **FLOWORK_SETUP**：一个模块把 nodes/vocabulary/handlers 三个钩子全带进
+2. **PROCEDO_SETUP**：一个模块把 nodes/vocabulary/handlers 三个钩子全带进
    独立进程（web 与 REST 共用同一装配）；
 3. **宿主挂载**：register_designer_routes(app, engine) 与 REST 对称——
    自配引擎的扩展点（函数/handler/自定义节点）全跟引擎走，不需要再配任何东西。
@@ -16,13 +16,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flowork.api import (
+from procedo.api import (
     EngineConfig,
     ExpressionFunction,
     FunctionSignature,
     ProcessEngine,
 )
-from flowork.contrib.web.app import register_designer_routes
+from procedo.contrib.web.app import register_designer_routes
 
 
 class _HostVocabulary:
@@ -133,18 +133,18 @@ def test_host_mount_reports_engine_db_not_ephemeral(tmp_path: Path) -> None:
     assert runtime["session_ephemeral"] is False
 
 
-# —— 动作二：FLOWORK_SETUP 三钩子（独立进程一次配齐）——
+# —— 动作二：PROCEDO_SETUP 三钩子（独立进程一次配齐）——
 
 
-def test_flowork_setup_module_bridges_all_hooks(
+def test_procedo_setup_module_bridges_all_hooks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """一个 setup 模块带全 nodes/vocabulary/handlers——独立设计器进程生效。"""
     module = tmp_path / "host_setup_a.py"
     module_name = "host_setup_a"
     module.write_text(
-        "from flowork.api import ExpressionFunction, FunctionSignature\n"
-        "from flowork.contrib._registry import FixedFunctions\n"
+        "from procedo.api import ExpressionFunction, FunctionSignature\n"
+        "from procedo.contrib._registry import FixedFunctions\n"
         "\n"
         "def vocabulary(org=None):\n"
         "    return FixedFunctions({'setup_fn': ExpressionFunction(\n"
@@ -160,9 +160,9 @@ def test_flowork_setup_module_bridges_all_hooks(
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv("FLOWORK_SETUP", module_name)
+    monkeypatch.setenv("PROCEDO_SETUP", module_name)
 
-    from flowork.contrib.assembly import assemble_engine
+    from procedo.contrib.assembly import assemble_engine
 
     engine, source = assemble_engine(":memory:")
     assert module_name in source
@@ -177,15 +177,15 @@ def test_flowork_setup_module_bridges_all_hooks(
         assert "setup_action" in client.get("/api/handlers").json()["handlers"]
 
 
-def test_flowork_setup_rest_engine_shares_the_same_assembly(
+def test_procedo_setup_rest_engine_shares_the_same_assembly(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """REST 独立进程同走 assembly：同一个 setup 在 /v2 面同样生效（缺口四收口）。"""
     module = tmp_path / "host_setup_b.py"
     module_name = "host_setup_b"
     module.write_text(
-        "from flowork.api import ExpressionFunction, FunctionSignature\n"
-        "from flowork.contrib._registry import FixedFunctions\n"
+        "from procedo.api import ExpressionFunction, FunctionSignature\n"
+        "from procedo.contrib._registry import FixedFunctions\n"
         "\n"
         "def vocabulary(org=None):\n"
         "    return FixedFunctions({'setup_fn': ExpressionFunction(\n"
@@ -195,9 +195,9 @@ def test_flowork_setup_rest_engine_shares_the_same_assembly(
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv("FLOWORK_SETUP", module_name)
+    monkeypatch.setenv("PROCEDO_SETUP", module_name)
 
-    from flowork.contrib.rest.app import create_engine
+    from procedo.contrib.rest.app import create_engine
 
     engine = create_engine(":memory:")
     assert "setup_fn" in engine.config.expression_functions.functions()
@@ -206,12 +206,12 @@ def test_flowork_setup_rest_engine_shares_the_same_assembly(
 def test_setup_priority_over_env_vocabulary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """词汇四级优先：setup.vocabulary > FLOWORK_VOCABULARY。"""
+    """词汇四级优先：setup.vocabulary > PROCEDO_VOCABULARY。"""
     module = tmp_path / "host_setup_c.py"
     module_name = "host_setup_c"
     module.write_text(
-        "from flowork.api import ExpressionFunction, FunctionSignature\n"
-        "from flowork.contrib._registry import FixedFunctions\n"
+        "from procedo.api import ExpressionFunction, FunctionSignature\n"
+        "from procedo.contrib._registry import FixedFunctions\n"
         "\n"
         "def vocabulary(org=None):\n"
         "    return FixedFunctions({'from_setup': ExpressionFunction(\n"
@@ -221,10 +221,10 @@ def test_setup_priority_over_env_vocabulary(
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv("FLOWORK_SETUP", module_name)
-    monkeypatch.setenv("FLOWORK_VOCABULARY", "no_such_module:build")
+    monkeypatch.setenv("PROCEDO_SETUP", module_name)
+    monkeypatch.setenv("PROCEDO_VOCABULARY", "no_such_module:build")
 
-    from flowork.contrib.assembly import assemble_engine
+    from procedo.contrib.assembly import assemble_engine
 
     engine, source = assemble_engine(":memory:")
     assert "from_setup" in engine.config.expression_functions.functions()
@@ -236,7 +236,7 @@ def test_custom_node_kind_via_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     module = tmp_path / "host_setup_d.py"
     module_name = "host_setup_d"
     module.write_text(
-        "from flowork.api import FlowNode\n"
+        "from procedo.api import FlowNode\n"
         "from typing import Literal\n"
         "\n"
         "class ApprovalMatrixSpec(FlowNode):\n"
@@ -249,9 +249,9 @@ def test_custom_node_kind_via_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv("FLOWORK_SETUP", module_name)
+    monkeypatch.setenv("PROCEDO_SETUP", module_name)
 
-    from flowork.contrib.assembly import assemble_engine
+    from procedo.contrib.assembly import assemble_engine
 
     engine, _ = assemble_engine(":memory:")
     assert "approval_matrix" in engine.config.node_registry.kinds()
@@ -279,13 +279,13 @@ def test_custom_node_kind_via_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         assert resp.status_code == 200, resp.text
 
 
-# —— 动作三：FLOWORK_SETUP 第四钩子 org（DB 版目录进独立进程，第三十二轮）——
+# —— 动作三：PROCEDO_SETUP 第四钩子 org（DB 版目录进独立进程，第三十二轮）——
 
 _ORG_HOOK_MODULE = """
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from flowork.api import DirectoryStore
+from procedo.api import DirectoryStore
 
 
 def org(db_file):
@@ -306,11 +306,11 @@ def test_setup_org_hook_builds_db_directory(
     """
     (tmp_path / "host_setup_org_a.py").write_text(_ORG_HOOK_MODULE, encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv("FLOWORK_SETUP", "host_setup_org_a")
-    monkeypatch.delenv("FLOWORK_ORG", raising=False)
+    monkeypatch.setenv("PROCEDO_SETUP", "host_setup_org_a")
+    monkeypatch.delenv("PROCEDO_ORG", raising=False)
 
-    from flowork.api import DirectoryStore
-    from flowork.contrib.assembly import assemble_engine
+    from procedo.api import DirectoryStore
+    from procedo.contrib.assembly import assemble_engine
 
     db_path = str(tmp_path / "app.db")
     engine, _source = assemble_engine(db_path)
@@ -333,10 +333,10 @@ def test_env_yaml_org_wins_over_setup_org(tmp_path: Path, monkeypatch: pytest.Mo
     org_yaml = tmp_path / "org.yaml"
     org_yaml.write_text("users: {u_yaml: {}}\nadmins: [u_yaml]\n", encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv("FLOWORK_SETUP", "host_setup_org_b")
-    monkeypatch.setenv("FLOWORK_ORG", str(org_yaml))
+    monkeypatch.setenv("PROCEDO_SETUP", "host_setup_org_b")
+    monkeypatch.setenv("PROCEDO_ORG", str(org_yaml))
 
-    from flowork.contrib.assembly import assemble_engine
+    from procedo.contrib.assembly import assemble_engine
 
     engine, _source = assemble_engine(":memory:")
     assert engine.config.org.admins == ["u_yaml"]
@@ -347,11 +347,11 @@ def test_explicit_org_wins_over_env_and_setup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """优先级最高：assemble_engine(org=...) 显式参数（嵌入形态直接传对象）。"""
-    from flowork.api import StaticOrgDirectory
-    from flowork.contrib.assembly import assemble_engine
+    from procedo.api import StaticOrgDirectory
+    from procedo.contrib.assembly import assemble_engine
 
     monkeypatch.delenv("FLWORK_ORG", raising=False)
-    monkeypatch.delenv("FLOWORK_SETUP", raising=False)
+    monkeypatch.delenv("PROCEDO_SETUP", raising=False)
     explicit = StaticOrgDirectory.from_dict({"users": {"u_explicit": {}}, "admins": ["u_explicit"]})
     engine, _source = assemble_engine(":memory:", org=explicit)
     assert engine.config.org is explicit

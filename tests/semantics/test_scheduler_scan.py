@@ -5,7 +5,7 @@
 - 排序次键：到期 Job 只按 run_at 排序时并列行次序不定——会签/并行任务的
   due 时刻相同是常态，同一份积压多次 tick 的执行序不可复现。补 id 次键。
 - 单轮上限：积压（如实例解冻后一批定时同时到期）一轮全跑会让 tick 长时间
-  占住调用方；``limit`` 封顶单轮，余量留给下一轮。CLI ``flowork tick --limit``
+  占住调用方；``limit`` 封顶单轮，余量留给下一轮。CLI ``procedo tick --limit``
   是它的运维入口。
 
 第三处「返回值带失败计数」不做：会改 ``tick`` 的公开返回类型，而失败面
@@ -20,9 +20,9 @@ import pytest
 from sqlalchemy import func, select
 from typer.testing import CliRunner
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.cli.app import app
-from flowork.persistence.orm import JobRow
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.cli.app import app
+from procedo.persistence.orm import JobRow
 
 
 class _Clock:

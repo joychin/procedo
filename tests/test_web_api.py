@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from flowork.contrib.web.app import create_app
+from procedo.contrib.web.app import create_app
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -233,9 +233,9 @@ def test_empty_database_is_not_seeded(tmp_path: Path) -> None:
 
 
 def test_designer_ignores_runtime_database(tmp_path: Path, monkeypatch) -> None:
-    """`FLOWORK_DB` 是用户运行时库——设计器有意忽略它，绝不读写。"""
+    """`PROCEDO_DB` 是用户运行时库——设计器有意忽略它，绝不读写。"""
     runtime_db = tmp_path / "runtime.db"
-    monkeypatch.setenv("FLOWORK_DB", str(runtime_db))
+    monkeypatch.setenv("PROCEDO_DB", str(runtime_db))
     app = create_app()
     with TestClient(app) as client:
         assert client.get("/api/runtime").json()["session_ephemeral"] is True
@@ -429,7 +429,7 @@ def test_draft_layout_legacy_row_lazy_migration(client: TestClient, spec02: dict
     """旧格式行(layout 混在 content、layout 列 NULL)读取时惰性提取。"""
     engine = client.app.state.engine
     client.put("/api/definitions/demo", json=spec02)
-    from flowork.persistence.orm import DesignerDraftRow
+    from procedo.persistence.orm import DesignerDraftRow
 
     with engine.session_factory() as session:
         row = session.get(DesignerDraftRow, "demo")

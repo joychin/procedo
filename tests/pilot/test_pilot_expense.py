@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 from tests.pilot.conftest import activities_of, complete_of, reject_of
 from tests.suite.features import covers
 
@@ -139,7 +139,7 @@ def test_expense_add_countersigner_midway(pilot: ProcessEngine):
     """
     import pytest
 
-    from flowork.errors import TaskNotAvailableError
+    from procedo.errors import TaskNotAvailableError
 
     instance_id = start_expense(pilot, 5000)
     complete_of(pilot, instance_id, "u_dave")

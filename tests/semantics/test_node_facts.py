@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
 
 VOTE_GATE = 'node("voting").approve_count * 100 >= node("voting").item_count * 60'
 
@@ -226,7 +226,7 @@ def test_runs_counts_rounds_after_reject(engine: ProcessEngine):
 
 def test_parallel_join_prev_task_is_last_arrival(engine: ProcessEngine):
     """D1：并行汇聚后 prev_task＝最后到达那条路的完成任务（确定非随机）。"""
-    from flowork.definitions.builtin import RouteMode
+    from procedo.definitions.builtin import RouteMode
 
     definition = (
         FlowBuilder("t_join")

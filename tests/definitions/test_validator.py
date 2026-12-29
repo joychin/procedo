@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition
-from flowork.definitions.validator import (
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition
+from procedo.definitions.validator import (
     InvalidDefinition,
     IssueLevel,
     assert_valid,
@@ -31,7 +31,7 @@ def warning_rules(definition: ProcessDefinition, registry) -> set[str]:
 
 
 def test_examples_are_valid(registry, examples_dir):
-    from flowork.definitions.definition import load_definition_file
+    from procedo.definitions.definition import load_definition_file
 
     for filename in (
         "01_simple_approval.json",
@@ -191,7 +191,7 @@ def test_assert_valid_raises_with_all_errors(registry):
 
 
 def _cel_flow(registry, *, formula=None, declare=("amount", "urgent")):
-    from flowork.definitions.definition import ProcessVariable
+    from procedo.definitions.definition import ProcessVariable
 
     definition = (
         FlowBuilder("cel")
@@ -222,7 +222,7 @@ class _FixedFunctions:
 
 
 def _registry_with(manager_params: int = 1):
-    from flowork.spi.ports import ExpressionFunction, FunctionSignature
+    from procedo.spi.ports import ExpressionFunction, FunctionSignature
 
     return _FixedFunctions(
         {
@@ -331,8 +331,8 @@ def test_prev_task_declared_as_variable_rejected(registry):
 
 def test_prev_task_unavailable_outside_condition_and_subjects(registry):
     """位点白名单：改派位引用 prev_task → ERROR（目录驱动）。"""
-    from flowork.definitions.definition import ProcessVariable
-    from flowork.definitions.node import TaskDeadline
+    from procedo.definitions.definition import ProcessVariable
+    from procedo.definitions.node import TaskDeadline
 
     definition = (
         FlowBuilder("re")
@@ -370,7 +370,7 @@ def test_node_function_arity_checked(registry):
 
 
 def _subjects_flow(registry, *, assignee="'u_boss'", declare=("amount",)):
-    from flowork.definitions.definition import ProcessVariable
+    from procedo.definitions.definition import ProcessVariable
 
     definition = (
         FlowBuilder("subj")
@@ -392,9 +392,9 @@ def test_participant_unknown_variable_is_error(registry):
 
 def test_participant_predicate_root_returns_rejected(registry):
     """谓词函数（returns=bool）误用取人位：根调用类型对位提前拦（有注册表时）。"""
-    from flowork.definitions.validator import IssueLevel, validate_definition
-    from flowork.runtime.registry import create_registry
-    from flowork.spi.ports import ExpressionFunction, FunctionSignature
+    from procedo.definitions.validator import IssueLevel, validate_definition
+    from procedo.runtime.registry import create_registry
+    from procedo.spi.ports import ExpressionFunction, FunctionSignature
 
     class _Registry:
         def functions(self):
@@ -415,8 +415,8 @@ def test_participant_predicate_root_returns_rejected(registry):
 
 
 def test_task_snapshot_only_available_in_reassign(registry):
-    from flowork.definitions.definition import ProcessVariable
-    from flowork.definitions.node import TaskDeadline
+    from procedo.definitions.definition import ProcessVariable
+    from procedo.definitions.node import TaskDeadline
 
     definition = (
         FlowBuilder("taskpos")
@@ -458,7 +458,7 @@ def test_mapping_output_skips_parent_variable_check(registry):
 
 
 def test_mapping_input_unknown_variable_is_error(registry):
-    from flowork.definitions.definition import ProcessVariable
+    from procedo.definitions.definition import ProcessVariable
 
     definition = (
         FlowBuilder("mapin")
@@ -509,7 +509,7 @@ def test_cel_numeric_function_missing_from_registry_is_error(registry):
 
 def test_cel_numeric_vocabulary_registered_passes(registry):
     """挂 numeric_vocabulary 后 split/sum/max 全过（签名对照 + label 齐备）。"""
-    from flowork import contrib
+    from procedo import contrib
 
     definition = _cel_flow(
         registry,
@@ -526,7 +526,7 @@ def test_cel_numeric_vocabulary_registered_passes(registry):
 
 def test_cel_numeric_function_arity_mismatch_is_error(registry):
     """sum 的注册签名是单列表入参：双参调用 → arity ERROR（严格等值）。"""
-    from flowork import contrib
+    from procedo import contrib
 
     definition = _cel_flow(registry, formula="sum(items, 2) > 1", declare=("items",))
     issues = validate_definition(
@@ -540,7 +540,7 @@ def test_cel_numeric_function_arity_mismatch_is_error(registry):
 
 def test_start_on_message_name_and_formula_errors(registry):
     """name 必填；表达式语法错发布期拦（payload 形状不查，同 mapping_output）。"""
-    from flowork.definitions.definition import StartMessageDecl
+    from procedo.definitions.definition import StartMessageDecl
 
     definition = _cel_flow(registry, formula="amount > 1")
     definition.start_on_message = [
@@ -554,7 +554,7 @@ def test_start_on_message_name_and_formula_errors(registry):
 
 def test_start_on_message_rejects_engine_function_in_message_context(registry):
     """消息上下文无节点事实：node() 在启动位 → ERROR（payload.*+now 才可用）。"""
-    from flowork.definitions.definition import StartMessageDecl
+    from procedo.definitions.definition import StartMessageDecl
 
     definition = _cel_flow(registry, formula="amount > 1")
     definition.start_on_message = [
@@ -569,7 +569,7 @@ def test_start_on_message_rejects_engine_function_in_message_context(registry):
 
 def test_exit_formula_on_node_top_level_is_error(registry):
     """approve_exit 写在 user_task 顶层 → ERROR 指路放进 multi_instance。"""
-    from flowork.definitions.node import MultiInstance
+    from procedo.definitions.node import MultiInstance
 
     definition = (
         FlowBuilder("exit1")
@@ -590,7 +590,7 @@ def test_exit_formula_on_node_top_level_is_error(registry):
 
 def test_exit_formula_inside_multi_instance_passes(registry):
     """正位写法（MultiInstance 内部）不误报。"""
-    from flowork.definitions.node import MultiInstance
+    from procedo.definitions.node import MultiInstance
 
     definition = (
         FlowBuilder("exit2")
@@ -627,7 +627,7 @@ def _unknown_field_issues(definition: ProcessDefinition, registry):
 
 def test_unknown_node_field_warns(registry):
     """assignee 拼成 assignes → WARNING 点名该键（经 JSON 往返仍在袋里）。"""
-    from flowork.definitions.definition import dump_definition, load_definition
+    from procedo.definitions.definition import dump_definition, load_definition
 
     bagged = (
         FlowBuilder("u1")
@@ -648,7 +648,7 @@ def test_unknown_node_field_warns(registry):
 
 def test_optional_default_field_typo_warns(registry):
     """branch 的 route_mode 拼错 → 「语义静默漂移」形态被点名（此前零信号）。"""
-    from flowork.definitions.definition import dump_definition, load_definition
+    from procedo.definitions.definition import dump_definition, load_definition
 
     built = (
         FlowBuilder("u2")
@@ -676,7 +676,7 @@ def test_optional_default_field_typo_warns(registry):
 
 def test_wrong_kind_field_warns(registry):
     """deadlines 写上 service_task（仅 user_task 声明）→ 错 kind 形态被点名。"""
-    from flowork.definitions.definition import dump_definition, load_definition
+    from procedo.definitions.definition import dump_definition, load_definition
 
     built = (
         FlowBuilder("u3")
@@ -748,7 +748,7 @@ def test_examples_have_no_unknown_node_fields(registry, examples_dir):
     """误报守卫：examples 全部定义模板的节点顶层都是声明字段（随模板演进保干净）。"""
     import json
 
-    from flowork.definitions.definition import load_definition_file
+    from procedo.definitions.definition import load_definition_file
 
     for path in sorted(examples_dir.glob("*.json")):
         if "nodes" not in json.loads(path.read_text(encoding="utf-8")):
@@ -878,7 +878,7 @@ def test_subject_only_in_mi_call_input_mapping(registry):
     修前目录按 mapping_input 位放行 subject：非 MI 调用映射裸 subject
     运行期静默成 None、复合式直接故障——设计期拦下。
     """
-    from flowork.definitions.builder import FlowBuilder
+    from procedo.definitions.builder import FlowBuilder
 
     plain = (
         FlowBuilder("t")
@@ -915,9 +915,9 @@ def test_non_dict_node_and_typed_field_error_are_definition_error(registry):
     修前非 dict 节点裸抛 AttributeError、字段类型错裸抛 pydantic
     ValidationError——REST/MCP 传输面变 500。
     """
-    from flowork.definitions.builder import FlowBuilder
-    from flowork.definitions.definition import load_definition
-    from flowork.errors import DefinitionError
+    from procedo.definitions.builder import FlowBuilder
+    from procedo.definitions.definition import load_definition
+    from procedo.errors import DefinitionError
 
     spec = FlowBuilder("t").start().end().connect("start", "end").build(registry)
     data = spec.model_dump(mode="json")

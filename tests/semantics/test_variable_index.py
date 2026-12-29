@@ -9,11 +9,11 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine.engine import ProcessEngine
-from flowork.persistence.orm import VariableIndexRow
-from flowork.persistence.variable_index import instances_by_variable
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine.engine import ProcessEngine
+from procedo.persistence.orm import VariableIndexRow
+from procedo.persistence.variable_index import instances_by_variable
 
 
 @pytest.fixture
@@ -88,8 +88,8 @@ def test_search_by_index(engine: ProcessEngine):
 
 def test_searchable_type_restricted_by_validator():
     """C.5：object/list 标 searchable → validate 报错。"""
-    from flowork.definitions.validator import validate_definition
-    from flowork.runtime.registry import create_registry
+    from procedo.definitions.validator import validate_definition
+    from procedo.runtime.registry import create_registry
 
     definition = FlowBuilder("idx_bad").start().end().connect("start", "end").build()
     definition.variables = [ProcessVariable(name="blob", type="list", searchable=True)]

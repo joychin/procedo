@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition
-from flowork.definitions.validator import InvalidDefinition, IssueLevel
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition
+from procedo.definitions.validator import InvalidDefinition, IssueLevel
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.participants.org_directory import OrgDirectory
 
 ORG = OrgDirectory.from_dict(
     {

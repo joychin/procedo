@@ -9,8 +9,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
 from tests.suite.demo_kit import (
     archived,
     expect_error,
@@ -154,7 +154,7 @@ def scenario_contract_rejection(engine: ProcessEngine) -> None:
 
 def main() -> None:
     print("═" * 72)
-    print("flowork 走查演示·驳回与拒收专场（每步位置快照 + 硬校验 + 预期异常）")
+    print("procedo 走查演示·驳回与拒收专场（每步位置快照 + 硬校验 + 预期异常）")
     print("═" * 72)
     with tempfile.TemporaryDirectory() as tmp_name:
         engine = make_store_engine(Path(tmp_name))

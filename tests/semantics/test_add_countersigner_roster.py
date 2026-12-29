@@ -11,12 +11,12 @@ D3 条款（加签基名单＝加签时刻现时求值）保留：仍按加签�
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.participants.org_directory import OrgDirectory
-from flowork.persistence.orm import TokenRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.participants.org_directory import OrgDirectory
+from procedo.persistence.orm import TokenRow
 
 _ORG = {
     "users": {user: {"roles": ["dir"]} for user in ("u_a", "u_b", "u_c", "u_d", "u_x")},

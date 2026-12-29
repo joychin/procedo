@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Collection
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 
 # 实例终态（与 runtime/lifecycle.py 的 InstanceState 对齐；failed 亦是终态）
 TERMINAL_INSTANCE_STATES = frozenset({"completed", "terminated", "cancelled", "failed"})

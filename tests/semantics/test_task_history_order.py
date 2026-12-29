@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from flowork.api import FlowBuilder, ProcessEngine
+from procedo.api import FlowBuilder, ProcessEngine
 
 
 def test_task_history_assignee_is_newest_first() -> None:
@@ -43,7 +43,7 @@ def test_same_timestamp_rows_break_ties_in_key_direction() -> None:
     修复后复查 K4-T）——分页稳定性不受影响，只是同刻行内的先后不再是时序。"""
     from datetime import datetime
 
-    from flowork.api import EngineConfig
+    from procedo.api import EngineConfig
 
     fixed = datetime(2026, 1, 1, 9, 0, 0)
     engine = ProcessEngine(EngineConfig(now=lambda: fixed))
@@ -82,7 +82,7 @@ def test_variable_history_timestamps_follow_engine_clock() -> None:
     """变量血缘行同样走引擎时钟（修前列默认墙钟：冻结钟下与命令时刻分叉）。"""
     from datetime import datetime
 
-    from flowork.api import EngineConfig, ProcessVariable
+    from procedo.api import EngineConfig, ProcessVariable
 
     fixed = datetime(2026, 1, 1, 9, 0, 0)
     engine = ProcessEngine(EngineConfig(now=lambda: fixed))

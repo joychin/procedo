@@ -1,4 +1,4 @@
-# 脚手架计划：AI 生成应用时的 flowork 辅助设施
+# 脚手架计划：AI 生成应用时的 procedo 辅助设施
 
 > 状态：**批 1–3 已落地**（2026-12-28：批 1=bc26da2 动作表修正+7f8423f 蓝图
 > +886caf7 恢复提交【被并行提交 b951782 旧树误退后原样重提】；批 2=09a4afa
@@ -6,7 +6,7 @@
 > 对比首次，见 §3。（2026-12-28 用户三连拍板：①三批全做，Mermaid 公开面符号放行；
 > ②designer 走**源码分发**——它是要被开发者改造的，不做 dist 分发，配方指向仓库
 > `designer/` 源码（shadcn 式拷改）；③`available_actions` 修正按守卫实际行为对齐）。
-> 上游动机见 `plugin-framing-retired…`（AI 生成应用时把 flowork 引入当 BPM 引擎）；
+> 上游动机见 `plugin-framing-retired…`（AI 生成应用时把 procedo 引入当 BPM 引擎）；
 > 依据=冷启动对打记录（opencode 一次通过；本地留档、不入库）
 > 与多智能体对打的已坐实发现（`available_actions` 不反映咨询软挂起等）。
 
@@ -21,7 +21,7 @@
 |---|---|---|
 | 业务表结构 | **蓝图**（参考 DDL + 关联纪律），进 SKILL.md | 对打里 AI 凭感觉建表；这是最容易漂、后果最持久的部分 |
 | 待办中心 | **契约 + 单文件参考实现**，AI 抄改 | 栈五花八门，组件包覆盖窄且要维护版本兼容；shadcn 路线＝分发源码（用户 2026-10 调研结论） |
-| 流程图可视化 | **两层**：Mermaid 文本导出（轻）+ designer 只读嵌入（重） | Mermaid 从零做（全仓零命中）；designer 嵌入入口 `mountFloworkDesigner` 与 `register_designer_routes` 已现成，只差配方 |
+| 流程图可视化 | **两层**：Mermaid 文本导出（轻）+ designer 只读嵌入（重） | Mermaid 从零做（全仓零命中）；designer 嵌入入口 `mountProcedoDesigner` 与 `register_designer_routes` 已现成，只差配方 |
 
 **不做**：跨框架组件包；schema 渲染式低代码运行时（amis 路线，已否）；任何一样进内核。
 
@@ -59,12 +59,12 @@ DoD＝另一个 agent 只拿 SKILL.md + 参考实现，把待办中心装进批 
 ### 批 3：流程图两层
 
 **交付**
-1. **Mermaid 导出**：`flowork.api` 增 `export_mermaid(definition) -> str`（纯函数，公开面
+1. **Mermaid 导出**：`procedo.api` 增 `export_mermaid(definition) -> str`（纯函数，公开面
    +1 符号，快照测试同步）。节点→框、连线→箭头、条件边标公式、默认边虚线、分支/会签
    用 subgraph 或标注。**只读投影**（既有裁定：Mermaid 绝不当定义格式或导入来源）。
-   配 CLI `flowork graph <file>`。守 300 行红线。
+   配 CLI `procedo graph <file>`。守 300 行红线。
 2. SKILL.md「流程图怎么看」：轻选项 Mermaid（嵌任意页面，零依赖）；重选项 designer
-   只读嵌入——`register_designer_routes(app, engine)` + 前端 `mountFloworkDesigner('#el',
+   只读嵌入——`register_designer_routes(app, engine)` + 前端 `mountProcedoDesigner('#el',
    { apiBase, mode:'readonly', definitionCode })`；写明三条边界（模拟实例落宿主库→
    传内存引擎 / CORS·鉴权归宿主 / 需先 `npm run build:lib`）。
 3. （可选，按需）designer README 增「嵌进宿主应用」一节。

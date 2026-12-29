@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from flowork.definitions.builtin import (
+from procedo.definitions.builtin import (
     KIND_BRANCH,
     KIND_CALL_ACTIVITY,
     KIND_CC_TASK,
@@ -14,11 +14,11 @@ from flowork.definitions.builtin import (
     KIND_START,
     KIND_USER_TASK,
 )
-from flowork.definitions.node import FlowNode
-from flowork.definitions.wait_node import KIND_WAIT
-from flowork.errors import UnknownHandler, UnknownNodeKind
-from flowork.runtime.behavior import NodeBehavior
-from flowork.runtime.registry import HandlerRegistry, NodeRegistry, create_registry
+from procedo.definitions.node import FlowNode
+from procedo.definitions.wait_node import KIND_WAIT
+from procedo.errors import UnknownHandler, UnknownNodeKind
+from procedo.runtime.behavior import NodeBehavior
+from procedo.runtime.registry import HandlerRegistry, NodeRegistry, create_registry
 
 
 class PingSpec(FlowNode):

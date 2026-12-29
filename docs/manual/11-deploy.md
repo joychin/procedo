@@ -8,20 +8,20 @@
 
 ```python
 ProcessEngine()                                        # 1. 内存 SQLite：测试与试验
-ProcessEngine(EngineConfig(db_file="flowork.db"))      # 2. 文件 SQLite：单机持久化
+ProcessEngine(EngineConfig(db_file="procedo.db"))      # 2. 文件 SQLite：单机持久化
 ProcessEngine(EngineConfig(
-    db_file="postgresql+psycopg://user:pw@host/flowork"))  # 3. PostgreSQL：生产部署
+    db_file="postgresql+psycopg://user:pw@host/procedo"))  # 3. PostgreSQL：生产部署
 ```
 
 规则很简单：`db_file` 是完整连接串（含 `://`）就原样透传，否则当 SQLite 文件
-路径包装。`db_url` 字段是等价的直接写法。环境变量 `FLOWORK_DB` 走同一个解析
+路径包装。`db_url` 字段是等价的直接写法。环境变量 `PROCEDO_DB` 走同一个解析
 规则，**REST / MCP 服务形态与 Alembic 迁移认它；设计器 web 不认（用
-`FLOWORK_DESIGNER_DB`，且不连运行时库）；CLI 不认——一律显式 `--db`**
+`PROCEDO_DESIGNER_DB`，且不连运行时库）；CLI 不认——一律显式 `--db`**
 （`demo` / `demo-full` 恒为内存库，不接库参数）：
 
 ```bash
-uv run flowork init --db /data/flowork.db
-FLOWORK_DB=postgresql+psycopg://user:pw@host/flowork uv run uvicorn flowork.contrib.rest.app:app
+uv run procedo init --db /data/procedo.db
+PROCEDO_DB=postgresql+psycopg://user:pw@host/procedo uv run uvicorn procedo.contrib.rest.app:app
 ```
 
 引擎构造时自动建表（`create_all`）——单机 / 嵌入式形态**完全不用管迁移**。
@@ -37,12 +37,12 @@ FLOWORK_DB=postgresql+psycopg://user:pw@host/flowork uv run uvicorn flowork.cont
 **不需要任何分布式锁组件**。并发语义的测试证据矩阵与细节见
 `docs/integration.md` 的「并发模型」节。
 
-超时驱动记得配：单进程用 `engine.jobs.start()`（REST 独立进程缺省开，`FLOWORK_JOBS=off` 可关；设计器 web 进程缺省关，`FLOWORK_JOBS=on` 才开），
-多副本部署跑一个独立 worker（`uv run flowork tick` 挂 cron / systemd）。
+超时驱动记得配：单进程用 `engine.jobs.start()`（REST 独立进程缺省开，`PROCEDO_JOBS=off` 可关；设计器 web 进程缺省关，`PROCEDO_JOBS=on` 才开），
+多副本部署跑一个独立 worker（`uv run procedo tick` 挂 cron / systemd）。
 
 ## CLI 速查
 
-无代码操作与运维面（`uv run flowork <命令>`，全部认 `--db`）：
+无代码操作与运维面（`uv run procedo <命令>`，全部认 `--db`）：
 
 | 命令 | 干什么 |
 |---|---|
@@ -63,14 +63,14 @@ CI 里跑一条，防止图纸漂移。
 
 ## REST 与 MCP：两种独立服务形态
 
-内核之外有两层官方插件把同一套能力包成开放面（都是 `flowork/contrib/` 插件，
+内核之外有两层官方插件把同一套能力包成开放面（都是 `procedo/contrib/` 插件，
 内核代码不含任何 HTTP / 协议逻辑）：
 
-**REST `/v2`**（`flowork.contrib.rest`）——对外集成面。两种装配：
+**REST `/v2`**（`procedo.contrib.rest`）——对外集成面。两种装配：
 
 ```bash
-# 形态 A：独立进程（读 FLOWORK_DB / FLOWORK_ORG 环境变量）
-uv run uvicorn flowork.contrib.rest.app:app --port 8902
+# 形态 A：独立进程（读 PROCEDO_DB / PROCEDO_ORG 环境变量）
+uv run uvicorn procedo.contrib.rest.app:app --port 8902
 
 # 形态 B：挂进宿主自己的 FastAPI（宿主自带引擎与鉴权）
 register_rest_routes(app, engine)
@@ -78,30 +78,30 @@ register_rest_routes(app, engine)
 
 覆盖内核的查询与操作面：实例搜索与生命周期动作、任务办理、变量读写、
 消息、Job、故障单等三十余端点（清单见 `docs/API.md` 与 spec §12）。
-鉴权归宿主（`X-Flowork-Actor` 头带操作人身份）。
+鉴权归宿主（`X-Procedo-Actor` 头带操作人身份）。
 
-**MCP**（`flowork.contrib.mcp`）——AI 工具面，19 个工具让 AI 客户端驱动
+**MCP**（`procedo.contrib.mcp`）——AI 工具面，19 个工具让 AI 客户端驱动
 完整生命周期（部署、发起、办任务、暂停恢复、修故障）：
 
 ```bash
-python -m flowork.contrib.mcp.server    # stdio 形态；FLOWORK_DB 同约定
+python -m procedo.contrib.mcp.server    # stdio 形态；PROCEDO_DB 同约定
 ```
 
 工具分四域：定义域（校验 / 试跑 / 部署 / 对账）、实例域（发起 / 查询 /
 信号 / 变量）、任务域（待办 / 认领 / 办结 / 驳回）、故障域（故障单 / 处置）。
 写类工具的 actor 参数必填——AI 操作同样要归因。
 
-场景回归：`flowork scenario run <定义.json> <场景.json> [--deploy] [-v]`——
+场景回归：`procedo scenario run <定义.json> <场景.json> [--deploy] [-v]`——
 退出码 0 全绿 / 1 断言失败 / 2 脚本或引擎错误（CI 直接据此判红绿）。
 
-另有 web 内部面（`flowork.contrib.web`，流程设计器的后端）与前端设计器
+另有 web 内部面（`procedo.contrib.web`，流程设计器的后端）与前端设计器
 （`designer/`），那是流程的审阅与模拟测试工具（发布前拿证据、运行后审计回看），
 不属于运行集成面——详见 `designer/README.md`。
 
 ## 本章小结
 
-- 三库形态一句话：内存试验、文件单机、PostgreSQL 生产（内存库为单连接，引擎在连接层串行化并发命令——多线程重负载请选文件/PG）；`FLOWORK_DB` 是
-  REST / MCP 与 Alembic 的约定（设计器 web 用 `FLOWORK_DESIGNER_DB`），CLI 显式 `--db`；
+- 三库形态一句话：内存试验、文件单机、PostgreSQL 生产（内存库为单连接，引擎在连接层串行化并发命令——多线程重负载请选文件/PG）；`PROCEDO_DB` 是
+  REST / MCP 与 Alembic 的约定（设计器 web 用 `PROCEDO_DESIGNER_DB`），CLI 显式 `--db`；
   嵌入式形态不用管迁移。
 - 并发模型一句话：乐观锁串行化同实例、跨实例天然并行、Job CAS 恰一次——
   多副本不需要分布式锁。

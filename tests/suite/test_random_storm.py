@@ -2,10 +2,10 @@
 
 结构固定（knot 会签×驳回×三档时限 / expense 多级审批），随机的是行为——
 转办/协办/咨询/加签/撤回/暂停/终止/时钟推进与投票交错。三层 oracle：
-① 合法动作只从服务端 available_actions 挑，成功或 FloworkError 领域拒绝；
+① 合法动作只从服务端 available_actions 挑，成功或 ProcedoError 领域拒绝；
 ② 非法探针（不在可用集的动作）必须被 TaskNotAvailableError 拒；
 ③ 每步账本不变量（批次一）+ 清场后全库 assert_full_ledger。
-失败时三段日志（种子+世界+动作序列），FLOWORK_RANDOM_ITER 控制迭代数（默认 30）。
+失败时三段日志（种子+世界+动作序列），PROCEDO_RANDOM_ITER 控制迭代数（默认 30）。
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import os
 
 import pytest
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 from tests.suite.invariants import TERMINAL_INSTANCE_STATES, assert_full_ledger
 from tests.suite.storm import drain, run_storm
 
@@ -29,7 +29,7 @@ WORLDS = [
 
 
 def _iter_count() -> int:
-    return int(os.environ.get("FLOWORK_RANDOM_ITER", "30"))
+    return int(os.environ.get("PROCEDO_RANDOM_ITER", "30"))
 
 
 @pytest.mark.randomized

@@ -231,12 +231,12 @@ engine.task.complete_consult(consult_tasks[0].id, actor="u_lawyer",
 engine.jobs.tick()                     # 手动推一把（测试 / 外部定时器）
 engine.jobs.tick(limit=200)            # 封顶单轮：积压时余量留给下一轮
 engine.jobs.start(interval_seconds=30) # 引擎内置定时线程（REST 独立进程缺省开；
-                                       # 设计器 web 进程缺省关，FLOWORK_JOBS=on 才开）
+                                       # 设计器 web 进程缺省关，PROCEDO_JOBS=on 才开）
 ```
 
 ```bash
-uv run flowork tick                    # 独立 CLI worker（多副本部署用这个）
-uv run flowork tick --limit 200        # 同上，封顶单轮
+uv run procedo tick                    # 独立 CLI worker（多副本部署用这个）
+uv run procedo tick --limit 200        # 同上，封顶单轮
 ```
 
 到期 Job 按 `(run_at, id)` 排序执行——同一时刻到期的（并行/会签任务的 due

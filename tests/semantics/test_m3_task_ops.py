@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import InstanceNotFoundError, TaskNotAvailableError
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import InstanceNotFoundError, TaskNotAvailableError
 
 
 @pytest.fixture
@@ -319,9 +319,9 @@ def test_claim_events_emitted(engine: ProcessEngine):
 
 def test_cc_recipients_cel_initiator_and_function(engine: ProcessEngine):
     """传阅位 CEL（spec §4.2 位点统一）：initiator 标识符与取人函数混排。"""
-    from flowork import contrib
-    from flowork.engine.config import EngineConfig
-    from flowork.participants.org_directory import OrgDirectory
+    from procedo import contrib
+    from procedo.engine.config import EngineConfig
+    from procedo.participants.org_directory import OrgDirectory
 
     org = OrgDirectory.from_dict(
         {
@@ -353,7 +353,7 @@ def test_cc_recipients_cel_initiator_and_function(engine: ProcessEngine):
 
 def test_cc_recipients_formula_error_is_technical_fault():
     """传阅公式求值错 → 挂起 + 故障单（错误二分，spec §8）。"""
-    from flowork.engine.kernel import EngineExecutionError
+    from procedo.engine.kernel import EngineExecutionError
 
     flow = (
         FlowBuilder("cc_bad")
@@ -434,7 +434,7 @@ def test_reject_revival_of_countersigned_node_succeeds(engine: ProcessEngine):
 def test_assist_and_consult_respect_max_participants():
     """回归（P1-16）：assist/consult 与加签同守规模护栏——同根在办＋请求
     超 max_participants 整笔拒绝（此前不设防可无限开任务）。"""
-    from flowork.api import EngineConfig
+    from procedo.api import EngineConfig
 
     bounded = ProcessEngine(EngineConfig(max_participants=2))
     instance_id = start(bounded)
@@ -444,7 +444,7 @@ def test_assist_and_consult_respect_max_participants():
     bounded.task.complete(claimable.id, actor="u_c1")
     p1 = bounded.task.list_tasks(instance_id=instance_id, assignee="u_p1")[0]
 
-    from flowork.errors import TaskNotAvailableError
+    from procedo.errors import TaskNotAvailableError
 
     created = bounded.task.assist(p1.id, users=["u_x1"], actor="u_p1")  # 累计 1 ≤ 2
     assert [t.task_type for t in created] == ["assist"]
@@ -474,9 +474,9 @@ def test_remove_instance_sweeps_v2_tables_and_refuses_unsettled_children(engine:
     有未结算子实例时拒绝（先 terminate 级联），不再留下继续运行的孤儿。"""
     from sqlalchemy import select
 
-    from flowork.errors import InstanceNotFoundError
-    from flowork.persistence.orm import ProcessInstanceRow
-    from flowork.persistence.orm_v2 import RouteDecisionRow, VariableHistoryRow
+    from procedo.errors import InstanceNotFoundError
+    from procedo.persistence.orm import ProcessInstanceRow
+    from procedo.persistence.orm_v2 import RouteDecisionRow, VariableHistoryRow
 
     child = (
         FlowBuilder("p13_child")
@@ -523,7 +523,7 @@ def test_transfer_keeps_priority(engine: ProcessEngine):
     """回归（code-review 2026-10 P2-8）：转办克隆携带 priority——修复前回落
     默认 50（新 TaskRow 不复制）。"""
 
-    from flowork.persistence.orm import TaskRow
+    from procedo.persistence.orm import TaskRow
 
     instance_id = start(engine)
     task = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
@@ -544,7 +544,7 @@ def test_remove_instance_keeps_undelivered_events_and_sweeps_descendants(
     已结算子孙的任务/令牌/事件残留孤儿行。修后未投递行保留、全树同删。"""
     from sqlalchemy import select
 
-    from flowork.persistence.orm import EventOutboxRow, TaskHistoryRow, TokenRow
+    from procedo.persistence.orm import EventOutboxRow, TaskHistoryRow, TokenRow
 
     child = (
         FlowBuilder("rm2_child")

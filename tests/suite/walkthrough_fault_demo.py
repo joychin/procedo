@@ -9,7 +9,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 from tests.suite.demo_kit import (
     archived,
     expect_error,
@@ -197,7 +197,7 @@ def scenario_incident_resolution() -> None:
 
 def main() -> None:
     print("═" * 72)
-    print("flowork 走查演示·时限与故障专场（每步位置快照 + 硬校验 + 预期异常）")
+    print("procedo 走查演示·时限与故障专场（每步位置快照 + 硬校验 + 预期异常）")
     print("═" * 72)
     with tempfile.TemporaryDirectory() as tmp_name:
         engine = make_store_engine(Path(tmp_name))

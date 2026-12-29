@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import TaskNotAvailableError
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, expect_position, reject_of, task_of
 

@@ -95,5 +95,5 @@
       "empty": true
     }
   ],
-  "comment": "费用报销场景回归：steps=任务/等待/推钟三类步，assertions=业务效果断言。设计器「场景」面板与 CLI `flowork scenario run` 跑同一份文件（Camunda 双入口范式）。"
+  "comment": "费用报销场景回归：steps=任务/等待/推钟三类步，assertions=业务效果断言。设计器「场景」面板与 CLI `procedo scenario run` 跑同一份文件（Camunda 双入口范式）。"
 }

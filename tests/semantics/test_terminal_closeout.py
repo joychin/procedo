@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.tasks.models import TokenInfo
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.tasks.models import TokenInfo
 
 CHILD = (
     FlowBuilder("ts_child", "子流程")

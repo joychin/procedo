@@ -7,7 +7,7 @@ simulated 静默——REST/MCP 对模拟实例调 update_variables 会向订阅�
 
 from __future__ import annotations
 
-from flowork.api import FlowBuilder, ProcessEngine, ProcessVariable
+from procedo.api import FlowBuilder, ProcessEngine, ProcessVariable
 
 
 def test_simulated_update_variables_emits_no_event() -> None:

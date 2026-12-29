@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 
 
 def _incident_activity(engine: ProcessEngine, instance_id: str) -> str | None:
@@ -45,7 +45,7 @@ def test_wait_route_error_attributes_node_and_fires_on_fail():
     instance_id = engine.runtime.start_process("af_wait", start_user="u1")
     assert engine.runtime.get_instance(instance_id).state == "running"
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.messages.publish_message("go", payload={})
 
     assert engine.runtime.get_instance(instance_id).state == "suspended"
@@ -72,7 +72,7 @@ def test_reject_declared_exit_error_attributes_node():
     instance_id = engine.runtime.start_process("af_reject", start_user="u1")
     task = engine.task.list_tasks(instance_id=instance_id)[0]
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.reject(task.id, actor="u1", comment="退回")
 
     assert engine.runtime.get_instance(instance_id).state == "suspended"

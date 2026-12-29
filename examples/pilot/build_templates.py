@@ -12,12 +12,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.builtin import RouteMode
-from flowork.definitions.definition import dump_definition
-from flowork.definitions.node import MultiInstance
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.runtime.registry import create_registry
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.builtin import RouteMode
+from procedo.definitions.definition import dump_definition
+from procedo.definitions.node import MultiInstance
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.runtime.registry import create_registry
 
 OUT = Path(__file__).parent
 

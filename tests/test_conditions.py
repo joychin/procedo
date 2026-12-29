@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.errors import ConditionError
-from flowork.expr.conditions import evaluate_condition
+from procedo.errors import ConditionError
+from procedo.expr.conditions import evaluate_condition
 
 
 @pytest.mark.parametrize(
@@ -33,7 +33,7 @@ def test_cel_condition_errors_normalized():
 
 def _exit(expr: str, item: int, done: int) -> bool:
     """会签出口公式求值便捷件：done 计入 approve_count（disapprove 位同理）。"""
-    from flowork.tasks.countersign import exit_reached
+    from procedo.tasks.countersign import exit_reached
 
     return exit_reached(
         expr, side="approve", item_count=item, approve_count=done, disapprove_count=0
@@ -59,7 +59,7 @@ def test_exit_formula_ratio_boundaries():
 
 def test_exit_formula_compound_and_business_variable():
     """DSL 时代写不出的形态：双计数复合条件 + 业务变量参与法定人数（三元）。"""
-    from flowork.tasks.countersign import exit_reached
+    from procedo.tasks.countersign import exit_reached
 
     compound = "task.approve_count >= 2 && task.disapprove_count == 0"
     assert exit_reached(compound, side="approve", item_count=3, approve_count=2, disapprove_count=0)
@@ -88,8 +88,8 @@ def test_exit_formula_compound_and_business_variable():
 
 def test_exit_formula_error_is_technical_fault():
     """出口公式求值错 → EngineExecutionError（挂起+故障单，错误二分一致）。"""
-    from flowork.engine.kernel import EngineExecutionError
-    from flowork.tasks.countersign import exit_reached
+    from procedo.engine.kernel import EngineExecutionError
+    from procedo.tasks.countersign import exit_reached
 
     with pytest.raises(EngineExecutionError, match="会签出口公式求值失败"):
         exit_reached(

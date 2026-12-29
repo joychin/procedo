@@ -1,6 +1,6 @@
 """多级上级取人词汇（gflow 对拍借鉴：manager_chain / manager_at）。
 
-来源：docs_research/gflow对拍分析-2026-12-26.md 借鉴清单。flowork 的
+来源：docs_research/gflow对拍分析-2026-12-26.md 借鉴清单。procedo 的
 manager_of 只有单跳、CEL 无法递归，「请假三天以上须二级领导审批」这类
 最高频取人规则此前表达不了。两函数沿目录 manager_of 逐级上溯：
 
@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import pytest
 
-from flowork import contrib
-from flowork.api import EngineConfig, FlowBuilder, FloworkError, NoParticipantError, ProcessEngine
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.api import EngineConfig, FlowBuilder, NoParticipantError, ProcedoError, ProcessEngine
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.participants.org_directory import OrgDirectory
 
 ORG_DATA = {
     "users": {
@@ -94,20 +94,20 @@ def test_cycle_and_self_reference_stop_cleanly():
 def test_invalid_levels_is_technical_fault():
     chain, at = _fn("manager_chain"), _fn("manager_at")
     for bad in (0, 1.5, None):
-        with pytest.raises(FloworkError, match="层数"):
+        with pytest.raises(ProcedoError, match="层数"):
             chain("u_e", bad)
     for bad in (0, -1, 2.0):
-        with pytest.raises(FloworkError, match="层数"):
+        with pytest.raises(ProcedoError, match="层数"):
             at("u_e", bad)
 
 
 def test_start_must_be_a_person():
     chain = _fn("manager_chain")
-    with pytest.raises(FloworkError, match="起点须是人"):
+    with pytest.raises(ProcedoError, match="起点须是人"):
         chain("org:d_eng", 2)
-    with pytest.raises(FloworkError, match="起点须是人"):
+    with pytest.raises(ProcedoError, match="起点须是人"):
         chain("role:finance", 1)
-    with pytest.raises(FloworkError, match="先判空"):
+    with pytest.raises(ProcedoError, match="先判空"):
         chain(None, 1)  # type: ignore[arg-type]
 
 

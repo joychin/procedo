@@ -11,7 +11,7 @@
 
 两条**实测边界**（本批发现并记录，走查里各有一条测试钉住）：
 1. 词汇函数经 contrib 注册面统一抬升返回值到 CEL 值域
-   （`flowork/contrib/_registry.py::_lift`）——此前 Python 原生 bool 进不了
+   （`procedo/contrib/_registry.py::_lift`）——此前 Python 原生 bool 进不了
    `!has_role(...)` 与 `cond ? a : b`（celpy 按 CEL 类型分派运算符重载）；
 2. 事实缺键（`node("查无")` 的人物字段）是 null，直接喂给 `manager_of` 是技术
    故障（CEL 严格类型），必须三元判空——写法样板见
@@ -24,13 +24,13 @@ from pathlib import Path
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.directory.store import DirectoryStore
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo import contrib
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.directory.store import DirectoryStore
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import complete_of, expect_position
 from tests.suite.world_flows_time import FakeClock
@@ -144,7 +144,7 @@ def test_void_expression_falls_back_or_rejects(suite_engine: ProcessEngine) -> N
     """
     engine = suite_engine
     iid = engine.runtime.start_process("suite_participant_void", start_user="u_dev_wu")
-    with pytest.raises(FloworkError, match="没有可用参与者"):
+    with pytest.raises(ProcedoError, match="没有可用参与者"):
         complete_of(engine, iid, "u_dev_wu")  # 前站办完 → manager_of('u_nobody') 求值完成空
     expect_position(engine, iid, nodes={"void_up"}, state="suspended", note="无兜底名单→挂起")
     assert engine.runtime.list_incidents(), "无参与者应产故障单可查"
@@ -179,7 +179,7 @@ class _HostFunctions:
     """
 
     def __init__(self, org: DirectoryStore) -> None:
-        from flowork.api import ExpressionFunction, FunctionSignature
+        from procedo.api import ExpressionFunction, FunctionSignature
 
         table = dict(contrib.cel_vocabulary(org).functions())
         table["dept_head_of"] = ExpressionFunction(
@@ -269,7 +269,7 @@ def test_predicate_in_subject_position_rejected_at_design_and_deploy_time(
     2026-12-28）——修前 deploy 不带函数注册表，这个错只在 validate() 可见，
     发布后要到运行期才以「须返回人或人列表」炸。运行期闸门仍在，见下一例。
     """
-    from flowork.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
+    from procedo.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
 
     engine = suite_engine
     definition = (
@@ -297,7 +297,7 @@ def test_predicate_in_subject_position_rejected_at_design_and_deploy_time(
 def test_runtime_gate_rejects_function_returning_non_person() -> None:
     """运行期闸门：宿主函数声明返回 users、实际返回布尔——静态检查按声明放行，
     取人管线按「须返回人或人列表」拒绝（技术故障，挂起+故障单）。"""
-    from flowork.api import ExpressionFunction, FunctionSignature
+    from procedo.api import ExpressionFunction, FunctionSignature
 
     class _Misdeclared:
         def functions(self):  # type: ignore[no-untyped-def]
@@ -319,7 +319,7 @@ def test_runtime_gate_rejects_function_returning_non_person() -> None:
         .build()
     )
     engine.repository.deploy(definition)  # 声明合规，发布放行
-    with pytest.raises(FloworkError, match="须返回人或人列表"):
+    with pytest.raises(ProcedoError, match="须返回人或人列表"):
         engine.runtime.start_process("misdeclared", start_user="u_ceo")
     engine.close()
 
@@ -354,7 +354,7 @@ def test_null_field_into_people_function_needs_guard(suite_engine: ProcessEngine
     engine = suite_engine
     _two_station(engine, "unguarded_fact", 'manager_of(node("ghost").assignee)')
     iid = engine.runtime.start_process("unguarded_fact", start_user="u_dev_wu")
-    with pytest.raises(FloworkError, match="取人公式求值失败"):
+    with pytest.raises(ProcedoError, match="取人公式求值失败"):
         complete_of(engine, iid, "u_dev_wu")
     expect_position(engine, iid, nodes={"first"}, state="suspended", note="无守卫→挂起")
     assert engine.runtime.list_incidents(), "求值错应产故障单"

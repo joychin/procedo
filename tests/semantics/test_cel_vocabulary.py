@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.participants.org_directory import OrgDirectory
 
 ORG = OrgDirectory.from_dict(
     {
@@ -80,8 +80,8 @@ def test_formula_unknown_function_without_registry_raises_incident():
     故障单由独立事务记录（open，带 instance_id 归因）——启动期引擎既有语义。
     在途节点的公式失败则挂起实例（错误二分主路径，见 incident_service）。
     """
-    from flowork.engine.kernel import EngineExecutionError
-    from flowork.errors import InstanceNotFoundError
+    from procedo.engine.kernel import EngineExecutionError
+    from procedo.errors import InstanceNotFoundError
 
     bare = ProcessEngine(EngineConfig(org=ORG))  # 未配 expression_functions
     _publish(bare, _role_gate_flow())
@@ -132,8 +132,8 @@ def test_validate_accepts_registered_vocabulary(engine: ProcessEngine):
 
 def test_cel_role_subject_rejected_at_runtime(engine: ProcessEngine):
     """manager_of 吃 role: 主体：运行期报错（设计期已由类型词汇约束）。"""
-    from flowork.expr.cel import FormulaError, evaluate_formula
+    from procedo.expr.cel import FormulaError, evaluate_formula
 
     table = {name: item.fn for name, item in engine.config.expression_functions.functions().items()}
-    with pytest.raises((FormulaError, FloworkError), match="角色主体"):
+    with pytest.raises((FormulaError, ProcedoError), match="角色主体"):
         evaluate_formula('manager_of("role:finance") == "u_bob"', {}, functions=table)

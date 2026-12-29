@@ -1,8 +1,8 @@
 # examples：可抄资产
 
 四类资产，按「你要什么」取用。流程定义是 JSON 单一事实源（YAML 不支持）；
-每个模板都可 `uv run flowork deploy examples/<模板>.json` 发布、
-`uv run flowork graph examples/<模板>.json` 出图。
+每个模板都可 `uv run procedo deploy examples/<模板>.json` 发布、
+`uv run procedo graph examples/<模板>.json` 出图。
 
 ## 流程模板（deploy 直接用，配 org.yaml 组织）
 
@@ -17,16 +17,16 @@
 
 ## 剧本资产（可执行验收，流程跑没跑通给证据）
 
-- [04_expense_walkthrough.json](04_expense_walkthrough.json)：演练台剧本（`flowork walkthrough`，
+- [04_expense_walkthrough.json](04_expense_walkthrough.json)：演练台剧本（`procedo walkthrough`，
   逐动作推进、每步打步单）
 - [04_expense_scenario.json](04_expense_scenario.json) / [05_timeout_scenario.json](05_timeout_scenario.json)：
-  场景回归脚本（`flowork scenario run`，断言 + 覆盖照明；虚拟时钟推进超时全兑现）
+  场景回归脚本（`procedo scenario run`，断言 + 覆盖照明；虚拟时钟推进超时全兑现）
 
 ## 参考应用（AI/开发者抄改的起点）
 
 - [todo_center/](todo_center/todo_center.py)：**待办中心单文件参考实现**——FastAPI + 内嵌页面，
   `uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑；六条契约与
-  证据页见 [skills/flowork-integration/SKILL.md](../skills/flowork-integration/SKILL.md)。
+  证据页见 [skills/procedo-integration/SKILL.md](../skills/procedo-integration/SKILL.md)。
 
 ## 引擎 API demo（扩展机制示范）
 

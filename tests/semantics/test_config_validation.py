@@ -10,11 +10,11 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from flowork.api import EngineConfig, FloworkError
+from procedo.api import EngineConfig, ProcedoError
 
 
 def test_history_level_typo_is_rejected_at_construction():
-    with pytest.raises(FloworkError, match="history_level"):
+    with pytest.raises(ProcedoError, match="history_level"):
         EngineConfig(history_level="activty")
     for level in ("none", "activity", "audit", "full"):
         assert EngineConfig(history_level=level).history_level == level
@@ -22,7 +22,7 @@ def test_history_level_typo_is_rejected_at_construction():
 
 def test_tz_aware_clock_is_rejected_at_construction():
     aware = lambda: datetime.now(timezone(timedelta(hours=8)))  # noqa: E731
-    with pytest.raises(FloworkError, match="naive UTC"):
+    with pytest.raises(ProcedoError, match="naive UTC"):
         EngineConfig(now=aware)
     # naive UTC（含非本地时区的 UTC 转换后）合法
     assert EngineConfig(now=lambda: datetime.now(UTC).replace(tzinfo=None)) is not None
@@ -32,7 +32,7 @@ def test_pool_parameters_passed_to_non_memory_engine(tmp_path):
     """pool 参数只对非内存库生效（内存库恒单连接，构造成功即可）。"""
     config = EngineConfig(db_file=tmp_path / "pool.db", pool_size=3, max_overflow=7)
     assert config.pool_size == 3 and config.max_overflow == 7
-    from flowork.api import ProcessEngine
+    from procedo.api import ProcessEngine
 
     engine = ProcessEngine(config)
     assert engine._db_engine.pool.size() == 3

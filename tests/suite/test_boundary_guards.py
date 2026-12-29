@@ -17,11 +17,11 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from flowork import contrib
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.definitions.contract import InputContractError
-from flowork.errors import TaskNotAvailableError
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.definitions.contract import InputContractError
+from procedo.errors import TaskNotAvailableError
+from procedo.participants.org_directory import OrgDirectory
 from tests.suite.features import covers
 from tests.suite.walkthrough import task_of
 

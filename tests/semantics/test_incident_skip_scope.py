@@ -11,10 +11,10 @@ import uuid
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.persistence.orm import IncidentRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.persistence.orm import IncidentRow
 
 
 def _parallel_world() -> ProcessEngine:
@@ -55,7 +55,7 @@ def _suspend_at_wait(engine: ProcessEngine) -> str:
     instance_id = engine.runtime.start_process("skip_scope", start_user="u_s")
     gate = engine.task.list_tasks(instance_id=instance_id)[0]
     engine.task.complete(gate.id, actor="u_g")
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         # on_exit 未注册 → 挂起（发布侧 correlation_key 为裸键，非表达式）
         engine.messages.publish_message("evt", correlation_key="K", payload={"a": 1})
     assert engine.runtime.get_instance(instance_id).state == "suspended"
@@ -110,7 +110,7 @@ def test_skip_never_reexecutes_failed_node():
     engine.register_handler("explode", explode)
     instance_id = engine.runtime.start_process("skip_chain", start_user="u_s")
     task = engine.task.list_tasks(instance_id=instance_id)[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u_a")
     incident = engine.runtime.list_incidents(instance_id=instance_id)[0]
     assert incident["activity_code"] == "boom"
@@ -142,12 +142,12 @@ def test_skip_refuses_incident_without_node_scope():
                 id=incident_id,
                 instance_id=instance_id,
                 message="非节点作用域故障",
-                error_class="FloworkError",
+                error_class="ProcedoError",
             )
         )
         session.commit()
 
-    with pytest.raises(FloworkError, match="无节点定位"):
+    with pytest.raises(ProcedoError, match="无节点定位"):
         engine.runtime.resolve_incident(incident_id, action="skip", actor="ops")
     # 实例与待办原样保留
     assert engine.runtime.get_instance(instance_id).state == "running"

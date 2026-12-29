@@ -25,6 +25,6 @@ L3 抄 Zeebe `ZeebeCalledElementDeploymentBindingValidator`（"Expected to find 
 
 ## 结果形态与发布语义
 
-抄 Flowable `ValidationError`：分级（isWarning）+ 精确定位（JSON DSL 用节点/连线/位点路径，无 XML 行号）；warning 不拦发布（与 validator_graph 全 WARNING 一致）。`deploy` **始终跑 L1–L3**，校验报告作为发布产物（`flowork deploy` + designer 校验闭环已有位置）——「跳过校验」永远不是隐式默认（Flowable redeploy 默认跳两级校验是反面教训）。
+抄 Flowable `ValidationError`：分级（isWarning）+ 精确定位（JSON DSL 用节点/连线/位点路径，无 XML 行号）；warning 不拦发布（与 validator_graph 全 WARNING 一致）。`deploy` **始终跑 L1–L3**，校验报告作为发布产物（`procedo deploy` + designer 校验闭环已有位置）——「跳过校验」永远不是隐式默认（Flowable redeploy 默认跳两级校验是反面教训）。
 
 **验收**：call_activity 指向未发布定义→deploy 拒绝并报缺哪个码；字面人不存在→WARNING（strict 下 ERROR）；None 钩子零噪音。

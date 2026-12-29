@@ -1,7 +1,7 @@
 """发起人席位移交上级（UserTaskSpec.originator_to_manager）。
 
 来源：gflow 对拍借鉴清单（docs_research/gflow对拍分析-2026-12-26.md）——
-selfApproval=delegateToManager。flowork 已有三种自审处理（auto_pass_
+selfApproval=delegateToManager。procedo 已有三种自审处理（auto_pass_
 originator/previous/participated），只缺「发起人在名单里时把席位交给其
 上级」：CEL 能写但很别扭（条件性原位移交）。语义：
 
@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
-from flowork.engine.kernel import EngineExecutionError, NoParticipantError
-from flowork.participants.org_directory import OrgDirectory
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
+from procedo.engine.kernel import EngineExecutionError, NoParticipantError
+from procedo.participants.org_directory import OrgDirectory
 
 ORG_DATA = {
     "users": {

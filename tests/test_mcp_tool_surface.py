@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import pytest
 
-import flowork.api
-from flowork.api import EngineConfig, ProcessEngine
-from flowork.contrib.mcp import REQUIRES_FLOWORK_API, TOOL_NAMES
-from flowork.contrib.mcp.catalog import build_tools
+import procedo.api
+from procedo.api import EngineConfig, ProcessEngine
+from procedo.contrib.mcp import REQUIRES_PROCEDO_API, TOOL_NAMES
+from procedo.contrib.mcp.catalog import build_tools
 
 # 冻结清单（spec §13：首批 18 + resume_instance【2026-10-13 拍板④】
 # + cancel_instance/terminate_instance【2026-12-28 拍板：与 REST 三面同构】，字母序）
@@ -75,4 +75,4 @@ def test_mcp_plugin_compat_declaration() -> None:
     """插件兼容声明 ≤ 当前门面版本（openface-plugin-design.md §4）。"""
     from tests.version_tuple import version_tuple
 
-    assert version_tuple(REQUIRES_FLOWORK_API) <= version_tuple(flowork.api.API_VERSION)
+    assert version_tuple(REQUIRES_PROCEDO_API) <= version_tuple(procedo.api.API_VERSION)

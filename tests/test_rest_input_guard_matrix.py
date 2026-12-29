@@ -19,11 +19,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flowork.api import FlowBuilder, ProcessVariable
-from flowork.contrib.rest.app import create_app
-from flowork.definitions.definition import dump_definition
+from procedo.api import FlowBuilder, ProcessVariable
+from procedo.contrib.rest.app import create_app
+from procedo.definitions.definition import dump_definition
 
-ROUTES_DIR = Path(__file__).resolve().parents[1] / "flowork" / "contrib" / "rest"
+ROUTES_DIR = Path(__file__).resolve().parents[1] / "procedo" / "contrib" / "rest"
 ROUTE_FILES = sorted(ROUTES_DIR.glob("routes_*.py"))
 
 # 故意「扁平合并」的字段：PATCH variables 允许把变量直接放在 body 顶层，
@@ -472,7 +472,7 @@ def test_bad_input_shape_is_422(case: Case, tmp_path: Path) -> None:
     world = _world(tmp_path)
     try:
         path = case.path.format(**{k: world[k] for k in ("wid", "pid", "tid", "job")})
-        headers = {"X-Flowork-Actor": "u1", "content-type": "application/json"}
+        headers = {"X-Procedo-Actor": "u1", "content-type": "application/json"}
         if case.raw:
             response = world["client"].request(case.method, path, content=case.raw, headers=headers)
         else:

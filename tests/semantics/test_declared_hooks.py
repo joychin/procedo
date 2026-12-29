@@ -15,14 +15,14 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.validator import InvalidDefinition
-from flowork.definitions.validator_deploy import check_deploy_references
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.kernel import EngineExecutionError
-from flowork.errors import FloworkError
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.validator import InvalidDefinition
+from procedo.definitions.validator_deploy import check_deploy_references
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.kernel import EngineExecutionError
+from procedo.errors import ProcedoError
 
 _HOOK = {"handler": "stamp", "params": {"mark": 1}}
 
@@ -383,7 +383,7 @@ def test_on_fail_runs_in_incident_transaction():
     engine = _engine_with_boom_and_on_fail(calls, writes=True)
     iid = engine.runtime.start_process("hk_fail", start_user="u_s")
     task = engine.task.list_tasks(instance_id=iid)[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u_a")  # boom 炸 → 回滚 + 挂起
 
     assert calls and calls[0][0] == "boom"  # 定位到失败节点
@@ -415,7 +415,7 @@ def test_on_fail_skipped_when_node_not_durable():
         .connect("boom0", "end")
         .build()
     )
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("hk_fail_start", start_user="u_s")
     assert calls == []  # 节点未持久激活——不执行
     engine.close()
@@ -433,7 +433,7 @@ def test_on_fail_guarded_and_simulation_isolated():
     engine.register_handler("on_fail", bad_on_fail, replace=True)
     iid = engine.runtime.start_process("hk_fail", start_user="u_s")
     task = engine.task.list_tasks(instance_id=iid)[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u_a")
     assert engine.runtime.list_incidents(iid), "钩子异常不得吞故障单"
     assert engine.runtime.get_instance(iid).state == "suspended"

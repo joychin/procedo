@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 from tests.suite.invariants import (
     assert_child_tree_closed,
     assert_full_ledger,
@@ -66,7 +66,7 @@ def _explode_at_submit(engine: ProcessEngine, position: str) -> str:
         code, start_user="u_dev_wu", variables={"boom": True, "go": True}
     )
     task = engine.task.list_tasks(instance_id=iid, assignee="u_dev_wu")[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u_dev_wu")
     assert engine.runtime.get_instance(iid).state == "suspended"
     incidents = engine.runtime.list_incidents(instance_id=iid)
@@ -135,7 +135,7 @@ def test_unfixed_failure_recurs(engine: ProcessEngine, action: str) -> None:
     engine.runtime.resolve_incident(first, action=action, actor="ops")
     assert engine.runtime.get_instance(iid).state == "running"
     task = engine.task.list_tasks(instance_id=iid, assignee="u_dev_wu")[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u_dev_wu")
     assert engine.runtime.get_instance(iid).state == "suspended"
     open_ids = [

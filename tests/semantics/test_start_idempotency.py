@@ -11,12 +11,12 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from sqlalchemy import func, select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.ops import LockConflictError
-from flowork.errors import DuplicateStartError
-from flowork.persistence.orm import ProcessInstanceRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.ops import LockConflictError
+from procedo.errors import DuplicateStartError
+from procedo.persistence.orm import ProcessInstanceRow
 
 
 @pytest.fixture

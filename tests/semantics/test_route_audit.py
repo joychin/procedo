@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
 
 VOTE_GATE = 'node("voting").approve_count * 100 >= node("voting").item_count * 60'
 

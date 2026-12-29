@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.builtin import RouteMode
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.builtin import RouteMode
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine.engine import ProcessEngine
 
 
 @pytest.fixture
@@ -230,8 +230,8 @@ def test_validator_allows_all_join_on_exclusive_arm():
     v2 §2.3 可达性放行下，未选中的臂不阻塞汇聚（包容网关映射，spec §2.4），
     旧 ``advance.all_conditional_arm`` 规则已随语义修复移除。
     """
-    from flowork.definitions.validator import IssueLevel, validate_definition
-    from flowork.runtime.registry import create_registry
+    from procedo.definitions.validator import IssueLevel, validate_definition
+    from procedo.runtime.registry import create_registry
 
     definition = (
         FlowBuilder("adv_warn")

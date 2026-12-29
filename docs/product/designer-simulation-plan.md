@@ -34,7 +34,7 @@
 
 **控制面五件套**（模拟执行的输入词汇——对齐 Camunda CPT 指令维度，且我们已亲验「设计器与 CI 同 schema」是行业最值得抄的范式）：
 
-| flowork 控制面 | 语义 | CPT 对应 |
+| procedo 控制面 | 语义 | CPT 对应 |
 |---|---|---|
 | 决策 decisions | 节点(+人)→ **全量十词表**（complete/reject/transfer/assist/consult/claim/unclaim/add_countersigner/complete_assist/complete_consult + comment/variables/target/to，与演练剧本同构） | COMPLETE_USER_TASK / UPDATE_VARIABLES 等 |
 | 桩 stubs | 节点→返回值 dict（下游分支可验） | MOCK_JOB_WORKER_* / MOCK_CHILD_PROCESS |
@@ -90,7 +90,7 @@
 
 > **已被取代（2026-10-18 文件化批）**：排练面已整体移除——`engine/rehearsal.py`、
 > `web/rehearsal_routes.py`、designer `RehearsalDialog` 均不存在，相关公开符号在
-> `flowork/api.py` 注记「预发布窗口从未对外」。本节保留为历史设计记录；场景回归
+> `procedo/api.py` 注记「预发布窗口从未对外」。本节保留为历史设计记录；场景回归
 > （批 4）仍在，模拟控制面在 `simulation_*`。全仓 review 2026-12-28 收口。
 
 - 基座已在批 1（人点驱动＝simulated 基座的交互形态）——本批**不再有实例形态改造**：排练面板（步单复用 CLI 设计物：动作→新增/离场→路由→变量→事件；扮演提示「轮到 u_manager」；动作按钮取 available_actions）；画布高亮当前节点+已走路径；变量注入表单。
@@ -115,8 +115,8 @@
 > （engine/scenario_store.py 退役）；本节 DB 存储设计仅存档。
 
 
-- **场景格式**：剧本 steps + controls + assertions；断言=业务效果口径（终态/到访/未到访/任务行存在/变量值/路由选中边），期望值支持字面量+CEL 表达式；`$schema` 版本化（如 flowork-scenario/1）。
-- **运行器**：`run_scenario(定义, 场景)` → 逐步结果+断言红绿（复用批 1/2 的执行器）；web `POST /api/definitions/{code}/scenarios/run`；CLI `flowork scenario run <定义> <场景文件>`（CI 口，退出码非零即失败）。
+- **场景格式**：剧本 steps + controls + assertions；断言=业务效果口径（终态/到访/未到访/任务行存在/变量值/路由选中边），期望值支持字面量+CEL 表达式；`$schema` 版本化（如 procedo-scenario/1）。
+- **运行器**：`run_scenario(定义, 场景)` → 逐步结果+断言红绿（复用批 1/2 的执行器）；web `POST /api/definitions/{code}/scenarios/run`；CLI `procedo scenario run <定义> <场景文件>`（CI 口，退出码非零即失败）。
 - **存储**：`wf_designer_scenario` 表（迁移）；designer 场景面板（列表/存/跑/红绿/最近一次结果与时刻）。
 - 测试：场景运行器矩阵（直通/驳回回退/超时改派）、断言能力表、CLI 退出码、web 契约。
 - 已决（⑥ **都支持、显式选择**：草稿主场景与「对照线上」并存；⑦ **不做发布门禁**——发布确认框显示场景红绿提示即可，行业无门禁先例）。
@@ -128,7 +128,7 @@
   覆盖照明（节点/边 covered vs missing，非门禁）；报告含逐步执行/断言红绿/覆盖/notes。
   存储 `wf_designer_scenario`（迁移 0007，设计器专属资产）+ `engine/scenario_store.py`
   （CRUD + last_ok/last_run_at/last_summary 列表预览）。接口：web 六端点（列表/保存/
-  取/删/存跑/直跑）+ CLI `flowork scenario run <定义> <场景> [--deploy] [-v]`（全绿 0 /
+  取/删/存跑/直跑）+ CLI `procedo scenario run <定义> <场景> [--deploy] [-v]`（全绿 0 /
   断言失败 1 / 脚本错误 2＝CI 口）。designer `ScenarioDialog`（左列表红绿点+步数断言数+
   上次结论；右 JSON 编辑+保存+运行；断言表红绿+覆盖照明+注记）。
   示例：examples/04_expense_scenario.json（报销全链路七断言，CLI 实测全绿、覆盖 8/8）。
@@ -155,7 +155,7 @@
 1. 批 1：模拟「经理驳回 → 重报改额 → 财务转办」路径，报告呈现决策应用与复活语义；
 2. 批 2：推钟 2 天证明「48h 未办 → 转上级」分支，deadline 动作兑现且留痕；
 3. 批 3：web 排练面板人肉走完全程（含会签），每一步有步单；
-4. 批 4：三场景脚本（直通/驳回回退/超时改派）落库，设计器红绿可见，`flowork scenario run` 在 CI 全绿。
+4. 批 4：三场景脚本（直通/驳回回退/超时改派）落库，设计器红绿可见，`procedo scenario run` 在 CI 全绿。
 
 **实证记录**：
 - `examples/04_expense_scenario.json`（驳回回退+改额+转办+会签，7 断言）→ CLI 全绿、覆盖 8/8。
@@ -167,5 +167,5 @@
 ## 6. 工程纪律
 
 - 五道门全绿；测试先行（每批内核语义测试 + web 契约快照同步）；单文件 ≤300 行。
-- 公开面与契约快照（`flowork.api` / `/api`）增删=显式动作；REST/MCP 是否随批开放场景运行端点另议（不阻塞本计划）。
+- 公开面与契约快照（`procedo.api` / `/api`）增删=显式动作；REST/MCP 是否随批开放场景运行端点另议（不阻塞本计划）。
 - 范围变化记《本期建设边界》backlog 附录。

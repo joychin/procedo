@@ -31,12 +31,12 @@ def _free_port() -> int:
 @pytest.fixture()
 def base_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     port = _free_port()
-    # 显式 tmp 库：REST 独立进程缺省落 CWD 的 flowork.db——仓库根目录的残留
+    # 显式 tmp 库：REST 独立进程缺省落 CWD 的 procedo.db——仓库根目录的残留
     # 库会让 create_all 静默沿用旧 schema（真实踩坑：agent 列删除前的库让
     # 任务插行撞 NOT NULL）
-    monkeypatch.setenv("FLOWORK_DB", str(tmp_path / "rest.db"))
+    monkeypatch.setenv("PROCEDO_DB", str(tmp_path / "rest.db"))
     config = uvicorn.Config(
-        "flowork.contrib.rest.app:create_app",
+        "procedo.contrib.rest.app:create_app",
         factory=True,
         host="127.0.0.1",
         port=port,

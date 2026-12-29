@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine import scenario_snapshot, scenario_steps
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.scenario import parse_scenario, run_scenario
-from flowork.errors import FloworkError
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine import scenario_snapshot, scenario_steps
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.scenario import parse_scenario, run_scenario
+from procedo.errors import ProcedoError
 
 
 @pytest.fixture
@@ -158,11 +158,11 @@ def test_scenario_wait_and_clock_steps(engine: ProcessEngine):
 
 def test_scenario_parse_rejects_junk():
     """脚本形状校验：缺 node/wait/clock 的步、缺 type 的断言。"""
-    with pytest.raises(FloworkError, match="node/wait/clock"):
+    with pytest.raises(ProcedoError, match="node/wait/clock"):
         parse_scenario({"steps": [{"action": "complete"}]})
-    with pytest.raises(FloworkError, match="缺少 type"):
+    with pytest.raises(ProcedoError, match="缺少 type"):
         parse_scenario({"assertions": [{"equals": 1}]})
-    with pytest.raises(FloworkError, match="必须"):
+    with pytest.raises(ProcedoError, match="必须"):
         parse_scenario("not-a-dict")
 
 
@@ -188,7 +188,7 @@ def test_scenario_timeout_reassign_end_to_end(tmp_path):
     import json
     from pathlib import Path
 
-    from flowork.api import create_registry, load_definition_file
+    from procedo.api import create_registry, load_definition_file
 
     examples = Path(__file__).parent.parent.parent / "examples"
     engine = ProcessEngine(EngineConfig(db_file=str(tmp_path / "dod.db")))
@@ -350,7 +350,7 @@ def test_review_stub_applies_inside_child_instance(engine: ProcessEngine):
 
 def test_review_assertion_robustness(engine: ProcessEngine):
     """P2：断言对不可比/形状错不抛（当不满足），op 缺 value 不算过。"""
-    from flowork.engine.scenario_checks import match_expected
+    from procedo.engine.scenario_checks import match_expected
 
     assert match_expected(None, {"op": ">", "value": 1}) is False
     assert match_expected(None, {"op": "!=", "value": 1}) is True

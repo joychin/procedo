@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flowork.engine.engine import ProcessEngine
+from procedo.engine.engine import ProcessEngine
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import (
     complete_of,

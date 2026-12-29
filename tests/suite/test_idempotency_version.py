@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import DuplicateStartError, FloworkError
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import DuplicateStartError, ProcedoError
 from tests.suite.features import covers
 from tests.suite.walkthrough import task_of
 from tests.suite.world_flows import EXPENSE_INPUT
@@ -93,7 +93,7 @@ def test_deploy_breaking_change_bumps_major(suite_engine: ProcessEngine) -> None
     assert any("input" in rule.rule for rule in verdict.triggered_rules)
 
     # 破坏性变更后新实例默认钉最新版：新契约立即生效拒收缺urgent 的发起
-    with pytest.raises(FloworkError, match="start"):
+    with pytest.raises(ProcedoError, match="start"):
         suite_engine.runtime.start_process(
             "suite_expense",
             start_user="u_dev_wu",

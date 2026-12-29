@@ -15,7 +15,7 @@ htmlcov/
 # uv
 uv.lock.bak
 
-# SQLite 本地运行产物（FLOWORK_DB：designer.db* 及 -shm/-wal/.bak-* 同族）
+# SQLite 本地运行产物（PROCEDO_DB：designer.db* 及 -shm/-wal/.bak-* 同族）
 *.db
 *.db-shm
 *.db-wal

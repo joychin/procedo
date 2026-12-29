@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import (
+from procedo.api import (
     InvalidDefinitionData,
     create_registry,
     load_definition,

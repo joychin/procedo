@@ -10,10 +10,10 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import inspect
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.clock import utc_now
-from flowork.definitions.node import DeadlineAction, TaskDeadline
-from flowork.persistence.orm import Base, ProcessInstanceRow
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.clock import utc_now
+from procedo.definitions.node import DeadlineAction, TaskDeadline
+from procedo.persistence.orm import Base, ProcessInstanceRow
 
 pytestmark = pytest.mark.needs_postgres
 

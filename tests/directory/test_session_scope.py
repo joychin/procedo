@@ -8,8 +8,8 @@ StaticPool 共享连接发 ROLLBACK，把外层已 flush 的令牌行抹掉 → 
 
 from __future__ import annotations
 
-from flowork import contrib
-from flowork.api import DirectoryStore, FlowBuilder, ProcessEngine
+from procedo import contrib
+from procedo.api import DirectoryStore, FlowBuilder, ProcessEngine
 
 
 def test_directory_read_reuses_command_session() -> None:

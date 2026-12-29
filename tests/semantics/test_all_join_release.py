@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.builtin import RouteMode
-from flowork.definitions.definition import ProcessVariable
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.kernel import DeadLoopError
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.builtin import RouteMode
+from procedo.definitions.definition import ProcessVariable
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.kernel import DeadLoopError
 
 
 @pytest.fixture

@@ -19,7 +19,7 @@ from __future__ import annotations
 import pytest
 import sqlalchemy as sa
 
-from flowork.api import (
+from procedo.api import (
     EngineConfig,
     ExpressionFunction,
     FlowBuilder,
@@ -27,15 +27,15 @@ from flowork.api import (
     ProcessEngine,
     StaticOrgDirectory,
 )
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.engine.kernel import (
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.engine.kernel import (
     EngineExecutionError,
     NoParticipantError,
     ParticipantLimitError,
 )
-from flowork.errors import TaskNotAvailableError
-from flowork.persistence.orm import IdentityLinkRow, TaskRow
+from procedo.errors import TaskNotAvailableError
+from procedo.persistence.orm import IdentityLinkRow, TaskRow
 
 ORG = {
     "users": {
@@ -170,7 +170,7 @@ def test_person_name_in_groups_slot_rejected() -> None:
     candidate_users。旧测试钉的「字段默认让位于真值」语义随拍板废止。"""
     import pytest
 
-    from flowork.definitions.validator import InvalidDefinition
+    from procedo.definitions.validator import InvalidDefinition
 
     engine = _engine()
     with pytest.raises(InvalidDefinition, match=r"bare_reference"):
@@ -370,7 +370,7 @@ class _KnownOrg:
 
 def test_l4_skips_group_references_but_checks_people() -> None:
     """组引用（显式前缀或候选组字段）不问「是不是人」；人名字面量照查。"""
-    from flowork.definitions.validator_deploy import check_deploy_references
+    from procedo.definitions.validator_deploy import check_deploy_references
 
     flow = _candidate_flow(
         candidate_groups=["'role:ghost_group'"],

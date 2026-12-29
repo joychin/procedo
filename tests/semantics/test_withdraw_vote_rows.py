@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.errors import TaskNotAvailableError
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.errors import TaskNotAvailableError
 
 
 def _flow():

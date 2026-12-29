@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from flowork.directory.store import DirectoryStore
-from flowork.engine.engine import ProcessEngine
+from procedo.directory.store import DirectoryStore
+from procedo.engine.engine import ProcessEngine
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, reject_of, task_of
 
@@ -87,7 +87,7 @@ def test_batch_expense_complete_on_expected_lanes(suite_engine: ProcessEngine) -
 @covers("contract.variable_index_search")
 def test_variable_index_search_precise_sets_at_volume(suite_engine: ProcessEngine) -> None:
     """索引检索在批量数据下精确命中集合，边界值两侧归属正确。"""
-    from flowork.persistence.variable_index import instances_by_variable
+    from procedo.persistence.variable_index import instances_by_variable
 
     engine = suite_engine
     amounts = [800, 4999, 5000, 5001, 20000, 6000, 4998, 1200, 20000, 800]
@@ -160,9 +160,9 @@ def test_state_filters_with_mixed_lifecycle(suite_engine: ProcessEngine) -> None
     fragile = engine.runtime.start_process("suite_fragile", start_user="u_dev_wu")
     import pytest
 
-    from flowork.errors import FloworkError, TaskNotAvailableError
+    from procedo.errors import ProcedoError, TaskNotAvailableError
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         complete_of(engine, fragile, "u_dev_wu")  # boom → suspended
 
     assert {row.id for row in engine.history.instances(state="completed")} == set(done_quick)

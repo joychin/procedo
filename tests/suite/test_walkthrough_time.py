@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
-from flowork.engine.engine import ProcessEngine
-from flowork.events.domain import DomainEvent
+from procedo.engine.engine import ProcessEngine
+from procedo.events.domain import DomainEvent
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import complete_of, expect_position
 

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flowork import contrib
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo import contrib
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 from tests.suite.conftest import deploy_world, register_world_actions
 from tests.suite.walkthrough import active_nodes, expect_position, ready_pairs
 from tests.suite.world_catalog import STATIC_WORLD_CODES, STORE_WORLD_CODES
@@ -77,12 +77,12 @@ def archived(engine: ProcessEngine, iid: str) -> str:
     return f"{row.activity_code} · {who(row.assignee)} · {row.outcome}"
 
 
-def expect_error(title: str, action, *args, **kwargs) -> FloworkError:
+def expect_error(title: str, action, *args, **kwargs) -> ProcedoError:
     """执行预期失败的动作：打印异常并返回；未抛错即失败。"""
     print(f"  [{title}]")
     try:
         action(*args, **kwargs)
-    except FloworkError as exc:
+    except ProcedoError as exc:
         print(f"    ✗ 预期异常｜{type(exc).__name__}: {exc}")
         return exc
     raise AssertionError(f"{title}：预期抛错但未抛")

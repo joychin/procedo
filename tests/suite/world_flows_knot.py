@@ -1,4 +1,4 @@
-"""套件·会签×驳回×时限耦合世界（flowork 特色语义，业界无可对标）。
+"""套件·会签×驳回×时限耦合世界（procedo 特色语义，业界无可对标）。
 
 一个节点同时承载三族语义的交叉：
 - 比例会签出口（approve_exit 60%，整数乘法精确等价 ceil）
@@ -9,9 +9,9 @@
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.node import MultiInstance, TaskDeadline
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.node import MultiInstance, TaskDeadline
 
 KNOT_MEMBERS = ["'u_chief_acc'", "'u_cash'", "'u_cfo'"]  # 三人会签
 RATIO_EXIT = "task.approve_count * 100 >= task.item_count * 60"

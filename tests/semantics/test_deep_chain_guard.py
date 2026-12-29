@@ -13,8 +13,8 @@ import sys
 
 import pytest
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.engine.kernel import EngineExecutionError
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.engine.kernel import EngineExecutionError
 
 
 def _deep_chain(code: str, count: int):

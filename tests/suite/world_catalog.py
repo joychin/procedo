@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from flowork.definitions.definition import ProcessDefinition
+from procedo.definitions.definition import ProcessDefinition
 from tests.suite.world_flows import (
     expense_definition,
     purchase_definition,

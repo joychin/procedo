@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import MultiInstance, TaskDeadline
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance, TaskDeadline
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 
 # 假钟起点 2026-01-01T00:00Z，阈值 +1h（墙钟 2026-10 早已越过——判例的判别力所在）
 GATE = "2026-01-01T01:00:00Z"
@@ -351,7 +351,7 @@ def test_task_created_at_follows_engine_clock():
     _complete_first(engine, iid, "u_a")
     from sqlalchemy import select
 
-    from flowork.persistence.orm import TaskHistoryRow
+    from procedo.persistence.orm import TaskHistoryRow
 
     with engine.session_factory() as session:
         row = session.scalars(
@@ -377,7 +377,7 @@ def test_instance_started_at_follows_engine_clock():
     clock.advance_minutes(3)
     iid = engine.runtime.start_process("clk_inst", start_user="u_s")
     with engine.session_factory() as session:
-        from flowork.persistence.orm import ProcessInstanceRow
+        from procedo.persistence.orm import ProcessInstanceRow
 
         row = session.get(ProcessInstanceRow, iid)
         assert row is not None
@@ -388,7 +388,7 @@ def test_instance_started_at_follows_engine_clock():
 def test_delegation_window_follows_engine_clock():
     """回归（P1-9）：委托窗口判定走引擎时钟。窗口设在假钟日内（墙钟早已
     越界）——修复前 resolver 不传 when 走墙钟，窗口内委托被误判失效。"""
-    from flowork.api import StaticOrgDirectory
+    from procedo.api import StaticOrgDirectory
 
     org = StaticOrgDirectory.from_dict(
         {
@@ -424,7 +424,7 @@ def test_delegation_window_follows_engine_clock():
 def test_message_ttl_follows_engine_clock():
     """回归（P1-18）：消息缓冲 TTL 走引擎时钟——修复前 expires_at 用墙钟，
     假钟快进到 TTL 之外仍不过期（缓冲永不清理）。"""
-    from flowork.persistence.orm import MessageBufferRow
+    from procedo.persistence.orm import MessageBufferRow
 
     engine, clock = build_engine()
     engine.repository.deploy(

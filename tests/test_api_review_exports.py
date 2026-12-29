@@ -1,7 +1,7 @@
 """门面新扩符号的宿主视角回归（2026-10-21 内核 review P1-8/P1-10 落地）。
 
-错误族与返回模型上公开面后，本文件按「宿主只 from flowork.api import」的
-纪律真实消费每一个新符号：错误族钉「是 FloworkError 子类」的可编程契约，
+错误族与返回模型上公开面后，本文件按「宿主只 from procedo.api import」的
+纪律真实消费每一个新符号：错误族钉「是 ProcedoError 子类」的可编程契约，
 返回模型从真实引擎调用里收割并按门面类型标注——同时它们就是死符号守卫
 眼里的外部消费者。
 """
@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.api import (
+from procedo.api import (
     AnticipateResult,
     CoreOrgDirectory,
     DefinitionConflictError,
     EngineExecutionError,
-    FloworkError,
     HistoryService,
     InputContractError,
     LockConflictError,
@@ -24,6 +23,7 @@ from flowork.api import (
     Page,
     ParticipantCountMismatchError,
     ParticipantLimitError,
+    ProcedoError,
     ProcessEngine,
     RichOrgDirectory,
     RouteDecisionInfo,
@@ -33,7 +33,7 @@ from flowork.api import (
     VariableChangeInfo,
     VersionVerdict,
 )
-from flowork.definitions.builder import FlowBuilder
+from procedo.definitions.builder import FlowBuilder
 
 
 def _engine_with_flow() -> ProcessEngine:
@@ -67,8 +67,8 @@ def test_org_directory_protocol_split():
     assert {"subjects_in", "manager_of", "users_with_role"} <= rich
 
 
-def test_escaping_error_family_is_flowork_error_subclass():
-    """会从公开方法逃逸的错误族：宿主只需捕 FloworkError 基类即可编程分流。"""
+def test_escaping_error_family_is_procedo_error_subclass():
+    """会从公开方法逃逸的错误族：宿主只需捕 ProcedoError 基类即可编程分流。"""
     for error_cls in (
         EngineExecutionError,
         InputContractError,
@@ -79,7 +79,7 @@ def test_escaping_error_family_is_flowork_error_subclass():
         OrgConfigError,
         DefinitionConflictError,
     ):
-        assert issubclass(error_cls, FloworkError), error_cls
+        assert issubclass(error_cls, ProcedoError), error_cls
 
 
 def test_engine_execution_error_catchable_from_facade():

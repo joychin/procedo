@@ -11,15 +11,15 @@ from pathlib import Path
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessVariable
-from flowork.definitions.node import MultiInstance
-from flowork.definitions.validator import InvalidDefinition
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.kernel import EngineExecutionError, NoParticipantError
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
+from procedo.definitions.node import MultiInstance
+from procedo.definitions.validator import InvalidDefinition
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.kernel import EngineExecutionError, NoParticipantError
+from procedo.participants.org_directory import OrgDirectory
 
 ORG_DATA = {
     "users": {
@@ -331,7 +331,7 @@ class _HostVocabulary:
     """宿主自定义词汇注册演示（ExpressionFunctions 端口的最小实现）。"""
 
     def __init__(self, org: OrgDirectory) -> None:
-        from flowork.spi.ports import ExpressionFunction, FunctionSignature
+        from procedo.spi.ports import ExpressionFunction, FunctionSignature
 
         def dept_head(user: str) -> str | None:
             dept = org.department_of(user) or ""
@@ -584,7 +584,7 @@ def test_bare_id_without_quotes_is_design_time_error():
 
     此前空声明豁免把它推迟到运行期挂起；现在图纸零声明同样做引用检查，
     发布即 InvalidDefinition（语义前移：写错位置的人在画图时就能看到）。"""
-    from flowork.definitions.validator import InvalidDefinition
+    from procedo.definitions.validator import InvalidDefinition
 
     engine = ProcessEngine()
     flow = (

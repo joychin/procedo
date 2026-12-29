@@ -11,11 +11,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from flowork.clock import utc_now
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.events.domain import DomainEvent
-from flowork.persistence.orm import (
+from procedo.clock import utc_now
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.events.domain import DomainEvent
+from procedo.persistence.orm import (
     EventOutboxRow,
     MessageBufferRow,
     MessageSubscriptionRow,
@@ -125,7 +125,7 @@ def test_correlation_respects_input_contract(engine: ProcessEngine):
         "msg_flow", start_user="u_s", variables={"amount": 1}
     )
     _subscribe(engine, instance_id)
-    from flowork.definitions.contract import InputContractError
+    from procedo.definitions.contract import InputContractError
 
     with pytest.raises(InputContractError, match="node_output"):
         engine.messages.publish_message("order_paid", "ORD-1", {"amount": "污染"})

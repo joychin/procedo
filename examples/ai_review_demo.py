@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from flowork.api import (
+from procedo.api import (
     FlowBuilder,
     FlowNode,
     InMemoryNodeContext,
@@ -42,7 +42,7 @@ class AiReviewSpec(FlowNode):
 class AiReviewBehavior(NodeBehavior):
     """自定义节点行为：mock 模型调用 → 结构化输出写入变量。
 
-    真实 LLM 适配在二期 ``flowork-ai-behaviors``（本 demo 不引入任何外部依赖）。
+    真实 LLM 适配在二期 ``procedo-ai-behaviors``（本 demo 不引入任何外部依赖）。
     """
 
     def on_enter(self, ctx: InMemoryNodeContext) -> None:

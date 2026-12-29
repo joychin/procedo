@@ -20,9 +20,9 @@ u_chief_acc·u_cash（财务审批人）/ u_ceo（CEO）。
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.node import MultiInstance
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.node import MultiInstance
 
 # 阶梯定义引用的变量（role_suffix 供纯 CEL 拼接档）
 _LADDER_VARIABLES = [

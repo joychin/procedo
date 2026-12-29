@@ -2,10 +2,10 @@
 
 - P1-1：simulate 对非 dict 的 spec 修前静默回退已保存草稿——「当前草稿含
   未保存编辑」是主场景，据以拍板发布的报告可能不是送审内容；
-- P2-1：四个子资源端点修前对幽灵实例返回 200 空载荷（except FloworkError
+- P2-1：四个子资源端点修前对幽灵实例返回 200 空载荷（except ProcedoError
   是死代码——内核查询面对不存在实例返回空而非抛错），与 detail 的 404 不一致；
 - P2-2：limit 负值直通 SQL（SQLite 负 LIMIT=无上限全量）；
-- P2-5：FloworkError 修前一律 422（与 REST /v2 面 404 映射跨面不一致）；
+- P2-5：ProcedoError 修前一律 422（与 REST /v2 面 404 映射跨面不一致）；
 - P1-2：FormulaError 消息截断（celpy 环境转储数 KB，泄漏变量值）。
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from flowork.contrib.web.app import create_app
+from procedo.contrib.web.app import create_app
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -46,9 +46,9 @@ def test_simulate_rejects_non_dict_spec(client: TestClient, spec02: dict) -> Non
     assert body.status_code == 422
 
 
-def test_flowork_error_not_found_maps_404(client: TestClient) -> None:
+def test_procedo_error_not_found_maps_404(client: TestClient) -> None:
     # major=99 走发布版分支 → 内核抛 DefinitionNotPublishedError(NotFoundError 族)
-    # → 应用级 FloworkError handler（修前一律 422）
+    # → 应用级 ProcedoError handler（修前一律 422）
     body = client.post("/api/definitions/ghost/simulate?major=99", json={})
     assert body.status_code == 404, "修前一律 422（与 REST /v2 面 404 跨面不一致）"
 
@@ -59,7 +59,7 @@ def test_cel_error_message_truncated() -> None:
     单元级钉住（全仓 review 2026-12-28 X4：原测试把全部断言藏在
     ``if status_code == 422`` 里，行为一变即静默通过）。
     """
-    from flowork.expr.cel import FormulaError, evaluate_formula_value
+    from procedo.expr.cel import FormulaError, evaluate_formula_value
 
     with pytest.raises(FormulaError) as excinfo:
         evaluate_formula_value("missing_var + 1", {})

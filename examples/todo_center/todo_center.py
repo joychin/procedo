@@ -26,16 +26,16 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from flowork.api import (
+from procedo.api import (
     EngineConfig,
-    FloworkError,
+    ProcedoError,
     ProcessEngine,
     StaticOrgDirectory,
     create_registry,
     dispatch_task_action,
     load_definition,
 )
-from flowork.contrib import cel_vocabulary
+from procedo.contrib import cel_vocabulary
 
 # 演示组织（真实应用：StaticOrgDirectory.from_yaml 接你的组织源）
 ORG: dict[str, Any] = {
@@ -102,7 +102,7 @@ def create_app(db_dir: str | Path | None = None) -> FastAPI:
     org = StaticOrgDirectory.from_dict(ORG)
     engine = ProcessEngine(
         EngineConfig(
-            db_file=str(work / "flowork.db"), org=org, expression_functions=cel_vocabulary(org)
+            db_file=str(work / "procedo.db"), org=org, expression_functions=cel_vocabulary(org)
         )
     )
     engine.repository.deploy(load_definition(json.dumps(FLOW), create_registry()))
@@ -126,7 +126,7 @@ def create_app(db_dir: str | Path | None = None) -> FastAPI:
             "available_actions": t.available_actions,
         }
 
-    app = FastAPI(title="flowork 待办中心参考实现")
+    app = FastAPI(title="procedo 待办中心参考实现")
 
     @app.post("/api/claims")
     def create_claim(body: dict[str, Any], request: Request) -> dict[str, Any]:
@@ -196,7 +196,7 @@ def create_app(db_dir: str | Path | None = None) -> FastAPI:
                     "opinion": body.get("opinion"),
                 },
             )
-        except FloworkError as exc:
+        except ProcedoError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"ok": True}
 
@@ -204,7 +204,7 @@ def create_app(db_dir: str | Path | None = None) -> FastAPI:
     def evidence(instance_id: str) -> dict[str, Any]:  # 证据页三面
         try:
             engine.runtime.get_instance(instance_id)
-        except FloworkError as exc:
+        except ProcedoError as exc:
             raise HTTPException(404, "实例不存在") from exc
         return {
             "state": engine.runtime.get_instance(instance_id).state,
@@ -235,7 +235,7 @@ def create_app(db_dir: str | Path | None = None) -> FastAPI:
     return app
 
 
-HTML = """<!doctype html><html><meta charset="utf-8"><title>flowork 待办中心（参考实现）</title>
+HTML = """<!doctype html><html><meta charset="utf-8"><title>procedo 待办中心（参考实现）</title>
 <style>
 body{font:14px/1.6 system-ui;margin:24px;max-width:860px}h3{margin:18px 0 6px}
 button{margin:2px 4px;padding:2px 10px;cursor:pointer}
@@ -244,7 +244,7 @@ button{margin:2px 4px;padding:2px 10px;cursor:pointer}
 .panel{background:#f7f7f7;border-radius:6px;padding:8px 12px;margin-top:8px;white-space:pre-wrap}
 input{padding:3px 6px;margin-right:6px}
 </style><body>
-<h2>flowork 待办中心（参考实现）</h2>
+<h2>procedo 待办中心（参考实现）</h2>
 <div>身份（演示假登录，真实应用接你的登录态）：<span id="users"></span></div>
 <h3>发起报销</h3>
 金额 <input id="amount" type="number" value="800"> 事由 <input id="reason" value="团队午餐">

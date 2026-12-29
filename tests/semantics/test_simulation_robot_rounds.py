@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from flowork.api import FlowBuilder, MultiInstance, ProcessEngine
+from procedo.api import FlowBuilder, MultiInstance, ProcessEngine
 
 
 def test_robot_handles_countersign_with_auto_pass() -> None:

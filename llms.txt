@@ -1,15 +1,15 @@
-# flowork
+# procedo
 
 > AI 生成应用时代的 BPM 审批流程引擎。Token 令牌内核，CEL 表达式单轨，用户词汇
-> 无「网关」（条件分支/同时进行/开始条件）。嵌入 Python 应用（`flowork.api` 一个
+> 无「网关」（条件分支/同时进行/开始条件）。嵌入 Python 应用（`procedo.api` 一个
 > 入口）或独立部署（REST /v2 + MCP 21 工具）。Python >= 3.11，SQLite 起步一行切 PostgreSQL。
 
 ## AI / coding agent 入口（集成首选）
 
-- [skills/flowork-integration/SKILL.md](skills/flowork-integration/SKILL.md)：**集成技能**——
+- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：**集成技能**——
   装配配方（可直接抄）/ 定义 JSON 骨架 / CEL 取人三条铁律 / 任务动作模型 / 错误处理表 /
   待办中心六条契约 / 流程图两层（Mermaid 与 designer 源码嵌入）/ 验收与收尾清单。
-  每条配方经 API 探针实跑验证。让 agent「用 flowork 做审批流」，先读这个。
+  每条配方经 API 探针实跑验证。让 agent「用 procedo 做审批流」，先读这个。
 - [examples/todo_center/todo_center.py](examples/todo_center/todo_center.py)：待办中心单文件
   参考实现（FastAPI，六条契约逐条落实，`uvicorn` 直接跑）。
 
@@ -29,11 +29,11 @@
 - [docs/product/README.md](docs/product/README.md)：产品文档地图——范围权威
   （[engine-v1/00-收敛版产品定义.md](docs/product/engine-v1/00-收敛版产品定义.md) ·
   [kernel-v2/spec.md](docs/product/kernel-v2/spec.md)）与各专题设计稿索引
-- 关键入口：`flowork/api.py` 公开门面（97 符号冻结，宿主/AI 只准 import 这里）；
-  `flowork/definitions/definition.py` 定义模型与 JSON 编解码（内部实现阅读）
+- 关键入口：`procedo/api.py` 公开门面（97 符号冻结，宿主/AI 只准 import 这里）；
+  `procedo/definitions/definition.py` 定义模型与 JSON 编解码（内部实现阅读）
 
 ## 仓库布局
 
-`flowork/`（内核+接入面）· `designer/`（信任面前端）· `skills/`（AI 集成技能）·
+`procedo/`（内核+接入面）· `designer/`（信任面前端）· `skills/`（AI 集成技能）·
 `examples/`（可抄资产）· `docs/`（手册/API/集成/产品规格）· `tests/`（质量防线）·
 `migrations/`（Alembic）

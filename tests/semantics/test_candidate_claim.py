@@ -14,14 +14,14 @@ from pathlib import Path
 
 import pytest
 
-from flowork.api import (
+from procedo.api import (
     EngineConfig,
     FlowBuilder,
     ProcessEngine,
     StaticOrgDirectory,
     TaskNotAvailableError,
 )
-from flowork.definitions.validator import InvalidDefinition
+from procedo.definitions.validator import InvalidDefinition
 
 ORG = {
     "users": {
@@ -205,8 +205,8 @@ def test_group_reference_stays_live_after_join(tmp_path: Path) -> None:
     这条钉住「引用保留、认领时展开」与「建任务时展开定格」的分野：后者在这条上
     必然失败（快照语义下 u_late 永远不是候选人）。持久化目录支持事后入组。
     """
-    from flowork.directory.store import DirectoryStore
-    from flowork.persistence.db import create_db_engine, file_url, session_factory
+    from procedo.directory.store import DirectoryStore
+    from procedo.persistence.db import create_db_engine, file_url, session_factory
 
     store = DirectoryStore(session_factory(create_db_engine(file_url(tmp_path / "org.db"))))
     store.create_org_unit("d_fin", name="财务部")

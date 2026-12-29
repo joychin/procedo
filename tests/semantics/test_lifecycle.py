@@ -5,11 +5,11 @@ from __future__ import annotations
 import pytest
 from sqlalchemy.orm.exc import StaleDataError
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import load_definition_file
-from flowork.definitions.node import MultiInstance
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import TaskNotAvailableError
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import load_definition_file
+from procedo.definitions.node import MultiInstance
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError
 from tests.conftest import EXAMPLES_DIR
 
 
@@ -21,7 +21,7 @@ def engine() -> ProcessEngine:
 
 
 def publish_example(engine: ProcessEngine, path) -> None:
-    from flowork.runtime.registry import create_registry
+    from procedo.runtime.registry import create_registry
 
     definition = load_definition_file(path, create_registry())
     engine.repository.deploy(definition)
@@ -130,7 +130,7 @@ def test_variables_merge_on_complete(engine: ProcessEngine):
     finance_task = engine.task.list_tasks(instance_id=instance_id)[0]
     engine.task.complete(finance_task.id, actor="u_finance")
     # 变量保存在实例行（通过命令读取）
-    from flowork.persistence.orm import ProcessInstanceRow
+    from procedo.persistence.orm import ProcessInstanceRow
 
     state = engine.execute(lambda ctx: ctx.session.get(ProcessInstanceRow, instance_id).variables)
     assert state.get("level") == "L2"
@@ -180,7 +180,7 @@ def test_optimistic_lock_retry(engine: ProcessEngine, monkeypatch: pytest.Monkey
     def flaky_factory():
         return original()
 
-    import flowork.engine.ops as ops
+    import procedo.engine.ops as ops
 
     real_run_once = ops._run_once
 
@@ -204,9 +204,9 @@ def test_engine_core_has_no_kind_branches():
     import re
     from pathlib import Path
 
-    from flowork.runtime.registry import create_registry
+    from procedo.runtime.registry import create_registry
 
-    engine_dir = Path(__file__).parent.parent.parent / "flowork" / "engine"
+    engine_dir = Path(__file__).parent.parent.parent / "procedo" / "engine"
     kinds = "|".join(sorted(create_registry().kinds()))
     pattern = re.compile(
         r"""==\s*["'](""" + kinds + r""")["']"""  # 字面量形态（双/单引号）
@@ -229,8 +229,8 @@ def test_cancel_process_rejected_on_terminal_instance(engine: ProcessEngine):
     """回归（code-review 2026-10 P1-2）：终态实例拒绝取消——修复前对 completed
     实例 cancel 仍发出 process_cancelled 事件（状态与事件背离，outbox 消费方
     误判）；对齐 terminate_process 的终态守卫。"""
-    from flowork.errors import InstanceNotFoundError
-    from flowork.events.domain import DomainEvent
+    from procedo.errors import InstanceNotFoundError
+    from procedo.events.domain import DomainEvent
 
     instance_id = engine.runtime.start_process("simple_approval", start_user="u_zhang")
     for assignee in ("u_manager", "u_finance"):  # 两站串行审批
@@ -249,7 +249,7 @@ def test_terminated_instance_no_fake_cancelled_event(engine: ProcessEngine):
     """回归（code-review 2026-10 P2-1）：complete_instance 只发 completed——
     终止路径的事件由调用方独占（带 actor/reason）。修复前 terminate 级联
     每实例双发（假 process_cancelled + process_terminated）。"""
-    from flowork.events.domain import DomainEvent
+    from procedo.events.domain import DomainEvent
 
     instance_id = engine.runtime.start_process("simple_approval", start_user="u_zhang")
     engine.runtime.terminate_process(instance_id, actor="u_admin", reason="作废")

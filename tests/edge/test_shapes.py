@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition
-from flowork.definitions.node import TaskDeadline
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition
+from procedo.definitions.node import TaskDeadline
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
 
 SHAPES = ["memory", "file", "twin-shared", "twin-double-tick"]
 

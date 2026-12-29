@@ -1,4 +1,4 @@
-# flowork 流程内核 v2 —— 架构与功能说明书
+# procedo 流程内核 v2 —— 架构与功能说明书
 
 | | |
 |---|---|
@@ -6,7 +6,7 @@
 | 日期 | 2026-10-09 |
 | 上游文档 | [kernel-v2-plan.md](../kernel-v2-plan.md)（调研与选型依据） |
 | 读者 | 内核实现者（按本文可直接开写代码）、插件作者、AI 编码代理（本文即防跑偏的契约） |
-| 现状标注 | ✓=已实现（以 flowork M0–M6 代码为准）｜◐=已有但需改造｜✗=新增 |
+| 现状标注 | ✓=已实现（以 procedo M0–M6 代码为准）｜◐=已有但需改造｜✗=新增 |
 
 **怎么读**：第 0 章是名词速查（每条一句大白话，全篇术语以此为准）；第 1–8 章讲「系统是什么」（模型层）；第 9–13 章讲「怎么跟它打交道」（接口层）；第 14–16 章讲「怎么开工」（实施层）。凡与现有代码不一致处均显式标注【v2 改造】，不标注即现状已如此。
 
@@ -52,7 +52,7 @@
 
 ## 2. 流程图纸的三要素：节点、连线、推进策略
 
-> **先说清一件容易误解的事：flowork 没有 BPMN 那种「网关」节点。**这是刻意的（builtin.py 注释原文：「用户词汇对齐现代工作流产品，无『网关』」）。BPMN 四种网关在 flowork 里被拆成三个更简单的机制组合表达，见 2.2/2.3 和映射表 2.4。好处：图上的框只表示「要做的事」，路由规则全部挂在箭头和节点的推进策略上，概念少一半。
+> **先说清一件容易误解的事：procedo 没有 BPMN 那种「网关」节点。**这是刻意的（builtin.py 注释原文：「用户词汇对齐现代工作流产品，无『网关』」）。BPMN 四种网关在 procedo 里被拆成三个更简单的机制组合表达，见 2.2/2.3 和映射表 2.4。好处：图上的框只表示「要做的事」，路由规则全部挂在箭头和节点的推进策略上，概念少一半。
 
 ### 2.1 节点（node）：图上的框
 
@@ -73,7 +73,7 @@
 
 ### 2.2 连线（flow）：图上的箭头
 
-**定义**：从节点 A 指向节点 B 的一条边，表示「A 走完可以到 B」。**路由条件挂在箭头上，不挂在节点上**——这是 flowork 与「网关节点」式引擎（Camunda）的核心差异。
+**定义**：从节点 A 指向节点 B 的一条边，表示「A 走完可以到 B」。**路由条件挂在箭头上，不挂在节点上**——这是 procedo 与「网关节点」式引擎（Camunda）的核心差异。
 
 字段（`SequenceFlow`，definitions/flow.py ✓）：
 
@@ -111,9 +111,9 @@
 
 实现提示：判定＝图遍历（各未完令牌所在节点的正向可达集 ∩ 本节点入边的来源集）；定义不可变，可达集可按 (definition, node) 缓存。驳回归零、管理员 move_token 等直调 activate 的路径不经放行门（现状如此，保持）。
 
-### 2.4 BPMN 网关 → flowork 映射（给读过 BPMN 的人）
+### 2.4 BPMN 网关 → procedo 映射（给读过 BPMN 的人）
 
-| BPMN 概念 | flowork 表达 |
+| BPMN 概念 | procedo 表达 |
 |---|---|
 | 排他网关（XOR，走一条） | branch 节点（route_mode=first_match）＋出边挂条件；或任意节点直接挂多条条件出边 |
 | 并行网关（AND，全走） | 任意节点多条无条件出边（自动并行）＋ 汇聚点 advance_policy=all（放行判定见 2.3） |
@@ -121,7 +121,7 @@
 | branch 节点本身 | 纯路由锚点，无副作用。价值：决策落点进审计日志、静态校验有挂靠、AI 改流程时有明确操作对象 |
 | 事件网关/消息等待 | 等待节点 wait（见 7.2，2026-10-09 已实施）：等消息/等时长/竞速三模式合一；多事件竞速=并行分支+any 汇聚图组合，等齐=+all 汇聚 |
 
-**关于「提交时自选下一节点」**：BPMN 系引擎（BPM 引擎/Activiti/Flowable/Zeebe）均无此路由模式，flowork 也不做内核语义——人的选择用**输出变量＋条件边**表达（个别 SaaS 把它做成标准外字段，主流量表不跟）。设计器可提供「选择题」交互把选项落成枚举变量，引擎语义零新增。
+**关于「提交时自选下一节点」**：BPMN 系引擎（BPM 引擎/Activiti/Flowable/Zeebe）均无此路由模式，procedo 也不做内核语义——人的选择用**输出变量＋条件边**表达（个别 SaaS 把它做成标准外字段，主流量表不跟）。设计器可提供「选择题」交互把选项落成枚举变量，引擎语义零新增。
 
 ### 2.5 内置八种节点类型（kind）字段表 ✓
 
@@ -162,8 +162,8 @@ HandlerRef = { handler: "处理器名", params: {...} }   # 按名从 HandlerReg
 **完整示例（自定义 http_request 节点）**：
 
 ```python
-from flowork.definitions.node import FlowNode
-from flowork.runtime.behavior import NodeBehavior
+from procedo.definitions.node import FlowNode
+from procedo.runtime.behavior import NodeBehavior
 
 class HttpRequestSpec(FlowNode):
     kind: str = "http_request"        # Spec：声明字段（pydantic 自动校验+序列化）
@@ -195,7 +195,7 @@ node_registry.register("http_request", HttpRequestSpec, HttpRequestBehavior,
 | nodes | list[FlowNode] | [] | 节点列表（各 kind 字段见 2.5） |
 | flows | list[SequenceFlow] | [] | 连线列表（见 2.2） |
 | variables | list[ProcessVariable] | [] | 变量声明。**现状：仅供设计器变量选择器与 dry-run 取样，不约束运行时传参**（见 3.2 的 v2 改造） |
-| deadline | {after_minutes, strategy} / null | null | 【v2.2 新增】实例级时限：整单最大存活时间，strategy=mark/cancel/terminate（见第 7 章）。对齐 Temporal Workflow Execution Timeout（原生实例级超时）；BPMN 系引擎需以子流程边界定时事件建模，flowork 取声明式字段 |
+| deadline | {after_minutes, strategy} / null | null | 【v2.2 新增】实例级时限：整单最大存活时间，strategy=mark/cancel/terminate（见第 7 章）。对齐 Temporal Workflow Execution Timeout（原生实例级超时）；BPMN 系引擎需以子流程边界定时事件建模，procedo 取声明式字段 |
 | start_on_message | list[{name, correlation_key?, input_mappings?, start_user?, business_key?}] | [] | 【v2 新增】消息启动声明：发布该名消息即发起实例（见 7.1）。启动订阅＝定义派生——published 即生效、retire 即失效，不落订阅表 |
 | layout | dict[code→{x,y}] | {} | 画布坐标，纯展示数据，引擎不消费，semantic diff 忽略 |
 
@@ -306,7 +306,7 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 **出口不可达＝技术故障【v2.3 第二十轮，初学者问答审计 D4】**：user_task 全部待办办结而两侧出口公式均未达成（绝对门槛高于实际人数、或缺省全票下投出混合票）→ 挂起＋故障单（消息含 item/approve/disapprove 三计数），拒绝静默卡死——待办清零、令牌未完、无任何信号是最坏的失败形态。配套设计期提示：出口公式「task.计数 与裸数字比较」→ WARNING `exit.bare_threshold`（建议相对式）。串行会签不受影响（下一位在守卫前已派发）；call_activity/wait 不在此列（等的是子实例/消息，非待办）。**触发票落账【v2.3 第二十二轮，多智能体对打修复】**：兜底与触发票**同事务**提交——投票命令成功返回（outcome 照常，实例转 suspended），已办行/理由/令牌计数/事件俱全，故障单三计数＝令牌持久计数（修前在投票命令内抛错致整笔回滚：任务回 ready、票与理由零留痕、故障单却写回滚前的数字）；处置＝`resolve skip` 跳过本节点，或 cancel/fail 终态——resume 对卡死节点不适用（恢复路径无命令上下文，守卫抛错、命令回滚）；模拟实例保持抛错（驱动器靠异常识别诚实停点，模拟不落故障单）。
 
 **单轨化决策**（结构化条件组 groups 退役，理由成文）：
-- flowork 的用户画像＝开发者+AI agent（engine-v1 三面同构），非低代码业务人员——
+- procedo 的用户画像＝开发者+AI agent（engine-v1 三面同构），非低代码业务人员——
   groups 的核心受益人不在目标用户内；主流开源引擎（Flowable/Camunda 7 的 UEL、
   Zeebe 的 FEEL）均为单一表达式语言，无双轨存储格式。
 - CEL 静态检查（§4.3）已追平 groups「天然合法」的可靠性优势。
@@ -340,7 +340,7 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 
 - **变量命名空间**：`input.*`（流程契约输入）、`vars.*`（运行中变量）、`task.*`（任务快照，超时改派/会签出口位注入，见 C.4）、`initiator`（发起人 Subject，全位点注入）。
 - **判断面事实目录**（expression-dataface F0–F3，2026-10-08 落地）：`now`（求值时刻，统一时钟 naive UTC，一次装配钉一时刻——组内多条公式同刻；全位点）、`instance`（实例全局事实 {id, started_at, business_key}，全位点注入；2026-10-09 内核收口批落地，模拟面试算面注入占位形状）、`prev_task`（上一站已完成任务，条件+取人位；查无不注入，静态预检温和跳过）、`node("code")`（引擎注入函数，点名查节点事实：runs/skipped/最近轮人物与票数；查无＝固定形状）、`wait`（等待结果 {result=matched|elapsed, message_name, message_id}，仅等待节点出边条件位，2026-10-09 §7.2 批）——与变量读写面（§10 variables_updated、§11 变量三方法）互补。词汇目录权威在 `expr/catalog.py`（保留词与位点白名单表驱动），validator 规则名 `*.{name}_unavailable`。路由决策审计落 `wf_route_decision`（§14），查询面 `history.route_decisions`。
-- **自定义函数**：经 SPI 端口 `ExpressionFunctions` 注册（第 9 章），**必须声明参数与返回类型**（词汇表 one_user/users/groups/mixed/bool，兼容性检查见 5.5）。**内核函数注册表出厂为空**——取人词汇全部由宿主注册（v2.1 定稿，理由见 5.5）；`flowork.contrib` 便利包提供 `manager_of` / `manager_chain` / `manager_at` / `users_with_role` / `users_in_org` / `has_role` 六个常见词汇，纯基于 OrgDirectory 端口实现，一行代码挂上。
+- **自定义函数**：经 SPI 端口 `ExpressionFunctions` 注册（第 9 章），**必须声明参数与返回类型**（词汇表 one_user/users/groups/mixed/bool，兼容性检查见 5.5）。**内核函数注册表出厂为空**——取人词汇全部由宿主注册（v2.1 定稿，理由见 5.5）；`procedo.contrib` 便利包提供 `manager_of` / `manager_chain` / `manager_at` / `users_with_role` / `users_in_org` / `has_role` 六个常见词汇，纯基于 OrgDirectory 端口实现，一行代码挂上。
 - **设计时检查**：`validate` 阶段做 CEL 静态检查（**全位点**，validator_conditions）——
   编译护栏/引用未声明变量/未注册函数与参数个数直接报错（K8s CRD 校验同款体验）；
   取人与改派位的根调用另做 returns 类型对位（谓词 bool 误用发布期即拦）。
@@ -359,13 +359,13 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 
 - 单人节点：assignee 调 complete（带 output，按 3.2 契约校验后写入变量）→ 令牌离开。
 - 会签节点：按 approve_exit/disapprove_exit 判定（CEL 公式，4.2）——比如 `task.approve_count * 100 >= task.item_count * 50` 且 3 人中 2 人同意即过；驳回出口同理；缺省不配＝该侧全票。
-- 驳回：outcome=reject，令牌按 reject_target 回退（未配则回上一人工节点）；被驳回的任务复活=生成**新**任务行，旧行进历史（cause_token_id 关联）✓。**复活圈定「最近一轮」【v2.3 定稿，2026-10-09 拍板】**：复活名单＝目标节点**最近一个已完结令牌**名下的表决行办理人（按 token_no 取最大；口径见下「表决行」条款【第十九轮】——无完结令牌才回退到该节点全部表决行历史）——多轮驳回时名单不随轮次膨胀。与主流引擎的**刻意差异**在此声明：BPMN 系引擎（Camunda/Flowable/BPM 引擎）重入活动时按定义**重新解析**办理人（人可能换、离职者自动剔除）；flowork 复活**原办理人**——驳回就是退回给原审批人重新表态，这是国内审批语义，不是缺失。兜底：原办理人名单为空（如首节点发起人）时走正常表达式解析。**驳回落点豁免自动通过【v2.2 成文】**：驳回产生的令牌、经 manual_participants 定格的参与者**不应用** auto_pass_* 策略——否则「发起人驳回→重新提交→又被 auto_pass 跳过」原地打转；现状由解析器 manual 短路隐式实现（participants/resolver.py），此处升格为语义保证，防未来重构丢掉（对标产品同规则）。
+- 驳回：outcome=reject，令牌按 reject_target 回退（未配则回上一人工节点）；被驳回的任务复活=生成**新**任务行，旧行进历史（cause_token_id 关联）✓。**复活圈定「最近一轮」【v2.3 定稿，2026-10-09 拍板】**：复活名单＝目标节点**最近一个已完结令牌**名下的表决行办理人（按 token_no 取最大；口径见下「表决行」条款【第十九轮】——无完结令牌才回退到该节点全部表决行历史）——多轮驳回时名单不随轮次膨胀。与主流引擎的**刻意差异**在此声明：BPMN 系引擎（Camunda/Flowable/BPM 引擎）重入活动时按定义**重新解析**办理人（人可能换、离职者自动剔除）；procedo 复活**原办理人**——驳回就是退回给原审批人重新表态，这是国内审批语义，不是缺失。兜底：原办理人名单为空（如首节点发起人）时走正常表达式解析。**驳回落点豁免自动通过【v2.2 成文】**：驳回产生的令牌、经 manual_participants 定格的参与者**不应用** auto_pass_* 策略——否则「发起人驳回→重新提交→又被 auto_pass 跳过」原地打转；现状由解析器 manual 短路隐式实现（participants/resolver.py），此处升格为语义保证，防未来重构丢掉（对标产品同规则）。
 
 **任务动作全集（每个都是 API，详见第 11 章）**：claim（从候选里认领）/ unclaim / complete / reject / transfer（转办，保持待办换人）/ assist（委派：生成 task_type=assist 的子任务， root_task_id 指回原任务，原任务保留在负责人名下；**主任务终态（complete/reject）同事务收口其协办待办，outcome=assist_cancel【v2.3 第一批】；只收口本主任务链（root_task_id），并签同令牌下他人发起的协办不动【v2.3 第二十五轮】**）/ complete_assist（受托人交还）/ add_countersigner（加签）/ consult（咨询【v2.3 第三批 A8】：生成 task_type=consult 的意见任务——「先收集意见、原办理人最后拍板」的两轮形态；意见不占票；咨询期间主任务软挂起，全部交回自动解禁并发 task_consult_finished 事件；对应 AI 场景「AI 给建议、人拍板」。**行业修正**：不抄 C7 delegation 的 assignee 轮转——派生独立工作项更现代，且 C7 的门禁不是硬门禁）/ complete_consult（交回意见：outcome=agree/reject 均为意见，不进会签计数）/ withdraw（撤回本人的已办，见下）。
 
 **动作表与 available_actions【v2.3 第二批 A1】**：动作可用性由**引擎的动作表**声明——按 `(state × task_type × 认领态)` 三维判定（tasks/actions.py，形态对齐 BPM 引擎 的 操作×状态 声明表；**不是**节点级配置——BPMN 无此位置、主流引擎不做节点级动作白名单）。`TaskInfo.available_actions` 由服务端算完下发（已认领的审批任务＝complete/reject/transfer/assist/add_countersigner/consult/unclaim；候选任务＝claim；协办任务＝complete_assist；咨询任务＝complete_consult【v2.3 第三批】）——**主流引擎均不下发此面**（C7/C8/Flowable 的任务响应逐字段核实无 permissions 字段），AI/前端拿到任务即知能做什么，属三面同构的差异点。分组借 Camunda 8 动词切分：work（complete/reject＝出结果）与 dispatch（transfer/assist/add_countersigner/claim/unclaim＝转移办理权）；**谁能做属宿主权限（M-A/插件），表只回答"这个任务当前允许哪些动作"**。
 
-**撤回（withdraw）【v2.3 第二批 A2 定稿，拍板④】**：撤回本人的已办（agree）任务＝**取消当前全部未完令牌 + 在原节点新建令牌与待办**（"取消当前+新建上游"，不改写历史——对齐全行业"完成不可变"铁律；Camunda 8 用独立权限 MODIFY_PROCESS_INSTANCE 管实例修改，flowork 将其归类为实例修改类动作，开放面授权归宿主）。**只有表决行可撤回【v2.3 第二十四轮，全仓 review P0-1】**：入口按表决行口径校验（审批类 + agree）——咨询意见/协办交回不是票，不可撤回；修前咨询人可撤回自己的意见行并在主节点重建审批待办＝凭空得票、原审批人被 auto_pass（探针实证）。**取消下游连带子实例【第二十五轮】**：撤回/驳回取消 `call_activity` 令牌时，其未完结子实例整棵子树同事务置 cancelled（子先父后）——修前子实例继续 running、待办仍在办，父侧重入再起一个（外部动作重复/孤儿）。**下游闸门**：本节点正向可达的下游（图遍历，不评条件）存在**进展**——表决行（口径见下「表决行」条款【第十九轮】：协办/咨询/自动通过不算进展）、或任一**未声明 `replay_safe`** 的节点有已完结令牌（人工任务/子流程/系统动作/等待：重走会二次执行对外动作、重新等待已消费的回调）——则**拒绝撤回并提示改用驳回**（错误携带进展明细：哪个节点、谁、什么结果）。判据②是**白名单**【2026-12-26】：行为契约 `NodeBehavior.replay_safe`——穿透型（start/end/branch/cc_task）声明，重走不重做对外业务动作，即时完结不拦；**传阅定案**【2026-12-26】：传阅件是只追加的通知，撤回重做再发一次、旧件保留（与驳回重报同一模型），传阅紧跟被通报的那一步审批、拦则等于有传阅就撤不了，故不拦；新节点类型缺省落在拦截一侧。修前为正向清单（只列 user_task/call_activity），系统节点与等待节点是盲区：实测下游付款已执行仍可撤回→重走二次付款；等待节点已被回调唤醒仍可撤回→重走重新等待，而原回调重发被判重复不再投递，实例无待办卡死。闸门生效后"取消全部未完令牌"与"只取消下游"等价（下游全未办时并行兄弟亦无已办）——不需要精细取消算法。撤回策略扩展（如"下游未读才可撤"的 UNREAD 档）后置：flowork 任务面暂无已读态。**同节点多票先后撤回【v2.3 第三十三轮】**：原令牌已完结 → 在原节点新建令牌重建撤回人待办；节点上已有撤回重建的在办令牌（另一票此前已撤回）时，后来的撤回**并入该令牌**（新增一席，待办同挂），不另建令牌——两张在办令牌会把顺序节点劈成两路（先办结的一路推向下流、另一路滞留原节点，之后被跳过时下游二次激活）。重建令牌以手动名单创建（名单＝撤回人），其后加签的分母按该令牌自身名单计，不按定义取人重算（定义里的人不在令牌上，重算会多算分母、票永远凑不齐）。**取消 `call_activity` 令牌时子实例树跟随结算的路径【v2.3 第三十三轮】**：撤回/驳回之外，竞速收尾、故障跳过、管理员取消/挪动令牌、实例完成收尾同样连带（`process_cancelled.reason=parent_token_cancelled:{取消原因}`）；管理员强制完成连带结算在办子实例（cancelled，`cascade_from` 指向被完成的实例）。多实例提前收工（paused/suspended 子不动）与终止级联（整树统一收口）维持各自语义。
+**撤回（withdraw）【v2.3 第二批 A2 定稿，拍板④】**：撤回本人的已办（agree）任务＝**取消当前全部未完令牌 + 在原节点新建令牌与待办**（"取消当前+新建上游"，不改写历史——对齐全行业"完成不可变"铁律；Camunda 8 用独立权限 MODIFY_PROCESS_INSTANCE 管实例修改，procedo 将其归类为实例修改类动作，开放面授权归宿主）。**只有表决行可撤回【v2.3 第二十四轮，全仓 review P0-1】**：入口按表决行口径校验（审批类 + agree）——咨询意见/协办交回不是票，不可撤回；修前咨询人可撤回自己的意见行并在主节点重建审批待办＝凭空得票、原审批人被 auto_pass（探针实证）。**取消下游连带子实例【第二十五轮】**：撤回/驳回取消 `call_activity` 令牌时，其未完结子实例整棵子树同事务置 cancelled（子先父后）——修前子实例继续 running、待办仍在办，父侧重入再起一个（外部动作重复/孤儿）。**下游闸门**：本节点正向可达的下游（图遍历，不评条件）存在**进展**——表决行（口径见下「表决行」条款【第十九轮】：协办/咨询/自动通过不算进展）、或任一**未声明 `replay_safe`** 的节点有已完结令牌（人工任务/子流程/系统动作/等待：重走会二次执行对外动作、重新等待已消费的回调）——则**拒绝撤回并提示改用驳回**（错误携带进展明细：哪个节点、谁、什么结果）。判据②是**白名单**【2026-12-26】：行为契约 `NodeBehavior.replay_safe`——穿透型（start/end/branch/cc_task）声明，重走不重做对外业务动作，即时完结不拦；**传阅定案**【2026-12-26】：传阅件是只追加的通知，撤回重做再发一次、旧件保留（与驳回重报同一模型），传阅紧跟被通报的那一步审批、拦则等于有传阅就撤不了，故不拦；新节点类型缺省落在拦截一侧。修前为正向清单（只列 user_task/call_activity），系统节点与等待节点是盲区：实测下游付款已执行仍可撤回→重走二次付款；等待节点已被回调唤醒仍可撤回→重走重新等待，而原回调重发被判重复不再投递，实例无待办卡死。闸门生效后"取消全部未完令牌"与"只取消下游"等价（下游全未办时并行兄弟亦无已办）——不需要精细取消算法。撤回策略扩展（如"下游未读才可撤"的 UNREAD 档）后置：procedo 任务面暂无已读态。**同节点多票先后撤回【v2.3 第三十三轮】**：原令牌已完结 → 在原节点新建令牌重建撤回人待办；节点上已有撤回重建的在办令牌（另一票此前已撤回）时，后来的撤回**并入该令牌**（新增一席，待办同挂），不另建令牌——两张在办令牌会把顺序节点劈成两路（先办结的一路推向下流、另一路滞留原节点，之后被跳过时下游二次激活）。重建令牌以手动名单创建（名单＝撤回人），其后加签的分母按该令牌自身名单计，不按定义取人重算（定义里的人不在令牌上，重算会多算分母、票永远凑不齐）。**取消 `call_activity` 令牌时子实例树跟随结算的路径【v2.3 第三十三轮】**：撤回/驳回之外，竞速收尾、故障跳过、管理员取消/挪动令牌、实例完成收尾同样连带（`process_cancelled.reason=parent_token_cancelled:{取消原因}`）；管理员强制完成连带结算在办子实例（cancelled，`cascade_from` 指向被完成的实例）。多实例提前收工（paused/suspended 子不动）与终止级联（整树统一收口）维持各自语义。
 
 **任务状态（对齐现状存储，不新增状态列）**：活表 state ∈ `ready | completed | cancelled`；「已认领」＝ ready 且 assignee 已固定（不设独立 claimed 态）；终态语义在历史的 outcome 里（agree/reject/transfer/auto_pass/withdrawn/assist/assist_cancel/cancelled；✓ 现状值 + v2.3 增 assist_cancel）。已被他人认领再认领 → `TaskNotAvailableError`。
 
@@ -390,7 +390,7 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 - `auto_approve`/`auto_reject` 会终结节点等待，之后的 deadline 不再触发；`reassign`/`escalate` 改写等待人后，剩余 deadline 继续对新任务计时。
 - wf_task.due_at 物化首条 deadline 的到期时刻（due_before 过滤与排序用，§12）。
 - **现状 `TimeoutPolicy{due_minutes, strategy}` 是单条 deadline 的退化形态**（strategy=notify → `[{after_minutes, notify}]` 一一映射），validate 兼容读取旧字段、semantic diff 视两种形态等价。
-- 形态依据：WS-HumanTask 1.0（OASIS，BPM 引擎 完整实现）即「多 deadline 各挂 escalation（notification / reassignment）」；个别 SaaS 实现把预警水位写死成五个字段，属劣化形态。Camunda 7/Flowable 无内建人工任务升级（要边界定时器＋监听器自搭），flowork 直接取标准形态。
+- 形态依据：WS-HumanTask 1.0（OASIS，BPM 引擎 完整实现）即「多 deadline 各挂 escalation（notification / reassignment）」；个别 SaaS 实现把预警水位写死成五个字段，属劣化形态。Camunda 7/Flowable 无内建人工任务升级（要边界定时器＋监听器自搭），procedo 直接取标准形态。
 - 实例级时限是**另一个字段**（图纸顶层 `deadline`，第 7 章），不混在任务 deadlines 里。
 
 **AI 的位置**：assignee 可以是任何主体（人/AI/外部系统），一律裸 id 字符串——引擎不区分、不记录主体类型（是不是 AI 归宿主身份系统）。AI 领待办/办理/驳回与人同一条路；引擎与目录不提供任何 AI 专属设施（身份表/凭证/状态机/问责链均不设）【v2.3 第十七轮：Agent 域整体移除】。谁有权限点，属权限插件（M9），内核只记事实。
@@ -468,7 +468,7 @@ register("finance_path", fn, params=[],           returns="groups")
 register("approvers_of", fn, params=["one_user"], returns="mixed")
 ```
 
-**`flowork.contrib` 便利包**（可选，一行挂上，纯基于 OrgDirectory 端口实现）：`manager_of(one_user)→one_user`（返回其上级；吃 `org:` 返回部门负责人——数据由宿主目录自定；吃 `role:` 设计期报错）、`manager_chain(one_user, number)→users`（沿管理链上溯；n>0 取第 n 级、n<0 直到顶层）、`manager_at(one_user, number)→one_user`（只取第 N 级上级；链不够长返回 null）、`users_with_role(string)→users`、`users_in_org(string)→users`（部门直接成员——取人位按部门展开的唯一写法【第十八轮】）、`has_role(one_user, string)→bool`。负责人类词汇（org_of、dept_leader 等）若目录无端口支撑，由宿主注册。
+**`procedo.contrib` 便利包**（可选，一行挂上，纯基于 OrgDirectory 端口实现）：`manager_of(one_user)→one_user`（返回其上级；吃 `org:` 返回部门负责人——数据由宿主目录自定；吃 `role:` 设计期报错）、`manager_chain(one_user, number)→users`（沿管理链上溯；n>0 取第 n 级、n<0 直到顶层）、`manager_at(one_user, number)→one_user`（只取第 N 级上级；链不够长返回 null）、`users_with_role(string)→users`、`users_in_org(string)→users`（部门直接成员——取人位按部门展开的唯一写法【第十八轮】）、`has_role(one_user, string)→bool`。负责人类词汇（org_of、dept_leader 等）若目录无端口支撑，由宿主注册。
 
 | 使用位置 | 接受的返回 | 引擎行为 |
 |---|---|---|
@@ -544,7 +544,7 @@ register("approvers_of", fn, params=["one_user"], returns="mixed")
 | 部署审计 | definition_deployed 事件流 |
 | 内核自身 | 不需要（6.1 三机制） |
 
-CRUD：新增与更新＝同一操作 `deploy`——**纯数据写入（INSERT 一行），应用零重启零重打包，秒级生效**（下一条 start 即用新版）。三入口：CLI（`flowork deploy 文件`）/ HTTP（`POST /v2/definitions/deploy`，designer「发布」按钮即此）/ MCP 工具。git 文件是可选增强（想要 PR 审查的团队走 git→CI→deploy），非必经；纯设计器用户可无文件直接发布。定位＝`get_definition(code, major?, revision?)`（缺省 latest）＋ `list_definitions(code_prefix, status, latest_only)`；删除两级＝`retire`（软删默认）＋ `purge`（物理删，CLI 专用、--force、无实例引用校验）。同批部署多定义原子（全成或全不成）。
+CRUD：新增与更新＝同一操作 `deploy`——**纯数据写入（INSERT 一行），应用零重启零重打包，秒级生效**（下一条 start 即用新版）。三入口：CLI（`procedo deploy 文件`）/ HTTP（`POST /v2/definitions/deploy`，designer「发布」按钮即此）/ MCP 工具。git 文件是可选增强（想要 PR 审查的团队走 git→CI→deploy），非必经；纯设计器用户可无文件直接发布。定位＝`get_definition(code, major?, revision?)`（缺省 latest）＋ `list_definitions(code_prefix, status, latest_only)`；删除两级＝`retire`（软删默认）＋ `purge`（物理删，CLI 专用、--force、无实例引用校验）。同批部署多定义原子（全成或全不成）。
 
 ### 6.6 快照与审计
 
@@ -560,7 +560,7 @@ CRUD：新增与更新＝同一操作 `deploy`——**纯数据写入（INSERT �
 | **消息**（✗ 新增） | 等一个外部事件带数据来 | 发布 `publish_message(name, correlation_key, payload, message_id, ttl_seconds)`。等待节点登记订阅 `(name, correlation_key)`——correlation_key 是 CEL 表达式（4.2），求值结果如报销单号用于匹配。**先到的消息进缓冲区**（wf_message_buffer，message_id 唯一防重，TTL 过期清理），订阅出现时按先来先服务关联；关联成功 → 载荷按节点 output 映射写入变量（与人工任务完成的写入路径同一条）→ 推进。订阅生命周期：节点离开（完成/取消/实例终止）即关，暂停期间保持。消息也可启动实例（start_on_message，见 7.1） |
 | **信号**（✗ 新增） | 等一声广播（不带数据） | `signal(name)`：唤醒所有在等这个名字的订阅。与消息的分工：信号只唤醒不写数据，消息带数据且点对点 |
 
-**实例时限（deadline）【v2.2 新增】**：图纸顶层 `deadline: {after_minutes, strategy}`，strategy ∈ mark（实例打超时标记＋发事件，流程继续跑）/ cancel（作废）/ terminate（终止）。发起时按自然分钟折算 deadline_at 物化进实例表，到点由 timer job 触发 `instance_deadline_reached` 事件并执行策略；实例已完成则静默不触发。暂停期间冻结、恢复后顺延（与节点定时器同规则）。依据：Temporal 的 Workflow Execution Timeout 是原生实例级超时（限制实例总生命周期）；BPMN 系引擎无原生等价物（要拿子流程包住主流程再挂中断型定时边界事件）——flowork 取声明式字段，不逼用户画「定时炸弹并行分支」。
+**实例时限（deadline）【v2.2 新增】**：图纸顶层 `deadline: {after_minutes, strategy}`，strategy ∈ mark（实例打超时标记＋发事件，流程继续跑）/ cancel（作废）/ terminate（终止）。发起时按自然分钟折算 deadline_at 物化进实例表，到点由 timer job 触发 `instance_deadline_reached` 事件并执行策略；实例已完成则静默不触发。暂停期间冻结、恢复后顺延（与节点定时器同规则）。依据：Temporal 的 Workflow Execution Timeout 是原生实例级超时（限制实例总生命周期）；BPMN 系引擎无原生等价物（要拿子流程包住主流程再挂中断型定时边界事件）——procedo 取声明式字段，不逼用户画「定时炸弹并行分支」。
 
 **终止/取消＝砍树（子树级联）【v2.3 第十五轮】**：`terminate` / `cancel` 与实例时限的 cancel/terminate 策略都是**整树动作**——父实例进入终态时，未结算子实例（含暂停/挂起中的）递归同置终态，待办撤销落历史（outcome=cancelled）；已结算子不动。顺序契约：先把树内全部未完令牌撤光、再逐实例落终态（子先父后）——`resume_parent_if_waiting` 只在父令牌仍 unfinished 时推进，先撤令牌保证子终态不误唤醒中间层。事件：父终态事件携带 `cascaded_instances` 清单，每个级联子发同款终态事件并带 `cascade_from` 溯源。多实例提前收工（§8.3 completion 命中终止剩余 running 子）**不走此语义**——那是完成侧的「提前下班」，paused/suspended 子属管理员域不动；管理员砍树不豁免暂停子（对齐 Camunda/Zeebe 子树终止，行业标配）。
 
@@ -594,7 +594,7 @@ CRUD：新增与更新＝同一操作 `deploy`——**纯数据写入（INSERT �
 - **取消清理**：`cancel_token` 经行为 on_cancel 钩子（全仓首个调用点）关订阅+删到时 Job——any 汇聚竞速收尾/终止/实例时限统一覆盖。
 - **暂停**：全动作拦截原则——订阅保持、命中落缓冲（TTL），恢复后 open 订阅反查补消费；定时器冻结恢复顺延（既有规则）。
 - **结果词汇**：`wait.result`（matched|elapsed）、`wait.message_name`、`wait.message_id`（signal 唤醒=null）——仅出边条件、不落实例变量；路由审计快照钉 wait 键。
-- **配套面**：`correlate_message`（同步关联：不缓冲、命中回传签收凭证 {instance_id/node_id/business_key/definition_code}、无人在等 None、重复幂等回放——Zeebe correlate 端点同款）；`waiting` 反查（open 订阅谁在等，CLI `flowork message waiting`）。api 面零新符号（dict 返回）。
+- **配套面**：`correlate_message`（同步关联：不缓冲、命中回传签收凭证 {instance_id/node_id/business_key/definition_code}、无人在等 None、重复幂等回放——Zeebe correlate 端点同款）；`waiting` 反查（open 订阅谁在等，CLI `procedo message waiting`）。api 面零新符号（dict 返回）。
 - **明确不做**：周期性触发（调度域，用户裁定）、等到绝对时刻（CEL 日期表达式后置）、边界事件/中断式等待（长期观察）。
 
 ## 8. 错误模型：什么算「业务上的不通过」，什么算「系统坏了」
@@ -654,7 +654,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 **补点名（2026-10-14 review 批——此前 §10 只逐字点名 36/45，其余以族称带过，读者无法从本文重建全集）**：上文未逐字点名的 9 个为 `task_assist_created` / `task_assist_cancelled` / `task_consult_created` / `task_consult_finished` / `task_countersigner_added` / `cc_created` / `node_activated_by_admin` / `node_cancelled_by_admin` / `token_moved_by_admin`。已删除成员（勿再订阅）：`task_delegated`、`task_resolved`（与 task_transferred/assist/consult 语义重复）、`node_failed`（零发射删除）。
 
-- **信封**：CloudEvents 1.0.2——type=事件名，id=outbox 行 id（可排序唯一串，消费端按 id 去重），source=`flowork://{engine_id}`，data=事件字段。
+- **信封**：CloudEvents 1.0.2——type=事件名，id=outbox 行 id（可排序唯一串，消费端按 id 去重），source=`procedo://{engine_id}`，data=事件字段。
 - **交付保证**：事件与业务变更**同一个数据库事务**写入 outbox（transactional outbox，库形态独有优势）；分发为至少一次，消费端需幂等（IdempotentSink 为进程内参考实现；消费器无 SKIP LOCKED/CAS，多副本同跑会重复投递——跨进程去重由业务侧落库幂等兜底）。
 - **不发什么**：引擎内部写变量不发事件（防刷屏——任务提交/钩子/映射的变量变更走 wf_variable_history 留痕表，见 14 章；血缘查询可得）；外部变量更新命令例外，发 variables_updated（低频高关注）；传阅已读不发（查询可得）。**模拟实例不发任何事件【第二十六轮】**：`variables_updated` 此前绕过 simulated 静默直接 append 事件缓冲，REST/MCP 对模拟实例调 `update_variables` 会惊动订阅方——现已归位。
 
@@ -669,7 +669,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 启动幂等三策略：`reject`（撞 key 报错，默认）/ `return_existing`（返回已有实例）/ `allow_duplicate`（明示放弃幂等）。任务完成侧幂等已由历史表 idempotency_key 支撑 ✓。
 
-**anticipate（只读预判）【v2.2 新增】**：给定任务与假想 outcome，返回 `{node_exit, instance_complete}`——预判「照此提交后节点是否出、实例是否完」。纯读：不落库、不改任何状态（读 token 会签计数＋出口规则即时计算）。用途：UI 的「你是最后一个审批人」提示、AI 预审。主流引擎无等价 API（Camunda/Flowable/BPM 引擎/Zeebe/Temporal 均未提供，源自对标产品的产品化创新），是 flowork 的 AI 原生差异点。
+**anticipate（只读预判）【v2.2 新增】**：给定任务与假想 outcome，返回 `{node_exit, instance_complete}`——预判「照此提交后节点是否出、实例是否完」。纯读：不落库、不改任何状态（读 token 会签计数＋出口规则即时计算）。用途：UI 的「你是最后一个审批人」提示、AI 预审。主流引擎无等价 API（Camunda/Flowable/BPM 引擎/Zeebe/Temporal 均未提供，源自对标产品的产品化创新），是 procedo 的 AI 原生差异点。
 
 ## 12. REST API（web 包，C8 v2 风格）【v2 大部分新增】
 
@@ -689,19 +689,19 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 - 只读预判【v2.2】：`POST /v2/tasks/{id}/anticipate`（body 携带假想 outcome，返回 `{node_exit, instance_complete}`，不落库不改状态）。
 - 变量读写【变量 I/O 批登记，随 /v2 批实施】：`GET /v2/instances/{id}/variables`（值全集）；`PATCH /v2/instances/{id}/variables`（body 为 `{name: value}` 合并写，校验三门槛：白名单/类型/非终态，语义见 docs/product/kernel-v2/variable-io-api.md）；`GET /v2/instances/{id}/variables/history`（游标分页，可按 name 过滤）。写需 scope `instances:variables`（engine-v1 02-权限模型）。
 - 错误体统一 `{"error": {code, message, details}}`。
-- **运维面收尾【2026-12-28，多智能体对打 FINDINGS #7/#12/#15】**：`POST /v2/definitions/validate`（只校验不发布——设计时 + 部署期 L3/L4 与 deploy 同入参同严格度，返回 `{ok, issues}`）；deploy 响应新增 `warnings`（WARNING 级逐条，ERROR 照旧 422）；`POST /v2/incidents/{id}/resolve`（body `{action, actor}`，五动作词表在路由层收敛为 422）；`claim/unclaim` 认领人读 `X-Flowork-Actor`（`body.user` 兼容，全缺 422 指路）——此前全站只有这两个动作不读身份头。**契约面批【第二十七轮】**：认领人优先级与全站 actor_of 对齐（`body.actor` > 头 > `body.user`）；messages/search 翻页由路由层按 offset 切片（修前 offset 只放大 SQL LIMIT，第二页恒第一页）；全部搜索 filter 与消息/任务动作入参做形状守卫（坏输入 422，不再裸 500/静默降级）；`reject` 支持 `variables`；孤儿故障单 `skip` 改 409 指路 resume/retry。
+- **运维面收尾【2026-12-28，多智能体对打 FINDINGS #7/#12/#15】**：`POST /v2/definitions/validate`（只校验不发布——设计时 + 部署期 L3/L4 与 deploy 同入参同严格度，返回 `{ok, issues}`）；deploy 响应新增 `warnings`（WARNING 级逐条，ERROR 照旧 422）；`POST /v2/incidents/{id}/resolve`（body `{action, actor}`，五动作词表在路由层收敛为 422）；`claim/unclaim` 认领人读 `X-Procedo-Actor`（`body.user` 兼容，全缺 422 指路）——此前全站只有这两个动作不读身份头。**契约面批【第二十七轮】**：认领人优先级与全站 actor_of 对齐（`body.actor` > 头 > `body.user`）；messages/search 翻页由路由层按 offset 切片（修前 offset 只放大 SQL LIMIT，第二页恒第一页）；全部搜索 filter 与消息/任务动作入参做形状守卫（坏输入 422，不再裸 500/静默降级）；`reject` 支持 `variables`；孤儿故障单 `skip` 改 409 指路 resume/retry。
 
 ## 13. MCP 工具（M7 落地）
 
 > **落地状态（2026-10-12 实施；2026-10-13 收尾批增至 19；2026-12-28 修复后复查增至 21）**：已作为 contrib/mcp
 > 插件实施（设计 openface-plugin-design.md §3：catalog 纯 dispatch + lowlevel
-> Server 传输壳；stdio 启动 `python -m flowork.contrib.mcp.server`）。
+> Server 传输壳；stdio 启动 `python -m procedo.contrib.mcp.server`）。
 
 首批 18 个：validate_spec / dry_run / deploy / **definition_drift**（AI/CI 对账，6.5）/ list_definitions / start_instance / query_instance / signal_instance / publish_message / **update_instance_variables**（外部改值，随 M7 落地，入参出参复用 §11）/ list_my_tasks / claim_task / complete_task / reject_task / **anticipate_task**（AI 预判提交后果，只读，v2.2）/ pause_instance / list_incidents / resolve_incident。入参出参直接复用第 11 章的 pydantic DTO（tasks/models.py 已为 MCP 预留 typed DTO ✓）。
 
 【收尾批，2026-10-13】增 **resume_instance**（拍板④：pause 无 resume 不对称——AI 暂停后需人走 REST/CLI 兜底；恢复暂停是低风险对称动作，内核 resume_process 已就绪）。
 
-> **定位（2026-12-28 运维面收尾；同日修复后复查修订）**：MCP 冻结在 **21** 工具，不再扩——补 `cancel_instance` / `terminate_instance`（用户拍板：与 REST 三面同构优先于工具数冻结；此前 AI 经 MCP 起的实例走错只能换 REST/Python 收尾）。冻结面的其余表述不变，不再扩——AI 集成者走 Python 门面（`skills/flowork-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`flowork.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。**【第三十二轮·三面同构】cancel_instance/terminate_instance**：入参 instance_id/actor（必填）/reason；语义与 REST `POST /v2/instances/{id}/cancel|terminate` 相同（级联撤令牌与未结算子实例、terminate 联动关闭 open 故障单），返回 `{instance_id, state}`（state 读回）。
+> **定位（2026-12-28 运维面收尾；同日修复后复查修订）**：MCP 冻结在 **21** 工具，不再扩——补 `cancel_instance` / `terminate_instance`（用户拍板：与 REST 三面同构优先于工具数冻结；此前 AI 经 MCP 起的实例走错只能换 REST/Python 收尾）。冻结面的其余表述不变，不再扩——AI 集成者走 Python 门面（`skills/procedo-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`procedo.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。**【第三十二轮·三面同构】cancel_instance/terminate_instance**：入参 instance_id/actor（必填）/reason；语义与 REST `POST /v2/instances/{id}/cancel|terminate` 相同（级联撤令牌与未结算子实例、terminate 联动关闭 open 故障单），返回 `{instance_id, state}`（state 读回）。
 **【第二十七轮】校验口径兑现**：`validate_spec` 改走 `pre_deploy_issues`（设计时 + L3/L4），deploy 响应附 `warnings`；`reject_task` 支持 `variables`；`resolve_incident` 直调也校验五动作词表；`list_my_tasks` 的 `completed/cancelled` 死档收窄并指路 REST 已办查询。
 
 ## Part C：实施层（怎么开工）
@@ -730,14 +730,14 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 **存储策略（与宿主库的关系）**：
 
 - **默认同库**（PG 独立 schema；SQLite/MySQL 靠 wf_ 前缀隔离）。理由：事务性 outbox 要求事件与业务变更同事务（工单更新+流程推进+事件落库，要么全成要么全不成），跨库即失效；备份一致性；少运维一个库。
-- **分开的三种例外**：多副本 sidecar（flowork 独立 PG，outbox 降级为至少一次）；宿主库不在支持矩阵；合规强制隔离。
+- **分开的三种例外**：多副本 sidecar（procedo 独立 PG，outbox 降级为至少一次）；宿主库不在支持矩阵；合规强制隔离。
 - **支持矩阵**：SQLite（开发默认）/ PostgreSQL（生产一等）/ MySQL（社区尽力）。**不做 NoSQL 后端**（outbox 依赖关系型事务）。
 - **日志边界**：领域事件/已办历史/定义版本**必须进库**（审计与状态同事务是根基）；**应用运行日志不进库**（走 logging/OTel 标准通道——库不是日志系统）。outbox 设保留策略（消费确认后可清理/归档，默认 90 天可配）。
 
 ## 15. 模块布局（目标）
 
 ```
-flowork/
+procedo/
   definitions/          # + versioning.py（major/revision 判定）
   expr/cel.py           # ✓ CEL 求值（已替换 asteval；formula.py 已删除；条件单轨化后 groups 亦退役，§4.1）
   engine/
@@ -829,7 +829,7 @@ v2.2 增补对标的直接来源（核实于 2026-10-07）：对标产品行为�
 
 用户发起两轮讨论后定稿四项，同步修复前三轮遗留三处硬伤：
 
-1. **参与者函数零内置**：内核函数注册表出厂为空，取人词汇全部宿主经 ExpressionFunctions 注册，内核只保类型系统与校验（§5.5）。理由与节点注册表「官方插件不吃小灶」铁律同源。四个原内置函数中三个挪 `flowork.contrib`（§15 新增目录）；部门类词汇（org_of/dept_leader）数据源无端口支撑，归宿主。
+1. **参与者函数零内置**：内核函数注册表出厂为空，取人词汇全部宿主经 ExpressionFunctions 注册，内核只保类型系统与校验（§5.5）。理由与节点注册表「官方插件不吃小灶」铁律同源。四个原内置函数中三个挪 `procedo.contrib`（§15 新增目录）；部门类词汇（org_of/dept_leader）数据源无端口支撑，归宿主。
 2. **OrgDirectory 瘦身为引擎必需四方法**（is_member/subjects_in/manager_of/snapshot）：取人（组→人）归表达式词汇，关系判断（人→组）与定格归引擎——方向相反，后者无法用自定义函数表达。默认实现＝静态目录（空配置四方法返回 False/[]/None/{}）；validate 对「图纸用组主体而目录空配置」警告；不强制宿主实现。
 3. **身份快照 actor_context**（§5.6 新增、§3.4/§14/§16-P1-7 联动）：任务完成事务内调 snapshot(subject) 把操作者当时的岗位/角色/部门原样定格进 wf_task_history（JSON 袋 4KB 上限，内核不解析）。动机：审计要回答「他当时是谁」，不能只记 id。§6.6 落「审计四件套」公式。可选加强（解析依据快照「为什么是他」）记下不做。
 4. **类型词汇统一＋硬伤修复**：返回类型枚举 subject/subjects/groups/participants/bool → **one_user/users/groups/mixed/bool**（参数与返回共用，消 org 缺口）；超时示例 `manager_of(assignee)` → `manager_of(task.assignee)`（C.4 task.* 可用范围扩「超时策略求值」）；候选槽接受 mixed 自动拆槽（消「混合 ParticipantSet 用不到候选」）；补 None/空传播三规则、组展开「直接成员不含子部门」、Subject=string 检查强度诚实声明；§3.3/§4.2 示例裸 originator 统一为 initiator（与 C.4 命名空间一致）。
@@ -840,13 +840,13 @@ v2.2 增补对标的直接来源（核实于 2026-10-07）：对标产品行为�
 
 1. **§2.3 all 汇聚放行判定定稿**（本轮最重要，正确性修复）：现状「等全部直接入边 settled」在上游条件分支未命中时永久死锁。改为可达性语义（除已停靠令牌外无未完令牌可达即放行；只看未完令牌，旧 settled 令牌不算数），与 Flowable（静态可达性＋活跃执行扫描）、Zeebe 8.6（#10031）同族；对标产品「来源无令牌＝满足」为同步建令牌模型下的简化特例，因 v2 消息节点引入异步到达不可沿用，故一步到位。§2.4 映射表两行联动（并行/包容汇聚都指回 2.3）。
 2. **§5.1 超时改 deadline 列表形态**（对齐 WS-HumanTask「多 deadline 各挂 escalation」）：`deadlines: [{after_minutes, action}]` 五动作（notify/reassign/escalate/auto_approve/auto_reject）；多 notify＝多级预警（个别 SaaS 写死五个预警水位字段的标准替代形态）；escalate＝**图纸给目标**（`escalate_to` CEL 表达式，必填；v2.3 第十四轮起引擎不再调 OrgDirectory.manager_of）→查无转故障单；现状 TimeoutPolicy 为退化形态，validate 兼容、semantic diff 等价。§2.5/§4.2/§3.3/C.3/C.5 联动。
-3. **实例级 deadline 新增**（§3.1 字段/§3.3 示例/§3.4+§14 deadline_at/§7 语义/§10 事件）：Temporal 原生 Workflow Execution Timeout 同款；BPMN 系需子流程边界定时事件建模，flowork 取声明式字段。新事件 instance_deadline_reached（增补 13→14）。
+3. **实例级 deadline 新增**（§3.1 字段/§3.3 示例/§3.4+§14 deadline_at/§7 语义/§10 事件）：Temporal 原生 Workflow Execution Timeout 同款；BPMN 系需子流程边界定时事件建模，procedo 取声明式字段。新事件 instance_deadline_reached（增补 13→14）。
 4. **§5.1 驳回落点豁免 auto_pass 成文**：现状靠解析器 manual_participants 短路隐式实现（行为等价于对标产品同规则实现），升格为语义保证，防「发起人驳回→重提交→又被跳过」打转及未来重构丢失。
 5. **anticipate 只读 API 新增**（§11/§12/§13，MCP 首批 16→17 加 anticipate_task）：预判提交后果，主流引擎无等价物，定位 AI 原生差异点。
 6. **§1 非目标 +2**：提交时自选下一节点（BPMN 系引擎均无此路由模式，输出变量＋条件边建模——推翻讨论初稿「加 allow_target_choice」的倾向，§2.4 落建模指引）；催办归宿主/通知插件。
 7. **开工项 +3**：P0-7（汇聚放行）、P1-8（deadline 演进）、P1-9（anticipate）。
 
-讨论过但**不采纳**：审批托付按流程限定作用域（delegation_of 加流程参）——与第六轮「OrgDirectory 瘦身为引擎必需四方法」定稿冲突，托付替换可在宿主目录/表达式层组合实现，记下不做。对拍确认不借的对标产品设计：驳回复活改写历史行（flowork 新任务行＋cause_token_id 更优）、Redis 分布式锁、引擎内线程池异步推进、connection 空节点、实例 bak 归档体系、单 int 版本号。
+讨论过但**不采纳**：审批托付按流程限定作用域（delegation_of 加流程参）——与第六轮「OrgDirectory 瘦身为引擎必需四方法」定稿冲突，托付替换可在宿主目录/表达式层组合实现，记下不做。对拍确认不借的对标产品设计：驳回复活改写历史行（procedo 新任务行＋cause_token_id 更优）、Redis 分布式锁、引擎内线程池异步推进、connection 空节点、实例 bak 归档体系、单 int 版本号。
 
 
 ### 第八轮（2026-10-09，v2.2→v2.3，行业对标两轮定稿）
@@ -854,7 +854,7 @@ v2.2 增补对标的直接来源（核实于 2026-10-07）：对标产品行为�
 背景：先以 对标产品行为逐文件对拍内核现状（A 档 11 项候选；对标明细两篇已移出仓库、仅本地留档），再以主流开源引擎源码级对拍校准（[delta-industry-benchmark.md](./delta-industry-benchmark.md)：Camunda 7.23/8、Flowable 7、BPM 引擎 7.74、Temporal、SpiffWorkflow、Conductor）。用户拍板采纳综合建议。本轮落 spec 四项：
 
 1. **动作票数语义定稿（§5.1 新增块）**：transfer＝票随人走（转办不增减应办总数、被转办人完成计一票）；add_countersigner＝加签人各占一票（item_count 随名单同步增加）；assist 不计票。「不占票的加签」用 assist/consult 表达，两路分流——对标产品按加签组归并算一票的归并形态不采纳（主流引擎无票数概念无从对齐，且归并破坏 item_count 与任务行数对应）。
-2. **驳回复活圈定「最近一轮」（§5.1 驳回条款）**：复活名单＝目标节点最近一个已完结令牌（token_no 最大）名下办理人，多轮驳回名单不膨胀；无完结令牌才回退全量历史。同时声明与主流的**刻意差异**：BPMN 系引擎重入时按定义重新解析办理人，flowork 复活原办理人（国内审批语义），原名单为空时兜底走表达式解析。
+2. **驳回复活圈定「最近一轮」（§5.1 驳回条款）**：复活名单＝目标节点最近一个已完结令牌（token_no 最大）名下办理人，多轮驳回名单不膨胀；无完结令牌才回退全量历史。同时声明与主流的**刻意差异**：BPMN 系引擎重入时按定义重新解析办理人，procedo 复活原办理人（国内审批语义），原名单为空时兜底走表达式解析。
 3. **前视式自动跳过列入非目标（§1）**：「他后面还会审、这关免审」（participateLater 形态）——主流引擎零实现（GitHub 全域 lookAheadParticipants 零命中）、需用未来变量决策、失效模式是审批链空洞且审计不可见；向后看三策略（auto_pass_originator/previous/participated）覆盖真实诉求，前视信息只做 anticipate 只读提示。
 4. **WorkCalendar 表述诚实化（§5.1 超时）**：现状＝自然分钟直算（端口零消费，spec 原文「按 WorkCalendar 折算」与实现不符）；行业事实＝历史耗时全行业一律墙钟、零引擎按人算日历（C7 按人算的 Task 参数是死参数、Flowable 已删），**双日历口径明确不做**；端口收敛方向（删除或仅接 deadline 到期折算）随第二批拍板。
 
@@ -864,7 +864,7 @@ v2.2 增补对标的直接来源（核实于 2026-10-07）：对标产品行为�
 
 第八轮拍板后的第二批落地（依据 A1/A2/A5 的行业修正版），落 spec 三项：
 
-1. **撤回语义定稿（§5.1 新增块，拍板④落地）**：撤回＝取消当前全部未完令牌+原节点新建（"取消当前+新建上游"，不改写历史，对齐全行业"完成不可变"铁律）；**下游闸门**＝正向可达下游（图遍历不评条件）存在人工进展（非取消已办，或 user_task/call_activity 的已完结令牌）即拒绝并提示改用驳回，错误携带进展明细；穿透节点（branch/cc_task/start/end）的即时完结不拦（对齐行业穿透节点不拦口径；pilot leave 实证 branch 即刻完结曾误拦，首版实现即踩此坑后修正）。闸门生效后取消范围不再需要精细算法（拍板④由本闸门自然覆盖）。撤回归类**实例修改类**动作，授权归宿主开放面。行业零实现，flowork 首创。
+1. **撤回语义定稿（§5.1 新增块，拍板④落地）**：撤回＝取消当前全部未完令牌+原节点新建（"取消当前+新建上游"，不改写历史，对齐全行业"完成不可变"铁律）；**下游闸门**＝正向可达下游（图遍历不评条件）存在人工进展（非取消已办，或 user_task/call_activity 的已完结令牌）即拒绝并提示改用驳回，错误携带进展明细；穿透节点（branch/cc_task/start/end）的即时完结不拦（对齐行业穿透节点不拦口径；pilot leave 实证 branch 即刻完结曾误拦，首版实现即踩此坑后修正）。闸门生效后取消范围不再需要精细算法（拍板④由本闸门自然覆盖）。撤回归类**实例修改类**动作，授权归宿主开放面。行业零实现，procedo 首创。
 2. **动作表与 available_actions（§5.1 新增块，A1 修正版落地）**：动作可用性＝引擎声明表按 (state × task_type × 认领态) 判定（tasks/actions.py），**不是**节点级配置；`TaskInfo.available_actions` 服务端算完下发——主流引擎均无此面（三引擎任务响应逐字段核实），AI/前端拿到任务即知能做什么。分组：work（complete/reject）/dispatch（transfer/assist/add_countersigner/claim/unclaim）。
 3. **WorkCalendar 端口删除（§5.1 超时/§9，A5 收口）**：全仓零消费死端口；行业对拍定论＝历史耗时全行业一律墙钟、零引擎按人算日历（C7 按人算的 Task 参数是死参数、Flowable 已删），双日历口径不做；after_minutes 定稿为恒自然分钟。将来要工作日超时按 Flowable 形态重立（节点级具名日历+引擎级注册表+发布期校验），不复活本端口。公开面符号删除（api 快照测试同步）。
 
@@ -882,7 +882,7 @@ v2.2 增补对标的直接来源（核实于 2026-10-07）：对标产品行为�
 部署期引用校验 L3+L4 实装（definitions/validator_deploy.py，由 deploy 在事务内调用——与纯设计时 validator*.py 分居：这两层要查库/查注册表/查目录）：
 
 1. **L3 定义内引用**：call_activity 引入 `binding` 字段（§2.5）——deployment 绑定＝目标未发布 deploy 期 **ERROR**（Zeebe deployment binding 同义）；latest（缺省）＝**WARNING**（子流程可独立部署、运行期解析最新版，先子后父合法）；自引用（递归流程首版）合法跳过。service_task handler 未注册＝**WARNING**（实施修订：先 deploy 后 register_handler 是既有合法模式，测试即此用法）；strict 升 ERROR。
-2. **L4 目录实体存在性**：取人位（assignee/assignees/candidate_users/recipients/reassign_to）CEL 表面量经 `subject_exists` 钩子（duck-typing 探测 org 丰富面，不动 SPI 四方法）；False＝WARNING、strict ERROR；None＝静默跳过（目录未实现该能力，零噪音——行业一致：组织实体引用部署期不校验，flowork 自持目录有能力做但默认不拦发布）。
+2. **L4 目录实体存在性**：取人位（assignee/assignees/candidate_users/recipients/reassign_to）CEL 表面量经 `subject_exists` 钩子（duck-typing 探测 org 丰富面，不动 SPI 四方法）；False＝WARNING、strict ERROR；None＝静默跳过（目录未实现该能力，零噪音——行业一致：组织实体引用部署期不校验，procedo 自持目录有能力做但默认不拦发布）。
 3. **纪律落地**：`EngineConfig.strict_deploy_validation=False`（缺省）——全部 L3/L4 默认 WARNING 留痕（logger），可见优于静默；True 时升 ERROR 拦发布（fail-fast）。字面量提取 `string_literals`（lark AST，STRING_LIT token——宿主于 validator_deploy.py，cel.py 行数红线）。
 4. A10（模拟试跑）设计稿就绪待下一批（simulation-dryrun-design.md；落点 behaviors.py 已随等待节点批释放）。
 
@@ -892,7 +892,7 @@ v2.2 增补对标的直接来源（核实于 2026-10-07）：对标产品行为�
 
 1. **入口与标记**：`start_process(..., simulated=True)` 与 `RuntimeService.simulate(code, variables) -> SimulationReport`；实例行 `simulated` 列（迁移 0002）。条件边按初始变量**真求值**（与令牌模拟层的显式选择相反）。
 2. **行为分支五点**（kind 知识住在行为里——`NodeBehavior.performs_external_work` 类属性声明外部副作用，引擎核心零 kind 分支，kind 守卫测试实证）：user_task 进入即完成（approval_exit=simulated，不建任务、不走 auto_pass 票数语义）；service_task 恒 **stub**（行业共识：模拟绝不执行真实副作用）；cc_task 不建传阅件；call_activity 递归传播 simulated（子实例同标记）；wait 冻结为卡点（不订阅、不建到时 Job——**卡点即报告发现**）。
-3. **隔离（行业空白，flowork 一等公民化）**：事件不投 outbox（`CommandContext.suppress_events`——试跑不得惊动订阅方；路由审计行不受影响=报告数据源）；不建任何 Job（含实例时限）；`history.instances()` 默认排除模拟实例（`include_simulated=True` 可含）。
+3. **隔离（行业空白，procedo 一等公民化）**：事件不投 outbox（`CommandContext.suppress_events`——试跑不得惊动订阅方；路由审计行不受影响=报告数据源）；不建任何 Job（含实例时限）；`history.instances()` 默认排除模拟实例（`include_simulated=True` 可含）。
 4. **报告**（engine/simulation.py，F2 现查模式不预存）：终态＋令牌时间线＋stub 清单（performs_external_work 节点到访）＋卡点（首个未完令牌所在）＋路由轨迹（wf_route_decision 现查——F3 资产天然数据源）。**报告诚实呈现覆盖度**：stub 与卡点都是发现。执行错（如公式错）按既有二分直接抛给试跑调用方（模拟失败=定义会挂， Caller 即诊断对象）。
 5. 真实路径零影响（回归断言：真实启动仍建任务/发事件）；builder 产 FlowNode extra 袋的 getattr 惯例延续（同第十一轮）。
 
@@ -945,7 +945,7 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 
 来源：转办通知问题的排查走查扩成全库审计——「谁真正办过这一票」谓词全库缺失，六个名单类消费方清一色 `outcome != "cancelled"`，转办/协办/咨询/自动通过行渗入名单（六例实测：单人节点挂起、会签应办数膨胀违背票随人走、prev_task 读到协办收口行**改变路由**、auto_pass 策略**静默代投**、串行会签**无声死锁**、撤回误拦）。两处语义裁定（用户拍板「都收紧」）：auto_pass 不算表决（一次代投不得滚成终身代投）；转办人不算已参与（票由被转办人代为行使，多问一次人优于替人投一票）。
 
-1. **§5.1 表决行条款**（本轮主条款）：表决行＝审批类任务＋agree/reject；轮次消耗行（串行会签专用）＝审批类且已终结。五+一位点统接 `flowork/tasks/vote.py` 单一谓词（`vote_criteria`/`consumed_turn_criteria`，SQL 下推）：驳回复活名单、prev_task·node() 判断面、auto_pass_participated、auto_pass_previous、撤回进展判据①、串行会签下一棒（behaviors 的 handled_assignees）。
+1. **§5.1 表决行条款**（本轮主条款）：表决行＝审批类任务＋agree/reject；轮次消耗行（串行会签专用）＝审批类且已终结。五+一位点统接 `procedo/tasks/vote.py` 单一谓词（`vote_criteria`/`consumed_turn_criteria`，SQL 下推）：驳回复活名单、prev_task·node() 判断面、auto_pass_participated、auto_pass_previous、撤回进展判据①、串行会签下一棒（behaviors 的 handled_assignees）。
 2. **会签票数三计数不受影响**（TokenRow 计数器，dispatch 类动作不触计数——审计确认安全面）；历史查询面（已办列表含协办行）维持展示语义不变；`wf_route_decision` 历史 snapshot 不迁移（如实记录当时计算值）。
 3. **validator 新规则 `user_task.exit.misplaced`**（走查顺带发现的不同族问题）：approve_exit/disapprove_exit 写在节点顶层会被 extra 袋静默收下，行为只读 multi_instance 内同名字段——出口公式零告警失效、静默回退全票。设计期 ERROR 指路（可见优于静默）。
 4. **测试**：`tests/semantics/test_outcome_semantics.py` 行种类×消费动作矩阵（复活/路由/跳过策略/串行下一棒/撤回闸门/validator 错位），断言钉走查探针事实；既有测试全量回归（纯 agree 路径行为不变——谓词对其无差）。
@@ -989,9 +989,9 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 
 1. **REST 故障单处置端点（§12）**：`POST /v2/incidents/{id}/resolve`（五动作，body `{action, actor}`；动作词表在路由层收敛为 422——内核未知动作是裸 ValueError 会落 500）。此前只有 MCP 的 resolve_incident 能处置，独立部署的运维被迫换通道。
 2. **只校验不发布 + deploy 响应告警（§12）**：`POST /v2/definitions/validate` 返回 `{ok, issues}`，口径＝`RepositoryValidationMixin.pre_deploy_issues`（设计时 + 部署期 L3/L4，与 deploy 事务内两道校验同入参同严格度）；deploy 响应新增 `warnings`（WARNING 级逐条；ERROR 照旧 422）。修前 REST 发布通道看不到任何设计期/部署期告警，AI 设计师只能起内存引擎彩排。
-3. **claim/unclaim 走身份头（§12）**：认领人读取顺序＝`X-Flowork-Actor` > `body.user`（旧写法兼容）> `body.actor`；全缺 422 指路。修前全站只有这两个动作不读身份头，漏传时错误消息里的用户名是空的。
+3. **claim/unclaim 走身份头（§12）**：认领人读取顺序＝`X-Procedo-Actor` > `body.user`（旧写法兼容）> `body.actor`；全缺 422 指路。修前全站只有这两个动作不读身份头，漏传时错误消息里的用户名是空的。
 4. **账本 oracle 补策略自动通过（测试基建）**：`assert_vote_ledger` 的旧文案「auto_pass 归档不动计数」漏了创建时的参与者策略命中（`approve_count = len(skipped)`，归档行 outcome=auto_pass、事件 reason=strategy）。修正为「表决行 + 策略自动通过 − 撤票 == 计数」，对打里串行会签实例的账本判例自此可通过。
-5. **MCP 定位与文档收口**：MCP 冻结 19 工具，不与 REST 合并（协议/进程模型/依赖权重不同；共享面在 `flowork.api` 服务层，不在传输层）；工具描述补 skip 手术范围、孤儿故障单关闭路径、消息缺键口径、deploy 先 validate_spec。手册 07/08、API.md、integration.md、SKILL.md 同步：发起口与修改口闸门不对称（start 只过 input 契约）成文。
+5. **MCP 定位与文档收口**：MCP 冻结 19 工具，不与 REST 合并（协议/进程模型/依赖权重不同；共享面在 `procedo.api` 服务层，不在传输层）；工具描述补 skip 手术范围、孤儿故障单关闭路径、消息缺键口径、deploy 先 validate_spec。手册 07/08、API.md、integration.md、SKILL.md 同步：发起口与修改口闸门不对称（start 只过 input 契约）成文。
 
 ### 第二十四轮（2026-12-28，全仓 review 批 0——五个 P0）
 
@@ -1001,7 +1001,7 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 2. **命令内嵌套引擎调用复用外层事务（§8 命令原子性）**：新增命令上下文（ContextVar）——命令内再调引擎公开 API（模拟查桩的根实例上溯、宿主 handler 内读 history 等）不再另开会话，直接在外层会话/事务内执行；异常随外层一起回滚。修前内存库（StaticPool 单连接）下嵌套会话关闭时的 COMMIT/ROLLBACK 会把外层已 flush 未提交行提前落库，模拟失败会留下 running 半提交实例（探针实证）。故障单记录等「回滚后独立事务」路径在事务结束后恢复上下文，语义不变（回归 `tests/semantics/test_command_atomicity.py`）。
 3. **示例页 JS 字面量转义（contrib/web）**：`_demo_page` 的 `code` 经 `json.dumps` 后再转义 `<`/`>`/`&` 为 `\u003c` 等。修前 `</script>` 可提前结束脚本块（反射 XSS；配置定义目录时同源还有文件写面）。补 `</script>` 回归。
 4. **设计器发布门禁（designer）**：`saveNow` 返回成功/失败；发布前必须保存成功，且只允许 `defInfo.source === 'db'`（顶栏入口同步收窄）。修前保存失败仍继续发布＝发出库里上一版草稿；db 形态下打开本地文件（source=local，保存只导出）也能点发布＝发出库中同 code 的另一份定义（review P0-4）。
-5. **PG 夹具重置护栏（测试基建）**：`FLOWORK_TEST_PG_URL` 指向的库名不含 `test` 时必须显式 `FLOWORK_TEST_PG_RESET_SCHEMA=1`，否则套件拒绝运行。修前每个测试前无条件 `DROP SCHEMA public CASCADE`——变量指错即整库 schema 被删（review P0-5）。
+5. **PG 夹具重置护栏（测试基建）**：`PROCEDO_TEST_PG_URL` 指向的库名不含 `test` 时必须显式 `PROCEDO_TEST_PG_RESET_SCHEMA=1`，否则套件拒绝运行。修前每个测试前无条件 `DROP SCHEMA public CASCADE`——变量指错即整库 schema 被删（review P0-5）。
 
 ### 第二十五轮（2026-12-28，全仓 review 批 1——内核语义边界六条）
 
@@ -1030,7 +1030,7 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 1. **messages/search 翻页（§12）**：offset 由路由层切片（`page_payload`），修前只放大 SQL LIMIT——第二页恒第一页、游标不终止、深 offset 放大成千万行扫描。
 2. **输入形状守卫全覆盖（§12）**：messages/jobs/incidents/events/instances 的 filter 值、publish 的 name/payload/message_id/ttl、tasks 的 users/target/outcome、complete/reject 的 variables 全部路由层守卫；修前 `name=["m"]` 存成 `"['m']"`、`users="u2"` 静默空操作、多处裸 500。
 3. **`reject` 支持 variables（§11/§12）**：REST 与 MCP 同补（内核本就支持）——SKILL 契约 4「驳回理由经 variables 回写」不再只有 Python 门面能原子做到；`complete` 的非 dict variables 由静默丢弃改 422。
-4. **错误映射（§8/§12）**：新增 `InstanceStateError`（status=409）——孤儿故障单 `skip`、paused/终态实例 `resolve resume` 不再裸 FloworkError/assert 落 500；deploy 的 `target_major` 路由层形状守卫 + `_baseline` 改抛 `DefinitionError`（422）。
+4. **错误映射（§8/§12）**：新增 `InstanceStateError`（status=409）——孤儿故障单 `skip`、paused/终态实例 `resolve resume` 不再裸 ProcedoError/assert 落 500；deploy 的 `target_major` 路由层形状守卫 + `_baseline` 改抛 `DefinitionError`（422）。
 5. **认领优先级（§12）**：claim/unclaim 改为与全站 `actor_of` 同序（`body.actor` > 头 > `body.user` 兼容），修前与其它动作相反。
 6. **MCP 校验口径（§13）**：`validate_spec` 改走 `pre_deploy_issues`；deploy 响应附 `warnings`；`resolve_incident` 动作词表校验、`list_my_tasks` 死档收窄、`reject_task` 补 variables。
 7. **jobs/activate 线程池（§12）**：同步写命令 `activate_jobs` 移 `run_in_threadpool`——修前 async 路由在事件循环线程上做 DB 写，SQLite 锁竞争会卡死全部 /v2 请求。
@@ -1043,13 +1043,13 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 1. **迁移漂移真检测**：新增 `compare_metadata` 对 `upgrade head` 库的空差断言（旧测试是当前 metadata 对当前 metadata 的自证循环，ORM 加列忘写迁移永不红）；旧库升级指引改为 `stamp 0001_baseline` 后 `upgrade head`——直接 `stamp head` 会让 0002–0008 的存在性守卫整体跳过，早期 create_all 旧库永久缺列。
 2. **CI 补齐**：`needs_http` 真服务器冒烟与 designer（`npm ci` + `npm run build`）进入 gates workflow——此前两档永不执行。
 3. **假绿收紧**：钩子写入测试断言路由真选中条件边；CEL 错误截断改单元级；一票否决回退与模拟咨询停点改精确断言。
-4. **版本与卫生**：designer `package.json`/`package-lock` 版本纳入守卫并跟随 `flowork.__version__`；版本元组比较单源；删除失效的 gateway 迁移脚本；todo_center 惰性应用（import 无建引擎副作用）。
+4. **版本与卫生**：designer `package.json`/`package-lock` 版本纳入守卫并跟随 `procedo.__version__`；版本元组比较单源；删除失效的 gateway 迁移脚本；todo_center 惰性应用（import 无建引擎副作用）。
 
 ### 第二十九轮（2026-12-28，全仓 review 批 5——文档收口）
 
 来源同前（纯文档修正，无行为变化）。
 
-1. **操作指引**：`flowork tick` 示例改 `--db`（CLI 不读 `FLOWORK_DB`）；默认内置调度归于 REST 进程（设计器 web 缺省关且不连运行时库）；`FLOWORK_DB` 适用面三处统一（REST/MCP/Alembic；嵌入式用 `EngineConfig`、设计器用 `FLOWORK_DESIGNER_DB`、CLI 用 `--db`）；目录协议补 `is_member`（内核候选判定直接消费）；手册 06 deadlines 改 dict 写法；手册 07 simulate 隔离口径更新；SKILL 设计器挂载与变量声明修正；API.md 的 `fail_job` 参数与 MCP 工具名对齐真实签名。
+1. **操作指引**：`procedo tick` 示例改 `--db`（CLI 不读 `PROCEDO_DB`）；默认内置调度归于 REST 进程（设计器 web 缺省关且不连运行时库）；`PROCEDO_DB` 适用面三处统一（REST/MCP/Alembic；嵌入式用 `EngineConfig`、设计器用 `PROCEDO_DESIGNER_DB`、CLI 用 `--db`）；目录协议补 `is_member`（内核候选判定直接消费）；手册 06 deadlines 改 dict 写法；手册 07 simulate 隔离口径更新；SKILL 设计器挂载与变量声明修正；API.md 的 `fail_job` 参数与 MCP 工具名对齐真实签名。
 2. **spec 自身漂移**：事件 id 可排序串、`task_type` 补 consult、定义文件只支持 JSON、contrib 词汇六个、`TaskNotAvailableError`、工作日历表述清除、`message_received` 三路先发、`resolve_incident(incident_id, action, actor)`、C.5 冲突族改名。
 3. **产品文档**：engine-v1 00/03 补 Agent 废止注记（04 已有）；designer-simulation-plan 批 3 补排练面移除注记；product/README 状态、scaffolding-plan 本地路径去承诺；README 的 MCP 定位与测试数；全量相对链接校验零断链。
 
@@ -1057,7 +1057,7 @@ Zeebe inputCollection/outputCollection 契约实装（multi-instance-call-design
 
 来源同前（工程守卫批，无行为变化）。
 
-1. **投影守卫改 AST 并收紧**：`from flowork import <子模块>` 不再整体放行（`from flowork import engine` 可绕过门面，2026-12-28 review X12）；docstring 示例不误伤；`import flowork`（元数据）与 contrib 层内自引用保留；新增守卫自检用例。
+1. **投影守卫改 AST 并收紧**：`from procedo import <子模块>` 不再整体放行（`from procedo import engine` 可绕过门面，2026-12-28 review X12）；docstring 示例不误伤；`import procedo`（元数据）与 contrib 层内自引用保留；新增守卫自检用例。
 2. **kind 分支守卫扩形**：单引号、字面量在左、`in (...)`/`not in (...)` 形态均纳入扫描——引擎核心零 kind 分支铁律的扫描面补齐。
 3. **账本覆盖延伸**：wait 消息命中与候选认领两条确定性走查接入 `assert_instance_ledger`（票数/已办对账/终态契约）。
 
@@ -1138,8 +1138,8 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
    `due_before`，REST tasks/search、MCP list_my_tasks、CLI `task list` 三面透传；
    `priority` 补节点声明面 `UserTaskSpec.priority`（0–100，缺省 50）——此前只有
    字段与默认值、无任何写入口。
-3. **独立进程装配第四钩子**：`FLOWORK_SETUP` 增 `org(db_file) -> CoreOrgDirectory`，
-   在词汇解析前调用（DB 版目录 + 默认词汇组合可用）；优先级 显式参数 > FLOWORK_ORG >
+3. **独立进程装配第四钩子**：`PROCEDO_SETUP` 增 `org(db_file) -> CoreOrgDirectory`，
+   在词汇解析前调用（DB 版目录 + 默认词汇组合可用）；优先级 显式参数 > PROCEDO_ORG >
    setup.org。
 4. **历史时刻与排序收口**：已办行/变量血缘行的 `created_at` 改走 `config.now()`
    （修前列默认墙钟）；历史行 id 改引擎可排序串（同事件 id 形）——冻结钟/虚拟钟下
@@ -1156,7 +1156,7 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
 8. **随机结构词汇扩参**：random_gen 8→13 类块（新增候选认领 / 咨询 / 协办 / 加签 /
    委托），执行计划与 runner 同步扩动作；120 迭代随机套件全绿。
 9. **设计器三点 + REST 响应模型**：readonly 审计面加载最新发布版（无发布版回退草稿，
-   顶栏徽标）；样式全部作用域化到 `.flowork-designer`（宿主页不污染，守卫测试）；
+   顶栏徽标）；样式全部作用域化到 `.procedo-designer`（宿主页不污染，守卫测试）；
    依赖声明改 peerDependencies（宿主提供 React/ReactFlow）；REST 端点补
    response_model（`contrib/rest/_responses.py`；自由形状响应保持 dict 并注明）。
 10. **长尾**：`trace_instance`/`events`/`task_history` limit 参数化（缺省全量）；

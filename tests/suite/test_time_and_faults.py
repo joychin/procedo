@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import complete_of, expect_position
 
@@ -97,7 +97,7 @@ def test_pause_freezes_timer_until_resumed(suite_engine: ProcessEngine) -> None:
 
 def bring_to_boom(engine: ProcessEngine) -> str:
     iid = engine.runtime.start_process("suite_fragile", start_user="u_dev_wu")
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         complete_of(engine, iid, "u_dev_wu")  # boom 炸：命令回滚 + Incident + suspended
     assert engine.runtime.get_instance(iid).state == "suspended"
     return iid
@@ -118,7 +118,7 @@ def test_technical_failure_suspends_then_resume_recurs(suite_engine: ProcessEngi
     engine.runtime.resolve_incident(open_incident(engine, iid), action="resume", actor="ops")
     assert engine.runtime.get_instance(iid).state == "running"
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         complete_of(engine, iid, "u_dev_wu")  # 修复前复发
     assert engine.runtime.get_instance(iid).state == "suspended"
 

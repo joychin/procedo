@@ -169,7 +169,7 @@ preview = engine.repository.verdict(definition)     # 同款 VersionVerdict，�
 不做判定）：
 
 ```python
-from flowork.api import semantic_diff
+from procedo.api import semantic_diff
 
 changes = semantic_diff(base_definition, target_definition)
 # [{'type': 'node', 'action': 'removed', 'key': 'audit', 'detail': '删除节点 audit（user_task）'},
@@ -278,7 +278,7 @@ engine.repository.definition_drift("templates/")
 ```
 
 CI 里挂一条 drift 检查，防止「改了模板忘部署」「库里混进手发定义」。
-CLI 同款：`uv run flowork drift <目录>`。
+CLI 同款：`uv run procedo drift <目录>`。
 
 ### 查看与取回定义
 
@@ -301,7 +301,7 @@ engine.repository.get_definition_json(code, major, revision)           # 原始 
 | 用指定版本发起 | `start_process(..., major=N, revision=M)` |
 | 下线（可恢复） | `retire(code)`；恢复＝重新 deploy |
 | 彻底删除 | `purge(code, force=True)`（API 与 CLI 都要显式 force） |
-| git / 库对账 | `definition_drift(dir)` / CLI `flowork drift` |
+| git / 库对账 | `definition_drift(dir)` / CLI `procedo drift` |
 
 ## 本章小结
 

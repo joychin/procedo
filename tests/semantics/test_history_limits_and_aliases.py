@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.persistence.orm import EventOutboxRow, TaskHistoryRow
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.persistence.orm import EventOutboxRow, TaskHistoryRow
 
 FIXED = datetime(2026, 1, 1, 9, 0, 0)
 

@@ -1,11 +1,11 @@
 [project]
-name = "flowork"
-version = "0.2.0"
+name = "procedo"
+version = "0.3.0"
 description = "An embeddable BPM workflow engine for Python — token-based kernel, standalone deployment, pluggable REST/MCP surfaces and expression functions."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "flowork" }]
+authors = [{ name = "procedo" }]
 dependencies = [
     "pyyaml>=6.0",
     "pydantic>=2.7",
@@ -39,37 +39,37 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project.scripts]
-flowork = "flowork.cli.app:app"
+procedo = "procedo.cli.app:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["flowork"]
+packages = ["procedo"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
 [tool.importlinter]
-root_package = "flowork"
+root_package = "procedo"
 
 [[tool.importlinter.contracts]]
 name = "内核不得 import 插件包（contrib）——官方插件不吃小灶（spec §9 铁律）"
 type = "forbidden"
 source_modules = [
-    "flowork.definitions",
-    "flowork.runtime",
-    "flowork.expr",
-    "flowork.spi",
-    "flowork.events",
-    "flowork.tasks",
-    "flowork.participants",
-    "flowork.persistence",
-    "flowork.engine",
-    "flowork.jobs",
-    "flowork.directory",
-    "flowork.errors",
-    "flowork.clock",
+    "procedo.definitions",
+    "procedo.runtime",
+    "procedo.expr",
+    "procedo.spi",
+    "procedo.events",
+    "procedo.tasks",
+    "procedo.participants",
+    "procedo.persistence",
+    "procedo.engine",
+    "procedo.jobs",
+    "procedo.directory",
+    "procedo.errors",
+    "procedo.clock",
 ]
-forbidden_modules = ["flowork.contrib"]
+forbidden_modules = ["procedo.contrib"]
 ignore_imports = []
 # 注：definitions→runtime→engine 的传递链是既有分层现实（runtime.behavior 懒加载
 # engine.routing），分层拆解不在本契约范围——随内核 v2 模块重排（spec §15）再立。
@@ -78,32 +78,32 @@ ignore_imports = []
 name = "内核与公开门面不得 import 投影/插件（cli 与 contrib 全量）——依赖单向：投影/插件→api→内核"
 type = "forbidden"
 source_modules = [
-    "flowork.api",
-    "flowork.definitions",
-    "flowork.runtime",
-    "flowork.expr",
-    "flowork.spi",
-    "flowork.events",
-    "flowork.tasks",
-    "flowork.participants",
-    "flowork.persistence",
-    "flowork.engine",
-    "flowork.jobs",
-    "flowork.directory",
-    "flowork.errors",
-    "flowork.clock",
+    "procedo.api",
+    "procedo.definitions",
+    "procedo.runtime",
+    "procedo.expr",
+    "procedo.spi",
+    "procedo.events",
+    "procedo.tasks",
+    "procedo.participants",
+    "procedo.persistence",
+    "procedo.engine",
+    "procedo.jobs",
+    "procedo.directory",
+    "procedo.errors",
+    "procedo.clock",
 ]
-forbidden_modules = ["flowork.cli", "flowork.contrib"]
+forbidden_modules = ["procedo.cli", "procedo.contrib"]
 ignore_imports = []
-# 注 1：「投影/插件只准直接 import flowork.api」的正向纪律由
+# 注 1：「投影/插件只准直接 import procedo.api」的正向纪律由
 # tests/test_projection_surface.py 静态扫描守卫——forbidden 契约按传递闭包判定，
-# flowork.api 作为 re-export 聚合器必然链到内部包，正向规则无法用 forbidden 表达。
-# 注 2：公开面符号冻结于 flowork/api.py（快照测试 tests/test_api_surface.py 守卫）；
-# 内核重排（spec §15）只准动内部件。宿主与 AI 同样只准依赖 flowork.api。
+# procedo.api 作为 re-export 聚合器必然链到内部包，正向规则无法用 forbidden 表达。
+# 注 2：公开面符号冻结于 procedo/api.py（快照测试 tests/test_api_surface.py 守卫）；
+# 内核重排（spec §15）只准动内部件。宿主与 AI 同样只准依赖 procedo.api。
 
 [tool.ruff.lint.per-file-ignores]
-"flowork/persistence/orm.py" = ["RUF012", "E402"]  # SQLAlchemy mapped_column 惯例 + 尾部再导出 v2 表（同 Base 元数据的刻意结构）
-"flowork/cli/*.py" = ["B008"]              # typer Argument/Option 惯例
+"procedo/persistence/orm.py" = ["RUF012", "E402"]  # SQLAlchemy mapped_column 惯例 + 尾部再导出 v2 表（同 Base 元数据的刻意结构）
+"procedo/cli/*.py" = ["B008"]              # typer Argument/Option 惯例
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF"]
@@ -128,11 +128,11 @@ markers = [
     "quarantined: 已知 flaky，默认跳过；修复前不得依赖其绿灯",
     "randomized: 随机流程结构生成测试，默认排除；-m randomized 显式运行",
     "needs_http: 需要起 HTTP 服务的插件层测试，默认排除",
-    "needs_postgres: 需要 PostgreSQL 的冒烟测试，默认排除；FLOWORK_TEST_PG_URL 指定现成实例，未设则自动 docker 起删（无 docker 整组跳过）",
+    "needs_postgres: 需要 PostgreSQL 的冒烟测试，默认排除；PROCEDO_TEST_PG_URL 指定现成实例，未设则自动 docker 起删（无 docker 整组跳过）",
 ]
 
 [tool.coverage.run]
-source = ["flowork"]
+source = ["procedo"]
 
 [tool.coverage.report]
 exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]

@@ -1,6 +1,6 @@
 """设计器样式作用域（第三十二轮）：npm 嵌入形态不得污染宿主页面。
 
-index.css 的每条顶层规则都必须挂在容器类 ``.flowork-designer`` 下
+index.css 的每条顶层规则都必须挂在容器类 ``.procedo-designer`` 下
 （``:root`` / ``body`` / ``html`` / ``#root`` / ``*`` 已在作用域化时改为容器）；
 ``@keyframes`` 例外——只登记动画名，不产生选择器作用域。
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 DESIGNER = Path(__file__).resolve().parents[1] / "designer"
 CSS = DESIGNER / "src" / "index.css"
 APP = DESIGNER / "src" / "App.tsx"
-ROOT = ".flowork-designer"
+ROOT = ".procedo-designer"
 
 
 def _top_level_selectors(css: str) -> list[str]:

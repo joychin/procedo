@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from flowork.cli.app import app
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import dump_definition
+from procedo.cli.app import app
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import dump_definition
 
 runner = CliRunner()
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -138,7 +138,7 @@ def test_task_claimable_lists_candidate_group_member(tmp_path):
     )
     runner.invoke(app, ["deploy", _write(tmp_path / "cand.json", flow), "--db", str(db)])
 
-    from flowork.api import EngineConfig, ProcessEngine
+    from procedo.api import EngineConfig, ProcessEngine
 
     engine = ProcessEngine(EngineConfig(db_file=str(db)))
     engine.runtime.start_process("cli_candidate", start_user="u_other")
@@ -169,7 +169,7 @@ def test_scenario_run_stopped_script_exits_nonzero(tmp_path):
 
     from typer.testing import CliRunner
 
-    from flowork.cli.app import app as cli_app
+    from procedo.cli.app import app as cli_app
 
     definition = {
         "code": "cli_stop",

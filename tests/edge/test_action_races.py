@@ -15,12 +15,12 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import TimeoutPolicy
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.job_service import JobStateError
-from flowork.errors import FloworkError, TaskNotAvailableError
-from flowork.persistence.orm import JobRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import TimeoutPolicy
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.job_service import JobStateError
+from procedo.errors import ProcedoError, TaskNotAvailableError
+from procedo.persistence.orm import JobRow
 
 
 def _linear(code: str) -> FlowBuilder:
@@ -82,7 +82,7 @@ def _take(engine: ProcessEngine, instance_id: str, assignee: str):
 def _race(calls: list[Callable[[], object]]) -> list[tuple[bool, object]]:
     """真线程并发执行，收集 (成功?, 返回值或异常)。
 
-    领域异常（FloworkError 族）以类型对象入列；其余异常以实例入列——
+    领域异常（ProcedoError 族）以类型对象入列；其余异常以实例入列——
     竞态里合法的败方必须是明确的领域异常，随机系统错误直接判测试失败。
     """
     threads: list[threading.Thread] = []
@@ -91,7 +91,7 @@ def _race(calls: list[Callable[[], object]]) -> list[tuple[bool, object]]:
     def _run(index: int, call: Callable[[], object]) -> None:
         try:
             results[index] = (True, call())
-        except FloworkError as exc:
+        except ProcedoError as exc:
             results[index] = (False, type(exc))
         except Exception as exc:  # 带回主线程判失败（非领域异常即测试失败）
             results[index] = (False, exc)
@@ -291,10 +291,10 @@ def test_pause_vs_complete_exactly_one_takes_effect(edge_engines) -> None:
         if not ok:
             if not isinstance(loser, type):
                 raise AssertionError(f"竞态中出现非领域异常：{loser!r}")
-            assert issubclass(loser, FloworkError), f"败方必须是领域异常，实际 {loser!r}"
+            assert issubclass(loser, ProcedoError), f"败方必须是领域异常，实际 {loser!r}"
 
     if engine.runtime.get_instance(iid).state == "paused":
-        # 暂停胜出：办理被拦（FloworkError），恢复后放行
+        # 暂停胜出：办理被拦（ProcedoError），恢复后放行
         engine.runtime.resume_process(iid, actor="admin")
         engine.task.complete(task.id, actor="u_a")
     assert engine.runtime.get_instance(iid).state == "completed"

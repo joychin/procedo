@@ -15,16 +15,16 @@ from __future__ import annotations
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition
-from flowork.definitions.node import MultiInstance, TaskDeadline
-from flowork.definitions.validator import IssueLevel, validate_definition
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.engine.kernel import ParticipantCountMismatchError, ParticipantLimitError
-from flowork.participants.org_directory import OrgDirectory
-from flowork.runtime.registry import create_registry
+from procedo import contrib
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition
+from procedo.definitions.node import MultiInstance, TaskDeadline
+from procedo.definitions.validator import IssueLevel, validate_definition
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.engine.kernel import ParticipantCountMismatchError, ParticipantLimitError
+from procedo.participants.org_directory import OrgDirectory
+from procedo.runtime.registry import create_registry
 
 ORG_DATA = {
     "users": {
@@ -294,7 +294,7 @@ def test_explicit_limit_still_guards_at_start():
 
 
 def test_dedupe_preserves_first_seen_order():
-    from flowork.participants.resolver import _dedupe
+    from procedo.participants.resolver import _dedupe
 
     assert _dedupe(["b", "a", "b", "c", "a"]) == ["b", "a", "c"]
     assert _dedupe([]) == []

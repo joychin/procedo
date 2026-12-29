@@ -16,7 +16,7 @@
 
 ## 隔离与报告（两处行业空白）
 
-- **模拟实例一等公民**：查询面默认过滤 simulated + **硬性禁写**（不投 outbox、不写真实分区变量历史）+ 生产护栏（可配置直接拒绝——C8 Test mode 真跑真数据只能警告，flowork 引擎层根治）；幂等键加 `sim:` 前缀豁免；清理挂 CLI（`purge --simulated --before N天`）。
+- **模拟实例一等公民**：查询面默认过滤 simulated + **硬性禁写**（不投 outbox、不写真实分区变量历史）+ 生产护栏（可配置直接拒绝——C8 Test mode 真跑真数据只能警告，procedo 引擎层根治）；幂等键加 `sim:` 前缀豁免；清理挂 CLI（`purge --simulated --before N天`）。
 - **报告复用 route_audit**：模拟跑完 `wf_route_decision` 天然是逐步路由轨迹（F3 资产协同）；SimulationReport＝终态+token 时间线+**stub 节点清单**（覆盖度诚实可见）+卡点（all 汇聚不放行即停——本身就是发现）。
 
 ## 边界（写进文档防误解）

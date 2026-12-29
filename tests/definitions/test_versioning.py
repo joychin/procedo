@@ -11,16 +11,16 @@ import json
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable, dump_definition
-from flowork.definitions.versioning import (
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable, dump_definition
+from procedo.definitions.versioning import (
     TriggeredRule,
     compute_verdict,
     content_hash_of,
 )
-from flowork.engine.engine import ProcessEngine
-from flowork.events.domain import DomainEvent
-from flowork.persistence.orm import EventOutboxRow, ProcessDefinitionRow
+from procedo.engine.engine import ProcessEngine
+from procedo.events.domain import DomainEvent
+from procedo.persistence.orm import EventOutboxRow, ProcessDefinitionRow
 
 
 def _linear(code: str = "ver", assignee: str = "'u_a'") -> ProcessDefinition:
@@ -37,7 +37,7 @@ def _linear(code: str = "ver", assignee: str = "'u_a'") -> ProcessDefinition:
 
 def _breaking_variant() -> ProcessDefinition:
     """合法图上的破坏性变体：给 end 增加入边（R4 拓扑语义破坏）。"""
-    from flowork.definitions.flow import SequenceFlow
+    from procedo.definitions.flow import SequenceFlow
 
     variant = _linear("ver")
     variant.flows.append(SequenceFlow(source="start", target="end"))

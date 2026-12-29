@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from flowork.api import FlowBuilder, ProcessEngine
+from procedo.api import FlowBuilder, ProcessEngine
 
 
 def test_withdraw_cancels_running_child_instance() -> None:

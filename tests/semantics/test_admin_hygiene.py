@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.persistence.orm import IdentityLinkRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.persistence.orm import IdentityLinkRow
 
 
 def _candidate_engine() -> ProcessEngine:
@@ -59,7 +59,7 @@ def _completed_instance() -> tuple[ProcessEngine, str]:
 
 def test_activate_node_refuses_terminal_instance():
     engine, instance_id = _completed_instance()
-    with pytest.raises(FloworkError, match="不可激活节点"):
+    with pytest.raises(ProcedoError, match="不可激活节点"):
         engine.task.activate_node(instance_id, "a", actor="admin")
     assert engine.runtime.get_instance(instance_id).state == "completed"
     assert engine.task.list_tasks(instance_id=instance_id) == []
@@ -67,7 +67,7 @@ def test_activate_node_refuses_terminal_instance():
 
 def test_cancel_node_refuses_terminal_instance():
     engine, instance_id = _completed_instance()
-    with pytest.raises(FloworkError, match="不可取消节点"):
+    with pytest.raises(ProcedoError, match="不可取消节点"):
         engine.task.cancel_node(instance_id, "a", actor="admin")
 
 

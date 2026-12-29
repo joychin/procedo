@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from flowork.api import DirectoryStore, EngineConfig, FlowBuilder, ProcessEngine
-from flowork.errors import FloworkError
+from procedo.api import DirectoryStore, EngineConfig, FlowBuilder, ProcessEngine
+from procedo.errors import ProcedoError
 
 
 def _engine(kind: str, tmp_path: Path) -> ProcessEngine:
@@ -121,7 +121,7 @@ def test_directory_write_inside_command_rolls_back_with_command(
 
     engine.register_handler("writer", writer)
     engine.repository.deploy(_dir_flow())
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("dirwrite", start_user="u")
     assert engine.history.instances(include_simulated=True) == []
     assert store.users_with_role("finance") == []
@@ -145,7 +145,7 @@ def _two_flow_setup(engine: ProcessEngine, *, swallow: bool = True) -> tuple[lis
             return
         try:
             engine.task.complete(victim_tasks[0], actor="u_b")
-        except FloworkError as error:
+        except ProcedoError as error:
             caught.append(type(error).__name__)
 
     engine.register_handler("boom", boom)
@@ -202,7 +202,7 @@ def test_nested_failure_propagated_records_single_incident(
     victim_tasks, caught = _two_flow_setup(engine, swallow=False)
     vb = engine.runtime.start_process("victim", start_user="u_v")
     victim_tasks.append(engine.task.list_tasks(instance_id=vb)[0].id)
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("caller", start_user="u_c")
     assert caught == []
     incidents = engine.runtime.list_incidents()
@@ -251,7 +251,7 @@ def test_outer_failure_after_nested_success_leaves_nothing(
     engine.register_handler("noop", lambda ctx, params: None)
     vb = engine.runtime.start_process("victim", start_user="u_v")
     victim_tasks.append(engine.task.list_tasks(instance_id=vb)[0].id)
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process("outer_fail", start_user="u_c")
 
     assert [i.id for i in engine.history.instances(include_simulated=True)] == [vb]
@@ -268,7 +268,7 @@ def test_nested_update_variables_keeps_outer_attribution(
 ) -> None:
     """handler 里嵌套 update_variables：人对任务写入的变量仍记 task_output/u_a，
     事件的改动集只含嵌套那一笔。修前整条命令归因被嵌套改写（amount 记成 bot）。"""
-    from flowork.api import ProcessVariable
+    from procedo.api import ProcessVariable
 
     engine = engine_factory()
 

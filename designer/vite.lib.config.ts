@@ -16,9 +16,9 @@ export default defineConfig({
   build: {
     lib: {
       entry: 'src/embed.tsx',
-      name: 'FloworkDesigner',
+      name: 'ProcedoDesigner',
       formats: ['es'],
-      fileName: () => 'flowork-designer.es.js',
+      fileName: () => 'procedo-designer.es.js',
     },
     outDir: 'dist-lib',
     emptyOutDir: true,

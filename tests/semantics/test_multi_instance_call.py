@@ -14,9 +14,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.validator import InvalidDefinition
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.validator import InvalidDefinition
+from procedo.engine.engine import ProcessEngine
 
 
 def _deploy_child(engine: ProcessEngine, code: str = "mi_child") -> None:
@@ -352,11 +352,11 @@ def test_mi_completion_can_reference_parent_variable():
     """completion 位引用父声明变量＝可用（validator 按声明集放行，装配面
     对齐注入父实例变量，计数键冲突时计数优先）。修复前发布通过、首个子
     完成时 FormulaError 挂起（「放行-必炸」）。"""
-    from flowork.definitions.definition import ProcessVariable
+    from procedo.definitions.definition import ProcessVariable
 
     engine = ProcessEngine()
     _deploy_child(engine)
-    from flowork.definitions.builder import FlowBuilder
+    from procedo.definitions.builder import FlowBuilder
 
     engine.repository.deploy(
         FlowBuilder("compvar2")
@@ -384,7 +384,7 @@ def test_mapping_output_reserved_word_position_still_checked():
     """mapping_output 豁免只作用于业务变量：保留词位点检查照常——task.* 仅
     reassign/exit 位可用，在输出映射位引用＝设计期 ERROR。修复前豁免连保留词
     一并跳过（静态零告警、运行期子上下文不注入 task 而挂起）。"""
-    from flowork.definitions.validator import InvalidDefinition
+    from procedo.definitions.validator import InvalidDefinition
 
     engine = ProcessEngine()
     _deploy_child(engine)
@@ -403,8 +403,8 @@ def test_mapping_output_reserved_word_position_still_checked():
 def test_mi_collect_output_respects_input_contract():
     """回归（code-review 2026-10 P1-17）：MI 聚合写回后过 input 契约
     node_output 边界——与单子路径同一条守卫，越界数据不再经 collect 入父。"""
-    from flowork.definitions.definition import ProcessVariable
-    from flowork.errors import FloworkError
+    from procedo.definitions.definition import ProcessVariable
+    from procedo.errors import ProcedoError
 
     engine = ProcessEngine()
     _deploy_child(engine)
@@ -431,7 +431,7 @@ def test_mi_collect_output_respects_input_contract():
         )
     )
     instance_id = _start(engine, "mi_contract")
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         _complete_n(engine, 1)  # collect 写回 string 违约 → 技术故障
     _ = instance_id, ProcessVariable
 

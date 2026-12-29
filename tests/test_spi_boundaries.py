@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.builder import FlowBuilder
-from flowork.participants.org_directory import OrgDirectory
+from procedo import contrib
+from procedo.definitions.builder import FlowBuilder
+from procedo.participants.org_directory import OrgDirectory
 
-FLOWORK_ROOT = Path(__file__).parent.parent / "flowork"
+PROCEDO_ROOT = Path(__file__).parent.parent / "procedo"
 KERNEL_PACKAGES = (
     "definitions",
     "runtime",
@@ -35,23 +35,23 @@ PLUGIN_PACKAGES = ("contrib",)
 
 
 def _imports_of(tree: ast.AST) -> set[str]:
-    """收集 import / from-import 目标相对 flowork 根的包名集合。
+    """收集 import / from-import 目标相对 procedo 根的包名集合。
 
-    ``from flowork.contrib import x`` → {"contrib"}；``from flowork import contrib``
-    → {"contrib"}；``import flowork.contrib`` → {"contrib"}；外部包取顶层名。
+    ``from procedo.contrib import x`` → {"contrib"}；``from procedo import contrib``
+    → {"contrib"}；``import procedo.contrib`` → {"contrib"}；外部包取顶层名。
     """
     targets: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 parts = alias.name.split(".")
-                targets.add(parts[1] if parts[0] == "flowork" and len(parts) > 1 else parts[0])
+                targets.add(parts[1] if parts[0] == "procedo" and len(parts) > 1 else parts[0])
         elif isinstance(node, ast.ImportFrom) and node.module:
             parts = node.module.split(".")
-            if parts[0] == "flowork":
+            if parts[0] == "procedo":
                 if len(parts) > 1:
                     targets.add(parts[1])
-                else:  # from flowork import contrib, engine, ...
+                else:  # from procedo import contrib, engine, ...
                     targets.update(alias.name for alias in node.names)
             else:
                 targets.add(parts[0])
@@ -59,16 +59,16 @@ def _imports_of(tree: ast.AST) -> set[str]:
 
 
 def _kernel_files() -> list[Path]:
-    files: list[Path] = [FLOWORK_ROOT / "errors.py", FLOWORK_ROOT / "clock.py"]
+    files: list[Path] = [PROCEDO_ROOT / "errors.py", PROCEDO_ROOT / "clock.py"]
     for package in KERNEL_PACKAGES:
-        files.extend(sorted((FLOWORK_ROOT / package).rglob("*.py")))
+        files.extend(sorted((PROCEDO_ROOT / package).rglob("*.py")))
     return [path for path in files if path.exists()]
 
 
 def test_kernel_never_imports_plugin_packages():
     """内核包零 import 插件包（与 lint-imports 契约同判据，CI 双保险）。"""
     violations = [
-        f"{path.relative_to(FLOWORK_ROOT)} → {target}"
+        f"{path.relative_to(PROCEDO_ROOT)} → {target}"
         for path in _kernel_files()
         for target in _imports_of(ast.parse(path.read_text(encoding="utf-8")))
         if target in PLUGIN_PACKAGES
@@ -78,7 +78,7 @@ def test_kernel_never_imports_plugin_packages():
 
 def test_import_boundary_checker_flags_violation():
     """红灯演示：把一段「内核 import contrib」的合成源码喂给检查器，必须被检出。"""
-    synthetic = ast.parse("from flowork.contrib import org_vocabulary\n")
+    synthetic = ast.parse("from procedo.contrib import org_vocabulary\n")
     assert _imports_of(synthetic) & set(PLUGIN_PACKAGES), "检查器漏检合成违规"
 
 
@@ -136,8 +136,8 @@ class TestStaticDirectoryFourMethods:
 
 def test_validate_warns_group_subjects_without_directory():
     """验收（spec §16 P0-2）：图纸用组主体而目录未配置 → validate 警告（不拦发布）。"""
-    from flowork.definitions.validator import IssueLevel, validate_definition
-    from flowork.runtime.registry import create_registry
+    from procedo.definitions.validator import IssueLevel, validate_definition
+    from procedo.runtime.registry import create_registry
 
     definition = (
         FlowBuilder("grp_warn")
@@ -166,7 +166,7 @@ def test_validate_warns_group_subjects_without_directory():
 
 def test_contrib_has_role_predicate():
     """contrib has_role(one_user, string)→bool：谓词语汇（条件位，CEL 面）。"""
-    from flowork.expr.cel import evaluate_formula
+    from procedo.expr.cel import evaluate_formula
 
     table = {name: item.fn for name, item in contrib.cel_vocabulary(ORG).functions().items()}
     assert evaluate_formula('has_role("u_bob", "eng_lead")', {}, functions=table)
@@ -176,7 +176,7 @@ def test_contrib_has_role_predicate():
 @pytest.mark.parametrize("subject", ["role:finance", "role:nope"])
 def test_contrib_manager_of_rejects_role(subject):
     """manager_of 吃 role: 主体 → 报错（贡献包内置守卫，经 CEL 面调用）。"""
-    from flowork.expr.cel import evaluate_formula_value
+    from procedo.expr.cel import evaluate_formula_value
 
     table = {name: item.fn for name, item in contrib.cel_vocabulary(ORG).functions().items()}
     with pytest.raises(Exception, match="角色主体"):
@@ -213,7 +213,7 @@ def test_contrib_cel_vocabulary_port_shape():
 
 def test_contrib_cel_vocabulary_callable_semantics():
     """CEL 词汇纯读语义：与参与者面同源（manager/roles/成员判定），None 空传播。"""
-    from flowork.expr.cel import evaluate_formula
+    from procedo.expr.cel import evaluate_formula
 
     functions = contrib.cel_vocabulary(ORG)
     table = {name: item.fn for name, item in functions.functions().items()}
@@ -248,7 +248,7 @@ def test_contrib_numeric_vocabulary_port_shape():
 
 def test_contrib_numeric_vocabulary_semantics():
     """CEL 面直测：拆分/绝对值/最值/排序/求和，空列表语义（max/min→null，sum→0）。"""
-    from flowork.expr.cel import evaluate_formula, evaluate_formula_value
+    from procedo.expr.cel import evaluate_formula, evaluate_formula_value
 
     table = {name: item.fn for name, item in contrib.numeric_vocabulary().functions().items()}
     assert evaluate_formula('split("a,b,c", ",").size() == 3', {}, functions=table)
@@ -271,16 +271,16 @@ def test_contrib_numeric_vocabulary_semantics():
 
 def test_contrib_numeric_min_does_not_shadow_method_form():
     """注册全局 min 后，celpy 的 [..].min() 方法形态仍可用（同签名共存）。"""
-    from flowork.expr.cel import evaluate_formula
+    from procedo.expr.cel import evaluate_formula
 
     table = {name: item.fn for name, item in contrib.numeric_vocabulary().functions().items()}
     assert evaluate_formula("[3, 1].min() == 1", {}, functions=table)
     assert evaluate_formula("min([5, 2]) == 2", {}, functions=table)
 
 
-def test_contrib_numeric_type_mismatch_is_flowork_error():
-    """类型不符 → FloworkError（经 cel 归一 FormulaError，技术故障语义）。"""
-    from flowork.expr.cel import FormulaError, evaluate_formula
+def test_contrib_numeric_type_mismatch_is_procedo_error():
+    """类型不符 → ProcedoError（经 cel 归一 FormulaError，技术故障语义）。"""
+    from procedo.expr.cel import FormulaError, evaluate_formula
 
     table = {name: item.fn for name, item in contrib.numeric_vocabulary().functions().items()}
     with pytest.raises(FormulaError, match="数值"):

@@ -7,17 +7,17 @@
 ```bash
 uv sync                                   # 安装依赖（Python >= 3.11，uv 管理）
 uv run pytest                             # 全量测试（必须全绿才能提交）
-uv run pytest --cov=flowork --cov-report=term-missing   # 覆盖率（照明指标，不作提交门禁——对标 Temporal/Airflow/Argo）
+uv run pytest --cov=procedo --cov-report=term-missing   # 覆盖率（照明指标，不作提交门禁——对标 Temporal/Airflow/Argo）
 uv run pytest -m randomized               # 随机结构生成测试（默认排除，显式开门）
-uv run pytest -m needs_postgres           # PostgreSQL 冒烟套件（默认排除；未设 FLOWORK_TEST_PG_URL 时自动 docker 起删容器）
-uv run ruff check flowork tests examples migrations  # 静态检查
-uv run ruff format flowork tests examples migrations # 格式化（提交前）
-uv run mypy flowork                       # 类型检查（strict）
+uv run pytest -m needs_postgres           # PostgreSQL 冒烟套件（默认排除；未设 PROCEDO_TEST_PG_URL 时自动 docker 起删容器）
+uv run ruff check procedo tests examples migrations  # 静态检查
+uv run ruff format procedo tests examples migrations # 格式化（提交前）
+uv run mypy procedo                       # 类型检查（strict）
 uv run lint-imports                       # 分层契约门禁（内核禁止 import contrib）
 uv run python examples/ai_review_demo.py  # 自定义节点 demo
 
 # web API + 设计器前端（开发模式；详见 designer/README.md）
-FLOWORK_DEFINITIONS_DIR=./examples uv run uvicorn flowork.contrib.web.app:app --port 8901   # 后端（定义事实源=JSON 目录；不连运行时库）
+PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app --port 8901   # 后端（定义事实源=JSON 目录；不连运行时库）
 cd designer && npm install && npm run dev   # 前端 http://localhost:5173，/api 代理到 8901
 ```
 
@@ -28,7 +28,7 @@ cd designer && npm install && npm run dev   # 前端 http://localhost:5173，/ap
 ## 包结构地图（一屏）
 
 ```
-flowork/
+procedo/
 ├── api.py         公开门面（唯一稳定 API 面）：宿主/投影/插件只准 import 这里——
 │                  符号冻结（快照测试守卫）；内核重排（spec §15）只准动内部件
 ├── definitions/   定义层：node(FlowNode基类) flow(连线/条件) builtin(内置Spec)
@@ -42,10 +42,10 @@ flowork/
 ├── tasks/ participants/ persistence/ engine/ jobs/   # 内核主体（engine 已按职责拆分多文件）
 ├── directory/     目录（M-A）：组织/角色/用户/委托（roles/delegation/queries 读缓存/
 │                  audit 写审计/store/orm）
-├── cli/           CLI 投影面（运维+用户面）——只准走 flowork.api（静态纪律测试守卫）
+├── cli/           CLI 投影面（运维+用户面）——只准走 procedo.api（静态纪律测试守卫）
 ├── contrib/       官方插件包：词汇插件(cel/numeric) + 三传输面（web/ 设计器内部面、
-│                  rest/ 对外 /v2 集成面、mcp/ AI 21 工具面）——全经 flowork.api
-│                  ——内核禁止 import 它；插件只准经 flowork.api 用内核（双向铁律）
+│                  rest/ 对外 /v2 集成面、mcp/ AI 21 工具面）——全经 procedo.api
+│                  ——内核禁止 import 它；插件只准经 procedo.api 用内核（双向铁律）
 ├── clock.py       时间戳统一 naive UTC 的唯一出口
 ├── errors.py      异常体系
 tests/             definitions/ runtime/ semantics/(内核语义逐项) suite/(黑盒验收+三个走查 demo)
@@ -56,7 +56,7 @@ designer/          流程设计器前端（React Flow + zustand + Vite；详见 
                    Spec 唯一事实源、schema 驱动表单、registry 驱动调色板、校验闭环）
 ```
 
-根目录 `designer.db*`（含 -shm/-wal/.bak-*）是 web/设计器本地运行产物，由 `FLOWORK_DESIGNER_DB` 指定，不要提交。
+根目录 `designer.db*`（含 -shm/-wal/.bak-*）是 web/设计器本地运行产物，由 `PROCEDO_DESIGNER_DB` 指定，不要提交。
 
 ## 硬约束（违反即打回）
 
@@ -81,8 +81,8 @@ designer/          流程设计器前端（React Flow + zustand + Vite；详见 
 
 M0–M6 全部完成（headless 内核完结）：153 个测试、mypy strict 零错误、CLI demo-full 通过最终 DoD。
 单实例强化（M6 后）：写命令统一 `CommandContext.touch`（乐观锁全覆盖）、Job 调度 CAS
-原子认领（多副本 tick 恰一次）、web 内置调度（`FLOWORK_JOBS`/`FLOWORK_JOB_INTERVAL`）+
-`flowork tick` 独立 worker、时间戳统一 naive UTC（`flowork.clock`）；236 个测试。
+原子认领（多副本 tick 恰一次）、web 内置调度（`PROCEDO_JOBS`/`PROCEDO_JOB_INTERVAL`）+
+`procedo tick` 独立 worker、时间戳统一 naive UTC（`procedo.clock`）；236 个测试。
 产品 v1（进行中，2026-10-03 定稿，范围权威 `docs/product/engine-v1/`，12 个 md（00–11））：独立部署流程引擎——
 REST+MCP 双开放、目录（组织/角色/用户/Agent 映射，M-A）与权限（凭证/scope/RBAC，M-A）两支柱、
 三面同构（Console/REST+MCP/Skill+CLI）、运行时开放面与数据契约 business_object（M-B）、
@@ -103,7 +103,7 @@ deadline 列表+实例级时限+escalate/anticipate 只读预判。DoD 全链路
 ≤300 行）。残留超标（既有债务，非本轮引入）：kernel.py 534、task_actions.py 470、task_service.py 364、
 validator.py 368——拆解随 M 系 REST/MCP 前的重构刀处理。
 
-当前快照（2026-10-08）：**625 个测试全绿**；web API（`flowork/contrib/web` 插件位）与设计器前端（`designer/`）已可用；
+当前快照（2026-10-08）：**625 个测试全绿**；web API（`procedo/contrib/web` 插件位）与设计器前端（`designer/`）已可用；
 黑盒验收套件 `tests/suite`（含驳回/异常走查 demo）落地。
 **变量读写接口批（2026-10-08，spec §10/§11/§12/§13/§14 + variable-io-api.md，REST 随 /v2 批、MCP 随 M7 仅登记）**：
 RuntimeService 变量面（update_variables 三门槛：白名单=声明∪input schema∪既有键、保留键拒、类型对位、
@@ -174,7 +174,7 @@ incident skip 同事务），无条件路由也落行；anticipate/dry-run 只�
 reject 真线程+双确定性交错、submit vs timer fire、pause vs 推进、多 worker 抢批+
 易主 JobStateError；tests/edge/conftest.py 收敛文件库引擎工厂——同名即同库）。
 ② `contrib/numeric.py` numeric_vocabulary 六散件（split/abs/max/min/sort/sum，
-签名+中文 label；max/min 空列表 null、sum 空列表 0、类型错→FloworkError 技术故障；
+签名+中文 label；max/min 空列表 null、sum 空列表 0、类型错→ProcedoError 技术故障；
 注册全局 min 与 celpy [.].min() 共存；contrib/_registry.py 抽共享 FixedFunctions）；
 `expr/cel.py` CEL_BUILTIN_FUNCTIONS 修正 startsWith/endsWith 真名+补
 contains/bool/list/null_type（此前全局调用误报未注册 ERROR）。
@@ -191,7 +191,7 @@ forward_reachable/can_reach_end）+ `validator_graph.py` 图级 lint 两规则�
 329→283（archive_instance→history_archive.py）、validator_conditions 309→168
 （check_variable_references→validator_references.py 规则组三）、scheduler 305→155
 （策略执行四方法→jobs/strategies.py）；`tests/suite/test_file_size_contract.py`
-行数守卫测试（flowork/*.py ≤300 行，超标即红）。
+行数守卫测试（procedo/*.py ≤300 行，超标即红）。
 ③ 过期注释清理：loader shim/asteval/变量端口表述（flow.py/conditions.py/
 expr/__init__/spi/__init__/cel_poc.py）+ 包地图 expr/spi 两行对齐现役结构。
 ④ **F5 spec 收口**：spec §2.2 condition 字段表 FlowCondition→str(CEL)、§2.5 会签
@@ -231,7 +231,7 @@ org_directory_audit 写审计（全部写方法带 keyword-only acted_by，缺�
 store 拆 queries/delegation/audit 守 300 行；SPI 四方法定稿不动（丰富面
 OrgDirectoryLike 本就承载 users_with_role/delegation_of/admins/agent_owner）。
 ⑥ Alembic 基线（migrations/0001_baseline=共享元数据 create_all 同源同构；
-FLOWORK_DB 解析；既有 create_all 库 stamp head 对齐；create_all 与 upgrade head
+PROCEDO_DB 解析；既有 create_all 库 stamp head 对齐；create_all 与 upgrade head
 并存不冲突）。**663 测试全绿**。开放面（REST /v2、MCP 18、F4 设计器目录下发）
 按插件层排期，待用户启动；挂账开放问题（三契约合一/事件脱敏归属/used_time
 剔除/变量历史清理/C5 出口 assignees）不阻塞主线。
@@ -248,22 +248,22 @@ message_flow.py+message_query.py 守 300 行红线。多事件竞速=并行+any 
 测试 21 例（semantics/test_wait_node.py）；suite 占位批时钟闭包修复后转绿。
 
 **公开面+插件位结构批（2026-10-09，结构评审落地三件套：立公开面/插件位/反向纪律）**：
-① `flowork/api.py` 唯一公开门面（66 符号冻结：引擎四服务+消息/Job worker 面/定义
+① `procedo/api.py` 唯一公开门面（66 符号冻结：引擎四服务+消息/Job worker 面/定义
 DSL/校验/试算/CEL 值求值/词汇目录/SPI 端口/错误体系/返回模型/OrgDirectoryLike）；
 快照契约 `tests/test_api_surface.py` 守卫（增删=显式动作）；内核重排（spec §15）
 只准动内部件，公开面路径与符号名冻结——宿主与 AI 的稳定记忆锚点。
-② web 迁入插件位 `flowork/contrib/web`（contrib 升格=官方插件包：词汇插件+web
+② web 迁入插件位 `procedo/contrib/web`（contrib 升格=官方插件包：词汇插件+web
 传输面，rest/mcp 进驻后同列）；uvicorn 入口/全部文档引用同步；启动命令
-`uvicorn flowork.contrib.web.app:app`。
+`uvicorn procedo.contrib.web.app:app`。
 ③ 反向纪律双保险：import-linter 新契约「内核不得 import 投影/插件宿主面（cli、
 contrib.web）」+ 静态纪律测试 `tests/test_projection_surface.py`「投影/插件对内核
-的直接 import 只准经 flowork.api」（forbidden 契约按传递闭包判定、api re-export
+的直接 import 只准经 procedo.api」（forbidden 契约按传递闭包判定、api re-export
 出边必然穿透，正向规则只能静态扫描）；cli/web/examples/contrib 全量换绑 api
 （含 cli demo 与 web 试算两处函数内隐藏深路径）；契约一 source 补漏 directory。
 目录残留债不动：engine 巨包拆分/tasks 改名/validator 子包化/orm_v2 收口——
 随 Alembic 后重排刀（spec §15）一批处理。
 
-**测试方案落地批 A·地基（2026-10-09，依据 docs_research/flowork测试方案-2026-10.md；
+**测试方案落地批 A·地基（2026-10-09，依据 docs_research/procedo测试方案-2026-10.md；
 与对标批并行，工作区分离）**：
 ① pytest marker 体系（slow/quarantined/randomized/needs_http 注册 + --strict-markers，
 addopts 默认排除后三者——重档测试显式开门，防红灯失去含义）。
@@ -337,10 +337,10 @@ test_builtin_kinds_registered 显式补 KIND_WAIT。
 
 **测试方案落地批 C·随机结构（2026-10-09，方案三批完结）**：
 `tests/suite/random_gen.py` 随机流程结构生成器（Zeebe RandomProcessGenerator 的
-flowork 版）：有界随机（序列≤5 块/2 条件臂+默认边），两段式「先决策结构再发射」；
+procedo 版）：有界随机（序列≤5 块/2 条件臂+默认边），两段式「先决策结构再发射」；
 执行计划=(结构,n) 纯函数，驳回注入=换 reject+补 start 重报+全量重放（只落单人
 多任务）；生成闸 assert_valid（非法=生成器 bug）。`test_random_structure.py`
-（randomized marker 默认排除，FLOWORK_RANDOM_ITER 默认 30）：跨结构不变量
+（randomized marker 默认排除，PROCEDO_RANDOM_ITER 默认 30）：跨结构不变量
 （无悬空/历史无重复/条件路由行必有择道/子实例一致/映射回传）+失败三段日志
 （种子+定义 JSON+计划卡点，generate(seed) 即复现）。DoD 实验：临时改坏
 join_gate → seed=20261014 抓到活跃令牌未收口并可复现，还原复绿；100 迭代全绿。
@@ -425,7 +425,7 @@ test_terminate_cascade.py 六走查。**与 escalate 批（ab0b6de）同日并�
 候选槽声明即不走 to_admins）；新建 `tasks/candidates.py`（candidate_hit 两式判定＝
 人 key 对齐（user: 前缀互认）∪ 目录 is_member 组归属；require_candidate 认领守卫
 （缺目录且候选含组引用时点明原因）；candidate_task_ids 查询维度；认领与查询共用防漂移）；
-`list_tasks(candidate=)` + CLI `flowork task claimable <user> --org <yaml>`（CLI 无目录时
+`list_tasks(candidate=)` + CLI `procedo task claimable <user> --org <yaml>`（CLI 无目录时
 组候选恒不命中，--org 是唯一接入途径；不给则如实报错）；`assignee=""` 收紧为显式
 未认领语义（原空串假值不筛）。**组引用保留不展开（spec §5.5 三处明文）**——决定性测试
 test_group_reference_stays_live_after_join（DirectoryStore 建任务后 assign_role 入组→可认领；
@@ -490,7 +490,7 @@ prev_task 读到协办收口行**改变路由**/auto_pass 策略**静默代投**
 ① §5.1 表决行条款：表决行＝审批类任务+agree/reject；轮次消耗行（串行会签专用）＝审批类且
 已终结（transfer/auto_pass 算消耗不重派）。两裁定（用户拍板「都收紧」）：auto_pass 不算表决
 （一次代投不滚终身代投）；转办人不算已参与（票由被转办人代行，多问一次人优于替人投一票）。
-② `flowork/tasks/vote.py` 单一谓词（vote_criteria/consumed_turn_criteria，SQL 下推）统接六位点：
+② `procedo/tasks/vote.py` 单一谓词（vote_criteria/consumed_turn_criteria，SQL 下推）统接六位点：
 驳回复活名单（reject_flow）、prev_task·node() 判断面（facts）、auto_pass_participated/previous
 （resolver 两收集器）、串行会签下一棒（task_records.handled_assignees——轮次消耗口径）、
 撤回进展判据①（task_rework）。③ validator 新规则 `user_task.exit.misplaced`（走查顺带发现
@@ -562,13 +562,13 @@ tasks（paged_tasks）/versions 列表+按版本取发布 spec（spec §12 同�
 必须显式 define——lib 模式不隐式替换，浏览器裸 process ReferenceError**）+embed.tsx
 挂载入口+引擎可选托管（dist-lib 存在即挂 /designer-lib+示例页 /designer-demo）。
 **批 D 支撑面**：`GET /api/handlers`+`GET /api/directory/summary`（duck-typing 探测
-静态目录，未配置降级；`FLOWORK_ORG=org.yaml` 装配）+前端 options 建议缓存
+静态目录，未配置降级；`PROCEDO_ORG=org.yaml` 装配）+前端 options 建议缓存
 （用户建议带 CEL 引号+部门/角色翻译；candidate_groups 建议 role:/org: 合法组引用）
 +SchemaForm 取人/动作字段 datalist。**D3 公式中文投影未做**（计划既定可选降级项）。
 **971 测试全绿，五道门全过**；批 B/只读嵌入页浏览器实测（模拟/实例/发布判定/
 readonly demo 四场景）。
 
-**公开面死符号收口批（2026-10-12）**：盘点 testsuite 对 flowork.api 全部符号的消费
+**公开面死符号收口批（2026-10-12）**：盘点 testsuite 对 procedo.api 全部符号的消费
 （AST 绑定感知扫描，区分经门面/深路径/文本提及），发现 5 个全仓零引用符号：
 ① `Clock`/`EventSink` 两死协议删除（时钟实际由 `EngineConfig.now` 裸 Callable 承载、
 全仓 FakeClock 十二处一致注入；outbox 消费者接收裸 sink 回调）；② `NodeLifecycle`
@@ -586,17 +586,17 @@ readonly demo 四场景）。
 
 
 **开放面插件批（2026-10-12，REST /v2 + MCP 18 工具落地；设计=openface-plugin-design.md）**：
-① `flowork/contrib/rest`（/v2 对外集成面，spec §12 全量+一处补缺）：七搜索面（游标=offset
+① `procedo/contrib/rest`（/v2 对外集成面，spec §12 全量+一处补缺）：七搜索面（游标=offset
 base64；before 明示 422）+ 实例四态动作 + 七任务动作 + 变量三端点 + anticipate +
 messages/jobs（activate 长轮询）+ **实例级 signal=回执核验式关联**（内核无实例域 signal，
 按本实例 open 订阅 (name,key) correlate、回执 instance_id 必须相等，409 防串单）；
 错误体 {"error":{code,message,details}}，状态映射 isinstance 链+类名兜底表（未导出错误家族
-按名映射，不为错误扩公开面）；actor=X-Flowork-Actor 头（鉴权归宿主，既定裁定）；装配两形态
-create_app()/register_rest_routes(app, engine)。② `flowork/contrib/mcp`（18 工具，spec §13）：
+按名映射，不为错误扩公开面）；actor=X-Procedo-Actor 头（鉴权归宿主，既定裁定）；装配两形态
+create_app()/register_rest_routes(app, engine)。② `procedo/contrib/mcp`（18 工具，spec §13）：
 catalog 纯 dispatch（传输无关可直测）+ lowlevel Server 传输壳 + stdio 入口
-（`python -m flowork.contrib.mcp.server`；依赖钉 mcp>=1.10.1,<2——2.x 换构造器注册 API，
-本批取 1.x 稳定线）。③ 公开面扩一点：`flowork.api.API_VERSION="1"`（门面契约版本；
-插件 REQUIRES_FLOWORK_API ≤ 当前值，兼容声明测试钉住）；import-linter 契约二 forbidden
+（`python -m procedo.contrib.mcp.server`；依赖钉 mcp>=1.10.1,<2——2.x 换构造器注册 API，
+本批取 1.x 稳定线）。③ 公开面扩一点：`procedo.api.API_VERSION="1"`（门面契约版本；
+插件 REQUIRES_PROCEDO_API ≤ 当前值，兼容声明测试钉住）；import-linter 契约二 forbidden
 扩为全量 contrib（api 不 import 任何插件）。④ 内核唯一改动：`JobService.list_jobs`
 （只读查询，/v2/jobs/search 数据源）。快照三件（REST 路由表/MCP 工具名/公开面）+ 行为两件
 （REST 全链 14 例/MCP dispatch 10 例）。**1020 测试全绿，五道门全过。**
@@ -607,8 +607,8 @@ catalog 纯 dispatch（传输无关可直测）+ lowlevel Server 传输壳 + std
 ① 死符号清理（8 符号：is_vote_row/ACTION_GROUPS/memory_url/register_breaking_rule/_BINARY_OPERATORS/_start_child/instance_tokens/normal_flows——register_breaking_rule 未上公开面＝合规宿主不可达，按死端口先例删）。
 ② 声明式钩子接线——评估实证 ``FlowNode.hooks`` 被 pydantic 收下但引擎零读取（静默失效，设计器 FORM_EXCLUDE 还引导用户到 JSON Tab 手写）：新模块 ``engine/declared_hooks.py`` 统一咽喉（模拟跳过；未注册与 handler 异常＝EngineExecutionError 挂起+故障单）；三时机接线（on_enter 先于行为写变量供消费、on_exit 后于行为先于令牌落定、on_cancel 先于行为）；**on_take 一并归一**——此前裸 resolve 直调：未注册＝UnknownHandler 冒泡零留痕、模拟试跑真执行宿主 handler（A10 隔离漏）；L3 新规则 node.hooks/flow.on_take.handler_unknown（WARNING、strict 升 ERROR，先部署后注册仍合法）；spec §2.6 接线语义成文；tests/semantics/test_declared_hooks.py 10 例。
 ③ 深链递归归一——实证直通链 200 节点 start_process 抛裸 RecursionError（约 7 帧/节点）：ops._run_once 增 RecursionError 分支归一 EngineExecutionError（挂起+故障单；start 阶段回滚同「首节点失败」语义＝孤儿故障单留痕），迭代化根治仍挂重排刀。**环境怪癖入档：celpy.CELPy.__init__ 会把进程递归上限抬到 2500**——全量套件里 celpy 先加载则 300 节点压不爆，测试显式收紧上限确定性触发（test_deep_chain_guard.py）。
-④ 事件枚举收编——评估实证 12+ 事件以裸字符串实发不在 DomainEvent（订阅方按官方枚举编程静默漏收咨询/撤回/加签/超时预警/管理员手术通知）：14 成员入册（26→40，含补发 incident_resolved），17 发射点换枚举（StrEnum 值不变零红）；resolve_incident 补发 incident_resolved（拍板③）；task_delegated/task_resolved 从 spec §10 划掉（与 task_transferred、assist/consult 事件语义重复）；record_event 签名面 DomainEvent|str——**实施修正：运行期不做值域拒绝**，ctx.emit 端口承载宿主自定义事件名（tests/pilot 的 payment_executed 实证），枚举只承诺引擎自发事件全集；守卫 tests/test_event_surface.py（AST 扫 flowork/ 的 record_event/emit 字符串实参必须∈枚举值集+值唯一）。
-⑤ 公开面扩点 63→67（minor）：DirectoryStore/DirectoryError/OutboxConsumer/IdempotentSink——DB 版目录（directory/ 八文件）与事件消费帮手此前生产零消费、宿主走门面无路；冒烟钉 DirectoryStore(engine.session_factory)→engine.config.org 装配→候选认领跑通；REQUIRES_FLOWORK_API 补齐 contrib/web、contrib 词汇包、numeric 三处＋tests/test_plugin_compat.py 五断言；销 openface §4 挂账。
+④ 事件枚举收编——评估实证 12+ 事件以裸字符串实发不在 DomainEvent（订阅方按官方枚举编程静默漏收咨询/撤回/加签/超时预警/管理员手术通知）：14 成员入册（26→40，含补发 incident_resolved），17 发射点换枚举（StrEnum 值不变零红）；resolve_incident 补发 incident_resolved（拍板③）；task_delegated/task_resolved 从 spec §10 划掉（与 task_transferred、assist/consult 事件语义重复）；record_event 签名面 DomainEvent|str——**实施修正：运行期不做值域拒绝**，ctx.emit 端口承载宿主自定义事件名（tests/pilot 的 payment_executed 实证），枚举只承诺引擎自发事件全集；守卫 tests/test_event_surface.py（AST 扫 procedo/ 的 record_event/emit 字符串实参必须∈枚举值集+值唯一）。
+⑤ 公开面扩点 63→67（minor）：DirectoryStore/DirectoryError/OutboxConsumer/IdempotentSink——DB 版目录（directory/ 八文件）与事件消费帮手此前生产零消费、宿主走门面无路；冒烟钉 DirectoryStore(engine.session_factory)→engine.config.org 装配→候选认领跑通；REQUIRES_PROCEDO_API 补齐 contrib/web、contrib 词汇包、numeric 三处＋tests/test_plugin_compat.py 五断言；销 openface §4 挂账。
 ⑥ REST ``POST /v2/messages/search``（spec §12 搜索族最后族级缺口；buffer∪subscription 两源合并时间倒序，message_query.list_messages，_first_open_subscription 下沉换 message_service 300 行余量）＋ MCP **resume_instance 第 19 工具**（拍板④：pause 无 resume 不对称，AI 暂停后需人兜底）；快照/文案/spec §13/openface 六处同步。
 ⑦ 文档收口：spec §2.1「七种」→「八种」+kind 清单补 wait、§7 标题去过时「当前最大缺口」、§11 任务组补 consult/complete_consult/withdraw、§14 表补 wf_route_decision/wf_designer_draft、TimeoutPolicy 定为「零兼容哲学唯一明文例外」成文（extra=allow 下删字段会更糟）；engine-v1 八处过时表述加注（/api/v1→/v2、ParticipantFunctions 内置、agent_owner、8 工具）；benchmark 三篇结项注；**《engine-v1 空头承诺处置建议》草稿落 docs_research/**（business_object/审计哈希链/任务页/docker/webhook/CLI apply 六项各附量级估计与建议，待拍板记边界 backlog）。
 新增挂账：on_fail 接线（含 NodeBehavior.on_fail 全仓零调用、TokenState.FAILED 零写入——需错误携带节点上下文，错误归因专题）。1039 测试全绿，五道门全过。
@@ -699,14 +699,14 @@ publish/child 域；100 迭代 DoD+词汇覆盖实证。
 路由（即时臂盲窗致 all 汇聚双激活幽灵令牌；补丁=any 竞速收尾推迟到完结段+推进门
 下沉 advance_gate.py 守 300 行）｜fdfd987 withdraw 一票一撤（重建待办转走后
 「本人在办」代理失效，二次撤票双发事件账目漂移；事件守卫拒绝）。
-随机件纪律：FLOWORK_RANDOM_ITER 默认 30，DoD 实验 100 迭代双 suite 全绿。
+随机件纪律：PROCEDO_RANDOM_ITER 默认 30，DoD 实验 100 迭代双 suite 全绿。
 
 **流程演练台批（2026-10-14，CLI walkthrough——用户「模拟真实流程、看得到每一步」想法的落地）**：
 与 simulate（自动跑通、人不在环）互补的「彩排」形态——发起**真实实例**（缺省内存库跑完即弃，
 `--db` 可持久），剧本/交互逐动作推进，每步打印一张「步单」。四件套：
 ① `cli/walkthrough_core.py` RunObserver 差分观察器（四个留痕面按已见集合 diff：事件 id/路由决策 id/
 待办 id/变量血缘前缀计数——追加型数据面即步单素材）+ 剧本装载校验 + find_task（node+by 定位，
-人匹配 user: 前缀互认）+ perform_step（十动作分派，FloworkError 归一 ScriptError 带步骤上下文）。
+人匹配 user: 前缀互认）+ perform_step（十动作分派，ProcedoError 归一 ScriptError 带步骤上下文）。
 ② `cli/walkthrough_view.py` 步单渲染（叙事视角：动作→新增/离场→路由（条件公式=求值结果→选中边）→
 变量 before→after（写方·操作人）→事件（载荷摘录三键）；转办离场是换人语义照常报、出结果类动作的被办
 任务不重复报；终点空路由行/事件 None 值/长动作行三处降噪）。
@@ -741,7 +741,7 @@ withdraw 不在词表（作用于已办历史行，需历史行入口另立）�
 **模拟补全批 1a（2026-10-16，designer-simulation-plan 批 1 提交一）**：模拟执行域**任务行化基座**——
 simulated 实例建真实任务行，机器人（simulator）经真实任务动作面全通过办理（claim/complete/
 complete_assist/complete_consult 按任务类型选动词），会签/协办/候选语义与真实运行完全同源；
-驱动扫实例全树（子流程递归），FloworkError=诚实停点进报告 notes 不上抛（完成命令回滚令牌停原地）。
+驱动扫实例全树（子流程递归），ProcedoError=诚实停点进报告 notes 不上抛（完成命令回滚令牌停原地）。
 四处配套：user_task 删两处模拟分支（approval_exit=simulated 值退役，全仓无消费方）；deadline
 建 Job 加模拟守卫（零 Job 不变量，批 2 虚拟时钟自算）；事件抑制下沉 kernel.record_event 咽喉
 按 instance.simulated 判定（驱动器后续命令各建新 ctx，局部 suppress 标志覆盖不到——探查实证三雷
@@ -796,7 +796,7 @@ RehearsalDialog（候选池自动认领/跨实例任务树校验/等待节点两
 **批 4 场景回归**——`engine/scenario.py`+`scenario_checks.py`：一份脚本三消费者
 （设计器/CLI/测试，Camunda 双入口同 schema 范式落地）；步骤三类（任务/等待/推钟）与
 演练剧本同构；断言六型业务效果口径；覆盖照明非门禁；`wf_designer_scenario`（迁移 0007）
-+ scenario_store（CRUD+last_ok 预览）；web 六端点 + CLI `flowork scenario run`
++ scenario_store（CRUD+last_ok 预览）；web 六端点 + CLI `procedo scenario run`
 （退出码 0 全绿/1 断言失败/2 脚本错误）；designer ScenarioDialog（红绿列表+脚本编辑+
 断言表+覆盖）。examples/04_expense_scenario.json 报销全链路七断言实测全绿。
 **公开面 +12 符号**（排练三件/场景三件+Report+Store+Controls+parse/drive）——死符号守卫
@@ -815,7 +815,7 @@ RehearsalDialog（候选池自动认领/跨实例任务树校验/等待节点两
 `examples/05_timeout_scenario.json`（推钟 2880 → 真实 notify/reassign 依次兑现 → 总监接棒 →
 会签通过；四条断言含 `outcome=transfer, by=system:timeout` 归因钉子）。CLI 实测全绿、覆盖 6/6；
 回归测试 test_scenario_timeout_reassign_end_to_end 固化（拍板③「超时全兑现」的端到端证据——
-行业调研里「全行业验证不了」的分支，flowork 现在可验）。**1227 测试全绿，五道门全过**。
+行业调研里「全行业验证不了」的分支，procedo 现在可验）。**1227 测试全绿，五道门全过**。
 
 **模拟补全 review 修复批（2026-10-17，三路并行 review 落地；1234 全绿五道门全过）**：
 三路代码 review（内核驱动/隔离触点/传输前端）发现 **1 P0 + 7 P1 + 十余 P2**，全部修复：
@@ -823,7 +823,7 @@ RehearsalDialog（候选池自动认领/跨实例任务树校验/等待节点两
 否则「一侧失败不中断」承诺自身即 500）。**P1**：① `complete_consult` 的第三参是 `opinion`
 不是 comment——动作词表位置传参必被拒（单列分支 + 测试）；② **排练端点可驱动真实实例**
 （越权面）：`_require_simulated` 树校验；③ 驱动循环只捕机器人分支错误——决策/等待/虚拟时钟
-兑现三处补齐（策略异常在 `run_virtual` 归一 FloworkError 并结案 Job，绝不穿出丢报告）；
+兑现三处补齐（策略异常在 `run_virtual` 归一 ProcedoError 并结案 Job，绝不穿出丢报告）；
 ④ 场景 `ok` 只看断言——步失败仍报绿：加 `stopped` 标志；⑤ `controls.waits` 解析后从未使用
 （预置等待假设失效）：步间 `resolve_wait` 兑现；⑥ 场景按 node 定位只查根实例（子流程待办
 不可达）：`_locate_in_tree` 全树。**P2 组**：wait 到时 Job 清理补 virtual（残留空烧）、
@@ -836,7 +836,7 @@ TraceMixin 之前——后者有同名 NotImplemented 桩）。**designer**：�
 readonly 隐藏场景写面（保留运行）、变量 JSON 改对后解除禁用、删除失败 toast。
 测试 +7 回归钉子（review 每条一个）。
 
-**模拟补全 UI 自检批（2026-10-18，浏览器实跑四面板；1234 绿维持）**：后端起 `FLOWORK_DB=/tmp/ui_check.db`
+**模拟补全 UI 自检批（2026-10-18，浏览器实跑四面板；1234 绿维持）**：后端起 `PROCEDO_DB=/tmp/ui_check.db`
 （空库灌 examples）+ vite dev（**注意：vite 只监听 IPv6 ::1，须用 localhost 而非 127.0.0.1**）。
 自检七项全过、控制台 **0 错误**（唯一 warning 是 React Flow 授权提示，非本批引入）：
 ① 列表页 5 示例 + 单例节点正确置灰（合并了并行会话的 singleton 批）；
@@ -868,7 +868,7 @@ users_with_role 实现 within；④ 消息/事件组：IdempotentSink 先投递�
 返回模型（VersionVerdict/Page/TraceEntry 等）上面、API_VERSION 1→1.1（minor 位
 首次落地；排练符号未发布不升 major 注记）、OrgDirectoryLike 拆 Core/Rich、
 L4 探测回落 user_exists、task_created 载荷增厚、list_tasks 排序+limit、
-pool_pre_ping；⑧ 传输面：demo 页 XSS 转义、CORS 缺省不挂（FLOWORK_CORS_ORIGINS
+pool_pre_ping；⑧ 传输面：demo 页 XSS 转义、CORS 缺省不挂（PROCEDO_CORS_ORIGINS
 显式开）、MCP 错误通道保险层+resolve_incident 必填 actor+create_engine 走
 assembly、REST state 白名单、jobs/activate async、%00/文件权限/会话态杂项。
 挂账 backlog：串行会签加签排队语义、list_instances 双 API 合并、CLI 面扩容、
@@ -878,7 +878,7 @@ _binary_op_count 护栏口径、trace 200 条截断参数化。
 **取人专项+subagent 对打批（2026-10-24，三提交 4195e77/a8b2e1f/a0843ac；1295 测试全绿五道门全过）**：
 无真实系统检验缺口的第一次实操——确定性取人探针（24 用例全过：四层组织/一人多角色/
 一角色多人/委托四态/空角色/候选池/变量驱动，脚本 out/persona/probe_run.py）+ 真实部署
-（uvicorn+SQLite+FLOWORK_ORG）上 subagent 角色对打（zhang_san/fin1/fin2 完整角色+被掐
+（uvicorn+SQLite+PROCEDO_ORG）上 subagent 角色对打（zhang_san/fin1/fin2 完整角色+被掐
 agent 部分操作，三笔报销全链走完账本干净）。产出 FINDINGS（out/persona/FINDINGS.md）：
 **P1 已修**——manager_of('org:部门') 三面矛盾（词汇/运行时支持 vs 设计期拦死），
 string_literals 增 outside_calls（AST 函数参数位豁免）、展开型词汇防呆保留；
@@ -902,7 +902,7 @@ kill -9×4 轮（5-10s 随机时点）重启后全库核对全过；核对口径
 停机窗口延迟到点不丢失/done 不复活——run_at<=moment 单边比较语义成立。④ PG 真断连：
 docker kill→fail loud→start 后同进程同 URL pool_pre_ping 自动恢复，账本自洽。
 形态要点：--rm 容器不可 stop 后 start/随机端口 start 后重排（固定端口形态）/org 目录与
-引擎同库共存。知识点：DB 版目录进独立进程走 FLOWORK_SETUP（FLOWORK_ORG 只认 YAML，
+引擎同库共存。知识点：DB 版目录进独立进程走 PROCEDO_SETUP（PROCEDO_ORG 只认 YAML，
 误传 .db 报 UnicodeDecodeError 响亮但离因远，提示改进登记观察）。72 小时长跑 harness
 就绪（--duration 0 + worker 循环），第三级（不讲理客户端+十万行压库）待启动。
 
@@ -911,32 +911,32 @@ docker kill→fail loud→start 后同进程同 URL pool_pre_ping 自动恢复�
 从需求写到办结（spec→deploy v1.1→两笔报销走完→失败路径），掉坑 7 条记 SOAK_REPORT
 （P0：MCP 无 terminate=三面不同构实锤/variables 声明≠input 契约未点破；P1：字面量取人
 人数运行时才暴露/命名 code vs name 不统一；P2：CEL 引号双层转义/角色多人缺部署期警告）。
-**装配缺口**：FLOWORK_SETUP 无 org 钩子，DB 版目录进不了独立进程（YAML 绕过，待拍板）。
+**装配缺口**：PROCEDO_SETUP 无 org 钩子，DB 版目录进不了独立进程（YAML 绕过，待拍板）。
 ② 不讲理客户端 26 例恶意矩阵——首轮抓到 3 例真 500（数组当 instance_id 绑 SQL/variables
 传数组/filter 传字符串），已修：_common.dict_of/str_or_none 形状守卫全路由接入，
 26 例零 500，回归三例（1 提交）。③ 十万行压库——102,234 事件行下全部查询毫秒级
 （深翻页 offset=99000 也 3.8ms），查询面可堪用。产物 out/soak/{mcp_call,nasty_client,
 bulk_fill}.py + logs/mcp_agent.md + SOAK_REPORT 第三级补记。待拍板三项：MCP 补 terminate/
-FLOWORK_SETUP 补 org 钩子/纯字面量取人部署期人数预演。
+PROCEDO_SETUP 补 org 钩子/纯字面量取人部署期人数预演。
 
 **宿主日志接入批（2026-11-21，内核日志面收口——「开发者自由引入自己的日志体系」落地；1 提交）**：
 裁定=内核不设日志端口（死端口先例四批在前，日志端口无理由成为第五个），Python 生态标准答案是
 stdlib logging 层级命名空间本身就是扩展点。① 统一命名纪律——全仓 logger 一律
-`logging.getLogger(__name__)`（层级名＝模块全路径；修前 ops/fail_hooks 硬编码 "flowork"、
-scheduler 硬编码 "flowork.jobs"、validator_deploy 用 __name__ 三处不一致）；包根 NullHandler
-（`flowork/__init__`，logging HOWTO 库礼仪——宿主未配置时静默不警告；内核永不 basicConfig，
+`logging.getLogger(__name__)`（层级名＝模块全路径；修前 ops/fail_hooks 硬编码 "procedo"、
+scheduler 硬编码 "procedo.jobs"、validator_deploy 用 __name__ 三处不一致）；包根 NullHandler
+（`procedo/__init__`，logging HOWTO 库礼仪——宿主未配置时静默不警告；内核永不 basicConfig，
 「要不要出声」的决定权留给宿主）。② Job 失败面接声——内部 timer（jobs/scheduler
 ._mark_failure）与 worker 汇报（engine/job_service.fail_job）两路径对称补 WARNING
 （退避重试＋进入 dead-letter）；事件照发不变——「事件给程序、日志给运维的人」与
 「日志只写排障信息不带业务载荷」两条边界明文化进 integration.md。③ **守卫测试在全量
 套件下抓到真缺陷**：migrations/env.py 的 `fileConfig` 缺省 disable_existing_loggers=True
-——同进程先 import flowork 再跑 Alembic 升级（CLI 编程式升级路径）会把整个 flowork
+——同进程先 import procedo 再跑 Alembic 升级（CLI 编程式升级路径）会把整个 procedo
 logger 命名空间静默禁用、引擎日志无声消失（全量顺序 test_alembic 先跑→日志测试收空；
 单跑不触发，二分按退出码定位）；改显式 `disable_existing_loggers=False`＋静态回归钉子。
 ④ 守卫 `tests/test_logging_surface.py` 五例：NullHandler 存在 / env.py 钉子 / AST 扫描
-getLogger 只准 `__name__` 字面量 / 宿主 handler 挂 "flowork" 收得到部署告警且
+getLogger 只准 `__name__` 字面量 / 宿主 handler 挂 "procedo" 收得到部署告警且
 record.name＝模块全路径 / worker dead-letter 发声。⑤ integration.md 新节「接入你的
-日志体系」：接管两方式（挂 flowork 命名空间 handler / 冒泡到 root）、按子系统调级、
+日志体系」：接管两方式（挂 procedo 命名空间 handler / 冒泡到 root）、按子系统调级、
 等级纪律表（DEBUG 命令追踪 / WARNING 可恢复（锁重试·部署告警·Job 失败） /
 ERROR 带堆栈（钩子失败·故障单记录失败））、structlog（ProcessorFormatter）与
 loguru（InterceptHandler）互通配方及不直发的原因。**1303 测试全绿，五道门全过。**
@@ -959,7 +959,7 @@ on_event→lifespan；注释坐标清零。③ CI 首跑抓到 3.11 缺陷——
 **jeecg miniflow 对拍批（2026-12-26，1 提交 b0c0768；1325 全绿五道门全过；本条为同日补记）**：
 对拍 jeecg-lowcode-miniflow 的 build_flows.py（规格驱动批量建简流的脚本）——对方是「客户端
 翻译+防雷层」（对方 API 的静默故障雷区：拼错键被白名单丢弃/显示名≠存储值/日期格式/部署
-三阶段脱节），flowork 是引擎本体、这类失败结构性不存在。坐实唯一真缺口＝防御不对称：
+三阶段脱节），procedo 是引擎本体、这类失败结构性不存在。坐实唯一真缺口＝防御不对称：
 表达式层（值写错）有全套静态检查，结构层（字段名写错）零检查——FlowNode extra="allow"
 是有意保留（模板往返无损），节点字段拼错静默进扩展袋。修法＝validator 规则
 `node.field.unknown` WARNING（不入 strict）：键∉本 kind spec 声明字段即点名，指路「改名或放
@@ -990,8 +990,8 @@ participants/seat_handoff.py）。
 等待节点全量合并的载荷顶层键撞保留词→拒收；自定义节点未声明 replay_safe→上游不可撤回。
 范围变更已记《本期建设边界》backlog（2026-12-26 增补）。
 
-**AI 集成技能批（2026-12-28，skills/flowork-integration/SKILL.md 落地；动机=用户重估
-「插件化没意思」、梦想场景=AI 生成应用时把 flowork 引入当 BPM 引擎用）**：
+**AI 集成技能批（2026-12-28，skills/procedo-integration/SKILL.md 落地；动机=用户重估
+「插件化没意思」、梦想场景=AI 生成应用时把 procedo 引入当 BPM 引擎用）**：
 先做冷启动对打（opencode 1.19.6 + deepseek-flash 经 lfans 网关，只给公开材料
 README/manual/API/integration/examples，任务=报销审批 Web 应用）**一次通过**：约 8 分钟
 交付、6/6 测试绿、e2e 证据含引擎路由审计、鉴权雷自行在应用层 403 拦掉、CEL 引号从示例
@@ -1021,7 +1021,7 @@ examples/org.yaml——模板间人物不对齐（对打 AI 自造 org 绕开；
 预判、暂停恢复、取消终止级联、ERP 故障单五处置、法务子流程多实例、产品多实例、总监
 会签委托席位与否决退回、CEO 终审、等待节点 publish/signal 命中）。脚本化部分：并发
 竞态/幂等/撤回闸门/咨询拦截 35 项、部署负例 24 项、消息 23 项、Job worker 面 23 项、
-不讲理客户端 26 例回归零 500、kill -9 重启在途存活、FLOWORK_SETUP 挂 handler 修根因
+不讲理客户端 26 例回归零 500、kill -9 重启在途存活、PROCEDO_SETUP 挂 handler 修根因
 后 retry 恢复、真墙钟超时三档（催办→改派→自动通过）。终库 104 实例全终态；仓库账本
 不变量逐实例 103/104（唯一不过＝assert_vote_ledger 对串行策略自动通过的计数口径不全，
 属测试 oracle 缺口）。**三个真缺陷已复现、待拍板修法**：① 出口不可达兜底在投票命令
@@ -1086,7 +1086,7 @@ registry / ValidateIssue 无 .code / get_task None）0 复现、真实 WARNING 0
 out/coldstart-2026-12-28/（round1+round2）。
 
 **目录划分+README 重写+复审批（2026-12-28 同日；接脚手架批）**：
-按最新产品定位（AI 生成应用时引入 flowork 当 BPM；插件生态旧叙事退役、designer
+按最新产品定位（AI 生成应用时引入 procedo 当 BPM；插件生态旧叙事退役、designer
 源码分发）整理仓库并重写门面。① 目录：docs/product/agent-gateway-v1（被 engine-v1
 收敛版取代的旧 PRD）归档至 archived/ 附取代说明；新增 docs/product/README.md（产品
 文档地图：范围权威/设计稿/归档三层）与 examples/README.md（四类资产分类：模板/剧本/
@@ -1096,15 +1096,15 @@ out/coldstart-2026-12-28/（round1+round2）。
 清「插件生态」旧措辞（投影与插件层→投影与接入层、词汇插件→词汇扩展，含 API.md×4、
 manual/README、designer/README 标题改「源码嵌入」）；llms.txt 整体重写为「AI 入口
 优先」结构。③ review 三层（自己路径完整性脚本 62 引用全验 + 快速开始命令逐字实跑 +
-独立复审代理全量实测）抓出并修复：**P0 真缺陷 `flowork graph` 直出 Mermaid 被 rich
+独立复审代理全量实测）抓出并修复：**P0 真缺陷 `procedo graph` 直出 Mermaid 被 rich
 当标记解析（cc_task 形状 [/"…"/] 即崩 MarkupError）→console.print(markup=False)+回归
 测试**；P0 SKILL 候选池心智模型写反（assignees 配组引用→实为发布期错误，唯一合法位
 candidate_groups）；P1×5=1416→1417/重复段/README JSON 片段缺 finance 节点（照抄即
-发布失败）/pip 幻影分发（PyPI 无 flowork）/pilot 模板 6→5；P2=README FLOWORK_DB 行
+发布失败）/pip 幻影分发（PyPI 无 procedo）/pilot 模板 6→5；P2=README PROCEDO_DB 行
 改准（CLI 不读它用 --db，防静默写错库）+FAQ 补「CLI 旧 schema 先 alembic upgrade」+
 下游四文件措辞对齐。复审代理实测确认：97 符号/45 事件/MCP19 工具名逐一/八 kind/
 SKILL 错误表 8 异常可导入/四文档互链全通，结论「修完 P0P1 可发布」。
-④ 冷启动对打二跑（终局 DoD，/tmp/flowork-coldstart2 + out/coldstart2-2026-12-28/）：
+④ 冷启动对打二跑（终局 DoD，/tmp/procedo-coldstart2 + out/coldstart2-2026-12-28/）：
 带 SKILL+todo_center 后约 5 分钟完成（首次 8 分钟）、Traceback 3→1、**git 提交收尾
 这次完成**（首次断在这一步）、业务表逐字照抄蓝图（claim_no/instance_id UNIQUE）、
 动作表守卫加码（动作不在 available_actions 集合即拒）、SKILL×14/todo_center×16 阅读。
@@ -1118,14 +1118,14 @@ MCP 能处置故障单）与 `POST /v2/definitions/validate`（只校验不发�
 新增 `warnings`（ERROR 照旧 422）——REST 发布通道此前看不到任何设计期/部署期告警。
 校验口径单源 `RepositoryValidationMixin.pre_deploy_issues`（设计时 + 部署期 L3/L4，
 与 deploy 事务内两道校验同入参同严格度）。
-② `claim/unclaim` 认领人改读 `X-Flowork-Actor`（`body.user`/`body.actor` 兼容、
+② `claim/unclaim` 认领人改读 `X-Procedo-Actor`（`body.user`/`body.actor` 兼容、
 全缺 422 指路）——全站唯一两处不读身份头收口。
 ③ 测试账本 oracle 补策略自动通过：`assert_vote_ledger` 旧文案漏了创建时
 `approve_count=len(skipped)`（归档行 outcome=auto_pass、事件 reason=strategy），
 改「表决行 + 策略自动通过 − 撤票」；对打串行会签实例判例转绿
 （tests/suite/test_ledger_strategy_auto_pass.py）。
 ④ **MCP 裁定：冻结 19 工具不再扩、不与 REST 合并**（2026-12-28 修复批修订：补 cancel/terminate → 21，与 REST 三面同构优先；其余仍冻结）——两者共享同一服务层
-（flowork.api），协议（stdio JSON-RPC vs HTTP/ASGI）与进程模型不同，合并会让
+（procedo.api），协议（stdio JSON-RPC vs HTTP/ASGI）与进程模型不同，合并会让
 依赖互相传染；工具描述补 skip 手术范围/孤儿故障单关闭路径/消息缺键口径/
 deploy 先 validate_spec 四条边界。
 ⑤ 文档收口：手册 07/08、API.md、integration.md、SKILL.md、spec §12/§13 同步；
@@ -1146,8 +1146,8 @@ deploy 先 validate_spec 四条边界。
 XSS 收口（配定义目录时同源有文件写面）；
 ④ `1d79d66` 设计器发布门禁——`saveNow` 返回成败、发布前必须保存成功且来源必须
 是 db（修前保存失败仍发旧草稿；本地来源保存只导出却发库中同 code 定义）；
-⑤ `e0234d4` PG 夹具护栏——`FLOWORK_TEST_PG_URL` 库名不含 test 须显式
-`FLOWORK_TEST_PG_RESET_SCHEMA=1`，否则拒绝运行（修前无条件 DROP SCHEMA public
+⑤ `e0234d4` PG 夹具护栏——`PROCEDO_TEST_PG_URL` 库名不含 test 须显式
+`PROCEDO_TEST_PG_RESET_SCHEMA=1`，否则拒绝运行（修前无条件 DROP SCHEMA public
 CASCADE）。tests 1431→1440（+9，先红后绿）；五道门全过。P1/P2 按 review 报告
 分批待修（内核语义边界 → 基础设施 → REST/MCP 契约 → 测试与 CI → 文档 → 卫生）。
 
@@ -1201,7 +1201,7 @@ completed）；CEL 错误截断改单元级（原断言藏在 `if status==422` �
 `stamp 0001_baseline` 后 `upgrade head`（直接 `stamp head` 会跳过 0002–0008 补列）；
 ③ `052a10d` CI 补 `needs_http` 真服务器 job 与 designer（`npm ci` + `npm run build`）
 job——此前两档测试永不进 CI；
-④ `148ae54` 版本多源守卫（designer package/lock 跟随 `flowork.__version__`；
+④ `148ae54` 版本多源守卫（designer package/lock 跟随 `procedo.__version__`；
 版本元组比较单源 `tests/version_tuple.py`；README 1463）；
 ⑤ `f8e9e57`+`4d3e3a5` todo_center 惰性 app（import 不再建引擎）+ tmp_path 夹具 +
 契约 5（`body.actor` 不可冒充登录身份）；
@@ -1209,8 +1209,8 @@ job——此前两档测试永不进 CI；
 designer 计划排练面注记）。tests 1463→1466，五道门全过。
 
 **全仓 review 批 5（2026-12-28 深夜，文档收口）**：
-① 操作指引：tick 示例改 `--db`（CLI 不读 `FLOWORK_DB`）；默认调度改为 REST
-进程（设计器 web 缺省关且不连运行时库）；`FLOWORK_DB` 适用面 README/手册 11/12
+① 操作指引：tick 示例改 `--db`（CLI 不读 `PROCEDO_DB`）；默认调度改为 REST
+进程（设计器 web 缺省关且不连运行时库）；`PROCEDO_DB` 适用面 README/手册 11/12
 三处统一；目录协议补第四方法 `is_member`（内核候选判定直接消费，只实现三方法
 会 AttributeError）；手册 06 的 deadlines 改 dict 写法（`TaskDeadline` 不在
 门面）；手册 07 的 simulate 隔离口径更新（落 simulated 行/virtual Job/controls
@@ -1224,8 +1224,8 @@ designer 计划排练面注记）。tests 1463→1466，五道门全过。
 定位（运行时面）与测试数。文档链接全量校验零断链。
 
 **全仓 review 批 6（2026-12-28 深夜，守卫与账本）**：
-① 投影守卫改 AST 并收紧——`from flowork import <子模块>` 不再整体放行（新增自检：
-`from flowork import engine` 必红；docstring 示例不误伤；contrib 层内自引用与包根
+① 投影守卫改 AST 并收紧——`from procedo import <子模块>` 不再整体放行（新增自检：
+`from procedo import engine` 必红；docstring 示例不误伤；contrib 层内自引用与包根
 取 `__version__` 保留）；
 ② kind 分支守卫扩单引号/字面量在左/`in (...)` 形态——引擎核心零 kind 分支铁律的
 扫描面补齐；
@@ -1256,7 +1256,7 @@ str() 静默强转（数字只收整数/数值、文本字段对象即 422）；
 `InstanceStateError` 上公开面（97→98）；instances/paged_tasks 降序次键改 id.desc() 同向。
 ④ **守卫与小项**：投影守卫认相对 import 与 importlib/`__import__`（自检两族用例）；
 kind 分支守卫扩 `x.kind in <集合>`/match-case 且清单接注册表单源；CEL 截断阈值 1000→400；
-`tests/conftest.py` 根目录 db 残留 fail-fast（`FLOWORK_TEST_ALLOW_ROOT_DB=1` 放行）。
+`tests/conftest.py` 根目录 db 残留 fail-fast（`PROCEDO_TEST_ALLOW_ROOT_DB=1` 放行）。
 ⑤ 文档：手册 06/11/12 调度默认改事实（设计器 web 缺省关、REST 独立进程缺省开）、
 integration 认领人优先级、SKILL 候选池写法、AGENTS 篇数、spec 附录第三十一轮。
 **tests 1467→1660 全绿，五道门全过**；PG 冒烟 21 例、needs_http、randomized、
@@ -1270,8 +1270,8 @@ integration 认领人优先级、SKILL 候选池写法、AGENTS 篇数、spec �
 ② **list_tasks 三过滤维**（spec §12 后置项兑现）：flow_code/priority/due_before
 内核扩参 + REST/MCP/CLI 三面透传 + 守卫矩阵；顺带补 `UserTaskSpec.priority`
 （0–100，此前只有字段与默认 50、无写入口——过滤器本会形同虚设）。
-③ **FLOWORK_SETUP 第四钩子 org(db_file)**：DB 版目录 + 默认词汇进独立进程
-（修前只有 YAML 一条路）；优先级 显式参数 > FLOWORK_ORG > setup.org。
+③ **PROCEDO_SETUP 第四钩子 org(db_file)**：DB 版目录 + 默认词汇进独立进程
+（修前只有 YAML 一条路）；优先级 显式参数 > PROCEDO_ORG > setup.org。
 ④ **历史时刻与排序**：已办行/血缘行 created_at 改走 config.now；历史行 id 改引擎
 可排序串（同事件 id 形）——冻结钟下 ORDER BY created_at,id 仍保插入序（全量套件
 七个走查抓到 uuid 随机次键）；variable_history 补 id 次键。
@@ -1286,7 +1286,7 @@ system:timeout），无发起人才记 system。
 ⑧ **random_gen 词汇 8→13 类块**（候选/咨询/协办/加签/委托；120 迭代全绿，
 200 种子覆盖计数确认真实生成）。
 ⑨ **设计器三点 + REST 响应模型**：readonly 审计面取最新发布版（无发布版回退草稿+徽标）、
-样式全量作用域化到 .flowork-designer（守卫测试）、依赖改 peerDependencies；REST 补
+样式全量作用域化到 .procedo-designer（守卫测试）、依赖改 peerDependencies；REST 补
 response_model（contrib/rest/_responses.py，自由形状保持 dict 注明）。
 ⑩ **长尾**：trace_instance/events/task_history limit 参数化（缺省全量，修前 200
 硬顶）；runtime.list_instances 并入 history.instances（薄别名）；start_on_message

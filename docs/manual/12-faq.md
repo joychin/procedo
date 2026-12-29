@@ -84,7 +84,7 @@ R4 拓扑规则看**入边集合**：往中间插节点会改掉后继节点的�
 
 **Q：超时配了但一直没触发？**
 超时是 Job，要有东西驱动 `tick`：单进程确认 `engine.jobs.start()` 开了
-（REST 独立进程缺省开，`FLOWORK_JOBS=off` 可关；设计器 web 进程缺省关，需 `FLOWORK_JOBS=on`）；多副本确认有独立 worker 在跑 `flowork tick`。
+（REST 独立进程缺省开，`PROCEDO_JOBS=off` 可关；设计器 web 进程缺省关，需 `PROCEDO_JOBS=on`）；多副本确认有独立 worker 在跑 `procedo tick`。
 另外**暂停期间定时器冻结**（顺延不丢弃），实例在 paused 状态下超时不触发
 是设计行为。
 
@@ -153,15 +153,15 @@ R4 拓扑规则看**入边集合**：往中间插节点会改掉后继节点的�
 
 ## CLI 报数据库错误，提示列不存在？
 
-CLI 各命令的库缺省是**当前工作目录的 `flowork.db`**（可用 `--db` 改）；`FLOWORK_DB`
+CLI 各命令的库缺省是**当前工作目录的 `procedo.db`**（可用 `--db` 改）；`PROCEDO_DB`
 只对 REST / MCP 进程与 Alembic 生效（嵌入式引擎不读环境变量，用 `EngineConfig`；
-设计器用 `FLOWORK_DESIGNER_DB`；CLI 不读它）。升级代码后跑 CLI 撞上
+设计器用 `PROCEDO_DESIGNER_DB`；CLI 不读它）。升级代码后跑 CLI 撞上
 「no such column / table」一类错误，九成是旧 schema 的库文件躺在工作目录：
 
 ```bash
 uv run alembic upgrade head          # 先升级旧库
-# 或换新库：uv run flowork init --db /tmp/fresh.db
+# 或换新库：uv run procedo init --db /tmp/fresh.db
 ```
 
-另外留意：`scenario run` 与 `deploy` 会静默往 `./flowork.db` 写——不想污染当前
+另外留意：`scenario run` 与 `deploy` 会静默往 `./procedo.db` 写——不想污染当前
 目录就显式带 `--db`（`walkthrough` 缺省内存库，跑完即弃，无此问题）。

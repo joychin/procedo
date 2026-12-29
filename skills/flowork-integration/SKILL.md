@@ -1,11 +1,11 @@
 ---
-name: flowork-integration
-description: 把 flowork 审批流程引擎集成进你正在开发或生成的 Python 应用。当应用需要审批链、会签数票、条件路由、驳回重报、超时改派、传阅通知、审批留痕，或用户提到 flowork、流程引擎、BPM、审批流时使用。含装配配方、定义 JSON 写法、CEL 取人与条件规则、错误处理表、验收与收尾清单。
+name: procedo-integration
+description: 把 procedo 审批流程引擎集成进你正在开发或生成的 Python 应用。当应用需要审批链、会签数票、条件路由、驳回重报、超时改派、传阅通知、审批留痕，或用户提到 procedo、流程引擎、BPM、审批流时使用。含装配配方、定义 JSON 写法、CEL 取人与条件规则、错误处理表、验收与收尾清单。
 ---
 
-# flowork 集成
+# procedo 集成
 
-flowork 是可独立部署的审批流程引擎（Python 包，SQLite 起步）。分工：你的应用管业务数据（单据、表单、展示），flowork 管流程状态（该谁办、办没办、走到哪、谁批的）。两边靠 `instance_id` 关联。本文每条配方都经实跑验证。
+procedo 是可独立部署的审批流程引擎（Python 包，SQLite 起步）。分工：你的应用管业务数据（单据、表单、展示），procedo 管流程状态（该谁办、办没办、走到哪、谁批的）。两边靠 `instance_id` 关联。本文每条配方都经实跑验证。
 
 ## 什么时候用 / 不用
 
@@ -16,12 +16,12 @@ flowork 是可独立部署的审批流程引擎（Python 包，SQLite 起步）�
 
 ```python
 from pathlib import Path
-from flowork.api import EngineConfig, ProcessEngine, StaticOrgDirectory, create_registry, load_definition_file
-from flowork.contrib import cel_vocabulary  # 官方取人词汇：manager_of / users_with_role / users_in_org
+from procedo.api import EngineConfig, ProcessEngine, StaticOrgDirectory, create_registry, load_definition_file
+from procedo.contrib import cel_vocabulary  # 官方取人词汇：manager_of / users_with_role / users_in_org
 
 org = StaticOrgDirectory.from_yaml("org.yaml")  # 用户/部门/主管/委托/管理员（写法见 examples/org.yaml）
 engine = ProcessEngine(EngineConfig(
-    db_file="data/flowork.db",           # 必须是文件库；:memory: 每个连接都是全新空库
+    db_file="data/procedo.db",           # 必须是文件库；:memory: 每个连接都是全新空库
     org=org,
     expression_functions=cel_vocabulary(org),  # 不配它，取人函数发布期无法静态核对
 ))
@@ -84,7 +84,7 @@ engine.repository.deploy(load_definition_file("flows/expense.json", create_regis
 CREATE TABLE claims (
   id          INTEGER PRIMARY KEY,
   claim_no    TEXT UNIQUE NOT NULL,           -- 业务单号：唯一性归业务库（UNIQUE 约束）
-  applicant   TEXT NOT NULL,                  -- 人＝裸 id，与 flowork 主体同一命名空间
+  applicant   TEXT NOT NULL,                  -- 人＝裸 id，与 procedo 主体同一命名空间
   amount      REAL NOT NULL,
   reason      TEXT NOT NULL,
   instance_id TEXT UNIQUE,                    -- 与引擎实例一对一（唯一索引）
@@ -108,7 +108,7 @@ CREATE TABLE claims (
 ## CEL 表达式三条铁律
 
 1. **人名/组名字符串要包 CEL 引号**：`"'u_fin1'"`、`"'role:finance'"`（组引用放 `candidate_groups`）。裸名＝发布期 ERROR（`expression.variable.unknown`），错误消息会把可用保留词列给你。
-2. **函数调用不加引号**：`"manager_of(initiator)"`、`"users_with_role('finance')"`、`"users_in_org('d_eng')"`。可用函数=引擎注入 + `flowork.contrib.cel_vocabulary`（装配后才可静态核对）。
+2. **函数调用不加引号**：`"manager_of(initiator)"`、`"users_with_role('finance')"`、`"users_in_org('d_eng')"`。可用函数=引擎注入 + `procedo.contrib.cel_vocabulary`（装配后才可静态核对）。
 3. **保留标识符**（引擎注入，别声明同名变量）：`initiator` `instance` `now` `task` `prev_task` `subject` `wait` `child_completed` `child_failed` `child_total`。
 条件位还能读 `prev_task`（上一站）、`node("code")`（任意节点事实）、`instance.*`。逐位点的可用词汇见 `docs/manual/05-expression.md`。
 
@@ -152,10 +152,10 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
 **轻选项——Mermaid 文本导出（零依赖，默认先用这个）**：
 
 ```bash
-uv run flowork graph flows/expense.json     # 直接输出 flowchart 文本
+uv run procedo graph flows/expense.json     # 直接输出 flowchart 文本
 ```
 
-或代码里 `export_mermaid(definition)`（`from flowork.api import`）拿到文本，粘进任何
+或代码里 `export_mermaid(definition)`（`from procedo.api import`）拿到文本，粘进任何
 Mermaid 渲染器（GitHub Markdown 原生渲染）。形状：start/end 圆角、branch 菱形、
 条件边带公式标签、缺省边虚线、多实例/候选池有标注。**它是只读投影**——改图必须改
 定义 JSON，Mermaid 不可回导。
@@ -167,9 +167,9 @@ designer（React Flow 画布：流程图、实例令牌链、时间线、路由�
 开发者改的，不是装的黑盒）。接法两步：
 
 1. 后端把设计器 API 面挂进你的 FastAPI：
-   `from flowork.contrib.web import register_designer_routes; register_designer_routes(app, engine)`
+   `from procedo.contrib.web import register_designer_routes; register_designer_routes(app, engine)`
    （与你装配好的引擎同源——自定义函数/节点全跟着走）；
-2. 前端 `mountFloworkDesigner('#el', { apiBase: '/api', mode: 'readonly', definitionCode: 'expense_claim' })`
+2. 前端 `mountProcedoDesigner('#el', { apiBase: '/api', mode: 'readonly', definitionCode: 'expense_claim' })`
    （`designer/src/embed.tsx`；`readonly` 是缺省安全态）。
 
 三条边界须知（`register_designer_routes` docstring 同文）：设计器的**模拟实例写宿主库**，
@@ -204,7 +204,7 @@ designer（React Flow 画布：流程图、实例令牌链、时间线、路由�
 deadline 提醒/超时改派/等待到期由 Job 驱动，需要有人在跑调度：
 
 - 嵌入式应用：启动时 `engine.jobs.start()`，关停时 `engine.jobs.stop()`；
-- 或旁路进程跑 `flowork tick`（独立 worker，多副本安全）。
+- 或旁路进程跑 `procedo tick`（独立 worker，多副本安全）。
 
 没有它在跑，超时类 Job 只会排队不动，且**不会报错**——「超时没生效」九成是这个。
 
@@ -233,7 +233,7 @@ issues = validate_definition(spec, create_registry(),
 ## 反模式（每条都有真实事故）
 
 - ❌ 应用里自己维护「现在轮到谁」的状态字段——引擎就是干这个的，双写必漂移。
-- ❌ import `flowork` 内部模块——只准用 `flowork.api` 与 `flowork.contrib.cel_vocabulary`，内部路径随时重排。
+- ❌ import `procedo` 内部模块——只准用 `procedo.api` 与 `procedo.contrib.cel_vocabulary`，内部路径随时重排。
 - ❌ 定义写 YAML 或手画图——只有 JSON；画布产物（Mermaid）只可读不可回导。
 - ❌ 把流程变量当业务数据库——单据本体放你自己的库，流程变量只放路由/判断需要的字段。
 - ❌ 以为改了定义会影响在途实例——在途走旧快照；要收场用管理员动作，别改定义。

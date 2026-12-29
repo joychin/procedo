@@ -11,13 +11,13 @@ from datetime import datetime
 import pytest
 from sqlalchemy import select
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.node import TimeoutPolicy
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.events.domain import DomainEvent
-from flowork.persistence.orm import EventOutboxRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import TimeoutPolicy
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.events.domain import DomainEvent
+from procedo.persistence.orm import EventOutboxRow
 
 
 class FakeClock:
@@ -68,7 +68,7 @@ def test_pause_blocks_task_completion():
     assert engine.runtime.get_instance(instance_id).state == "paused"
 
     task = engine.task.list_tasks(instance_id=instance_id)[0]
-    with pytest.raises(FloworkError, match="暂停"):
+    with pytest.raises(ProcedoError, match="暂停"):
         engine.task.complete(task.id, actor="u_a")
     engine.runtime.resume_process(instance_id, actor="admin")
     engine.task.complete(task.id, actor="u_a")  # 恢复后可办
@@ -117,9 +117,9 @@ def test_terminate_is_terminal_and_distinct_from_cancel():
     assert engine.task.list_tasks(instance_id=instance_id) == []  # 待办已撤
 
     # 终态不可再变
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.terminate_process(instance_id, actor="admin")
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.resume_process(instance_id, actor="admin")
 
 
@@ -127,24 +127,24 @@ def test_double_pause_rejected():
     engine, _clock = build_engine()
     instance_id = engine.runtime.start_process("pause_flow", start_user="u_s")
     engine.runtime.pause_process(instance_id, actor="a")
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.pause_process(instance_id, actor="a")
 
 
 def test_paused_blocks_all_task_actions():
     """REVIEW P1-③回归：暂停期 reject/claim/transfer 全部拦截，恢复后放行。"""
-    from flowork.errors import FloworkError
+    from procedo.errors import ProcedoError
 
     engine, _clock = build_engine()
     instance_id = engine.runtime.start_process("pause_flow", start_user="u_s")
     engine.runtime.pause_process(instance_id, actor="admin")
     task = engine.task.list_tasks(instance_id=instance_id)[0]
 
-    with pytest.raises(FloworkError, match="暂停"):
+    with pytest.raises(ProcedoError, match="暂停"):
         engine.task.reject(task.id, actor="u_a")
-    with pytest.raises(FloworkError, match="暂停"):
+    with pytest.raises(ProcedoError, match="暂停"):
         engine.task.claim(task.id, "u_a")
-    with pytest.raises(FloworkError, match="暂停"):
+    with pytest.raises(ProcedoError, match="暂停"):
         engine.task.transfer(task.id, to_user="u_b", actor="u_a")
     assert engine.task.list_tasks(instance_id=instance_id, assignee="u_a")  # 待办原样
 

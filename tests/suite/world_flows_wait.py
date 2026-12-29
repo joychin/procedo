@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition
 
 
 def wait_duration_definition() -> ProcessDefinition:

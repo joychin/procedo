@@ -2,7 +2,7 @@
 
 设计器以插件交付后，它消费的 /api 面从「内部实现细节」升级为「对外契约」——
 宿主升级插件时不能随便断。本测试把端点清单钉死：增删路径或方法=红灯=显式动作
-（同步改本清单并说明理由）。web 层代码一律经 flowork.api（投影纪律另测）。
+（同步改本清单并说明理由）。web 层代码一律经 procedo.api（投影纪律另测）。
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from fastapi.routing import APIRoute
 
-from flowork.contrib.web.app import create_app
+from procedo.contrib.web.app import create_app
 
 # 冻结清单（与 app 路由一一对应；格式 "METHODS path"，METHODS 升序逗号连接）
 EXPECTED: set[str] = {
@@ -26,7 +26,7 @@ EXPECTED: set[str] = {
     "POST /api/definitions/{code}/verdict",
     # 运行形态下发：db（会话库） vs files（开发形态的文件事实源）
     "GET /api/runtime",
-    # 文件事实源：仅配置 FLOWORK_DEFINITIONS_DIR 时注册
+    # 文件事实源：仅配置 PROCEDO_DEFINITIONS_DIR 时注册
     "GET /api/files",
     "GET /api/files/{file_name}",
     "PUT /api/files/{file_name}",

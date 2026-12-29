@@ -1,7 +1,7 @@
 /** 场景回归：只读运行按钮（脚本的编辑主场在 IDE 与 git）。
  *
  * 场景＝可复跑的审阅资产，存在定义同目录的 <code>.scenario.json</code> —
- * 与 CLI `flowork scenario run` 读同一份。设计器只负责「跑一下看红绿」：
+ * 与 CLI `procedo scenario run` 读同一份。设计器只负责「跑一下看红绿」：
  * 编辑、断言、参数化都在代码/文件里做，那里有 git blame、IDE 跳转和 pytest 的
  * 表达力（令牌/事件/路由边全都能断言，场景 DSL 只能断言五种）。
  */
@@ -64,7 +64,7 @@ export function ScenarioDialog({ spec, code, onClose }: Props) {
         <h3>🧪 场景回归</h3>
         <p className="modal-sub">
           场景脚本是<b>定义同目录的 <code>{code}.scenario.json</code></b>——
-          与 CLI <code>flowork scenario run</code> 读同一份，进 git、可在 CI 里跑。
+          与 CLI <code>procedo scenario run</code> 读同一份，进 git、可在 CI 里跑。
           脚本的编辑在 IDE 里做；这里只负责跑一下看红绿。
         </p>
 
@@ -80,7 +80,7 @@ export function ScenarioDialog({ spec, code, onClose }: Props) {
         {!canRead && (
           <div className="dryrun-warning">
             ⚠ 当前没有定义目录（纯内存会话）——启动时给
-            <code> FLOWORK_DEFINITIONS_DIR </code> 才能读到场景文件。
+            <code> PROCEDO_DEFINITIONS_DIR </code> 才能读到场景文件。
           </div>
         )}
         {canRead && !fileName && (

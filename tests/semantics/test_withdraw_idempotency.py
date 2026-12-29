@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.builtin import MultiInstance
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import TaskNotAvailableError
-from flowork.persistence.orm import TaskRow
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.builtin import MultiInstance
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError
+from procedo.persistence.orm import TaskRow
 
 
 def _serial_engine() -> ProcessEngine:

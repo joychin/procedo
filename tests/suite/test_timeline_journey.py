@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition
-from flowork.engine.engine import ProcessEngine
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition
+from procedo.engine.engine import ProcessEngine
 from tests.suite.invariants import assert_full_ledger
 from tests.suite.sequence_audit import route_rows
 from tests.suite.walkthrough import complete_of

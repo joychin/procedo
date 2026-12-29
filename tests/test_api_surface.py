@@ -1,12 +1,12 @@
-"""公开面契约：flowork.api 的符号快照与可解析性。
+"""公开面契约：procedo.api 的符号快照与可解析性。
 
 快照红=公开面发生了增删——这是**显式**动作：扩面/收缩须同步本文件快照，
-并在 AGENTS.md 当前快照里记一笔；对宿主与 AI 而言 flowork.api 的符号即承诺。
+并在 AGENTS.md 当前快照里记一笔；对宿主与 AI 而言 procedo.api 的符号即承诺。
 """
 
 from __future__ import annotations
 
-import flowork.api as api
+import procedo.api as api
 
 # 冻结快照（字母序，与 api.__all__ 逐字对齐）
 EXPECTED_SURFACE = frozenset(
@@ -30,7 +30,7 @@ EXPECTED_SURFACE = frozenset(
         "ExpressionFunctions",
         "FlowBuilder",
         "FlowNode",
-        "FloworkError",
+        "ProcedoError",
         "FormulaError",
         "FunctionEntry",
         "FunctionSignature",
@@ -115,7 +115,7 @@ EXPECTED_SURFACE = frozenset(
 
 def test_api_surface_snapshot() -> None:
     assert set(api.__all__) == EXPECTED_SURFACE, (
-        "flowork.api 公开面增删须显式：同步本快照 + AGENTS.md 记录。\n"
+        "procedo.api 公开面增删须显式：同步本快照 + AGENTS.md 记录。\n"
         f"新增: {sorted(set(api.__all__) - EXPECTED_SURFACE)}\n"
         f"移除: {sorted(EXPECTED_SURFACE - set(api.__all__))}"
     )
@@ -128,7 +128,7 @@ def test_api_exports_resolve_to_real_objects() -> None:
 
 def test_directory_store_reachable_via_facade() -> None:
     """收尾批 5 冒烟：DB 版目录经门面可达——构造、挂 EngineConfig.org、跑通候选认领。"""
-    from flowork.api import DirectoryStore, FlowBuilder, ProcessEngine
+    from procedo.api import DirectoryStore, FlowBuilder, ProcessEngine
 
     spec = (
         FlowBuilder("apismoke")

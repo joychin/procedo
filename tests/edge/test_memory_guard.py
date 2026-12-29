@@ -12,8 +12,8 @@ from __future__ import annotations
 import gc
 import threading
 
-from flowork.api import EngineConfig, FlowBuilder, ProcessEngine
-from flowork.persistence.db import _ConnectionGuard
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
+from procedo.persistence.db import _ConnectionGuard
 
 
 def test_nested_leases_hold_until_all_released() -> None:

@@ -10,15 +10,15 @@ from __future__ import annotations
 
 import pytest
 
-from flowork import contrib
-from flowork.definitions.builder import FlowBuilder
-from flowork.definitions.definition import ProcessDefinition, ProcessVariable
-from flowork.definitions.node import MultiInstance
-from flowork.engine.config import EngineConfig
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
-from flowork.participants.org_directory import OrgDirectory
-from flowork.spi.ports import ExpressionFunction, FunctionSignature
+from procedo import contrib
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessDefinition, ProcessVariable
+from procedo.definitions.node import MultiInstance
+from procedo.engine.config import EngineConfig
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
+from procedo.participants.org_directory import OrgDirectory
+from procedo.spi.ports import ExpressionFunction, FunctionSignature
 
 ORG = OrgDirectory.from_dict(
     {
@@ -73,7 +73,7 @@ def test_numeric_vocabulary_without_registry_is_tech_fault(engine: ProcessEngine
     bare = ProcessEngine(EngineConfig())
     try:
         bare.repository.deploy(_amount_gate_flow())
-        with pytest.raises(FloworkError):
+        with pytest.raises(ProcedoError):
             bare.runtime.start_process(
                 "numeric_gate", start_user="u_s", variables={"items": [60, 50]}
             )
@@ -118,7 +118,7 @@ def test_numeric_and_org_vocabularies_compose():
 def test_numeric_type_mismatch_routes_to_incident(engine: ProcessEngine):
     """类型不符（items 传字符串）→ 技术故障挂起 + incident，不伪装成业务不通过。"""
     engine.repository.deploy(_amount_gate_flow())
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.start_process(
             "numeric_gate", start_user="u_s", variables={"items": "not-a-list"}
         )

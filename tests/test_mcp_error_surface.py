@@ -13,9 +13,9 @@ from __future__ import annotations
 import pytest
 from mcp.types import CallToolResult
 
-from flowork.api import FlowBuilder, FloworkError, ProcessEngine
-from flowork.contrib.mcp.catalog import McpToolError, UnknownToolError, dispatch
-from flowork.contrib.mcp.server import call_tool_result
+from procedo.api import FlowBuilder, ProcedoError, ProcessEngine
+from procedo.contrib.mcp.catalog import McpToolError, UnknownToolError, dispatch
+from procedo.contrib.mcp.server import call_tool_result
 
 
 def _engine() -> ProcessEngine:
@@ -78,11 +78,11 @@ def test_success_path_stays_plain_content():
     assert len(result) == 1
 
 
-def test_flowork_error_still_recognized():
-    """内核业务错误类型不被吞：McpToolError/UnknownToolError 均为 FloworkError/LookupError 家族。"""
-    assert issubclass(McpToolError, FloworkError)
+def test_procedo_error_still_recognized():
+    """内核业务错误类型不被吞：McpToolError/UnknownToolError 均为 ProcedoError/LookupError 家族。"""
+    assert issubclass(McpToolError, ProcedoError)
     engine = _engine()
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         dispatch(engine, "start_instance", {})
 
 
@@ -94,12 +94,12 @@ def test_typed_spec_error_is_tool_error_not_protocol_error():
     """
 
     engine = _engine()
-    from flowork.api import DefinitionError
-    from flowork.definitions.definition import dump_definition
+    from procedo.api import DefinitionError
+    from procedo.definitions.definition import dump_definition
 
     data = dump_definition(engine.repository.get_definition("mcperr"))
     data["nodes"][1]["assignee"] = 123  # 类型错
-    # 内核归一为 DefinitionError 族 → call_tool_result 的 FloworkError 通道
+    # 内核归一为 DefinitionError 族 → call_tool_result 的 ProcedoError 通道
     # （isError=True + error.code），不再是裸 pydantic 协议错
     with pytest.raises(DefinitionError, match="节点结构不合法"):
         dispatch(engine, "validate_spec", {"spec": data})
@@ -110,7 +110,7 @@ def test_resolve_incident_requires_actor():
 
     修前缺省 "mcp"——唯一没走 require_actor 的写工具，审计归因退化为常量。
     """
-    from flowork.contrib.mcp.catalog import McpToolError
+    from procedo.contrib.mcp.catalog import McpToolError
 
     engine = _engine()
     with pytest.raises(McpToolError, match="actor 必填"):

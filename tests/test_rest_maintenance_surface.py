@@ -6,7 +6,7 @@
   遇到挂起实例被迫换通道（FINDINGS #7）；
 - deploy 响应看不到设计期/部署期 WARNING，也没有「只校验不发布」端点，
   AI 设计师只能靠内存引擎彩排预取判定（FINDINGS #15）；
-- claim/unclaim 是全站唯一不读 X-Flowork-Actor 的动作，只读 body.user，
+- claim/unclaim 是全站唯一不读 X-Procedo-Actor 的动作，只读 body.user，
   漏传时错误消息里的用户名是空的（FINDINGS #12）。
 """
 
@@ -19,9 +19,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flowork.api import FlowBuilder, ProcessEngine
-from flowork.contrib.rest.app import create_app
-from flowork.definitions.definition import dump_definition
+from procedo.api import FlowBuilder, ProcessEngine
+from procedo.contrib.rest.app import create_app
+from procedo.definitions.definition import dump_definition
 
 
 @pytest.fixture()
@@ -101,7 +101,7 @@ def test_incident_resolve_endpoint(env: tuple[TestClient, ProcessEngine]) -> Non
     response = client.post(
         f"/v2/incidents/{incident_id}/resolve",
         json={"action": "cancel"},
-        headers={"X-Flowork-Actor": "ops_admin"},
+        headers={"X-Procedo-Actor": "ops_admin"},
     )
     assert response.status_code == 200, response.text
     assert response.json() == {
@@ -233,12 +233,12 @@ def test_claim_reads_actor_header(env: tuple[TestClient, ProcessEngine]) -> None
     client, _ = env
     task_id = _pool_task(client, "claim_hdr")
     claimed = client.post(
-        f"/v2/tasks/{task_id}/claim", json={}, headers={"X-Flowork-Actor": "u_bob"}
+        f"/v2/tasks/{task_id}/claim", json={}, headers={"X-Procedo-Actor": "u_bob"}
     )
     assert claimed.status_code == 200, claimed.text
     assert claimed.json()["assignee"] == "u_bob"
     released = client.post(
-        f"/v2/tasks/{task_id}/unclaim", json={}, headers={"X-Flowork-Actor": "u_bob"}
+        f"/v2/tasks/{task_id}/unclaim", json={}, headers={"X-Procedo-Actor": "u_bob"}
     )
     assert released.status_code == 200, released.text
     assert released.json()["assignee"] == ""
@@ -251,5 +251,5 @@ def test_claim_without_actor_is_422(env: tuple[TestClient, ProcessEngine]) -> No
     assert response.status_code == 422
     payload = response.json()["error"]
     assert payload["code"] == "RestRequestError"
-    assert "X-Flowork-Actor" in payload["message"]
+    assert "X-Procedo-Actor" in payload["message"]
     assert "body.user" in payload["message"]

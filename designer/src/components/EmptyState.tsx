@@ -48,7 +48,7 @@ export function EmptyState() {
     >
       <div className={`empty-card ${dragging ? 'ok' : ''}`}>
         <div className="logo-lg">f</div>
-        <h2>flowork 流程设计器</h2>
+        <h2>procedo 流程设计器</h2>
         <p className="empty-sub">
           {runtime.source === 'files'
             ? `定义目录：${runtime.definitions_dir ?? ''} — 保存直接写回 JSON`
@@ -73,7 +73,7 @@ export function EmptyState() {
           {runtime.vocabulary_functions.length > 0
             ? `表达式函数（${runtime.vocabulary_source}）：${runtime.vocabulary_functions.join(' · ')}`
             : '未装配自定义表达式函数 — 用了 manager_of 等取人词汇的流程跑不起来，'
-              + '启动时给 FLOWORK_ORG 或 FLOWORK_VOCABULARY'}
+              + '启动时给 PROCEDO_ORG 或 PROCEDO_VOCABULARY'}
         </p>
       </div>
       {opening && <OpenDialog onClose={() => setOpening(false)} />}

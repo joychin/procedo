@@ -15,9 +15,9 @@ import uuid
 
 import pytest
 
-from flowork.definitions.builder import FlowBuilder
-from flowork.engine.engine import ProcessEngine
-from flowork.errors import FloworkError
+from procedo.definitions.builder import FlowBuilder
+from procedo.engine.engine import ProcessEngine
+from procedo.errors import ProcedoError
 
 
 def _engine_with_failing_action() -> ProcessEngine:
@@ -46,7 +46,7 @@ def _engine_with_failing_action() -> ProcessEngine:
 def _bring_to_boom(engine: ProcessEngine) -> str:
     instance_id = engine.runtime.start_process("guard_flow", start_user="u_s")
     task = engine.task.list_tasks(instance_id=instance_id)[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(task.id, actor="u_a")  # boom 炸 → Incident + suspended
     assert engine.runtime.get_instance(instance_id).state == "suspended"
     return instance_id
@@ -63,7 +63,7 @@ def _insert_open_incident(engine: ProcessEngine, instance_id: str) -> str:
     正常流已被联动关单堵死，守卫防的是竞态窗与存量脏数据）。"""
 
     def _cmd(ctx):
-        from flowork.persistence.orm import IncidentRow
+        from procedo.persistence.orm import IncidentRow
 
         incident_id = uuid.uuid4().hex
         ctx.session.add(
@@ -119,7 +119,7 @@ def test_resolve_resume_on_terminated_no_longer_revives():
     incident_id = _open_incident_id(engine, instance_id)
     engine.runtime.terminate_process(instance_id, actor="admin")
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.resolve_incident(incident_id, action="resume", actor="ops")
     assert engine.runtime.get_instance(instance_id).state == "terminated"
     assert "process_resumed" not in _event_names(engine, instance_id)
@@ -139,7 +139,7 @@ def test_resume_guard_refuses_non_suspended(state_setup: str):
         engine.runtime.pause_process(instance_id, actor="admin", reason="盘点")
     incident_id = _insert_open_incident(engine, instance_id)
 
-    with pytest.raises(FloworkError, match=state_setup):
+    with pytest.raises(ProcedoError, match=state_setup):
         engine.runtime.resolve_incident(incident_id, action="resume", actor="ops")
     assert engine.runtime.get_instance(instance_id).state == state_setup
     assert "process_resumed" not in _event_names(engine, instance_id)
@@ -151,7 +151,7 @@ def test_retry_guard_refuses_terminated():
     engine.runtime.terminate_process(instance_id, actor="admin")
     incident_id = _insert_open_incident(engine, instance_id)
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.resolve_incident(incident_id, action="retry", actor="ops")
     assert engine.runtime.get_instance(instance_id).state == "terminated"
 
@@ -162,7 +162,7 @@ def test_skip_refuses_terminated():
     engine.runtime.terminate_process(instance_id, actor="admin")
     incident_id = _insert_open_incident(engine, instance_id)
 
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.runtime.resolve_incident(incident_id, action="skip", actor="ops")
     assert engine.runtime.get_instance(instance_id).state == "terminated"
 
@@ -204,7 +204,7 @@ def test_child_incident_closed_when_parent_terminated():
     assert child, "子实例应已启动"
     child_id = child[0].id
     child_task = engine.task.list_tasks(instance_id=child_id)[0]
-    with pytest.raises(FloworkError):
+    with pytest.raises(ProcedoError):
         engine.task.complete(child_task.id, actor="u_c")  # 子内 boom 炸 → 子挂起+故障单
     assert engine.runtime.get_instance(child_id).state == "suspended"
     _open_incident_id(engine, child_id)
