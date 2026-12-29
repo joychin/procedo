@@ -19,6 +19,30 @@ uv run procedo walkthrough examples/04_expense_claim.json --script examples/04_e
 
 嵌入使用：`pip install -e .` 后 `from procedo.api import ProcessEngine`（唯一公开门面——直接 import 内部深路径不受稳定契约保护）。
 
+## 改名切换说明（flowork → procedo，v0.3.0）
+
+v0.3.0 起产品由 flowork 改名 procedo（拉丁语「我推进」，process 的词根祖先），
+全量零兼容硬切、无过渡期。宿主升级即换名，对照表：
+
+| 面 | 旧（≤0.2.0） | 新（≥0.3.0） |
+|---|---|---|
+| Python 包 | `import flowork` / `from flowork.api import …` | `import procedo` / `from procedo.api import …` |
+| 异常基类 | `FloworkError` | `ProcedoError` |
+| CLI 命令 | `flowork …` | `procedo …` |
+| 环境变量（13 个） | `FLOWORK_DB` / `FLOWORK_ORG` / `FLOWORK_SETUP` … | `PROCEDO_DB` / `PROCEDO_ORG` / `PROCEDO_SETUP` …（前缀整体更换，语义不变） |
+| REST actor 头 | `X-Flowork-Actor` | `X-Procedo-Actor` |
+| 日志根命名空间 | `logging.getLogger("flowork")` | `logging.getLogger("procedo")` |
+| MCP server 名 | `flowork` | `procedo` |
+| 默认库文件名 | `flowork.db` | `procedo.db` |
+| 插件兼容常量 | `REQUIRES_FLOWORK_API` | `REQUIRES_PROCEDO_API` |
+| designer 嵌入 | `mountFloworkDesigner` / `flowork-designer.es.js` | `mountProcedoDesigner` / `procedo-designer.es.js` |
+
+- **数据库零迁移**：表名（`wf_*`/`org_*`）与 schema 全部未动，存量 `flowork.db`
+  手动以 `PROCEDO_DB=/路径/flowork.db`（或 `--db`）指向即可沿用。
+- **CloudEvents source 按事实记录**：新事件 `source=procedo://{engine_id}`，历史行
+  保留 `flowork://` 旧值不回填；消费方如按 source 前缀过滤，两者都需识别。
+- **日志接入**：宿主 handler 的挂载名从 `"flowork"` 改为 `"procedo"`（配方见下节）。
+
 ## 表结构（SQLite，可平迁 PostgreSQL）
 
 内核执行面（`procedo/persistence/orm.py`）：

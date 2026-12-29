@@ -1331,3 +1331,19 @@ finish_instance 经 cascade_terminate 连带结算；多实例提前收工（暂
 复现——「单跑绿」不等于偶发噪音。**顺带注释卫生**：当天多批修复把轮次号/日期戳/
 spec 条款指针/复查项号带回了约 65 处内核注释，按既定口径「内核注释自含语义、零
 文档坐标」清零（47 文件，逐文件 AST 比对确认只动注释与文档字符串；tests/ 不动）。
+
+**产品改名批（2026-12-29，flowork→procedo；全量零兼容硬切；机械+叙事两提交）**：
+公网撞名（GitHub flowork-os「AI 操作系统」组织语义贴邻）后改名 **procedo**（拉丁语
+「我推进」，process/procession 的词根祖先——引擎核心动作「推进令牌」的本名）。
+占用核查（GitHub/PyPI/npm 三栖）：GitHub 仅 0★ 死户、PyPI/npm 全空（GitHub 组织名
+procedo 为 2021 年休眠壳不阻塞）；顺带发现「AI-agent 身份治理圈正成批抢注各方向
+好词」（signet/chancery/wayleave/hodos 四例，与《组织授权层》愿景同战场）。全量
+换绑：包目录 git mv（git 识别 rename）、2017 条 import、FloworkError→ProcedoError、
+CLI 命令名、13 个 PROCEDO_* 环境变量、X-Procedo-Actor 头、默认库 procedo.db、
+CloudEvents source procedo://（历史行按事实保留旧值不回填）、MCP server 名、日志根
+命名空间、REQUIRES_PROCEDO_API、designer 全家（procedo-designer 包名/ProcedoDesigner/
+mountProcedoDesigner/.procedo-designer CSS 前缀/lib 产物名，与 web/app.py 资产路径
+同 commit 耦合）、skills/procedo-integration、PG 测试凭据。**不变**：wf_*/org_* 表名
+与全部迁移（存量库零迁移）、docs/product/archived/** 历史档案冻结。版本 0.2.0→0.3.0
+（pyproject/包根/designer 四处同步）。改名切换说明入 docs/integration.md；
+GitHub 仓库改名与 PyPI 首发（procedo 0.3.0）随批执行。
