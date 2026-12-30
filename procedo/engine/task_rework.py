@@ -60,6 +60,7 @@ class TaskReworkMixin:
             live_rebuilt_token,
             supersede_subscriptions_of_tokens,
         )
+        from procedo.runtime.behavior import WithdrawReason
         from procedo.tasks.candidates import person_key
         from procedo.tasks.deadlines import carry_deadline_jobs_of
 
@@ -133,7 +134,7 @@ class TaskReworkMixin:
             instance,
             node,
             original_token,
-            reason="source_withdrawn",
+            reason=WithdrawReason.SOURCE_WITHDRAWN,
             target_history_id=withdrawal_row.id,
             actor=actor,
         )
@@ -147,7 +148,7 @@ class TaskReworkMixin:
                     instance,
                     target_node,
                     token_row,
-                    reason="upstream_withdrawn",
+                    reason=WithdrawReason.UPSTREAM_WITHDRAWN,
                     target_history_id=withdrawal_row.id,
                     actor=actor,
                 )

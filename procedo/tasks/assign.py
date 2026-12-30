@@ -18,8 +18,7 @@ __all__ = ["AssignBehavior"]
 class AssignBehavior(NodeBehavior):
     """变量赋值：纯变量派生、无对外副作用。"""
 
-    # 重走只按当前变量重算（穿透型）：公式应是派生计算——自增类公式
-    # （x = x + 1）撤回重做会重复生效，图纸质量问题是设计期可见的语义
+    # Deprecated 兼容属性：重走按当前变量重算（自增类公式重算风险由开发者评估）
     replay_safe = True
 
     def on_enter(self, ctx: NodeContext) -> None:

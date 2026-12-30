@@ -25,7 +25,7 @@ __all__ = ["BranchBehavior"]
 class BranchBehavior(NodeBehavior):
     """条件分支行为：仅覆写分支侧（get_outgoing）；进入即完成（基类默认）。"""
 
-    replay_safe = True  # 纯路由锚点，重走只重新选路
+    replay_safe = True  # Deprecated 兼容属性（撤回 v3 起不参与撤回拦截）
 
     def _spec(self) -> BranchSpec:
         spec = self.spec

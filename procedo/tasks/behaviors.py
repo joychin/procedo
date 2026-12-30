@@ -64,7 +64,7 @@ class StartBehavior(NodeBehavior):
     "修改后重新提交"任务，完成后流程重新从 start 路由（变量可改，分支随之变化）。
     """
 
-    replay_safe = True  # 重走只重新路由
+    replay_safe = True  # Deprecated 兼容属性（撤回 v3 起不参与撤回拦截）
 
     def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
         """发起人重报同意票撤回：按重报形态重入开始节点，重建「修改后重新提交」任务。"""
@@ -177,8 +177,7 @@ class ServiceTaskBehavior(NodeBehavior):
 class CallActivityBehavior(NodeBehavior):
     """子流程节点（完整数据映射在 M5；M1 占位：同步启动子实例并等待）。
 
-    子实例已跑过＝对外事实（其内部动作不可撤销），不声明 replay_safe——
-    下游已完结即拦撤回。
+    子实例已跑过＝对外事实（其内部动作不可撤销），外部补偿优先走 outbox。
     """
 
     def on_enter(self, ctx: NodeContext) -> None:
@@ -209,9 +208,7 @@ class CallActivityBehavior(NodeBehavior):
 class CcTaskBehavior(NodeBehavior):
     """传阅节点：进入即生成传阅件并完成（另提供已读接口）。
 
-    replay_safe：传阅件是只追加的通知，撤回重做会再发一次、旧件保留（与
-    驳回重报同一模型）；传阅紧跟被通报的那一步审批，拦则等于有传阅就
-    撤不了——定案放行（穿透型）。
+    传阅件是只追加的通知，撤回重做会再发一次、旧件保留（与驳回重报同一模型）。
     """
 
     replay_safe = True

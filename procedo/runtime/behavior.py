@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from procedo.definitions.flow import SequenceFlow
@@ -30,7 +31,20 @@ from procedo.definitions.flow import SequenceFlow
 if TYPE_CHECKING:
     from procedo.definitions.node import FlowNode
 
-__all__ = ["InMemoryNodeContext", "NodeBehavior", "NodeContext", "WithdrawRebuildPlan"]
+__all__ = [
+    "InMemoryNodeContext",
+    "NodeBehavior",
+    "NodeContext",
+    "WithdrawReason",
+    "WithdrawRebuildPlan",
+]
+
+
+class WithdrawReason(StrEnum):
+    """撤回撤销钩子的通知原因（对外仍以字符串传递与持久化）。"""
+
+    SOURCE_WITHDRAWN = "source_withdrawn"
+    UPSTREAM_WITHDRAWN = "upstream_withdrawn"
 
 
 @dataclass(frozen=True)
@@ -76,31 +90,34 @@ class NodeContext:
 
 
 class NodeBehavior:
-    # 「名下有待办域」行为契约（出口不可达兜底的判据依据；
-    # kind 行为化——引擎核心不再出现节点 kind 分支）
-    owns_pending_tasks = False
     """节点行为基类：钩子全部有默认空实现，按需覆写。
 
     刻意不使用 ABC/abstractmethod——部分扩展只想覆写个别钩子，
     行为契约由文档、类型注解与测试共同约束。
 
-    硬不变量：on_enter/on_exit/on_cancel/on_fail 只可观察与写 ``ctx.variables``，
-    不得改变路由（路由决策只属于 get_outgoing + 条件求值 + 引擎）。
+    契约条款：
+    - **无状态实例**：引擎可随时新建或复用行为实例（一次令牌生命周期会构造多次），
+      实例属性（如 ``self.xxx``）不得用作跨钩子/跨调用的数据载体——需要跨调用传递的
+      数据必须写入 ``ctx.variables``、令牌字段或经显式参数传递；
+    - **钩子不改路由**：``on_enter/on_exit/on_cancel/on_withdraw/on_fail`` 只可观察与原地写
+      ``ctx.variables``（不得把 ``ctx.variables`` 整体替换为新 dict），不得改变路由
+      （路由决策只属于 get_outgoing + 条件求值 + 引擎）；
+    - **try_complete 幂等**：``try_complete`` 是纯判定，重复调用必须返回一致结果，
+      不得产生副作用（真正推进只发生在返回 True 后的引擎推进序列里）。
     """
 
-    # 本类节点在真实运行中执行外部副作用（handler/外部调用）——
-    # 模拟试跑恒 stub（绝不执行），报告据此列 stub 清单。kind 知识住在行为里。
+    # 四个行为标志集中声明（引擎/registry 只读这些类属性，子类按需覆写）：
+    # 「名下有待办域」（出口不可达兜底的判据依据）
+    owns_pending_tasks: bool = False
+    # 真实运行中执行外部副作用（handler/外部调用）——模拟试跑恒 stub（绝不执行）
     performs_external_work: bool = False
-
-    # Deprecated：仅为第三方行为属性兼容保留，引擎不再用它拦截撤回；节点重跑安全由开发者负责。
+    # Deprecated 兼容属性：撤回 v3 起不参与撤回拦截，仅为第三方行为属性兼容保留
     replay_safe: bool = False
+    # 消息命中是否推进本节点（True=推进；False=仅关联事实不推进，供纯订阅式关联）
+    advances_on_message: bool = False
 
     def __init__(self, spec: FlowNode) -> None:
         self.spec = spec
-
-    # 消息命中是否推进本节点（等待节点 True；默认 False=仅关联事实不推进，
-    # 供宿主在任意节点上做纯订阅式关联——registry 中介，引擎零 kind 分支）。
-    advances_on_message: bool = False
 
     def on_enter(self, ctx: NodeContext) -> None:
         """进入节点（令牌创建后）。
@@ -111,7 +128,7 @@ class NodeBehavior:
     def try_complete(self, ctx: NodeContext) -> bool:
         """拉取式完成判定：返回 True 时引擎调用 on_exit 并推进路由。
 
-        默认进入即完成（如 start/end/连接类节点）。
+        默认进入即完成（如 start/end/连接类节点）。契约：纯判定、幂等、无副作用。
         """
         return True
 
@@ -124,9 +141,9 @@ class NodeBehavior:
     def on_withdraw(self, ctx: NodeContext, reason: str) -> None:
         """上游或本节点发生人工撤回时调用（尽力通知，失败不阻断撤回）。
 
-        源节点收到 ``"source_withdrawn"``，受影响下游节点收到
-        ``"upstream_withdrawn"``。默认空实现；钩子只可观察与写变量，不得改变路由。
-        模拟实例不会调用本钩子。
+        源节点收到 ``WithdrawReason.SOURCE_WITHDRAWN``，受影响下游节点收到
+        ``WithdrawReason.UPSTREAM_WITHDRAWN``。默认空实现；钩子只可观察与原地写变量，
+        不得改变路由。模拟实例不会调用本钩子。
         """
 
     def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
