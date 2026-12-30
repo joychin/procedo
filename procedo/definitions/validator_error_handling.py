@@ -11,10 +11,10 @@
   ``route`` 必须有出错连线；``continue``/``fail`` 配了出错连线则永远走不到；
 - ``on_error.mappings_without_handling``：``on_error=fail`` 时节点出错即挂起，
   ``error_mappings`` 永远不执行；
-- ``flow.error.is_default``：出错连线按声明顺序命中即走，无「默认」语义；
+- ``flow.error.is_default``：出错连线为条件优先路由，无「默认」语义；
 - ``flow.error.only_exit``：出错连线不能是节点的唯一出边——正常完成时无路可走；
-- ``flow.error.unconditional_first``（WARNING）：无条件出错连线是兜底，排在前面
-  会让其后的出错连线永远走不到。
+- ``flow.error.unconditional_first``（WARNING）：无条件出错连线排在条件边之前（位置
+  不影响运行优先级，仅提醒确认其确为兜底边而非写错顺序）。
 
 赋值节点：``assign.mappings_empty``（WARNING）——不写任何变量的赋值节点是漏配。
 """
@@ -90,7 +90,7 @@ def check_error_handling(
             if flow.is_default:
                 error(
                     "flow.error.is_default",
-                    "出错连线不能同时是默认边（出错连线按声明顺序命中即走，无条件即兜底）",
+                    "出错连线不能同时是默认边（条件出错边优先按声明顺序匹配，全未命中才走无条件兜底边）",
                     node=node.code,
                     flow=flow.flow_code(),
                 )
@@ -106,7 +106,7 @@ def check_error_handling(
         if first_plain is not None and first_plain < len(error_flows) - 1:
             warning(
                 "flow.error.unconditional_first",
-                "无条件出错连线是兜底，应排在最后：其后的出错连线永远走不到",
+                "无条件出错连线仅作兜底：条件出错边命中时即使本边排在前面也不会触发（与声明位置无关）；若非兜底意图请补充条件",
                 node=node.code,
                 flow=error_flows[first_plain].flow_code(),
             )

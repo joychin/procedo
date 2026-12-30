@@ -59,7 +59,7 @@
 |---|---|---|
 | `fail`（缺省） | 不变：技术故障整笔回滚、挂起、故障单 | — |
 | `continue` | 节点进入段失败 → **回滚到进入段之前** → 照常完结、走普通出边 | `node_error_handled` 事件 + 路由决策行（`mode=on_error`，selected 空） |
-| `route` | 回滚后按声明顺序求值出错连线（`trigger=error`）：`error.code`/`error.message` 分流、命中即走、无条件出错连线兜底；**无一命中＝未被接住**（按原错误挂起） | 同上，selected＝选中的出错连线；edges 逐条记录公式与结果 |
+| `route` | 回滚后按 `first_match` 在出错连线（`trigger=error`）中选路：条件边按声明顺序优先求值、`error.code`/`error.message` 分流、命中取第一条，全未命中才走无条件出错兜底边（与兜底边位置无关）；**无一命中＝未被接住**（按原错误挂起） | 同上，selected＝选中的出错连线；edges 逐条记录公式与结果 |
 
 「进入段」＝声明式 `on_enter` 钩子 + 行为 `on_enter`。令牌与 `node_entered` 事件在存档点之前落，保留。
 
@@ -110,9 +110,9 @@
 | `on_error.route_without_flow` | route 没有出错连线 |
 | `on_error.continue_with_error_flow` | continue/fail 配了出错连线（永远走不到） |
 | `on_error.mappings_without_handling` | fail 配了 error_mappings（永远不执行） |
-| `flow.error.is_default` | 出错连线不能同时是默认边（按顺序命中即走，无条件即兜底，无「默认」语义） |
+| `flow.error.is_default` | 出错连线不能同时是默认边（条件优先匹配、全未命中走无条件兜底，无「默认」语义） |
 | `flow.error.only_exit` | 出错连线是节点的唯一出边（正常完成时无路可走） |
-| `flow.error.unconditional_first`（WARNING） | 无条件出错连线排在前面，其后的出错连线永远走不到 |
+| `flow.error.unconditional_first`（WARNING） | 无条件出错连线排在条件边前面（仅提醒确认兜底意图：条件边命中时不受无条件边位置影响仍先走） |
 | `error.condition.*` / `error.mapping.*` | 出错连线条件与 error_mappings 走全位点单轨 CEL 检查 |
 
 ### 3.9 普通路由不见出错连线

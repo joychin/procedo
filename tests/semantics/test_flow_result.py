@@ -426,3 +426,45 @@ def test_breaking_rules_for_invocation_and_response_contract():
     registry = create_registry()
     loaded = load_definition(base.model_dump(mode="json"), registry)
     assert not semantic_diff(loaded, load_definition(loaded.model_dump(mode="json"), registry))
+
+
+def test_response_mappings_preserve_nested_booleans_with_boolean_schema() -> None:
+    """batch-review-2026-12-31 F-P1-03：嵌套布尔不变 1/0，boolean 契约不误拒。"""
+    engine = ProcessEngine()
+    try:
+        engine.repository.deploy(
+            FlowBuilder("bool_resp")
+            .start()
+            .end("done")
+            .connect("start", "done")
+            .build(
+                response=FlowResponse(
+                    mappings={"flags": "[true, false]", "m": "{'ok': true, 'inner': [false]}"},
+                    data_schema={
+                        "type": "object",
+                        "properties": {
+                            "flags": {"type": "array", "items": {"type": "boolean"}},
+                            "m": {
+                                "type": "object",
+                                "required": ["ok"],
+                                "properties": {
+                                    "ok": {"type": "boolean"},
+                                    "inner": {"type": "array", "items": {"type": "boolean"}},
+                                },
+                            },
+                        },
+                        "required": ["flags", "m"],
+                    },
+                )
+            )
+        )
+        view = engine.runtime.start_process_result("bool_resp", start_user="u1", sync=True)
+        assert view.state == "completed"
+        expected = {"flags": [True, False], "m": {"ok": True, "inner": [False]}}
+        assert view.result is not None and view.result.data == expected
+        again = engine.runtime.instance_result(view.instance_id)
+        assert again.result is not None and again.result.data == expected
+        assert type(again.result.data["flags"][0]) is bool
+        assert type(again.result.data["m"]["ok"]) is bool
+    finally:
+        engine.close()

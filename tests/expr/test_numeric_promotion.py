@@ -287,3 +287,43 @@ def test_every_target_operator_is_overridden() -> None:
     assert not missing, f"cel-python 的 base_functions 已无这些运算符：{missing}"
     for name in PROMOTED_OPERATORS:
         assert NUMERIC_OPERATOR_OVERRIDES[name] is not base_functions[name]
+
+
+# —— batch-review-2026-12-31 F-P1-04：>2^53 大整数与浮点比较精确，不静默误判 ——
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("9007199254740993 > 9007199254740992.0", True),
+        ("9007199254740993 == 9007199254740992.0", False),
+        ("9007199254740993 != 9007199254740992.0", True),
+        ("9007199254740993 <= 9007199254740992.0", False),
+        ("9007199254740993 >= 9007199254740993.0", True),
+        ("9007199254740993 < 9007199254740994.0", True),
+        ("9007199254740992.0 < 9007199254740993", True),
+        ("9007199254740993 in [9007199254740992.0]", False),
+        ("9007199254740994 in [9007199254740994.0, 1.5]", True),
+        ("9007199254740994 in [9007199254740993.0, 1.5]", False),  # 字面量 double 舍入为 2^53
+        ("9223372036854775807 == 9223372036854775808.0", False),
+        ("9223372036854775807 < 9223372036854775808.0", True),
+        ("uint(9223372036854775807) == 9223372036854775808.0", False),
+        ("uint(9223372036854775807) < 9223372036854775808.0", True),
+    ],
+)
+def test_large_int_double_comparison_is_exact(formula: str, expected: bool) -> None:
+    assert evaluate_formula(formula, {}) is expected
+
+
+def test_large_int_arithmetic_still_returns_double() -> None:
+    # 拍板边界：算术保持 double 结果语义（>2^53 精度截断已在文档声明）；比较不走 float 截断
+    result = evaluate_formula_value("9007199254740993 - 0.0", {})
+    assert isinstance(result, float)
+
+
+# —— batch-review-2026-12-31 F-P1-04：in 混合列表逐元素精确相等 ——
+def test_membership_mixed_int_double_exact_with_non_numeric_untouched() -> None:
+    assert evaluate_formula("9007199254740993 in [1.0, 9007199254740992.0, 3.5]", {}) is False
+    # 原生行为对照：列表含非数值元素时不接管，仍按原生语义报错
+    with pytest.raises(FormulaError):
+        evaluate_formula("9007199254740993 in [9007199254740992.0, 'x']", {})

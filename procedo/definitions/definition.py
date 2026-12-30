@@ -187,7 +187,7 @@ class ProcessDefinition(BaseModel):
         return [f for f in self.flows if f.source == code and not f.is_error()]
 
     def error_outgoing(self, code: str) -> list[SequenceFlow]:
-        """出错连线（源节点 on_error=route 时按声明顺序求值）。"""
+        """出错连线（源节点 on_error=route 时条件优先求值，全未命中走无条件兜底）。"""
         return [f for f in self.flows if f.source == code and f.is_error()]
 
     def incoming(self, code: str) -> list[SequenceFlow]:

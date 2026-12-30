@@ -27,6 +27,7 @@ __all__ = [
     "WRITE_SOURCE_ERROR_MAPPING",
     "evaluate_mappings",
     "missing_bare",
+    "native_mapping_value",
 ]
 
 WRITE_SOURCE_ASSIGN = "node_assign"  # 变量血缘的写方：赋值节点
@@ -51,7 +52,7 @@ def missing_bare(expression: str, variables: Mapping[str, Any]) -> bool:
     )
 
 
-def _native(value: Any) -> Any:
+def native_mapping_value(value: Any) -> Any:
     """CEL 求值结果 → 原生 JSON 类型。
 
     celpy 的 IntType/DoubleType/StringType/MapType/ListType 是原生类型的子类，
@@ -72,10 +73,13 @@ def _native(value: Any) -> Any:
     if isinstance(value, celtypes.NullType):
         return None
     if isinstance(value, celtypes.MapType):
-        return {str(key): _native(item) for key, item in value.items()}
+        return {str(key): native_mapping_value(item) for key, item in value.items()}
     if isinstance(value, celtypes.ListType):
-        return [_native(item) for item in value]
+        return [native_mapping_value(item) for item in value]
     return value
+
+
+_native = native_mapping_value
 
 
 def evaluate_mappings(
@@ -92,7 +96,7 @@ def evaluate_mappings(
             values[target] = None  # 裸标识符缺键：数据缺失≠求值错
             continue
         try:
-            values[target] = _native(
+            values[target] = native_mapping_value(
                 evaluate_formula_value(expression, variables, functions=functions)
             )
         except FormulaError as exc:

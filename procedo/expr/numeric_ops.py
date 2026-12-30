@@ -13,8 +13,11 @@ Skill 生成流程的 AI）这是高频坑（折扣、比例、以小时计的�
 
 - 整数之间的运算零变化（``amount / 2`` 仍是整数除法，与 CEL 规范一致）；
 - 字符串、列表、时间/时长、逻辑运算零变化（不命中提升条件，调的就是原生函数）；
-- ``==`` / ``!=`` 同样提升：``21 == 21.0`` 为真（cel-python 原生在混型相等上直接报错）；
-- ``in`` 对全数值列表同样提升：``21 in [21.0, 22.5]`` 为真；列表含非数值元素时不接管；
+- 比较与 ``in`` 同样支持混型：``21 == 21.0`` 为真（cel-python 原生在混型相等上直接报错）；
+  整数与 double 的相等/大小/成员比较按精确数学值比较（Python 原生 int/float 比较不把大整数
+  截断成 float，>2^53 的整数与 double 比较不失真，NaN/±inf 按 IEEE 语义）；**算术**结果仍
+  返回 double（>2^53 时存在二进制浮点舍入边界，见手册第 5 章）；
+- ``in`` 对全数值列表同样支持混型：``21 in [21.0, 22.5]`` 为真；列表含非数值元素时不接管；
 - 小数不支持取余：``amount % 0.5`` 由原生的静默截断（算出 0）变为报错——宁可报错，
   不要悄悄算错；
 - 小数除以零一律报错：cel-python 对 ``0.5 / 0.0`` 给 inf，整数 ÷ 0.0 本来就报错——提升
@@ -26,6 +29,7 @@ Skill 生成流程的 AI）这是高频坑（折扣、比例、以小时计的�
 
 from __future__ import annotations
 
+import operator
 from typing import Any
 
 from celpy import celtypes
@@ -62,11 +66,36 @@ def promote(left: Any, right: Any) -> tuple[Any, Any]:
     return left, right
 
 
+_CMP_FUNCS = {
+    "_<_": operator.lt,
+    "_<=_": operator.le,
+    "_>_": operator.gt,
+    "_>=_": operator.ge,
+    "_==_": operator.eq,
+    "_!=_": operator.ne,
+}
+
+
+def _mixed_int_double_values(left: Any, right: Any) -> tuple[int | float, int | float] | None:
+    """整数与 double 混型 → 解包为原生 int 与 float（不相互强转，保留精确值）；否则 None。"""
+    if isinstance(left, _INTEGERS) and isinstance(right, celtypes.DoubleType):
+        return int(left), float(right)
+    if isinstance(right, _INTEGERS) and isinstance(left, celtypes.DoubleType):
+        return float(left), int(right)
+    return None
+
+
 def _binary(name: str) -> Any:
-    """算术/比较/相等运算符的提升版：先提升、再调原生实现。"""
+    """比较/算术运算符的处理版：混型比较精确比，算术先提升再调原生实现。"""
     native = base_functions[name]
+    cmp_func = _CMP_FUNCS.get(name)
 
     def promoted(left: Any, right: Any) -> Any:
+        if cmp_func is not None:
+            exact = _mixed_int_double_values(left, right)
+            if exact is not None:
+                # Python 原生 int/float 比较按精确数学值比较（含 NaN/±inf IEEE 语义）
+                return celtypes.BoolType(cmp_func(exact[0], exact[1]))
         left, right = promote(left, right)
         if name == "_/_" and isinstance(right, celtypes.DoubleType) and right == 0.0:
             raise ZeroDivisionError("modulus or divide by zero")
@@ -90,8 +119,17 @@ def _membership() -> Any:
             and isinstance(left, _NUMBERS)
             and all(isinstance(element, _NUMBERS) for element in right)
         ):
-            equal = base_functions["_==_"]
-            return celtypes.BoolType(any(equal(*promote(left, element)) for element in right))
+            equal_native = base_functions["_==_"]
+            return celtypes.BoolType(
+                any(
+                    (
+                        (exact[0] == exact[1])
+                        if (exact := _mixed_int_double_values(left, element)) is not None
+                        else bool(equal_native(left, element))
+                    )
+                    for element in right
+                )
+            )
         return native(left, right)
 
     promoted.__name__ = "promoted__in_"

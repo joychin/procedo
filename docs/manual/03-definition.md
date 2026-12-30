@@ -376,7 +376,7 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 | `condition` | str | 可选 | 无（＝恒真） | CEL 布尔公式，≤2048 字符。**没有条件的边恒为真** |
 | `is_default` | bool | 可选 | `false` | 默认边——其他条件边全不中时走它（branch 节点的默认边至多一条＝ERROR；其他节点多条默认边不拦，命中时**全部激活**） |
 | `on_take` | 对象 | 可选 | 无 | 连线被走过时触发的声明式钩子 `{handler, params}`（第 10 章） |
-| `trigger` | str | 可选 | 无 | `"error"`＝出错连线：只在起点节点出错并被接住（`on_error: "route"`）时求值条件（可用 `error.code`/`error.message`），按声明顺序命中即走、无条件即兜底；节点正常完成时不走 |
+| `trigger` | str | 可选 | 无 | `"error"`＝出错连线：只在起点节点出错并被接住（`on_error: "route"`）时按条件优先求值（可用 `error.code`/`error.message`）：条件边按声明顺序先匹配、命中取第一条，全未命中才走无条件兜底边（与兜底边位置无关）；节点正常完成时不走 |
 
 结构规则：同源同目标两条连线＝ERROR（`structure.flow.duplicate`，平行重边禁止）。
 
@@ -464,7 +464,7 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `on_error.kind_unsupported` | ERROR | 服务任务/子流程之外的节点声明了出错处理（其它节点的失败是图纸缺陷，兜底救不了） |
 | `on_error.route_without_flow` / `continue_with_error_flow` / `mappings_without_handling` | ERROR | route 没有出错连线 / continue 或 fail 配了出错连线 / fail 配了 error_mappings |
 | `flow.error.is_default` / `flow.error.only_exit` | ERROR | 出错连线同时是默认边 / 出错连线是节点唯一出边 |
-| `flow.error.unconditional_first` | WARNING | 无条件出错连线排在前面（其后的出错连线永远走不到） |
+| `flow.error.unconditional_first` | WARNING | 无条件出错连线排在条件边前面（仅作兜底提示：条件边命中时即使写在后面也先走，与位置无关） |
 | `error.condition.*` / `error.mapping.*` / `assign.*` | ERROR | 出错连线条件、error_mappings、赋值表达式的语法/未声明变量/位点检查（与其它表达式位同款） |
 | `assign.mappings_empty` | WARNING | 赋值节点没配任何赋值 |
 | `user_task.deadlines.too_many` | ERROR | 超时动作超过 8 条 |

@@ -19,7 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from procedo.engine.errors import EngineExecutionError
-from procedo.engine.mapping_values import missing_bare
+from procedo.engine.mapping_values import missing_bare, native_mapping_value
 from procedo.tasks.facts import attach_node, instance_facts, prev_task_snapshot
 
 if TYPE_CHECKING:
@@ -66,7 +66,9 @@ def resolve_flow_result(
                 continue
             try:
                 data[target] = _jsonable(
-                    evaluate_formula_value(expression, context, functions=functions)
+                    native_mapping_value(
+                        evaluate_formula_value(expression, context, functions=functions)
+                    )
                 )
             except FormulaError as exc:
                 raise EngineExecutionError(

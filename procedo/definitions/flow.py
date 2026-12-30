@@ -27,9 +27,10 @@ ERROR_TRIGGER: Literal["error"] = "error"
 class SequenceFlow(BaseModel):
     """流程图的边：source → target，可带 CEL 公式条件、默认标记与 on_take 钩子。
 
-    ``trigger="error"`` 是出错连线：只在源节点出错并被接住时按声明顺序求值
-    ``condition``（可用 ``error.code`` / ``error.message``），命中即走；无条件
-    的出错连线＝兜底。正常路由只见普通连线（``ProcessDefinition.normal_outgoing``）。
+    ``trigger="error"`` 是出错连线：只在源节点出错并被接住时参与 ``first_match``
+    路由——先按声明顺序求值条件出错连线的 ``condition``（可用 ``error.code`` /
+    ``error.message``），命中即取第一条为真者；全部未命中时才走无条件兜底边
+    （与无条件边的声明位置无关）。正常路由只见普通连线（``normal_outgoing``）。
     """
 
     model_config = ConfigDict(extra="forbid")

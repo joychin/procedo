@@ -85,7 +85,7 @@
 | is_default | bool | — | false | 默认边：所有条件边都不命中时走它 |
 | condition | str(CEL)/null | — | null | 路由条件：CEL 公式字符串（写法见第 4 章；groups 结构化条件组已退役） |
 | on_take | HandlerRef/null | — | null | 走这条边时触发的钩子（见 2.6 层 1） |
-| trigger | "error"/null | — | null | 【2026-12-30 出错处理批】出错连线：只在源节点出错并被接住（`on_error=route`）时按声明顺序求值 condition（可用 `error.code`/`error.message`），命中即走、无条件即兜底；正常路由/预演/故障跳过只见普通连线（`normal_outgoing`），图遍历与可达性把它当普通边（出错路径也是下游） |
+| trigger | "error"/null | — | null | 【2026-12-30 出错处理批】出错连线：只在源节点出错并被接住（`on_error=route`）时按 `first_match` 求值：条件边按声明顺序先匹配、命中取第一条（可用 `error.code`/`error.message`），全未命中才走无条件兜底边（与无条件边位置无关）；正常路由/预演/故障跳过只见普通连线（`normal_outgoing`），图遍历与可达性把它当普通边（出错路径也是下游） |
 
 **并行不需要任何特殊配置**：一个节点有多条**不带条件**的出边，令牌就同时走多条（自动并行）。这是规则不是节点。
 
@@ -355,8 +355,10 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
   取人与改派位的根调用另做 returns 类型对位（谓词 bool 误用发布期即拦）。
 - **运行时限制**：非图灵完备；表达式长度上限 2KB、二元运算链 ≤256 项、变量序列化 ≤1MB（P0-1 决策护栏；进程内硬超时为已知缺口）。
 - **数值提升**（2026-12-30，偏离 CEL 规范的便民规则）：整数（int/uint）与小数（double）可以直接混算——运算符两侧
-  一整一小数时把整数侧抬成 double，再调 cel-python 原生运算（`expr/numeric_ops.py`；接入点唯一＝`expr.cel._evaluate`
+  一整一小数时支持直接运算/比较（`expr/numeric_ops.py`；接入点唯一＝`expr.cel._evaluate`
   并入函数表，宿主同名函数优先）。覆盖算术五个、比较四个、相等两个（`21 == 21.0` 为真）、`in`（全数值列表）。
+  **比较精度边界（F-P1-04）**：混型相等/大小/`in` 按精确数学值比较（不把整数 `float()` 截断，`9007199254740993 > 9007199254740992.0` 为真）；
+  **算术结果仍返回 double**——超过 2^53（`9007199254740992`）的整数参与算术存在二进制浮点舍入（雪花 ID / 大整数主键比较请直接与整数字面量或整数字段比，避免经 double 算术中转）。
   CEL 规范本不自动转换（`amount * 0.5` 运行期「no matching overload」），而设计期不做类型推断——发布能过、跑到才炸；
   cel-python 另有两处静默算错（`amount / 2.0` 按整数除法得 10、`amount % 0.5` 得 0）。**三条边界**：整数之间零变化
   （`amount / 2` 仍是整数除法）；**小数除以零一律报错**（cel-python 对 `0.5 / 0.0` 给 inf）；**小数取余报错**。
@@ -433,8 +435,8 @@ service_task / call_activity 可声明出错处理——缺省 `fail` 不变（�
 `continue`＝节点进入段（声明式 on_enter + 行为 on_enter）在存档点内执行，失败**回滚到进入段之前**
 （handler 写了一半的变量、嵌套命令建的行、子实例、路由审计行全部撤销；令牌与 node_entered 保留）
 后照常完结、走普通出边（节点等于没做成——下游要知道出过错靠 error_mappings 写的变量）；
-`route`＝回滚后按声明顺序求值出错连线（`trigger=error`），`error.code`/`error.message` 分流、命中即走、
-无条件出错连线兜底，**无一命中＝未被接住**（按原错误挂起）。`error_mappings` 在处置时刻求值写入实例变量
+`route`＝回滚后在出错连线（`trigger=error`）上按 `first_match` 匹配：条件出错边按声明顺序优先求值
+（`error.code`/`error.message` 分流），命中取第一条；全部条件边未命中才走无条件出错兜底边（与兜底边声明位置无关），**无一命中＝未被接住**（按原错误挂起）。`error_mappings` 在处置时刻求值写入实例变量
 （写方 `node_error_mapping`）。处置**不落故障单**（故障单＝需要人介入），落 `node_error_handled` 事件 +
 一行路由决策（`mode=on_error`，快照带错误码/消息）。命令级缓冲随回滚复原（区间内事件不投 outbox、
 新触及的实例退出归因集合、变量改前快照复原、handler 内嵌套命令失败的延迟故障单作废）。
@@ -1370,3 +1372,8 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
 ### 第四十一轮（2026-12-31，全批次 Review 撤回 v3 缺陷修复与 S0–S5 合回——batch-review-2026-12-31 F-P1-01/F-P1-02/F-P2-09）
 
 ① F-P1-01（用户拍板选项 1）：撤回 v3 补「仅当前有效轮可撤」守卫 `assert_source_round_current`——驳回重报或条件循环使源节点出现更新 `token_no` 轮次令牌后，撤回第一轮旧 `agree` 票抛 `TaskNotAvailableError`，不再在单人节点叠出双活跃令牌、重复执行下游 `service_task`；同源撤回重建令牌并入仍允许。② F-P1-02：继承计数基数令牌的加签基名单改用 `seat_holder_criteria()`（审批类 `agree/reject/auto_pass` 且未撤回），剔除咨询人、已转出办理人与已撤票行；重复加签守卫前置到写令牌之前并覆盖在办审批与继承链有效表决人（同请求重复人也拒），新建审批任务集合与 `item_count` 新增席位严格同源（修前给已有冻结票的人克隆第二张票而不加分母）。③ F-P2-09：`message_service` docstring 同步 D7 跨轮 `message_id` 防重域（未消费缓冲 ∪ 未作废订阅，superseded 退出防重），剔除本机 aliyun 镜像 `uv.lock` churn。回归：`tests/semantics/test_withdraw_cross_round_guard.py` 3 例 + `test_withdraw_inherit_counts.py` 扩充。④ 合回说明：S0–S5 策略注册表合回 `main` 时，`assert_source_round_current` 守卫保留在 `task_rework._withdraw`（先于 `plan_withdraw_rebuild` 与任何写库执行），`WithdrawRebuildPlan` 维持 `{strategy, participants}` 纯数据形态；继承基数加签修复保留在 `task_countersign_add`（新席位去重后同步进 `manual_participants`、`item_count` 与 `serial_roster`）。
+
+
+### 第四十二轮（2026-12-31，全批次 Review 表达式/流程响应与 on_error 文案修复——batch-review-2026-12-31 F-P1-03/F-P1-04/F-P2-07）
+
+① **F-P1-03**：`flow_result.resolve_flow_result` 的 `mappings` 求值结果先经共享 `native_mapping_value`（`mapping_values.py` 导出，`_native` 保留为内部别名）递归归一为原生 JSON 类型再 `_jsonable` 落库与做 `response.data_schema` 校验——修复 `BoolType` 嵌在 list/map 内落库变 `1/0` 且触发 boolean schema 误拒（`assign`/`error_mappings`/子流程映射原已归一，流程响应补齐同一入口）。② **F-P1-04**：CEL 数值混算中**比较与 `in`** 对整数/double 混型改按精确数学值比较（Python 原生 `int`/`float` 比较，不先把整数转 `float`，NaN/±inf 按 IEEE 语义），修复 >2^53 整数（雪花 ID、int64 主键）与 double 比较误判；**算术运算保持返回 double** 并在 §4.3 数值提升段写明 >2^53 舍入边界。③ **F-P2-07（用户拍板选项 A）**：`on_error="route"` 运行行为保持 `first_match`「条件出错边按声明顺序先匹配（命中取第一条），全部未命中才走无条件兜底边（与无条件边声明位置无关）」不变；将 `flow.error.unconditional_first` WARNING（rule code 不变）、`flow.error.is_default` 消息、`SequenceFlow`/`definition`/`error_handling` docstring 以及手册 `03-definition.md`、设计稿正文表述同步修正（第三十五轮历史附录旧描述由本轮取代）。
