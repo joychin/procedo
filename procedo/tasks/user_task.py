@@ -9,7 +9,6 @@ from typing import Any
 
 from procedo.definitions.builtin import UserTaskSpec
 from procedo.engine.kernel import NoParticipantError
-from procedo.events.domain import DomainEvent
 from procedo.expr.context import expression_functions_of
 from procedo.runtime.behavior import NodeBehavior, NodeContext, WithdrawRebuildPlan
 from procedo.tasks.countersign import exit_reached
@@ -161,24 +160,8 @@ class UserTaskBehavior(NodeBehavior):
         return WithdrawRebuildPlan(mode="serial_suffix", participants=tuple(suffix))
 
     def _finish_now(self, ctx: NodeContext) -> None:
-        """全员自动通过：节点立即完成（复用引擎完成路径）。"""
-        assert ctx.token is not None
-        # 声明式 on_exit 补齐：对齐
-        # kernel._finish_and_route 次序契约（行为 on_exit → 声明式 → finish_token）
-        # ——修前三处手工完成路径静默跳过宿主钩子
-        from procedo.engine.declared_hooks import run_declared_hook
-
-        self.on_exit(ctx)
-        run_declared_hook(ctx, ctx.node.hooks.on_exit)
-        ctx.kernel.finish_token(ctx.session, ctx.token, approval_exit="agree")
-        ctx.kernel.record_event(
-            DomainEvent.NODE_EXITED,
-            {"activity_code": ctx.node.code, "token_id": ctx.token.id},  # B4
-            ctx.instance.id,
-        )
-        node = ctx.kernel.definition_of(ctx.session, ctx.instance).node(ctx.node.code)
-        assert node is not None
-        ctx.kernel.route(ctx.session, ctx.instance, node, ctx.token)
+        """全员自动通过：节点立即完成（与内核统一完成序列同源，含死循环防线）。"""
+        ctx.complete_and_route(approval_exit="agree")
 
     def _exit_reached(self, ctx: NodeContext) -> bool:
         assert ctx.token is not None

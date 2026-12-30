@@ -16,6 +16,7 @@ from procedo.runtime.behavior import NodeContext
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from procedo.definitions.flow import SequenceFlow
     from procedo.definitions.node import FlowNode
     from procedo.engine.kernel import Kernel
     from procedo.persistence.orm import ProcessInstanceRow, TaskRow, TokenRow
@@ -98,3 +99,23 @@ class RuntimeNodeContext(NodeContext):
     def token_updated(self) -> None:
         if self.token is not None:
             self.kernel.touch_token(self.session, self.token)
+
+    def complete_and_route(
+        self,
+        *,
+        approval_exit: str | None = None,
+        outgoing: list[SequenceFlow] | None = None,
+        extra_variables: Mapping[str, Any] | None = None,
+        run_exit_hooks: bool = True,
+    ) -> None:
+        assert self.token is not None, "无令牌节点不能完成推进"
+        self.kernel.complete_token_and_route(
+            self.session,
+            self.instance,
+            self.node,
+            self.token,
+            approval_exit=approval_exit,
+            outgoing=outgoing,
+            extra_variables=extra_variables,
+            run_exit_hooks=run_exit_hooks,
+        )

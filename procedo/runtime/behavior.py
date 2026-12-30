@@ -154,6 +154,17 @@ class NodeContext:
     def token_updated(self) -> None:
         raise NotImplementedError("token_updated 仅引擎运行上下文提供")
 
+    def complete_and_route(
+        self,
+        *,
+        approval_exit: str | None = None,
+        outgoing: list[SequenceFlow] | None = None,
+        extra_variables: Mapping[str, Any] | None = None,
+        run_exit_hooks: bool = True,
+    ) -> None:
+        """完成当前令牌并推进路由（唯一序列在内核 complete_token_and_route）。"""
+        raise NotImplementedError("complete_and_route 仅引擎运行上下文提供")
+
 
 class NodeBehavior:
     """节点行为基类：钩子全部有默认空实现，按需覆写。

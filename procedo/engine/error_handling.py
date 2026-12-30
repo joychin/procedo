@@ -36,7 +36,6 @@ from procedo.engine.declared_hooks import run_declared_hook
 from procedo.engine.errors import EngineExecutionError, RouteError, error_code_of
 from procedo.engine.nested_command import _in_dbapi_transaction
 from procedo.persistence.savepoint import savepoint
-from procedo.runtime.behavior import NodeBehavior, NodeContext
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -48,7 +47,7 @@ if TYPE_CHECKING:
     from procedo.engine.route_audit import RoutingAudit
     from procedo.persistence.orm import ProcessInstanceRow, TokenRow
 
-__all__ = ["AUDIT_MODE", "ErrorExit", "ErrorExitBehavior", "enter_with_error_handling"]
+__all__ = ["AUDIT_MODE", "ErrorExit", "enter_with_error_handling"]
 
 # 路由决策行的 mode 值：出错处置的决策行（与 all_match / first_match 并列）
 AUDIT_MODE = "on_error"
@@ -62,26 +61,6 @@ class ErrorExit:
     code: str
     message: str
     flows: list[SequenceFlow] = field(default_factory=list)
-
-    def routing_override(self, node: FlowNode) -> NodeBehavior | None:
-        """令牌完结时的路由覆写：route＝出错连线；continue＝None（交还普通路由）。"""
-        return ErrorExitBehavior(node, self.flows) if self.on_error == "route" else None
-
-
-class ErrorExitBehavior(NodeBehavior):
-    """出错出口的路由覆写（behavior_override 中介，同 wait 快照注入先例）。
-
-    只给出处置时刻已选定的出错连线——条件求值与路由决策行都已在处置点完成
-    （那里才知道错误码；重求一遍既浪费也会让决策行重复）。
-    """
-
-    def __init__(self, node: FlowNode, flows: list[SequenceFlow]) -> None:
-        super().__init__(node)
-        self.flows = flows
-
-    def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
-        return self.flows
-
 
 def enter_with_error_handling(
     kernel: Kernel, ctx: RuntimeNodeContext, node: FlowNode, on_error: str
