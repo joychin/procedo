@@ -41,6 +41,7 @@ __all__ = [
     "InMemoryNodeContext",
     "NodeBehavior",
     "NodeContext",
+    "RebuildStrategy",
     "WithdrawReason",
     "WithdrawRebuildPlan",
 ]
@@ -53,21 +54,26 @@ class WithdrawReason(StrEnum):
     UPSTREAM_WITHDRAWN = "upstream_withdrawn"
 
 
+class RebuildStrategy(StrEnum):
+    """内置撤回重建策略名（第三方可用自定义字符串注册扩展策略）。"""
+
+    DEFAULT = "default"
+    SERIAL_SUFFIX = "serial_suffix"
+    RESUBMIT = "resubmit"
+    PARALLEL_INHERIT = "parallel_inherit"
+
+
 @dataclass(frozen=True)
 class WithdrawRebuildPlan:
-    """撤回后源节点的重建计划（由行为声明，引擎不判断节点 kind）。
+    """撤回后源节点的重建计划：行为只声明策略标识与席位参数（纯数据、可序列化）。
 
-    ``mode="default"``：沿用原令牌的撤票减票 / 完结后的并签或新令牌重建。
-    ``mode="serial_suffix"``：串行席位统一新建令牌，按 ``participants`` 后缀换棒。
-    ``inherit_counts=True``：原令牌已完结时，新令牌继承原轮计数基数
-    （item_count/approve_count-1/disapprove_count），只重开撤回人一席——
-    并行会签的绝对门槛出口（>=2）在单人重建令牌上永远不可达，必须继承。
+    具体重建算法由 ``EngineConfig.withdraw_strategies``（策略注册表）中的
+    ``WithdrawRebuildStrategy`` 承载；新增撤回重建形态无需改引擎 if/else，
+    只需注册新策略并让行为返回对应 ``strategy``。
     """
 
-    mode: str = "default"
+    strategy: RebuildStrategy | str = RebuildStrategy.DEFAULT
     participants: tuple[str, ...] = field(default_factory=tuple)
-    reject_flag: bool = False  # 开始节点重报撤回置 True：重新产生发起人修改后重报任务
-    inherit_counts: bool = False  # 并行会签置 True；仅原令牌经同意侧完结时生效
 
 
 class NodeContext:
@@ -232,7 +238,12 @@ class NodeBehavior:
         """
 
     def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
-        """返回撤回后的源节点重建计划（默认沿用原令牌减票/完结后重建）。"""
+        """返回撤回后的源节点重建计划（默认 strategy=DEFAULT：减票/完结后重建）。
+
+        本方法只读声明计划参数、不直接执行重建；例外：串行会签解析后缀名单可能
+        调用 ``serial_roster_of`` 在快照缺失时回写 ``token.serial_roster`` 名单缓存
+        （不发射事件、不改变路由），除此之外不得产生其他写副作用。
+        """
         return WithdrawRebuildPlan()
 
     def on_fail(self, ctx: NodeContext, error: Exception) -> None:

@@ -8,6 +8,10 @@ from datetime import datetime
 from pathlib import Path
 
 from procedo.clock import utc_now
+from procedo.engine.withdraw_strategies import (
+    WithdrawRebuildRegistry,
+    create_withdraw_rebuild_registry,
+)
 from procedo.errors import ProcedoError
 from procedo.events.domain import DomainEvent
 from procedo.participants.org_directory import CoreOrgDirectory
@@ -55,6 +59,10 @@ class EngineConfig:
     db_file: str | Path | None = None  # CLI 便利字段：设置后覆盖 db_url（路径或完整 URL）
     org: CoreOrgDirectory | None = None  # 组织目录：内核只消费四方法（Core 协议）；丰富面按需
     expression_functions: ExpressionFunctions | None = None  # CEL 词汇（全表达式位）
+    # 撤回重建策略注册表（行为只声明 strategy 名，重建算法由注册表策略对象承载）
+    withdraw_strategies: WithdrawRebuildRegistry = field(
+        default_factory=create_withdraw_rebuild_registry
+    )
 
     def __post_init__(self) -> None:
         # 拼错的 history_level 曾被静默按全量记录——配置错必须在构造时响

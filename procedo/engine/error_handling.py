@@ -62,6 +62,7 @@ class ErrorExit:
     message: str
     flows: list[SequenceFlow] = field(default_factory=list)
 
+
 def enter_with_error_handling(
     kernel: Kernel, ctx: RuntimeNodeContext, node: FlowNode, on_error: str
 ) -> None:

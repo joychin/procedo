@@ -30,9 +30,7 @@ if TYPE_CHECKING:
 __all__ = ["start_mi_children"]
 
 
-def start_mi_children(
-    ctx: NodeContext, spec: CallActivitySpec, row: Any, definition: Any
-) -> None:
+def start_mi_children(ctx: NodeContext, spec: CallActivitySpec, row: Any, definition: Any) -> None:
     """多实例 fan-out：按数据（items）或按人（subjects）展开，每个一项一个子实例。"""
     from procedo.engine.subprocess_support import _mapping_values
 

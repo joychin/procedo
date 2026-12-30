@@ -135,9 +135,7 @@ class TaskCountersignAddMixin:
 
             base_actors = list(
                 ctx.session.scalars(
-                    select(TaskHistoryRow.assignee).where(
-                        TaskHistoryRow.token_id == inherited_base
-                    )
+                    select(TaskHistoryRow.assignee).where(TaskHistoryRow.token_id == inherited_base)
                 )
             )
             base_participants = list(dict.fromkeys([*existing, *base_actors]))

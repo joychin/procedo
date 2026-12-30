@@ -20,6 +20,7 @@ from procedo.errors import UnknownHandler
 from procedo.runtime.behavior import (
     NodeBehavior,
     NodeContext,
+    RebuildStrategy,
     WithdrawRebuildPlan,
 )
 from procedo.runtime.registry import NodeRegistry
@@ -69,7 +70,7 @@ class StartBehavior(NodeBehavior):
 
     def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
         """发起人重报同意票撤回：按重报形态重入开始节点，重建「修改后重新提交」任务。"""
-        return WithdrawRebuildPlan(reject_flag=True)
+        return WithdrawRebuildPlan(strategy=RebuildStrategy.RESUBMIT)
 
     def on_enter(self, ctx: NodeContext) -> None:
         if ctx.token is not None and ctx.token.reject_flag:

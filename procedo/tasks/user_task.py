@@ -10,7 +10,12 @@ from typing import Any
 from procedo.definitions.builtin import UserTaskSpec
 from procedo.engine.kernel import NoParticipantError
 from procedo.expr.context import expression_functions_of
-from procedo.runtime.behavior import NodeBehavior, NodeContext, WithdrawRebuildPlan
+from procedo.runtime.behavior import (
+    NodeBehavior,
+    NodeContext,
+    RebuildStrategy,
+    WithdrawRebuildPlan,
+)
 from procedo.tasks.countersign import exit_reached
 from procedo.tasks.deadlines import carry_deadline_jobs_of, schedule_deadline_jobs
 
@@ -151,13 +156,15 @@ class UserTaskBehavior(NodeBehavior):
         mi = spec.multi_instance
         if mi is not None and mi.mode == "parallel":
             # 并行会签：完结后撤回的重建令牌继承原轮计数基数，只重开撤回人一席
-            return WithdrawRebuildPlan(inherit_counts=True)
+            return WithdrawRebuildPlan(strategy=RebuildStrategy.PARALLEL_INHERIT)
         if mi is None or mi.mode != "sequential" or ctx.token is None:
             return super().plan_withdraw_rebuild(ctx, actor=actor)
         resolution = ctx.kernel.resolve_participants(ctx, spec)
         roster = serial_roster_of(ctx.session, ctx.token, resolution=resolution)
         suffix = serial_suffix_for(roster, actor)
-        return WithdrawRebuildPlan(mode="serial_suffix", participants=tuple(suffix))
+        return WithdrawRebuildPlan(
+            strategy=RebuildStrategy.SERIAL_SUFFIX, participants=tuple(suffix)
+        )
 
     def _finish_now(self, ctx: NodeContext) -> None:
         """全员自动通过：节点立即完成（与内核统一完成序列同源，含死循环防线）。"""
