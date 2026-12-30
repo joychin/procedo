@@ -1560,3 +1560,9 @@ items 表达式走新位点 `mi_items`（规则组 `call_mi.items.*`，引用按
 （覆盖矩阵 `subprocess.mi_items`）+ Skill 新增「清单每条都要走一遍」节（父+子两示例零告警可发布、实跑钉住）+
 Mermaid 回归。公开面零变化；文档：spec §2.5/§4.2/C.4 + 附录第三十七轮、设计稿 multi-instance-call-design.md、
 手册 03/05/07/08、SKILL、README 双语。**默认套件 1935 全绿（randomized 3 例另跑全绿），五道门全过。**
+
+**0.4.0 发布结果补记（同日）**：四笔功能提交（400adee/62265d6/da51568/003bb87）+ 版本提交 1b0e409 推 main、
+tag v0.4.0 → GitHub Release 0.4.0 触发 publish 工作流（test job + OIDC 发布双绿；gates CI 同 commit 亦绿）。
+PyPI 页实测＝0.4.0：围栏外相对链接残留 0、GitHub 绝对链接 25 条、`<picture>` 块已剥（头像盘在位）；
+**本次 JSON API 先行、/simple/ 后行**（与 0.3.2 恰好相反——再次印证两端点缓存独立，自动化等发布应轮询
+/simple/）；干净 venv 实装 `procedo==0.4.0` 冒烟通过（数值混算 21*0.5=10.5、赋值节点 100*0.8=80.0）。
