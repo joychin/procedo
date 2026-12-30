@@ -115,7 +115,7 @@ procedo's first-class scenario: **an AI generates an app and brings it in as the
 The repository ships with a set of integration assets for coding agents (human developers benefit just the same):
 
 - **[AI integration skill](skills/procedo-integration/SKILL.md)** (`skills/procedo-integration/SKILL.md`):
-  assembly recipes (copy them as is), a definition-JSON skeleton, three hard rules for CEL assignment, an error-handling table, six contracts for a to-do center, and an acceptance / wrap-up checklist — every recipe has been executed against the real API.
+  assembly recipes (copy them as is), a definition-JSON skeleton, four hard rules for CEL assignment and conditions, an error-handling table, six contracts for a to-do center, and an acceptance / wrap-up checklist — every recipe has been executed against the real API.
 - **[Documentation](llms.txt)**: a 12-chapter manual, an API reference, and an integration guide; all examples are executed as part of verification. `llms.txt` is the documentation index for AI.
 - **Reference implementation**: [examples/todo_center/](examples/todo_center/todo_center.py) — a single-file to-do center (start / to-do / act / evidence pages); copy and adapt it to go live.
 - **Self-verification loop**: `procedo graph` exports a Mermaid diagram, scenario regression (`procedo scenario run`) and simulation let the agent prove to itself that "the process really runs".
@@ -137,7 +137,7 @@ and say "use procedo for the approval flow" — the skill file takes it from the
 | Wait | One `wait` node, three modes: wait for a message / wait for a duration / race (first arrival wins, the rest are cancelled) |
 | Sub-processes | Synchronous calls + multi-instance sub-processes (one child per person on a list, results aligned by index, early completion by formula) |
 | Versioning | Immutable releases; automatic major/revision verdict + breaking-change list (four rule families: tightened input contract, deleted or retyped nodes, changed topology); idempotent re-deploy; in-flight instances are pinned to their deployment snapshot |
-| Expressions | CEL as the single syntax in every position (conditions / assignment / CC / countersign exits / timeout reassignment / mappings); functions registered as needed |
+| Expressions | CEL as the single syntax in every position (conditions / assignment / CC / countersign exits / timeout reassignment / mappings); integers and decimals mix freely; functions registered as needed |
 | Audit | 46 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
 | Simulation | Whole-graph simulation (act decisions, stub external systems, virtual clock, assume wait outcomes); scenario regression scripts + assertions + coverage lighting; CI-friendly |
 | Organization | Organizations / roles / delegation (time windows) / candidate pools; a "tasks I can claim" query dimension |

@@ -239,12 +239,13 @@ CREATE TABLE claims (
    「同一请求别开两个实例」用 `start_process(idempotency_key=..., reuse=...)`。
    引擎管不了「同一笔费用别报两次」，你的表管得了。
 
-## CEL 表达式三条铁律
+## CEL 表达式四条铁律
 
 1. **人名/组名字符串要包 CEL 引号**：`"'u_fin1'"`、`"'role:finance'"`（组引用放 `candidate_groups`）。裸名＝发布期 ERROR（`expression.variable.unknown`），错误消息会把可用保留词列给你。
 2. **函数调用不加引号**：`"manager_of(initiator)"`、`"users_with_role('finance')"`、`"users_in_org('d_eng')"`。可用函数=引擎注入 + `procedo.contrib.cel_vocabulary`（装配后才可静态核对）。
-3. **保留标识符**（引擎注入，别声明同名变量）：`initiator` `instance` `now` `task` `prev_task` `subject` `wait` `child_completed` `child_failed` `child_total`。
+3. **保留标识符**（引擎注入，别声明同名变量）：`initiator` `instance` `now` `task` `prev_task` `subject` `wait` `child_completed` `child_failed` `child_total` `error`（`error.code` / `error.message` 只在出错连线条件与 `error_mappings` 里有值）。
 条件位还能读 `prev_task`（上一站）、`node("code")`（任意节点事实）、`instance.*`。逐位点的可用词汇见 `docs/manual/05-expression.md`。
+4. **整数和小数直接混算，不用转类型**：`"amount * 0.8"`、`"amount > 1000.5"`、`"minutes / 60.0"` 都成立（标准 CEL 要写 `double(amount)`，这里不用）。除零、小数取余是运行期报错；两边都是整数时 `/` 仍是整数除法（`minutes / 60` 得 1），要小数就把一侧写成小数。
 
 ## 纯自动流程：调一下拿结果（同步调用 + 响应契约）
 
@@ -306,7 +307,7 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
 
 - **简单计算不写 Python**：`assign` 节点进入即按 `mappings`（变量名 → CEL 表达式）写入变量。
   公式写派生计算（由当前变量推目标变量，别写 `x = x + 1`）；目标变量先在 `variables` 里声明
-  （发布期检查引用，未声明＝ERROR）。
+  （发布期检查引用，未声明＝ERROR）。整数变量直接乘小数即可（`"amount * 0.8"`）。
 - **调外部的动作会失败**：`service_task` / `call_activity` 可声明 `on_error`——
   `"continue"`＝忽略并继续走普通出边（非关键步骤，如发通知；配 `error_mappings` 让下游知道出过错）；
   `"route"`＝走出错连线（连线标 `"trigger": "error"`，条件用 `error.code` / `error.message` 分流，
@@ -357,10 +358,10 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
     },
     {
       "code": "calc",
-      "name": "算总额",
+      "name": "算折后总额",
       "kind": "assign",
       "mappings": {
-        "total": "amount * 2"
+        "total": "amount * 0.8"
       }
     },
     {

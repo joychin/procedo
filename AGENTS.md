@@ -35,7 +35,7 @@ procedo/
 │                  definition(模型+JSON编解码) validator(设计时校验) builder(Python DSL)
 ├── runtime/       运行时：behavior(NodeBehavior+NodeContext) registry(注册表) lifecycle(状态枚举)
 ├── expr/          表达式层：cel(CEL 沙箱+静态检查) catalog(词汇目录) context(上下文装配)
-│                  conditions(条件求值薄层)
+│                  numeric_ops(运算符数值提升：整数与小数直接混算) conditions(条件求值薄层)
 ├── spi/           端口协议：ExpressionFunctions（表达式函数注册）；schema 数据类
 │                  （FunctionSignature/ExpressionFunction）；目录面在 participants
 ├── events/        领域事件类型（M1 起随 Command 管线落 outbox）
@@ -1523,3 +1523,19 @@ message}}`（`simulation_fault.py`；call_activity＝子流程启动失败不建
 重套改动，零损失；教训＝改文件走 Edit 工具，脚本只做单行替换且断言先行。测试：semantics/
 test_assign_node.py 9 例 + test_error_handling.py 14 例 + suite test_assign.py / test_error_branch.py +
 test_skill_recipes.py 2 例。**1829 全绿（randomized 3 例另跑全绿），五道门全过。**
+
+**CEL 数值提升批（2026-12-30，用户「开干」——上一条「随批发现未动」的落地）**：整数与小数可以直接混算。
+问题＝CEL 规范把 int 与 double 当两种类型、不自动转换（`amount * 0.5` / `amount > 1.5` 运行期「no matching
+overload」＝技术故障；设计期不做类型推断，发布能过、跑到才炸），cel-python 另有两处静默算错（`amount / 2.0`
+按整数除法得 10、`amount % 0.5` 得 0）。做法＝cel-python 把每个运算符实现成可覆盖的具名函数（`base_functions`），
+新模块 `expr/numeric_ops.py` 给出「先提升、再调原生」的版本，并入唯一求值入口 `expr.cel._evaluate` 的函数表
+（宿主同名函数优先）——不动库内部，Python 调用/设计器试算/模拟试跑同一入口。覆盖：算术五个 + 比较四个 +
+相等两个（`21 == 21.0` 为真）+ `in`（数值 ∈ 全数值列表；列表含非数值元素不接管）。**两条「宁可报错」定案**：
+小数除以零一律报错（cel-python 对 `0.5 / 0.0` 给 inf——提升后同一个公式不能因为变量今天是整数还是小数，
+一个报错、一个算出无穷大）；小数取余报错。整数之间零变化（`amount / 2` 仍是整数除法）。测试
+`tests/expr/test_numeric_promotion.py` 103 例：混算矩阵 + **与原生 cel-python 逐条对照**（几十条不涉混算的公式，
+结果或报错必须一致——对照测试当场抓到我把 `21.0 in [21]` 归错组）+ 该报错的仍报错 + 端到端（赋值节点 +
+条件路由）+ cel-python 升级守卫（目标运算符全在覆盖表内，改名即红灯）；红绿验证（入口摘掉即红）。公开面
+零变化（内部模块）；spec §4.3 + 附录第三十六轮；手册 05 新增小节；Skill 加第 4 条铁律、示例改
+`amount * 0.8`（`tests/test_skill_recipes.py` 实跑钉住）、保留标识符清单补漏 `error`。**默认套件 1906 全绿
+（randomized 3 例另跑全绿），五道门全过。**

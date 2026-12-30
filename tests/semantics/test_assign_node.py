@@ -35,7 +35,7 @@ _MAPPINGS = {
     "missing": "nosuch",  # 声明了但发起时没给：裸标识符缺键 → None
     "tag": "'T-' + initiator",
     "items": "[1, 2]",
-    "pi": "3.14 * 2.0",  # 浮点字面量（celpy 混合整型/浮点算术不支持，两侧都写浮点）
+    "pi": "3.14 * 2",  # 小数 × 整数：数值提升（expr/numeric_ops.py），结果是小数
 }
 _VARIABLES = [
     ProcessVariable(name="amount", type="number"),

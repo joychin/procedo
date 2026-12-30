@@ -33,6 +33,29 @@ evaluate_formula_value(
 )
 ```
 
+### 整数与小数可以直接混算
+
+标准 CEL 把整数和小数当两种类型，两边不同型就不给算——`amount * 0.5`、`amount > 1.5`
+会报「no matching overload」，要自己写成 `double(amount) * 0.5`。procedo 把这道坎抹平了：
+**整数和小数放进同一个公式直接算**，哪一边是整数就把它当小数。
+
+```text
+amount * 0.5           折扣：amount 是 21，算出 10.5
+minutes / 60.0         以小时计：90 分钟算出 1.5
+amount > 1000.5        大小比较、== / !=、in 数值列表，都可以直接比
+```
+
+三条边界，都是「宁可报错，不悄悄算错」：
+
+| 写法 | 结果 | 说明 |
+|---|---|---|
+| `amount / 2` | 整数除法（21 → 10） | 两边都是整数时保持 CEL 的整数语义。要小数就让一侧写成小数：`amount / 2.0` 得 10.5，`minutes / 60` 得 1 而 `minutes / 60.0` 得 1.5 |
+| `x / 0`、`x / 0.0` | 报错 | 除零一律报错（小数除零在原生 cel-python 里会得到无穷大，procedo 改成报错） |
+| `amount % 0.5` | 报错 | 取余只用于整数；带小数的取余原生会悄悄算出 0，procedo 改成报错 |
+
+这条规则只在引擎的公式求值入口生效——Python 调用、设计器试算、模拟试跑走的是同一个入口。
+把同一份公式拿到别的 CEL 实现上跑时，记得这是 procedo 相对标准 CEL 的一处差异。
+
 ## 内置词汇目录
 
 公式里除了你声明的流程变量，还有一批引擎注入的**保留标识符**——不用声明、
@@ -259,6 +282,7 @@ engine = ProcessEngine(EngineConfig(expression_functions=VipVocabulary()))
 ## 本章小结
 
 - 一门语言 CEL、十一个保留标识符、一个 `node()` 函数——条件与取人共用同一套词汇。
+- 整数与小数直接混算（`amount * 0.8`、`amount > 1000.5`）；整数相除仍是整数除法，除零与小数取余报错。
 - 找人四槽：单人 `assignee`、会签 `assignees`、候选 `candidate_users` / `candidate_groups`；
   候选池不指定办理人，等认领；组引用保留不展开、认领时现场判归属。
 - 组织词汇是插件不是内核：`contrib.cel_vocabulary(org)` 一行挂上；委托在取人解析时替换生效。

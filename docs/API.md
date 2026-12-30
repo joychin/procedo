@@ -126,6 +126,7 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 - **声明式钩子**：节点 `hooks={"on_exit": {"handler": "name", "params": {...}}}` + `engine.register_handler("name", fn)`。
 - **表达式函数（全位点 CEL 词汇）**：经 `ExpressionFunctions` 端口注册（必须带 FunctionSignature 签名，纯读闭包无 ctx）；一行挂官方词汇：`config.expression_functions = contrib.cel_vocabulary(org)`（manager_of/manager_chain/manager_at/users_with_role/users_in_org/has_role——六词汇；`manager_of` 为纯人语义：人→部门主管、`org:`→部门负责人，查无返回 None；`manager_chain(user, n)→users` / `manager_at(user, n)→one_user` 沿管理链逐级上溯，n>0 取到第 n 级、chain 的 n<0 直到顶层，防环，`manager_at` 链不够长返回 None，起点须是人）。取人/传阅/改派+升级/连线条件/子流程映射共用同一注册面。
 - **判断面事实**：公式可用 `now`/`prev_task`/`node("code")`（引擎注入，词汇目录见 spec §4.3/C.4，权威在 `expr/catalog.py`）。
+- **整数与小数直接混算**：`amount * 0.8`、`amount > 1000.5`、`amount / 2.0`（得小数）、`21 == 21.0`、数值 `in` 全数值列表——不必写 `double(amount)`。偏离 CEL 规范的便民规则（`expr/numeric_ops.py`，并入唯一求值入口），对 `evaluate_formula` / `evaluate_formula_value` 与全部表达式位同样生效。边界：整数相除仍是整数除法（`amount / 2`）；除零（含小数 `x / 0.0`）与小数取余报错＝技术故障。
 - **事件消费**：消费 `wf_event_outbox`（CloudEvents 信封，按 id 幂等；`from procedo.api import OutboxConsumer, IdempotentSink, DomainEvent` 为官方帮手——至少一次分发 + 按 id 幂等去重 + 引擎自发事件全集枚举，2026-10-13 起在门面上）。口径：投递序＝`(occurred_at, id)` 事件全序；事件表默认即审计历史（`purge_delivered` 缺省不清理，显式传 `retention_days` 才删）；消费器无 SKIP LOCKED——多副本同跑会重复投递（契约内），跨进程去重由业务侧落库幂等兜底；`history_level=activity` 只记 process_/node_/incident_ 前缀事件。
 
 ## 传输面扩展（REST /v2 与 MCP，openface-plugin-design.md）

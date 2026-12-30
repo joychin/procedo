@@ -179,7 +179,7 @@ def test_assign_and_on_error_example_runs_as_documented() -> None:
         )
         assert engine.runtime.get_instance(instance_id).state == "completed"
         variables = engine.runtime.variables_of(instance_id)
-        assert variables["notify_failed"] is True and variables["total"] == 42
+        assert variables["notify_failed"] is True and variables["total"] == 16.8  # 21 * 0.8
         assert "half" not in variables
         assert engine.runtime.list_incidents() == []
     finally:

@@ -20,7 +20,7 @@
 ## AI / coding agent 入口（集成首选）
 
 - [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：**集成技能**——
-  装配配方（可直接抄）/ 定义 JSON 骨架 / CEL 取人三条铁律 / 任务动作模型 / 错误处理表 /
+  装配配方（可直接抄）/ 定义 JSON 骨架 / CEL 取人与条件四条铁律 / 任务动作模型 / 错误处理表 /
   待办中心六条契约 / 流程图两层（Mermaid 与 designer 源码嵌入）/ 验收与收尾清单。
   每条配方经 API 探针实跑验证。让 agent「用 procedo 做审批流」，先读这个。
 - [examples/todo_center/todo_center.py](examples/todo_center/todo_center.py)：待办中心单文件

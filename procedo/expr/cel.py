@@ -7,6 +7,8 @@ cel-python（模块名 ``celpy``）执行的落地缓解四件套：
 （值位：取人/传阅/改派/映射/试算，原样返回）。
 静态检查原料由 :func:`collect_references` 提供（标识符 + 函数名→参数个数），
 validator 侧对照 input 契约与 ExpressionFunctions 注册表使用。
+运算符经 :mod:`procedo.expr.numeric_ops` 做数值提升（整数与小数可直接混算，
+偏离 CEL 规范的便民规则，本文件是唯一接入点）。
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from celpy.adapter import json_to_cel
 from procedo.definitions.flow import MAX_FORMULA_LENGTH
 from procedo.errors import ConditionError
 from procedo.expr.cel_guard import binary_op_count
+from procedo.expr.numeric_ops import NUMERIC_OPERATOR_OVERRIDES
 
 __all__ = [
     "CEL_BUILTIN_FUNCTIONS",
@@ -123,7 +126,10 @@ def _evaluate(
         key: json_to_cel(value) for key, value in payload.items() if _CEL_IDENT.match(key)
     }
     env = celpy.Environment()
-    program = env.program(tree, functions=cast(Any, dict(functions)) if functions else None)
+    # 运算符数值提升（整数与小数可直接混算，expr/numeric_ops.py）并入函数表；
+    # 宿主注册的函数排在其后——同名时宿主优先
+    merged: dict[str, Any] = {**NUMERIC_OPERATOR_OVERRIDES, **dict(functions or {})}
+    program = env.program(tree, functions=cast(Any, merged) or None)
     # 求值窗口内抬高递归预算：护栏承诺「链项 ≤256 放行」，而 celpy 在每次
     # Environment() 构造时把进程递归上限**无条件**压回 2500——3.12 的帧深
     # 在 2500 下余量尚可，3.11 更深、边界公式即触 RecursionError 被归一成
