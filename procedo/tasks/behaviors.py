@@ -18,7 +18,11 @@ from procedo.definitions.builtin import (
 from procedo.engine.context import RuntimeNodeContext
 from procedo.engine.kernel import EngineExecutionError
 from procedo.errors import UnknownHandler
-from procedo.runtime.behavior import NodeBehavior, NodeContext
+from procedo.runtime.behavior import (
+    NodeBehavior,
+    NodeContext,
+    WithdrawRebuildPlan,
+)
 from procedo.runtime.registry import NodeRegistry
 from procedo.tasks.assign import AssignBehavior
 from procedo.tasks.user_task import UserTaskBehavior
@@ -61,6 +65,10 @@ class StartBehavior(NodeBehavior):
     """
 
     replay_safe = True  # 重走只重新路由
+
+    def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
+        """发起人重报同意票撤回：按重报形态重入开始节点，重建「修改后重新提交」任务。"""
+        return WithdrawRebuildPlan(reject_flag=True)
 
     def on_enter(self, ctx: NodeContext) -> None:
         assert isinstance(ctx, RuntimeNodeContext)

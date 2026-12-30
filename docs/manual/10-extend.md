@@ -121,6 +121,15 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
   （未完）等外部条件（人工任务等办理、等待节点等消息，都是这个机制）；
 - `on_exit(ctx)` / `on_cancel(ctx)` / `on_fail(ctx, error)`：离开 / 取消 /
   失败时机；
+- `on_withdraw(ctx, reason)`：上游或本节点发生人工撤回时的**撤销通知**钩子
+  （源节点收到 `"source_withdrawn"`，受影响下游收到 `"upstream_withdrawn"`）。
+  默认空实现；声明 `performs_external_work=True` 却未覆写它时，注册阶段会收到一次
+  WARNING 提醒。模拟实例不会调用它。
+- `plan_withdraw_rebuild(ctx, *, actor)`：声明撤回后源节点如何重建（默认返回
+  `WithdrawRebuildPlan()` 沿用原令牌撤票减票 / 完结后重建；串行会签行为声明
+  `mode="serial_suffix"` 按 `participants` 后缀新建令牌重建；并行会签声明
+  `inherit_counts=True`，原令牌经同意侧完结时重建令牌继承原轮计数基数——
+  应办数不变、同意数减一，只重开撤回人一席，绝对门槛出口因此仍然可达）。
 - `on_task_completed(ctx, task_id, outcome)`：本节点的任务办结时（串行会签
   推进下一棒用）；
 - `get_outgoing(ctx)`：定制路由出口（branch 的 first_match 就这么实现）；
@@ -129,6 +138,15 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
 
 **铁律**：生命周期钩子（on_enter / on_exit / on_cancel / on_fail）只能观察与
 写变量，不得改变路由——路由决策属于引擎 + 条件求值 + `get_outgoing` 覆写点。
+`on_withdraw` 同样不得改变路由或阻断撤回（每次调用都在独立保存点里运行，抛错后
+该钩子的库内写入与未提交事件缓冲一并回滚，但撤回本体照常提交，并追加一条
+`node_withdrawal_failed` 事件）。
+
+**非直线路径警示（撤回与外部补偿）**：`on_withdraw` 是**尽力通知**，不是分布式事务的
+两阶段回滚。钩子内直连外部系统的调用可能已经发出，而保存点只能回滚数据库内改动；
+因此官方推荐优先用 outbox 消费者订阅 `node_withdrawn` / `node_withdrawal_failed` 等事件做
+异步幂等补偿，开发者在 `on_withdraw` 内直连外部系统则自担 best-effort 语义。下游节点在
+重走时可能再次执行 `on_enter` 与外部副作用——自定义行为实现时务必让副作用幂等、可重入。
 引擎核心不存在「按节点类型 if/else」的分支，节点语义全部经注册表进行为，
 这就是自定义类型能做到「不改核心」的原因。
 

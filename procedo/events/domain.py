@@ -62,6 +62,8 @@ class DomainEvent(StrEnum):
     TASK_CONSULT_FINISHED = "task_consult_finished"
     TASK_COUNTERSIGNER_ADDED = "task_countersigner_added"
     TASK_WITHDRAWN = "task_withdrawn"
+    NODE_WITHDRAWN = "node_withdrawn"
+    NODE_WITHDRAWAL_FAILED = "node_withdrawal_failed"
     TIMEOUT_WARNED = "timeout_warned"
     CC_CREATED = "cc_created"
     # 管理员动作层（两级事件语义）：

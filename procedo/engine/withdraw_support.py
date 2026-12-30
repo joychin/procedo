@@ -1,92 +1,172 @@
-"""撤回的下游闸门与重建令牌并入（撤回面拆出件，入口 engine.task.withdraw 不变）。
-
-闸门：本节点下游已有进展则拒绝撤回（改用驳回）。
-并入：原令牌已完结、节点上已有撤回重建的在办令牌时，后来的撤回并入该令牌，
-不再另建一张——否则一个顺序节点上两张在办令牌，先办结的一张把流程推向下流，
-另一张留在原地，之后被跳过/驳回时下游被二次激活，实例完成时残留活令牌与待办。
-"""
+"""撤回支持件：同票守卫、追加 withdrawn 历史行、订阅作废与并签重建令牌。"""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from procedo.errors import TaskNotAvailableError
-from procedo.events.domain import DomainEvent
+from sqlalchemy import select
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from procedo.definitions.node import FlowNode
-    from procedo.engine.engine import ProcessEngine
     from procedo.engine.kernel import Kernel
     from procedo.engine.ops import CommandContext
     from procedo.persistence.orm import ProcessInstanceRow, TaskHistoryRow, TaskRow, TokenRow
 
-__all__ = ["assert_downstream_idle", "join_rebuilt_token", "live_rebuilt_token"]
+__all__ = [
+    "append_withdrawal_row",
+    "apply_inherited_counts",
+    "assert_vote_not_withdrawn",
+    "emit_downstream_withdraw_events",
+    "first_rebuilt_task",
+    "join_rebuilt_token",
+    "live_rebuilt_token",
+    "supersede_subscriptions_of_tokens",
+]
 
 
-def assert_downstream_idle(
-    engine: ProcessEngine, ctx: CommandContext, instance: ProcessInstanceRow, activity_code: str
+def emit_downstream_withdraw_events(
+    kernel: Kernel,
+    instance: ProcessInstanceRow,
+    *,
+    origin_activity_code: str,
+    origin_task_id: str,
+    target_history_id: str,
+    actor: str,
+    cancelled_effects: list[tuple[str, str, list[str]]],
+    completed_effects: list[tuple[str, str]],
 ) -> None:
-    """撤回下游闸门。
+    """受影响下游的 node_withdrawn 事件（cancelled/completed 只述当前事实）。"""
+    from procedo.events.domain import DomainEvent
 
-    本节点正向可达的下游已有**进展** → 拒绝撤回（提示改用驳回）——
-    否则撤回等于一次没有驳回留痕的隐式整体驳回，或让下游把已发生的
-    对外动作重做一遍。进展判据两条：
-    ① 下游存在表决行（表决行口径——协办/咨询/自动
-    通过不算进展）；
-    ② 下游存在已完结令牌，且其节点行为**未声明** replay_safe。判据②是
-    白名单：只有 start/end/branch/cc_task 这类穿透型节点的即时完结不拦
-    （pilot leave 实证：branch 即刻完结曾误拦）；人工办理、子流程、系统
-    动作、等待已完结一律拦——重走会二次付款、重新等待已消费的回调。
-    缺省拦＝新节点类型落在安全一侧。判据保守方向：不评条件，未命中
-    分支上的进展同样拦截。
+    for activity_code, token_id, children in cancelled_effects:
+        kernel.record_event(
+            DomainEvent.NODE_WITHDRAWN,
+            {
+                "activity_code": activity_code,
+                "token_id": token_id,
+                "effect": "cancelled",
+                "actor": actor,
+                "target_history_id": target_history_id,
+                "child_instances": children,
+                "origin_activity_code": origin_activity_code,
+                "origin_task_id": origin_task_id,
+                "cause": "withdraw",
+            },
+            instance.id,
+        )
+    for activity_code, token_id in completed_effects:
+        kernel.record_event(
+            DomainEvent.NODE_WITHDRAWN,
+            {
+                "activity_code": activity_code,
+                "token_id": token_id,
+                "effect": "completed",
+                "actor": actor,
+                "target_history_id": target_history_id,
+                "origin_activity_code": origin_activity_code,
+                "origin_task_id": origin_task_id,
+                "cause": "withdraw",
+            },
+            instance.id,
+        )
+
+
+def apply_inherited_counts(rebuilt: TokenRow, base: TokenRow) -> None:
+    """并行会签「已完结后撤回」：重建令牌继承原轮计数基数，只重开撤回人一席。
+
+    不继承时重建令牌 item_count=1（仅撤回人重投），绝对门槛出口
+    （``task.approve_count >= 2``）永远不可达——办结即「出口不可达」挂起。
+    继承后 item_count=原应办数、approve_count=原同意数-1（被撤那一票），
+    其余人的票保持有效、不重办；仅原令牌经同意侧完结时由调用方触发。
+    ``count_base_token_id`` 记录基数来源，供后续并签识别「票已在基数里」。
     """
-    from sqlalchemy import select
+    rebuilt.item_count = base.item_count
+    rebuilt.approve_count = max(0, base.approve_count - 1)
+    rebuilt.disapprove_count = base.disapprove_count
+    rebuilt.count_base_token_id = base.id
 
-    from procedo.definitions.graph import downstream_basin
-    from procedo.tasks.vote import vote_criteria
 
-    kernel = engine.kernel_for(ctx)
-    definition = kernel.definition_of(ctx.session, instance)
-    downstream = downstream_basin(definition, activity_code) - {activity_code}
-    if not downstream:
-        return
-    from procedo.persistence.orm import TaskHistoryRow as _History
-    from procedo.runtime.lifecycle import TokenState as _State
+def assert_vote_not_withdrawn(session: Session, task_id: str) -> None:
+    """一票一撤守卫：查撤回历史行而非扫 outbox（模拟实例也成立）。"""
+    from procedo.errors import TaskNotAvailableError
+    from procedo.persistence.orm import TaskHistoryRow as _Row
 
-    progressed: list[str] = []
-    codes = tuple(downstream)
-    for row in ctx.session.scalars(
-        select(_History).where(
-            _History.instance_id == instance.id,
-            _History.activity_code.in_(codes),
-            *vote_criteria(),
+    exists = session.scalars(
+        select(_Row.id).where(_Row.task_id == task_id, _Row.outcome == "withdrawn").limit(1)
+    ).first()
+    if exists is not None:
+        raise TaskNotAvailableError(f"重复撤回：任务 {task_id} 一票只可撤一次")
+
+
+def append_withdrawal_row(
+    session: Session,
+    kernel: Kernel,
+    history: TaskHistoryRow,
+    *,
+    actor: str,
+    comment: str,
+) -> TaskHistoryRow:
+    """追加 outcome=withdrawn 操作记录；绝不修改原表决行。
+
+    ``task_id`` 指向被撤回的原任务 id（与 withdraw API 的 task_id 入参一致），
+    ``context_payload.target_history_id`` 指向原表决行主键 id，两者均可回溯。
+    """
+    from procedo.persistence.orm import TaskHistoryRow as _Row
+
+    payload = dict(history.context_payload or {})
+    payload.update(
+        {
+            "target_history_id": history.id,
+            "withdrawn_task_id": history.task_id,
+            "withdrawn_token_id": history.token_id,
+        }
+    )
+    row = _Row(
+        id=kernel.next_history_id(),
+        task_id=history.task_id,
+        instance_id=history.instance_id,
+        token_id=history.token_id,
+        activity_code=history.activity_code,
+        name=history.name,
+        assignee=history.assignee,
+        task_type=history.task_type,
+        outcome="withdrawn",
+        comment=comment,
+        context_payload=payload,
+        cause_token_id=history.id,
+        acted_by=actor,
+        cost_seconds=0.0,
+        created_at=kernel.config.now(),
+        actor_context=kernel._actor_context_of(actor),
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def supersede_subscriptions_of_tokens(session: Session, token_ids: list[str]) -> list[str]:
+    """把受影响令牌的未关闭/已定格订阅标记 superseded；保留行作为审计证据。"""
+    from procedo.persistence.orm_v2 import MessageSubscriptionRow
+
+    if not token_ids:
+        return []
+    superseded: list[str] = []
+    for sub in session.scalars(
+        select(MessageSubscriptionRow).where(
+            MessageSubscriptionRow.token_id.in_(token_ids),
+            MessageSubscriptionRow.state != "superseded",
         )
     ):
-        progressed.append(f"节点 {row.activity_code} 由 {row.assignee} 办理（{row.outcome}）")
-    if not progressed:
-        for token in kernel.tokens(ctx.session, instance.id):
-            if token.state != _State.FINISHED.value or token.activity_code not in codes:
-                continue
-            node = definition.node(token.activity_code)
-            if node is None:
-                continue
-            behavior_cls = kernel.registry.behavior_cls(node.kind)
-            if not getattr(behavior_cls, "replay_safe", False):
-                progressed.append(f"节点 {token.activity_code} 已完结（重走有副作用）")
-    if progressed:
-        raise TaskNotAvailableError(
-            "下游已办理或已执行，不可撤回；请使用驳回（已产生进展："
-            + "；".join(progressed[:3])
-            + "）"
-        )
+        sub.state = "superseded"
+        superseded.append(sub.id)
+    session.flush()
+    return superseded
 
 
 def live_rebuilt_token(session: Session, instance_id: str, activity_code: str) -> TokenRow | None:
-    """节点上撤回重建的在办令牌（无来源节点、非驳回复活）；没有则 None。"""
-    from sqlalchemy import select
-
+    """原节点当前是否存在可供并入的撤回重建令牌（手动名单、非普通驳回入口）。"""
     from procedo.persistence.orm import TokenRow
     from procedo.runtime.lifecycle import TokenState
 
@@ -115,10 +195,25 @@ def join_rebuilt_token(
     actor: str,
     comment: str,
 ) -> TaskRow:
-    """把撤回人的重建待办挂到节点上已有的重建令牌：新增一席（名单与应到人数同步）。"""
+    """把撤回人的重建待办挂到已有重建令牌：新增一席（事件由撤回主流程统一发一次）。"""
+    from procedo.tasks.candidates import person_key
     from procedo.tasks.deadlines import carry_deadline_jobs_of
 
-    token.item_count += 1
+    inherited = (
+        token.count_base_token_id is not None and history.token_id == token.count_base_token_id
+    )
+    if inherited:
+        # 继承基数的令牌：被撤的票已含在基数里——席位不增、同意数减一，
+        # 否则 item_count 随撤回人数膨胀，绝对门槛出口的语义被改写。
+        # 必须在「已有待办直接返回」之前递减：撤票与是否补建新待办无关，
+        # 早退跳过递减会把已撤的票留在基数里（随机风暴 seed=20261037 账本抓到）。
+        token.approve_count = max(0, token.approve_count - 1)
+        ctx.session.flush()
+    for open_task in kernel.tasks(ctx.session, instance.id, token_id=token.id):
+        if person_key(open_task.assignee or "") == person_key(history.assignee):
+            return open_task
+    if not inherited:
+        token.item_count += 1
     manual = dict(token.manual_participants or {})
     names = list(manual.get(node.code, []))
     if history.assignee not in names:
@@ -129,19 +224,23 @@ def join_rebuilt_token(
         ctx.session, instance, token, node, assignee=history.assignee, name=history.name
     )
     ctx.session.flush()
-    # 时限随票回来：按旧任务 id 找到 Job 重绑到重建待办（与同令牌撤票同款）
     carry_deadline_jobs_of(ctx.session, history.task_id, instance.id, new_task)
-    kernel.record_event(
-        DomainEvent.TASK_WITHDRAWN,
-        {
-            "task_id": history.task_id,
-            "activity_code": history.activity_code,
-            "actor": actor,
-            "comment": comment,
-            "token_id": history.token_id,  # 被撤回的原令牌
-            "vote_retracted": False,
-            "new_token": token.id,  # 重建待办所挂的令牌（此处为已有令牌）
-        },
-        instance.id,
-    )
     return new_task
+
+
+def first_rebuilt_task(
+    kernel: Kernel, session: Session, instance_id: str, token_id: str, assignee: str
+) -> TaskRow:
+    """取重建令牌上的打开待办；节点立即完结未留待办时抛领域拒绝而非裸 IndexError。"""
+    from procedo.errors import TaskNotAvailableError
+    from procedo.tasks.candidates import person_key
+
+    open_tasks = kernel.tasks(session, instance_id, token_id=token_id)
+    for task in open_tasks:
+        if person_key(task.assignee or "") == person_key(assignee):
+            return task
+    if open_tasks:
+        return open_tasks[0]
+    raise TaskNotAvailableError(
+        "源节点按当前配置重新激活后未产生可办理任务（节点立即完结或被策略跳过），本次撤回未生效"
+    )

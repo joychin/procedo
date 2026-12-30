@@ -1566,3 +1566,44 @@ tag v0.4.0 → GitHub Release 0.4.0 触发 publish 工作流（test job + OIDC �
 PyPI 页实测＝0.4.0：围栏外相对链接残留 0、GitHub 绝对链接 25 条、`<picture>` 块已剥（头像盘在位）；
 **本次 JSON API 先行、/simple/ 后行**（与 0.3.2 恰好相反——再次印证两端点缓存独立，自动化等发布应轮询
 /simple/）；干净 venv 实装 `procedo==0.4.0` 冒烟通过（数值混算 21*0.5=10.5、赋值节点 100*0.8=80.0）。
+
+**节点行为契约与撤回语义重构批（2026-12-30，方案=docs/product/kernel-v2/behavior-withdraw-redesign.md v3，
+spec 附录第三十八轮；用户逐题拍板 D1–D8 后实施）**：
+① 废「下游进展闸门」与串行禁撤，`replay_safe` 标 deprecated 不再拦截撤回——撤回是流程非直线路径
+（下游已完结节点重走重跑、变量不回滚、外部副作用可能重复；宿主负责谁有权撤，官方推荐 outbox 消费者幂等补偿，
+也允许 `on_withdraw` 直连外部系统但 best-effort）。② 严格定义撤回＝本人收回本人 `approval + agree`（一票一撤），
+不支持撤回 reject 和系统节点单独撤回；**追加** `outcome="withdrawn"` 历史行不改原 agree，`vote_criteria()` 加
+「无同 task_id withdrawn 行」排除已撤票（prev_task/复活名单等自动生效），一票一撤守卫改查历史表而非扫 outbox。
+③ `NodeBehavior` 增 `on_withdraw(ctx, reason)`（源 `source_withdrawn`、受影响下游 `upstream_withdrawn`，
+默认空实现、不得改路由）与 `plan_withdraw_rebuild(ctx, *, actor) -> WithdrawRebuildPlan`（冻结数据类，
+`mode="default"/"serial_suffix"`，引擎只读 mode 不按 kind 分支）；`performs_external_work=True` 未覆写
+`on_withdraw` 注册时按行为类去重 WARNING。④ 钩子隔离器 `engine/withdraw_hooks.py`：每次调用独立 `savepoint`，
+失败回滚保存点并同步截断 `ctx.events`/`ctx.deferred_incidents`、恢复写归因与 variable_before、`session.expire_all()`，
+**不回滚撤回本体**——照常取消下游并重建源节点，另落 `node_withdrawal_failed` 事件；模拟实例跳过 `on_withdraw`。
+新增领域事件 `node_withdrawn`（effect=source/cancelled/completed 只述当前事实）与 `node_withdrawal_failed`（46→48）。
+⑤ 串行会签后缀重建：`wf_token.serial_roster` JSON 列（Alembic `0011_token_serial_roster`；`on_enter` 存 todo，
+转办 `replace_serial_seat`、加签 `append_serial_seats` 同步维护，存量 NULL 按已办历史惰性回填），撤回取消源令牌后
+新建令牌按 `roster[index:]` 从撤回人起后缀依次重办；`tasks/serial_roster.py` 承载。⑥ 等待节点防重按轮次作废：
+受影响令牌（含旧 matched）订阅行置 `superseded` 留痕不删，`publish_message` 与 `correlate_message` 的 message_id
+防重均排除 `superseded`（正常 matched 仍防重、消息启动定格不受影响）。⑦ 手册 06/10/12、API.md、spec §5.1/§4.3/
+附录第三十八轮、README 双语与 `skills/procedo-integration/SKILL.md` 全部同步，Skill 与手册显著警示「撤回＝非直线路径、
+下游重跑、幂等与补偿」。回归新增 `tests/semantics/test_withdraw_contract_v3.py` 并改写原拦截/重跑守卫测试。
+补充收口：随机风暴额外抓出发起人重报票撤回（`WithdrawRebuildPlan` 增 `reject_flag` 由 `StartBehavior` 声明、保留 `source_activity_code`、安全取任务 `first_rebuilt_task` 抛领域拒绝兜底）与并入重复建行问题；默认套件全绿、`-m randomized` 连续 5 轮及 `PROCEDO_RANDOM_ITER=80` 加深风暴全绿，五道门全过。
+P3 review 收口（同日）：`new_token_id` 恒非 None（原地减票即原令牌 id，旧键 `new_token` 原地减票为 None，文档+测试钉死）；删 `task_rework.py` 源令牌死分支（295 行）并换用 `TERMINAL_INSTANCE_STATES`；补 T14/T17/P3-1 契约测试（新文件 `test_withdraw_events_and_guards.py`、`tests/edge/test_withdraw_race.py`），测试 docstring T 编号与 §14 对照表对齐；1955 测试全绿。
+
+**并行会签完结后撤回继承计数基数（2026-12-30，spec v2.3 第三十九轮；用户走查「3 人会签 2 人通过后撤一票」发现）**：
+单席重建令牌 `item_count=1` 使绝对门槛出口（`task.approve_count >= 2`）永远不可达、办结即挂起；
+且两人先后撤回并入同一令牌 `item_count=2` 反而能过——坏不坏取决于撤回人数。用户拍板方案 A：
+`WithdrawRebuildPlan` 增 `inherit_counts`（并行会签行为声明，引擎只读 plan 数据零 kind 分支），
+原令牌经同意侧完结（`approval_exit="agree"`）时重建令牌继承原轮 `item_count`/`disapprove_count`/
+`approve_count-1`，只重开撤回人一席，其余人的票不重办；`wf_token.count_base_token_id`
+（Alembic `0012_token_count_base`）记基数来源，并入继承令牌时**分母不增、同意数递减**
+（`join_rebuilt_token` 按 `history.token_id == count_base_token_id` 判定），非同源并入仍席位+1。
+未完结令牌同令牌减票、否决侧完结单席重建两口径不变。边界：继承后分母为原应办数，显式「全票否决」
+类按全量分母的否决公式在只剩撤回人重投时可能不可达——由出口不可达兜底挂起+故障单，不静默卡死。
+行数红线：`IncidentRow` 自 orm.py 迁入 orm_v2（尾部再导出，导入面与 Alembic 共享元数据不变）。
+回归 `tests/semantics/test_withdraw_inherit_counts.py` 7 例；全量+五道门全绿。
+账本配套：`task_withdrawn` 事件增 `count_base_token_id`（仅继承时非空），`tests/suite/invariants.py`
+票数账本按事件链还原「基数令牌总票数−被撤票−同源并入递减」递归口径（随机风暴 seed=20261023 最初因此报
+「票数账不平」，属不变量未覆盖新语义而非计数错误）；下游 `node_withdrawn` 两循环下沉
+`withdraw_support.emit_downstream_withdraw_events` 守 task_rework 行数。`-m randomized` 复跑全绿。

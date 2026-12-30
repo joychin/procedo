@@ -49,20 +49,18 @@ def _complete_of(engine: ProcessEngine, instance_id: str, assignee: str):
 # —— A2：撤回下游闸门 ——
 
 
-def test_withdraw_blocked_when_downstream_handled(engine: ProcessEngine):
-    """下游已办（b 完成、c 待办）→ 拒撤回，错误带进展明细，实例与待办不动。"""
+def test_withdraw_allowed_when_downstream_handled_reruns_suffix(engine: ProcessEngine):
+    """v3 重跑（D1=B）：下游已办不拦撤回；b 的完成令牌保留留痕，重走时再办一次。"""
     instance_id = _three_node(engine)
     task_a = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
     engine.task.complete(task_a.id, actor="u_a")
     _complete_of(engine, instance_id, "u_b")  # 下游 b 已办，c 待办
 
-    with pytest.raises(TaskNotAvailableError) as excinfo:
-        engine.task.withdraw(task_a.id, actor="u_a")
-    message = str(excinfo.value)
-    assert "驳回" in message and "u_b" in message  # 明确指路 + 进展明细
-    assert engine.runtime.get_instance(instance_id).state == "running"
-    # 待办面不动：c 仍在
-    assert [t.activity_code for t in engine.task.list_tasks(instance_id=instance_id)] == ["c"]
+    revived = engine.task.withdraw(task_a.id, actor="u_a")
+    assert (revived.activity_code, revived.assignee) == ("a", "u_a")
+    assert [t.activity_code for t in engine.task.list_tasks(instance_id=instance_id)] == ["a"]
+    engine.task.complete(revived.id, actor="u_a")
+    assert [t.activity_code for t in engine.task.list_tasks(instance_id=instance_id)] == ["b"]
 
 
 def test_withdraw_allowed_when_downstream_all_pending(engine: ProcessEngine):
@@ -300,12 +298,12 @@ def test_withdraw_on_countersign_retracts_vote_and_reuses_token(engine: ProcessE
     assert engine.runtime.get_instance(instance_id).state == "running"
 
 
-def test_withdraw_on_sequential_countersign_rejected(engine: ProcessEngine):
-    """拍板 3 边界：串行会签的已办不支持撤回（轮次已交棒，撤票与轮次语义
-    纠缠）——指路驳回。"""
+def test_withdraw_on_sequential_countersign_rebuilds_suffix(engine: ProcessEngine):
+    """v3 D6：串行会签允许撤回，A 撤回后新令牌从 [A, B] 后缀重建。"""
     from sqlalchemy import select
 
     from procedo.definitions.node import MultiInstance
+    from procedo.persistence.orm import TaskHistoryRow
 
     flow = (
         FlowBuilder("wd_seq")
@@ -323,11 +321,13 @@ def test_withdraw_on_sequential_countersign_rejected(engine: ProcessEngine):
     instance_id = engine.runtime.start_process("wd_seq", start_user="u_s")
     task = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
     engine.task.complete(task.id, actor="u_a")  # 换棒给 u_b
-    from procedo.persistence.orm import TaskHistoryRow
 
     with engine.session_factory() as session:
         history = session.scalars(
             select(TaskHistoryRow).where(TaskHistoryRow.instance_id == instance_id)
         ).first()
-    with pytest.raises(TaskNotAvailableError, match="串行"):
-        engine.task.withdraw(history.task_id, actor="u_a")
+    revived = engine.task.withdraw(history.task_id, actor="u_a")
+    assert (revived.activity_code, revived.assignee) == ("n", "u_a")
+    assert [t.assignee for t in engine.task.list_tasks(instance_id=instance_id)] == ["u_a"]
+    engine.task.complete(revived.id, actor="u_a")
+    assert [t.assignee for t in engine.task.list_tasks(instance_id=instance_id)] == ["u_b"]

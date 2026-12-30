@@ -131,14 +131,16 @@ and say "use procedo for the approval flow" — the skill file takes it from the
 | Area | Capabilities |
 |---|---|
 | Process definition | JSON as the single source of truth; nine built-in node types (incl. variable assignment); design-time validation (structure / reachability / static expression checks) + deploy-time reference checks |
-| Human tasks | Claim / complete / reject-and-rewind / transfer / assist / consult / add-countersigner / withdraw / candidate pools; `available_actions` computed server-side |
+| Human tasks | Claim / complete / reject-and-rewind / transfer / assist / consult / add-countersigner / withdraw (non-linear rerun path: append-only `withdrawn` history, best-effort `on_withdraw` hooks; compensate external side effects via outbox) / candidate pools; `available_actions` computed server-side |
 | Countersign | Parallel / serial; exit formulas (any vote, all votes, strict majority, any CEL boolean); the vote follows the person; one definition of a counted vote |
 | Timeouts | Multi-level deadlines per task with five actions (notify / reassign / escalate / auto_approve / auto_reject); instance-level time limits |
 | Wait | One `wait` node, three modes: wait for a message / wait for a duration / race (first arrival wins, the rest are cancelled) |
 | Sub-processes | Synchronous calls + multi-instance sub-processes (one child per person, or one per data item with `items`, results aligned by index, early completion by formula) |
+| Invocation & response | `invocation` declares how a flow may be called (sync / async / auto by default); `response` maps what is returned the moment the case closes; the result envelope `{outcome, code, message, data}` is stored on the instance (a business failure still leaves the case `completed`) |
+| Error handling | `service_task` / `call_activity` may declare `on_error` (fail / continue / take an error edge); a handled error raises no incident — it lands as a `node_error_handled` event plus one route-decision row; simulation can inject faults |
 | Versioning | Immutable releases; automatic major/revision verdict + breaking-change list (four rule families: tightened input contract, deleted or retyped nodes, changed topology); idempotent re-deploy; in-flight instances are pinned to their deployment snapshot |
 | Expressions | CEL as the single syntax in every position (conditions / assignment / CC / countersign exits / timeout reassignment / mappings); integers and decimals mix freely; functions registered as needed |
-| Audit | 46 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
+| Audit | 48 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
 | Simulation | Whole-graph simulation (act decisions, stub external systems, virtual clock, assume wait outcomes); scenario regression scripts + assertions + coverage lighting; CI-friendly |
 | Organization | Organizations / roles / delegation (time windows) / candidate pools; a "tasks I can claim" query dimension |
 | Surfaces | REST `/v2` (uniform error body and cursor pagination) + 21 MCP tools + CLI; AI and humans use the same task actions, attributed uniformly as `actor` |
@@ -149,7 +151,7 @@ and say "use procedo for the approval flow" — the skill file takes it from the
 ### Install
 
 ```bash
-pip install procedo              # 0.3.0 is on PyPI; uv add procedo works too
+pip install procedo              # 0.4.0 is on PyPI; uv add procedo works too
 ```
 
 To install from source (tracking main, or contributing):
@@ -250,7 +252,14 @@ curl -X POST http://localhost:8900/v2/instances \
 
 You can skip the CLI: `POST /v2/definitions/deploy` (body `{"spec": <process definition JSON>}`)
 submits a definition directly. The essentials: a uniform error body `{"error": {code, message, details}}`;
-cursor pagination; attribution through the `X-Procedo-Actor` header. You can also skip standalone
+cursor pagination; attribution through the `X-Procedo-Actor` header.
+
+Add `"sync": true` to the start body to run the case in a single call: a flow with no human task
+returns `200` with the result envelope, one that is still running returns `202`;
+`GET /v2/instances/{id}/result` reads the envelope of a finished case (from the CLI:
+`procedo instance start --sync` and `procedo instance result`).
+
+You can also skip standalone
 deployment and mount `/v2` into your own FastAPI app:
 
 ```python
@@ -374,7 +383,7 @@ front ends and AI know what can be done the moment they see it:
 - **Reject**: can rewind to a chosen node and revive the original assignee (repeated rejects do not inflate the roster);
 - **Transfer**: the vote follows the person — the transferee's completion counts as the vote, and the transferrer is not recorded as "has participated";
 - **Add-countersigner / assist / consult**: added countersigners each get a vote; assistants do not vote and close out with the main task in the same transaction; a consult collects opinions first and the original assignee decides last — until all opinions are in, every action on the main task is blocked;
-- **Withdraw**: refused when real progress has been made downstream, with a hint to reject instead (the error lists the progress);
+- **Withdraw**: an approved task can be withdrawn by its own approver (one withdrawal per vote, append-only `withdrawn` history). Downstream tokens are cancelled and **re-run** when reached again — a non-linear path: external side effects must be compensated by your application (outbox consumers recommended; `on_withdraw` hook failures do not roll back the withdrawal);
 - **Timeouts**: each task can carry multi-level `deadlines` with the actions notify / reassign / escalate / auto_approve / auto_reject, honored by the job scheduler when due (standalone worker or built-in scheduler).
 
 ## Versioning and publishing
@@ -389,7 +398,7 @@ front ends and AI know what can be done the moment they see it:
 
 ## Audit and events
 
-- **46 domain events** (node enter/exit, task created/completed/transferred/timed out, routing, messages, handled errors,
+- **48 domain events** (node enter/exit, task created/completed/transferred/timed out, routing, messages, handled errors,
   terminal states, …) land in a table through a transactional outbox; consumers pull by cursor and
   de-duplicate by event id. Events are totally ordered, so any case can be replayed in full;
 - **Every route decision is on the record**: each routing records which conditional flows were evaluated,
@@ -469,7 +478,7 @@ Host application / front end / AI agent
 │expr         CEL sandbox + vocabulary                   │
 │engine       advance / route / join / hooks             │
 │tasks        actions / candidates / votes               │
-│events       46 domain events + outbox                  │
+│events       48 domain events + outbox                  │
 │directory    org / roles / delegation                   │
 │jobs         timeout scheduling                         │
 └───────┬────────────────────────────────────────────────┘
@@ -541,7 +550,7 @@ uv run lint-imports                  # Layering contract gate
 
 Five gates must be green before committing: pytest / ruff check / ruff format --check / mypy / lint-imports.
 
-Current quality level: **1700+ tests green** (the default suite; heavier tiers such as random structure
+Current quality level: **1935 tests green** (the default suite; heavier tiers such as random structure
 and PostgreSQL smoke tests are opt-in), zero errors under mypy strict, every kernel file in `procedo/`
 at most 300 lines (reference implementations under examples excepted), coverage tracked as a light, not a gate.
 The numbers quoted in this README (public-surface symbol count, event count, MCP tool count and list) are
@@ -552,7 +561,7 @@ and multi-agent battles.
 
 ## Project status
 
-Current version **0.3.0** (pre-1.0): the kernel semantics are stable and have been through several
+Current version **0.4.0** (pre-1.0): the kernel semantics are stable and have been through several
 rounds of adversarial testing; the Python public surface `procedo.api` is frozen by a snapshot test.
 Minor versions before 1.0 may still carry incompatible adjustments.
 
@@ -561,7 +570,9 @@ candidate claiming, multi-instance sub-processes, the complete event surface); t
 surfaces; the simulation test suite (whole-graph simulation / scenario regression); the designer (a trust
 surface for processes, distributed as source); and the coding-agent assets — integration skill, to-do
 center reference implementation, and Mermaid export — everything needed for "an AI generates an app and
-brings procedo in as its BPM engine".
+brings procedo in as its BPM engine". The 0.4.0 batch adds synchronous invocation with a response
+contract, the `assign` node, in-flow error handling (`on_error` and error edges), integer/decimal
+mixing in CEL, and multi-instance sub-processes by data item.
 
 **Not yet**:
 

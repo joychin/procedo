@@ -29,6 +29,7 @@ _ROW_EVENT_MAP = {
     "cancelled": "task_cancelled",
     "assist": "task_assist_finished",
     "assist_cancel": "task_assist_cancelled",
+    "withdrawn": "task_withdrawn",
 }
 
 # 实例终态 → 终态事件族（existence 对账；completed 兼管理员强制完成）
@@ -89,7 +90,8 @@ def assert_vote_ledger(engine: ProcessEngine, instance_id: str) -> None:
     token_of_task = {row.task_id: row.token_id for row in rows if row.outcome == "auto_pass"}
     retracted: Counter[str] = Counter()
     strategy_passed: Counter[str] = Counter()
-    for event in _events_of(engine, instance_id):
+    events = _events_of(engine, instance_id)
+    for event in events:
         if event.event_name == "task_withdrawn" and event.payload.get("vote_retracted"):
             retracted[str(event.payload.get("token_id"))] += 1
         elif event.event_name == "task_auto_passed" and event.payload.get("reason") == "strategy":
@@ -100,10 +102,33 @@ def assert_vote_ledger(engine: ProcessEngine, instance_id: str) -> None:
     for row in rows:
         if row.task_type == "approval" and row.outcome in ("agree", "reject"):
             votes[row.token_id] += 1
+    # 并行会签完结后撤回的继承基数（spec 第三十九轮）：重建令牌的计数不来自
+    # 本令牌表决行，而来自「基数令牌总票数 − 被撤票 − 后续同源并入递减」。
+    # 只凭 task_withdrawn 事件即可还原（count_base_token_id 在创建事件上钉住）。
+    inherited_base: dict[str, str] = {}
+    inherited_joins: Counter[str] = Counter()
+    for event in events:
+        if event.event_name != "task_withdrawn":
+            continue
+        payload = event.payload
+        new_token = str(payload.get("new_token_id"))
+        base = payload.get("count_base_token_id")
+        if base:
+            inherited_base[new_token] = str(base)
+        elif not payload.get("vote_retracted") and inherited_base.get(new_token) == str(
+            payload.get("token_id")
+        ):
+            inherited_joins[new_token] += 1
+
+    def expected_of(token_id: str) -> int:
+        own = votes.get(token_id, 0) + strategy_passed.get(token_id, 0) - retracted.get(token_id, 0)
+        base = inherited_base.get(token_id)
+        if base is None:
+            return own
+        return own + expected_of(base) - 1 - inherited_joins.get(token_id, 0)
+
     for token in engine.history.tokens(instance_id):
-        expected = (
-            votes.get(token.id, 0) + strategy_passed.get(token.id, 0) - retracted.get(token.id, 0)
-        )
+        expected = expected_of(token.id)
         actual = token.approve_count + token.disapprove_count
         assert actual == expected, (
             f"票数账不平：实例 {instance_id} 令牌 #{token.token_no}"

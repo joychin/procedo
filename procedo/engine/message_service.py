@@ -53,7 +53,7 @@ class MessageService:
         def _command(ctx: CommandContext) -> bool:
             message_id_ = message_id or uuid.uuid4().hex
             self._purge_expired(ctx)
-            # 防重只按 message_id：未消费缓冲 ∪ 已消费定格记录，与关联键无关。
+            # 防重只按 message_id：未消费缓冲 ∪ 未作废的订阅定格（superseded 不算），与关联键无关。
             duplicate = (
                 ctx.session.scalars(
                     select(MessageBufferRow.id).where(MessageBufferRow.message_id == message_id_)
@@ -61,7 +61,8 @@ class MessageService:
                 is not None
                 or ctx.session.scalars(
                     select(MessageSubscriptionRow.id).where(
-                        MessageSubscriptionRow.message_id == message_id_
+                        MessageSubscriptionRow.message_id == message_id_,
+                        MessageSubscriptionRow.state != "superseded",
                     )
                 ).first()
                 is not None

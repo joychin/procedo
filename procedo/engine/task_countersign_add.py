@@ -98,7 +98,8 @@ class TaskCountersignAddMixin:
         manual_roster = (
             token.source_activity_code is None and not token.reject_flag and bool(existing)
         )
-        if isinstance(node, UserTaskSpec) and not manual_roster:
+        inherited_base = token.count_base_token_id  # 撤回重建继承计数基数的来源令牌
+        if isinstance(node, UserTaskSpec) and not manual_roster and inherited_base is None:
             # 名单与分母都走创建同一条管线：
             # 求值 → 自动通过策略分流 → 发起人席位移交 → 委托替换。只做
             # 「求值 + 席位移交」会漏掉策略分流：与 auto_pass_participated/
@@ -124,6 +125,23 @@ class TaskCountersignAddMixin:
                     todo_names, org, now=self._engine.config.now()
                 )
             base_seats += len(dedupe(todo_names))
+        elif inherited_base is not None:
+            # 继承基数的重建令牌：分母＝原轮应办数（含冻结票席位），不能按
+            # 「定义名单∪手动名单」重算——那会把继承来的分母冲小（2→1），
+            # 全票出口被提前达成。去重口径＝手动名单 ∪ 基数令牌全部已办人。
+            from sqlalchemy import select
+
+            from procedo.persistence.orm import TaskHistoryRow
+
+            base_actors = list(
+                ctx.session.scalars(
+                    select(TaskHistoryRow.assignee).where(
+                        TaskHistoryRow.token_id == inherited_base
+                    )
+                )
+            )
+            base_participants = list(dict.fromkeys([*existing, *base_actors]))
+            base_seats = token.item_count
         elif manual_roster:
             base_participants = list(existing)
             base_seats = len(dict.fromkeys(existing))
@@ -144,6 +162,9 @@ class TaskCountersignAddMixin:
             )
         token.manual_participants[task.activity_code] = merged
         token.item_count = base_seats + len(list(dict.fromkeys(added)))
+        from procedo.tasks.serial_roster import append_serial_seats
+
+        append_serial_seats(token, list(dict.fromkeys(added)))
         ctx.session.flush()
         # kernel 复用上方实例：重复
         # kernel_for 会重解析定义 JSON，且后续往 Kernel 加实例内状态即踩坑

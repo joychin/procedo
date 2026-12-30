@@ -22,6 +22,7 @@ kind 上承载的 CEL 字段不做语法/引用/位点检查，公式问题只�
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from procedo.definitions.flow import SequenceFlow
@@ -29,7 +30,24 @@ from procedo.definitions.flow import SequenceFlow
 if TYPE_CHECKING:
     from procedo.definitions.node import FlowNode
 
-__all__ = ["InMemoryNodeContext", "NodeBehavior", "NodeContext"]
+__all__ = ["InMemoryNodeContext", "NodeBehavior", "NodeContext", "WithdrawRebuildPlan"]
+
+
+@dataclass(frozen=True)
+class WithdrawRebuildPlan:
+    """撤回后源节点的重建计划（由行为声明，引擎不判断节点 kind）。
+
+    ``mode="default"``：沿用原令牌的撤票减票 / 完结后的并签或新令牌重建。
+    ``mode="serial_suffix"``：串行席位统一新建令牌，按 ``participants`` 后缀换棒。
+    ``inherit_counts=True``：原令牌已完结时，新令牌继承原轮计数基数
+    （item_count/approve_count-1/disapprove_count），只重开撤回人一席——
+    并行会签的绝对门槛出口（>=2）在单人重建令牌上永远不可达，必须继承。
+    """
+
+    mode: str = "default"
+    participants: tuple[str, ...] = field(default_factory=tuple)
+    reject_flag: bool = False  # 开始节点重报撤回置 True：重新产生发起人修改后重报任务
+    inherit_counts: bool = False  # 并行会签置 True；仅原令牌经同意侧完结时生效
 
 
 class NodeContext:
@@ -74,11 +92,7 @@ class NodeBehavior:
     # 模拟试跑恒 stub（绝不执行），报告据此列 stub 清单。kind 知识住在行为里。
     performs_external_work: bool = False
 
-    # 本类节点重走不产生新的对外副作用（穿透型：start/end/branch/cc_task）——
-    # 撤回下游闸门据此放行：下游已完结令牌只允许落在这些节点上；其余节点
-    # （人工办理/子流程/系统动作/等待）已完结即拦撤回，重走会重复其对外动作
-    # （二次付款、重新等待已消费的回调）。白名单缺省 False＝新节点类型落在
-    # 安全一侧。kind 知识住在行为里，引擎核心不得出现 kind 集合分支。
+    # Deprecated：仅为第三方行为属性兼容保留，引擎不再用它拦截撤回；节点重跑安全由开发者负责。
     replay_safe: bool = False
 
     def __init__(self, spec: FlowNode) -> None:
@@ -106,6 +120,18 @@ class NodeBehavior:
 
     def on_cancel(self, ctx: NodeContext) -> None:
         """节点被取消（并行分支取消/撤回/实例取消）。"""
+
+    def on_withdraw(self, ctx: NodeContext, reason: str) -> None:
+        """上游或本节点发生人工撤回时调用（尽力通知，失败不阻断撤回）。
+
+        源节点收到 ``"source_withdrawn"``，受影响下游节点收到
+        ``"upstream_withdrawn"``。默认空实现；钩子只可观察与写变量，不得改变路由。
+        模拟实例不会调用本钩子。
+        """
+
+    def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
+        """返回撤回后的源节点重建计划（默认沿用原令牌减票/完结后重建）。"""
+        return WithdrawRebuildPlan()
 
     def on_fail(self, ctx: NodeContext, error: Exception) -> None:
         """节点异常钩子（故障单事务内执行——原命令已整笔回滚）。
