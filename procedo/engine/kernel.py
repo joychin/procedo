@@ -15,6 +15,7 @@ from procedo.definitions.definition import ProcessDefinition, load_definition
 from procedo.engine.advance_gate import AdvanceGateMixin
 from procedo.engine.context import RuntimeNodeContext
 from procedo.engine.declared_hooks import run_declared_hook
+from procedo.engine.error_handling import ErrorExit, enter_with_error_handling
 from procedo.engine.errors import (
     DeadLoopError,
     EngineExecutionError,
@@ -75,6 +76,9 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
         self.events = events  # 事件缓冲，由 HistoryInterceptor 统一落库
         self.command_ctx: Any = None  # CommandContext（实例跟踪，引擎装配时绑定）
         self._definition_cache: dict[str, ProcessDefinition] = {}
+        # 出错处置出口（令牌 id → ErrorExit）：activate 处置、_finish_and_route 消费
+        # ——处置与完结在同一条内核推进链内（含两段式扇出的停靠令牌）
+        self.error_exits: dict[str, ErrorExit] = {}
 
     # —— 定义 ——
 
@@ -202,8 +206,12 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
                 instance.id,
             )
             ctx = RuntimeNodeContext(self, session, instance, node, token)
-            run_declared_hook(ctx, node.hooks.on_enter)  # 声明式先于行为：写变量供行为消费
-            self.behavior_of(node).on_enter(ctx)
+            if (getattr(node, "on_error", None) or "fail") == "fail":
+                run_declared_hook(ctx, node.hooks.on_enter)  # 声明式先于行为：写变量供行为消费
+                self.behavior_of(node).on_enter(ctx)
+            else:
+                # 声明了出错处置：进入段在存档点内执行，失败回滚后按 on_error 处置
+                enter_with_error_handling(self, ctx, node, getattr(node, "on_error", "fail"))
             if not defer_completion:
                 self._maybe_complete(session, instance, node, token)
         except EngineExecutionError as error:  # 错误归因：挂起可定位节点
@@ -217,23 +225,29 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
         if token.state != TokenState.UNFINISHED.value:
             return  # 节点已完成（如会签出口已达成）：重复提交不再推进
         ctx = RuntimeNodeContext(self, session, instance, node, token)
-        if self.behavior_of(node).try_complete(ctx):
+        # 出错处置出口不走完成判定（节点没做成，直接按处置完结）
+        if token.id in self.error_exits or self.behavior_of(node).try_complete(ctx):
             self._finish_and_route(session, instance, node, token)
 
     def _finish_and_route(
         self, session: Session, instance: ProcessInstanceRow, node: FlowNode, token: TokenRow
     ) -> None:
         self.assert_not_dead_loop(session, instance, node)
-        ctx = RuntimeNodeContext(self, session, instance, node, token)
-        self.behavior_of(node).on_exit(ctx)
-        run_declared_hook(ctx, node.hooks.on_exit)  # 行为语义完成后、令牌落定前
+        override: NodeBehavior | None = None
+        error_exit = self.error_exits.pop(token.id, None)
+        if error_exit is None:
+            ctx = RuntimeNodeContext(self, session, instance, node, token)
+            self.behavior_of(node).on_exit(ctx)
+            run_declared_hook(ctx, node.hooks.on_exit)  # 行为语义完成后、令牌落定前
+        else:  # 出错处置出口：节点未正常完成，不走 on_exit；route 换出错连线
+            override = error_exit.routing_override(node)
         self.finish_token(session, token, approval_exit=token.approval_exit)
         self.record_event(
             DomainEvent.NODE_EXITED,
             {"activity_code": node.code, "token_id": token.id},  # 并行分支可区分
             instance.id,
         )
-        self.route(session, instance, node, token)
+        self.route(session, instance, node, token, behavior_override=override)
 
     def route(
         self,

@@ -85,20 +85,24 @@ def skip_failed_nodes(
         direct = [t for t in tokens if t.activity_code in direct_sources]
         if at_failed:
             # 激活后失败：砍故障节点自己的令牌，从它出边推进（绝不重执行）
-            plans = [(t, [(failed.code, definition.outgoing(failed.code))]) for t in at_failed]
+            plans = [
+                (t, [(failed.code, definition.normal_outgoing(failed.code))]) for t in at_failed
+            ]
         elif direct:
             # 激活期回滚、令牌停在前驱：砍前驱令牌，前驱路由跳过指向故障节点的
             # 边，再补故障节点自己的后继——故障节点不重新执行，兄弟分支照常激活
             for t in direct:
                 surviving = [
-                    f for f in definition.outgoing(t.activity_code) if f.target != failed.code
+                    f
+                    for f in definition.normal_outgoing(t.activity_code)
+                    if f.target != failed.code
                 ]
                 plans.append(
                     (
                         t,
                         [
                             (t.activity_code, surviving),
-                            (failed.code, definition.outgoing(failed.code)),
+                            (failed.code, definition.normal_outgoing(failed.code)),
                         ],
                     )
                 )
@@ -114,7 +118,7 @@ def skip_failed_nodes(
             if len(ancestors) == 1 and definition.node(ancestors[0].activity_code) is not None:
                 only = ancestors[0]
                 plans.append(
-                    (only, [(only.activity_code, definition.outgoing(only.activity_code))])
+                    (only, [(only.activity_code, definition.normal_outgoing(only.activity_code))])
                 )
             elif len(ancestors) > 1:
                 raise ProcedoError(
@@ -129,7 +133,7 @@ def skip_failed_nodes(
         # 子内/MI 内故障帧（节点住子定义，故障单挂父）：单令牌＝无歧义，
         # 从该节点重路由（重入调用＝新建子实例）
         only = tokens[0]
-        plans.append((only, [(only.activity_code, definition.outgoing(only.activity_code))]))
+        plans.append((only, [(only.activity_code, definition.normal_outgoing(only.activity_code))]))
     else:
         raise ProcedoError(
             f"故障节点 {activity_code} 不在本实例定义内（子流程内故障），"

@@ -113,7 +113,7 @@ class AnticipateMixin:
             targets = [
                 flow.target
                 for flow in select_outgoing(
-                    definition.outgoing(node.code),
+                    definition.normal_outgoing(node.code),
                     variables,
                     mode=getattr(node, "route_mode", "all_match"),
                     functions=functions,
@@ -142,7 +142,10 @@ class AnticipateMixin:
             frontier.extend(
                 flow.target
                 for flow in select_outgoing(
-                    definition.outgoing(hop.code), variables, mode="all_match", functions=functions
+                    definition.normal_outgoing(hop.code),
+                    variables,
+                    mode="all_match",
+                    functions=functions,
                 )
             )
             if len(seen) > 200:  # 环路守卫

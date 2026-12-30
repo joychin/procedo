@@ -138,7 +138,7 @@ def simulate_route(
         )
 
         node = nodes[code]
-        outgoing = definition.outgoing(code)
+        outgoing = definition.normal_outgoing(code)
         if not outgoing:
             if node.kind != "end":
                 result.blocked.append(f"节点 {code} 无出边（非 end 节点死端）")

@@ -16,10 +16,10 @@
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING, Any
 
 from procedo.engine.errors import EngineExecutionError
+from procedo.engine.mapping_values import missing_bare
 from procedo.tasks.facts import attach_node, instance_facts, prev_task_snapshot
 
 if TYPE_CHECKING:
@@ -31,7 +31,6 @@ if TYPE_CHECKING:
 
 __all__ = ["ensure_instance_result", "resolve_flow_result", "result_of"]
 
-_BARE_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _DEFAULTS = {"success": ("0", "success"), "failure": ("1", "failure")}
 
 
@@ -62,7 +61,7 @@ def resolve_flow_result(
         )
         functions = attach_node(expression_functions_of(config), session, instance.id)
         for target, expression in response.mappings.items():
-            if _BARE_IDENT.match(expression) and expression not in context:
+            if missing_bare(expression, context):
                 data[target] = None  # 裸标识符缺键：数据缺失≠求值错
                 continue
             try:

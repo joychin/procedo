@@ -20,6 +20,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
         "node.cc_task",
         "node.branch",
         "node.wait",
+        "node.assign",
     ),
     "subprocess": (
         "subprocess.input_mapping",
@@ -162,6 +163,9 @@ FEATURES: dict[str, tuple[str, ...]] = {
         "fault.resolve_cancel",
         "fault.resolve_fail",
         "fault.admin_move_token",
+        # —— 流程内出错处理（on_error：非关键步骤失败不再卡死主流程）——
+        "fault.on_error_continue",
+        "fault.on_error_route",
     ),
     "version": (
         "version.deploy_publish",

@@ -44,7 +44,7 @@ evaluate_formula_value(
 ```python
 from procedo.api import identifier_entries, engine_functions, port_function_entries
 
-for entry in identifier_entries():   # 10 个保留标识符
+for entry in identifier_entries():   # 11 个保留标识符
     print(entry.name, entry.label, entry.positions)
 list(engine_functions())             # 引擎注入函数：node
 # 宿主经 EngineConfig.expression_functions 注册的函数同样进目录——
@@ -61,12 +61,13 @@ port_function_entries(engine.config.expression_functions)
 | `initiator` | 人 | 发起人 | 全部 |
 | `instance` | map | `instance.id` / `instance.started_at` / `instance.business_key` | 全部 |
 | `now` | 时间 | 求值时刻（统一时钟）；一次求值钉一个时刻 | 全部 |
-| `prev_task` | map | 上一站：最近一条**真实表决**（agree/reject 的审批行；协办、咨询、传阅、转办人行、auto_pass 都不算一站） | 条件 / 取人 / 等待关联键 |
+| `prev_task` | map | 上一站：最近一条**真实表决**（agree/reject 的审批行；协办、咨询、传阅、转办人行、auto_pass 都不算一站） | 条件 / 取人 / 等待关联键 / 响应映射 / 赋值 / 出错处置 |
 | `task` | map | 同名两方言：改派位＝当前任务快照；会签出口位＝三计数（见第 6 章） | 改派 / 会签出口 |
-| `node("code")` | 函数 | 点名查任意节点事实：跑了几轮、最近谁办的、票数多少 | 条件 / 取人 / 等待关联键 |
+| `node("code")` | 函数 | 点名查任意节点事实：跑了几轮、最近谁办的、票数多少 | 条件 / 取人 / 等待关联键 / 响应映射 / 赋值 / 出错处置 |
 | `wait` | map | 等待节点的结果（`wait.result` ＝ matched / elapsed） | 等待节点出边条件 |
 | `subject` | 人 | 多实例子流程的第 k 个主体 | 子流程输入映射 |
 | `child_total` / `child_completed` / `child_failed` | int | 多实例子流程三计数 | 完成公式 |
+| `error` | map | 节点出错被接住那一刻的错误：`error.code`（handler 抛 `NodeError` 的码，其它异常取类名）/ `error.message` | 出错连线条件 / `error_mappings` |
 
 两个常用示例：
 
@@ -257,7 +258,7 @@ engine = ProcessEngine(EngineConfig(expression_functions=VipVocabulary()))
 
 ## 本章小结
 
-- 一门语言 CEL、十个保留标识符、一个 `node()` 函数——条件与取人共用同一套词汇。
+- 一门语言 CEL、十一个保留标识符、一个 `node()` 函数——条件与取人共用同一套词汇。
 - 找人四槽：单人 `assignee`、会签 `assignees`、候选 `candidate_users` / `candidate_groups`；
   候选池不指定办理人，等认领；组引用保留不展开、认领时现场判归属。
 - 组织词汇是插件不是内核：`contrib.cel_vocabulary(org)` 一行挂上；委托在取人解析时替换生效。

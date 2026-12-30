@@ -28,6 +28,8 @@ type SimReport = SimulationReport & {
   pending?: { task_id: string; node: string; assignee: string; task_type: string }[]
   stubs_applied?: string[]
   advanced_minutes?: number
+  /** 被接住的节点出错(桩故障注入 × on_error):兜底分支到底走没走的证据 */
+  errors_handled?: { node: string; on_error: string; code: string; message: string; selected: string[] }[]
 }
 
 const STATE_LABELS: Record<string, string> = {
@@ -300,6 +302,24 @@ function SimulationView({ report, names }: { report: SimReport; names: Record<st
           </li>
         ))}
       </ol>
+
+      {(report.errors_handled ?? []).length > 0 && (
+        <>
+          <div className="sim-section-title">被接住的出错({(report.errors_handled ?? []).length} 处)</div>
+          <ul className="sim-routes">
+            {(report.errors_handled ?? []).map((e, i) => (
+              <li key={`e${i}`}>
+                <span className="dryrun-node">{label(e.node)}</span>
+                <span className="sim-selected">
+                  ⚠ {e.code} · {e.on_error === 'route' ? `走出错连线 → ${e.selected.map(edgeLabel).join('、')}` : '忽略并继续'}
+                </span>
+                <span className="dryrun-note">「{e.message}」</span>
+              </li>
+            ))}
+          </ul>
+          <div className="dryrun-hint">故障注入的节点按「出错时」声明走了兜底分支;真实运行同路(不落故障单)。</div>
+        </>
+      )}
 
       {decisions.length > 0 && (
         <>

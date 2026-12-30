@@ -35,6 +35,8 @@ class SimulationReport:
     pending: list[dict[str, Any]] = field(default_factory=list)  # 停住的待办（待决策点）
     stubs_applied: list[str] = field(default_factory=list)  # 消费过桩值的 service 节点
     advanced_minutes: int = 0  # 虚拟时钟累计推进（兑现明细在 notes 与已办行）
+    # 被接住的节点出错（桩故障注入 × on_error）：兜底分支到底走没走的证据面
+    errors_handled: list[dict[str, Any]] = field(default_factory=list)
 
 
 def build_report(engine: ProcessEngine, instance_id: str) -> SimulationReport:
@@ -76,9 +78,20 @@ def build_report(engine: ProcessEngine, instance_id: str) -> SimulationReport:
                 stubbed.append(token.activity_code)
             if token.state == "unfinished" and not is_stub and stalled is None:
                 stalled = token.activity_code
+        route_rows = _route_decisions(ctx, tree)
         decisions = [
-            {"node": row["source_activity"], "selected": row["selected"]}
-            for row in _route_decisions(ctx, tree)
+            {"node": row["source_activity"], "selected": row["selected"]} for row in route_rows
+        ]
+        errors_handled = [
+            {
+                "node": row["source_activity"],
+                "on_error": row["snapshot"]["error"].get("on_error"),
+                "code": row["snapshot"]["error"].get("code"),
+                "message": row["snapshot"]["error"].get("message"),
+                "selected": row["selected"],
+            }
+            for row in route_rows
+            if isinstance(row["snapshot"], dict) and row["snapshot"].get("error")
         ]
         task_actions = _task_records(ctx, tree)
         active = _pending_records(ctx, tree)
@@ -93,6 +106,7 @@ def build_report(engine: ProcessEngine, instance_id: str) -> SimulationReport:
             decisions=task_actions,
             pending=active,
             stubs_applied=applied_stubs(engine, instance_id),
+            errors_handled=errors_handled,
         )
 
     return engine.execute(_command)
@@ -109,7 +123,14 @@ def _route_decisions(ctx: Any, tree: list[str]) -> list[dict[str, Any]]:
         .where(RouteDecisionRow.instance_id.in_(tree))
         .order_by(RouteDecisionRow.id)
     )
-    return [{"source_activity": row.source_activity, "selected": row.selected} for row in rows]
+    return [
+        {
+            "source_activity": row.source_activity,
+            "selected": row.selected,
+            "snapshot": row.snapshot or {},
+        }
+        for row in rows
+    ]
 
 
 def _task_records(ctx: Any, tree: list[str]) -> list[dict[str, Any]]:

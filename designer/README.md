@@ -20,6 +20,7 @@ React + TypeScript + React Flow 实现的 procedo 流程界面。定位(2026-10-
 - **schema 驱动表单**:属性面板由各 `*Spec` 的 pydantic JSON Schema(`/api/node-kinds`)递归生成;引擎新增字段/节点类型,前端零代码跟进。取人与动作字段
   挂 datalist 建议(handler 名录/目录用户与组引用,`/api/handlers` + `/api/directory/summary`)。
 - **registry 驱动调色板**:节点类型元数据(name/icon/category/palette)来自 `NodeRegistry.register(..., ui={...})`。
+- **出错连线与出错处理(2026-12-30)**:连线表单可把一条线标成「出错连线」(`trigger: error`,红色虚线——只在源节点出错并被接住时走,条件位词汇切到 `error.*`);服务任务/子流程的「出错处理」分组配 `on_error` 与 `error_mappings`;场景脚本的 `controls.stubs` 支持 `{"$error": {...}}` 故障注入(与选路断言配合验兜底分支;Python `simulate` 报告列 `errors_handled`)。
 - **校验闭环**:编辑后防抖调用 `POST /api/validate`(引擎侧 `repository.validate`),错误定位到节点/连线,ERROR 级问题阻塞发布。
 - **生命周期**:草稿(可变)→ 发布(不可变,`assert_valid` 强制校验);运行中实例绑版本,编辑已发布定义自动产生新草稿版本。
 

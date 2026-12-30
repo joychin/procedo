@@ -1,7 +1,8 @@
 """模拟控制面：控制模型（决策/桩/等待/时钟）解析校验 + 桩注册表 + 虚拟时钟机件。
 
 - decisions：按序扮演办理人（全量十词表，与演练剧本同构）；
-- stubs：service_task 桩返回值——替身 handler，经同一变量写入口注入；
+- stubs：service_task 桩返回值——替身 handler，经同一变量写入口注入
+  （``{"$error": …}`` 形态＝故障注入，见 simulation_fault.py）；
 - waits：等待节点按假设兑现（matched 可带载荷，走 output_mappings 同语义）；
 - clock：虚拟时钟步进（advance_minutes / advance_to_next_event）——模拟域
   的定时 Job 置 virtual（真实调度器不可见），推钟按 run_at 用真实策略面兑现。
@@ -51,6 +52,7 @@ class SimulationControls:
 
 def parse_controls(raw: dict[str, Any] | None) -> SimulationControls:
     """解析并校验 controls（decisions/stubs/waits/clock 四键，全部可选）。"""
+    from procedo.engine.simulation_fault import check_fault_shape
     from procedo.tasks.action_steps import KNOWN_TASK_ACTIONS
 
     if not raw:
@@ -79,6 +81,8 @@ def parse_controls(raw: dict[str, Any] | None) -> SimulationControls:
     if stubs is not None:
         if not isinstance(stubs, dict) or not all(isinstance(v, dict) for v in stubs.values()):
             raise ProcedoError("controls.stubs 必须是 {节点: 变量对象}")
+        for node, stub in stubs.items():
+            check_fault_shape(str(node), stub)
         controls.stubs = {str(k): dict(v) for k, v in stubs.items()}
     waits = raw.get("waits")
     if waits is not None:

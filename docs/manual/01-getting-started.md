@@ -53,7 +53,7 @@ engine.repository.deploy(definition)
 ```
 
 `load_definition_file` 把 JSON 模板读成 `ProcessDefinition` 对象；
-`create_registry()` 提供内置的八种节点类型（第 3 章逐个讲）。
+`create_registry()` 提供内置的九种节点类型（第 3 章逐个讲）。
 `deploy` 是「部署即发布」：校验通过后落库，立即可用来发起实例，并给出版本判定结果。
 
 ### 第 3 步：发起实例

@@ -20,8 +20,8 @@ revision 自动加一；结构破坏性变更（比如删了节点、改了条�
 
 ## 节点与令牌
 
-图纸上的每个方框是一个**节点（node）**，八种内置类型（start / end / user_task /
-service_task / branch / cc_task / call_activity / wait）各有各的行为（第 3 章逐个讲）。
+图纸上的每个方框是一个**节点（node）**，九种内置类型（start / end / user_task /
+service_task / branch / cc_task / call_activity / wait / assign）各有各的行为（第 3 章逐个讲）。
 
 **令牌（token）** 表示「流程当前走到了哪」。可以把它想成一枚在图上移动的棋子：
 
@@ -118,4 +118,4 @@ agree / reject / transfer / assist……）办了这一步，全程可审计。
 （重试 / 跳过 / 取消 / 终止 / 恢复，第 7 章细讲）。设计哲学是：出了技术问题让流程
 **停下来等人**，而不是静默走错路。
 
-下一章开始「画流程」——八种节点和它们的关键字段。
+下一章开始「画流程」——九种节点和它们的关键字段。

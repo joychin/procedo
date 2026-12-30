@@ -60,9 +60,10 @@ const SIZE: Record<string, { w: number; h: number }> = {
 
 export const nodeSize = (meta?: NodeKindMeta) => SIZE[meta?.ui?.shape ?? 'rect']
 
-/** 条件文本摘要（单轨 CEL）：公式原文截断；默认边 → 默认 */
+/** 条件文本摘要（单轨 CEL）：公式原文截断；默认边 → 默认；出错连线前缀「出错时」 */
 export function conditionSummary(flow: Spec['flows'][number]): string {
   const parts: string[] = []
+  if (flow.trigger === 'error') parts.push('出错时')
   if (flow.is_default) parts.push('默认')
   const cond = flow.condition
   if (typeof cond === 'string' && cond.trim()) {
@@ -192,7 +193,10 @@ export function toFlowElements(
     const isHit = hit?.edges.has(id) ?? false
     const srcOffset = spread(bySource.get(f.source), f.target)
     const tgtOffset = spread(byTarget.get(f.target), f.source)
-    const sig = [f.source, f.target, summary, isHighlighted ? 1 : 0, isHit ? 1 : 0, srcOffset, tgtOffset, JSON.stringify(f)].join('|')
+    // 出错连线：红色虚线（一眼区分「正常完成走哪」与「出错了走哪」）
+    const isError = f.trigger === 'error'
+    const idle = isError ? '#dc2626' : '#9aa8bd'
+    const sig = [f.source, f.target, summary, isError ? 1 : 0, isHighlighted ? 1 : 0, isHit ? 1 : 0, srcOffset, tgtOffset, JSON.stringify(f)].join('|')
     const cached = cache.edges.get(id)
     if (cached && cached.sig === sig) return cached.value
     const edge: Edge = {
@@ -218,14 +222,15 @@ export function toFlowElements(
         fontWeight: isHighlighted || isHit ? 600 : 400,
       },
       style: {
-        stroke: isHighlighted ? '#2f6bff' : isHit ? '#16a34a' : '#9aa8bd',
+        stroke: isHighlighted ? '#2f6bff' : isHit ? '#16a34a' : idle,
         strokeWidth: isHighlighted || isHit ? 2.2 : 1.6,
+        strokeDasharray: isError ? '7 5' : undefined,
       },
       markerEnd: {
         type: 'arrowclosed' as const,
         width: 16,
         height: 16,
-        color: isHighlighted ? '#2f6bff' : isHit ? '#16a34a' : '#9aa8bd',
+        color: isHighlighted ? '#2f6bff' : isHit ? '#16a34a' : idle,
       },
       data: { flow: f, hit: isHit, highlight: isHighlighted, srcOffset, tgtOffset },
     }

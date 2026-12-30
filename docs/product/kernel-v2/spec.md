@@ -63,13 +63,13 @@
 | 字段 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | code | str | ✓ | — | 节点编码，图内唯一，连线用它互相引用 |
-| kind | str | ✓ | — | 节点类型：start/end/user_task/service_task/call_activity/cc_task/branch/wait，或自定义注册的类型 |
+| kind | str | ✓ | — | 节点类型：start/end/user_task/service_task/call_activity/cc_task/branch/wait/assign，或自定义注册的类型 |
 | name | str | — | "" | 显示名 |
 | advance_policy | "any"/"all"/null | — | null | 推进策略（见 2.3）：多条入边到齐再开始（all）还是任一到即开始（any） |
 | hooks | NodeHooks | — | 空 | 四个生命周期钩子的声明式绑定（见 2.6 层 1） |
 | properties | dict | — | {} | 扩展袋：UI/外部系统放附加配置，引擎不解释 |
 
-**类型机制（可扩展性的根）**：kind 是节点注册表（`NodeRegistry`）的键。注册一个新类型要交三样东西：Spec 类（数据字段，pydantic 校验）、Behavior 类（运行行为）、ui 元数据（设计器展示，可选）。**内置八种类型与自定义类型走完全相同的注册入口**（builtin.py 的 `register_builtin_nodes` 与用户代码调同一个 `register`，这是「官方插件不吃小灶」铁律的落点 ✓）。加载图纸时遇到未注册的 kind 直接报错（设计期拦截 ✓）。
+**类型机制（可扩展性的根）**：kind 是节点注册表（`NodeRegistry`）的键。注册一个新类型要交三样东西：Spec 类（数据字段，pydantic 校验）、Behavior 类（运行行为）、ui 元数据（设计器展示，可选）。**内置九种类型与自定义类型走完全相同的注册入口**（builtin.py 的 `register_builtin_nodes` 与用户代码调同一个 `register`，这是「官方插件不吃小灶」铁律的落点 ✓）。加载图纸时遇到未注册的 kind 直接报错（设计期拦截 ✓）。
 
 ### 2.2 连线（flow）：图上的箭头
 
@@ -85,6 +85,7 @@
 | is_default | bool | — | false | 默认边：所有条件边都不命中时走它 |
 | condition | str(CEL)/null | — | null | 路由条件：CEL 公式字符串（写法见第 4 章；groups 结构化条件组已退役） |
 | on_take | HandlerRef/null | — | null | 走这条边时触发的钩子（见 2.6 层 1） |
+| trigger | "error"/null | — | null | 【2026-12-30 出错处理批】出错连线：只在源节点出错并被接住（`on_error=route`）时按声明顺序求值 condition（可用 `error.code`/`error.message`），命中即走、无条件即兜底；正常路由/预演/故障跳过只见普通连线（`normal_outgoing`），图遍历与可达性把它当普通边（出错路径也是下游） |
 
 **并行不需要任何特殊配置**：一个节点有多条**不带条件**的出边，令牌就同时走多条（自动并行）。这是规则不是节点。
 
@@ -123,15 +124,16 @@
 
 **关于「提交时自选下一节点」**：BPMN 系引擎（BPM 引擎/Activiti/Flowable/Zeebe）均无此路由模式，procedo 也不做内核语义——人的选择用**输出变量＋条件边**表达（个别 SaaS 把它做成标准外字段，主流量表不跟）。设计器可提供「选择题」交互把选项落成枚举变量，引擎语义零新增。
 
-### 2.5 内置八种节点类型（kind）字段表 ✓
+### 2.5 内置九种节点类型（kind）字段表 ✓
 
 | kind | 一句话 | 专有字段（公共字段见 2.1） |
 |---|---|---|
 | start | 起点，一个图一个 | 无 |
 | end | 终点，令牌到这里消失；全消失则实例完成 | 【2026-12-30 同步调用批】outcome（业务结果 success/failure，进结果信封——实例状态恒 completed，与引擎级 failed 分开）；response_code/response_message（覆盖流程级默认响应码/描述，字面量；空＝成功 0/success、失败 1/failure）。多个终点各自表达不同业务出口（设计器 end 自此不再单例） |
 | user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；originator_to_manager（发起人在名单里时席位交给其上级——**换人**不是跳过：名单原位顶替、上级真办这一票；上级查无或已在名单＝席位撤销，全空走无参与者兜底；与 auto_pass_originator 设计期互斥；需目录 manager_of，取不到＝技术故障、不静默放行成自批；只动指派名单，候选槽不走【2026-12-26】）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；**priority**（任务优先级 0–100，缺省 50，越小越低——待办中心排序/筛选维度【第三十二轮】）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
-| service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2） |
+| service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2）；**on_error / error_mappings【2026-12-30 出错处理批】**（出错处置：fail 缺省＝挂起+故障单不变；continue＝出错段回滚后照常完结走普通出边；route＝走出错连线；error_mappings 在处置时刻求值写入变量，`error.*` 可用。详 5.2 与 assign-and-error-handling-design.md） |
 | call_activity | 子流程：调起另一个流程定义当一个节点用 | process_code；binding【v2.3 第十一批】（latest 缺省=运行期解析最新版，目标未发布 deploy 仅 WARNING；deployment=部署时必须已发布，ERROR——Zeebe bindingType 同义；**两值都不锁运行期版本【第二十轮明示，审计 D6-a】**：进入节点时恒解析最新 published，父流程长跑期间子定义发新 major 会静默切版——长跑锁定场景需宿主自管版本引用）；**多实例子流程**（subjects 取人表达式＝每人一子实例，parent_index 记迭代序；input_mappings 按子求值注入 `subject`；completion 公式注入 child_total/completed/failed 只做提前收工；output collect＝index 对齐聚合 null 占位，空集合＝立即完成——**0 子短路在 completion 求值之前**：公式无从判定，不能挡完成【第二十五轮】）｜is_synchronous（同步等它跑完/异步不管）；input_mappings/output_mappings（变量进出映射） |
+| assign | 变量赋值【2026-12-30】：进入即按 mappings（变量名 → CEL 值表达式）求值写入实例变量、随即完成——简单计算不必写 Python | mappings（dict[str,str]；求值上下文＝实例变量 + initiator/instance/now + node()/prev_task；裸标识符缺键→None；写入口＝节点输出边界；写方 `node_assign` 进变量血缘；replay_safe：纯变量派生，撤回重走按当前变量重算） |
 | cc_task | 传阅：给人看一眼，不卡流程 | recipients（接收人列表，支持表达式）；advance_policy 恒 any |
 | branch | 条件分支锚点 | route_mode：first_match（命中一条即走）/all_match（命中的都走） |
 | wait | 等待节点：停下来等一条消息/一段时间/两者竞速，先到者决定走向（见 7.2） | message（{name, correlation_key?}，进入时求值快照）；output_mappings（载荷→变量映射，缺省全量合并）；timeout（{after_minutes}，纯延时即等待时长本身）。结果词汇 wait.* 仅出边条件 |
@@ -155,7 +157,7 @@ NodeHooks: on_enter（进入节点时）/ on_exit（离开时）/ on_cancel（�
 HandlerRef = { handler: "处理器名", params: {...} }   # 按名从 HandlerRegistry 解析
 ```
 
-【2026-10-13 收尾批接线语义】on_enter/on_exit/on_cancel 三时机经统一咽喉（`engine/declared_hooks.py`）执行：on_enter 先于行为钩子（写 `ctx.variables` 供行为与完成判定消费）、on_exit 后于行为钩子先于令牌落定、on_cancel 先于行为钩子；连线 `on_take` 同一咽喉。未注册 handler＝**部署期 WARNING**（`node.hooks.handler_unknown`/`flow.on_take.handler_unknown`，strict 升 ERROR；「先部署后注册」仍是合法模式）+ **运行期技术故障**（EngineExecutionError 挂起+故障单，spec §8）；handler 自身异常同样包引擎错误。模拟试跑（A10）**跳过执行**（模拟绝不执行宿主 handler）。`on_fail` 已接线（复核批·终章）：故障单事务内经 `engine/fail_hooks.py` 执行——行为 `on_fail(ctx, error)` + 声明式 `hooks.on_fail`（错误经 `ctx.failure`，签名统一 `(ctx, params)`）。语义口径：钩子观察的是**回滚后持久态**（原命令整笔回滚）；`ctx.token` 可为 None（节点在失败命令内激活后回滚——最常见形态）；无未完令牌且节点不在图纸 → 不执行；实例未持久化（start 整笔回滚）→ 不执行；`TokenState.FAILED` 仍零写入（失败令牌停留 unfinished+实例 suspended 是现行设计，FAILED 态涉汇聚/复活语义属重设计）；钩子异常不吞故障单（log 后继续）；模拟实例不执行（A10）。
+【2026-10-13 收尾批接线语义】on_enter/on_exit/on_cancel 三时机经统一咽喉（`engine/declared_hooks.py`）执行：on_enter 先于行为钩子（写 `ctx.variables` 供行为与完成判定消费）、on_exit 后于行为钩子先于令牌落定、on_cancel 先于行为钩子；**出错处置出口不跑 on_exit【2026-12-30】**（节点声明了 on_error 且进入段失败被接住＝节点没做成，行为 on_exit 与声明式 on_exit 都不执行；node_exited 照发保持令牌时间线配对）；连线 `on_take` 同一咽喉。未注册 handler＝**部署期 WARNING**（`node.hooks.handler_unknown`/`flow.on_take.handler_unknown`，strict 升 ERROR；「先部署后注册」仍是合法模式）+ **运行期技术故障**（EngineExecutionError 挂起+故障单，spec §8）；handler 自身异常同样包引擎错误。模拟试跑（A10）**跳过执行**（模拟绝不执行宿主 handler）。`on_fail` 已接线（复核批·终章）：故障单事务内经 `engine/fail_hooks.py` 执行——行为 `on_fail(ctx, error)` + 声明式 `hooks.on_fail`（错误经 `ctx.failure`，签名统一 `(ctx, params)`）。语义口径：钩子观察的是**回滚后持久态**（原命令整笔回滚）；`ctx.token` 可为 None（节点在失败命令内激活后回滚——最常见形态）；无未完令牌且节点不在图纸 → 不执行；实例未持久化（start 整笔回滚）→ 不执行；`TokenState.FAILED` 仍零写入（失败令牌停留 unfinished+实例 suspended 是现行设计，FAILED 态涉汇聚/复活语义属重设计）；钩子异常不吞故障单（log 后继续）；模拟实例不执行（A10）。
 
 **层 2——全代码 Behavior（有状态的完整行为）**：继承 `NodeBehavior`，按需覆写五个钩子：`on_enter / on_exit / on_cancel / on_fail(ctx, error) / on_task_completed(ctx, task_id, outcome)`（runtime/behavior.py ✓，钩子统一接收 NodeContext；引擎传入的 RuntimeNodeContext 才提供内核服务，行为内 `assert isinstance` 收窄）。
 
@@ -210,7 +212,7 @@ node_registry.register("http_request", HttpRequestSpec, HttpRequestBehavior,
 **v2 改造（◐）**：新增顶层 `input` 字段，值为 **JSON Schema**（2020-12，由 pydantic 模型生成）。它**不是**元数据，是强制契约：
 
 - 发起实例时、人工任务提交 output 时、节点输出映射时，三处边界按 schema 校验，不合格**直接拒绝**（报错不入库）；
-- **保留标识符不可写**【v2.3，2026-12-26】：求值上下文注入的十个保留标识符（§4.3 目录）同名变量会遮蔽注入值，故变量写入口——发起变量、任务提交（同意/驳回）携带的变量、消息载荷合并、外部改值——**无论有无契约**一律先拒收（`InputContractError`，业务失败），写入口共用同一判断（`definitions.contract.assert_no_reserved_keys`，清单单源 `expr.catalog`），只查本次写入的键；声明位（`variables` 段 / input 契约字段 / 映射目标名）设计期 ERROR；
+- **保留标识符不可写**【v2.3，2026-12-26】：求值上下文注入的十一个保留标识符（§4.3 目录）同名变量会遮蔽注入值，故变量写入口——发起变量、任务提交（同意/驳回）携带的变量、消息载荷合并、外部改值——**无论有无契约**一律先拒收（`InputContractError`，业务失败），写入口共用同一判断（`definitions.contract.assert_no_reserved_keys`，清单单源 `expr.catalog`），只查本次写入的键；声明位（`variables` 段 / input 契约字段 / 映射目标名）设计期 ERROR；
 - `variables[]` 保留（设计器体验不变），但 `validate` 会检查两者矛盾（input 里没有的变量出现在 variables 里→警告）；
 - 例子见 3.3 的完整图纸。
 
@@ -337,11 +339,15 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 | 消息关联键 | 等待节点的 correlation_key | `"input.order_no"`（求值结果用于匹配） | 随等待节点 |
 | 消息启动位 | start_on_message[] 的 correlation_key / input_mappings 右侧 / start_user / business_key | `payload.order_no`（求值于**消息上下文** payload.*+now，见 7.1；correlation/start_user/business_key 须 string） | ✓（7.1） |
 | 子流程映射 | input_mappings/output_mappings 的右侧 | `input.amount * 1.0`（输入在父上下文、输出在子上下文求值；裸标识符缺键→None） | ✓ |
+| 流程响应映射 | response.mappings 的右侧（结束时刻实例上下文求值） | `amount * 2`、`node("mgr").assignee` | ✓（2026-12-30） |
+| 变量赋值 | assign 节点 mappings 的右侧（进入时刻实例上下文求值） | `amount * 2`、`'T-' + initiator` | ✓（2026-12-30） |
+| 出错连线条件 | trigger=error 连线的 condition（节点出错被接住时求值） | `error.code == "GATEWAY_DOWN"` | ✓（2026-12-30） |
+| 出错处置映射 | on_error 节点的 error_mappings 右侧 | `error.code`、`error.message`、`'charge'` | ✓（2026-12-30） |
 
 ### 4.3 CEL 求值语义【v2 改造】
 
 - **变量命名空间**：`input.*`（流程契约输入）、`vars.*`（运行中变量）、`task.*`（任务快照，超时改派/会签出口位注入，见 C.4）、`initiator`（发起人 Subject，全位点注入）。
-- **判断面事实目录**（expression-dataface F0–F3，2026-10-08 落地）：`now`（求值时刻，统一时钟 naive UTC，一次装配钉一时刻——组内多条公式同刻；全位点）、`instance`（实例全局事实 {id, started_at, business_key}，全位点注入；2026-10-09 内核收口批落地，模拟面试算面注入占位形状）、`prev_task`（上一站已完成任务，条件+取人位；查无不注入，静态预检温和跳过）、`node("code")`（引擎注入函数，点名查节点事实：runs/skipped/最近轮人物与票数；查无＝固定形状）、`wait`（等待结果 {result=matched|elapsed, message_name, message_id}，仅等待节点出边条件位，2026-10-09 §7.2 批）——与变量读写面（§10 variables_updated、§11 变量三方法）互补。词汇目录权威在 `expr/catalog.py`（保留词与位点白名单表驱动），validator 规则名 `*.{name}_unavailable`。路由决策审计落 `wf_route_decision`（§14），查询面 `history.route_decisions`。
+- **判断面事实目录**（expression-dataface F0–F3，2026-10-08 落地）：`now`（求值时刻，统一时钟 naive UTC，一次装配钉一时刻——组内多条公式同刻；全位点）、`instance`（实例全局事实 {id, started_at, business_key}，全位点注入；2026-10-09 内核收口批落地，模拟面试算面注入占位形状）、`prev_task`（上一站已完成任务，条件+取人位；查无不注入，静态预检温和跳过）、`node("code")`（引擎注入函数，点名查节点事实：runs/skipped/最近轮人物与票数；查无＝固定形状）、`wait`（等待结果 {result=matched|elapsed, message_name, message_id}，仅等待节点出边条件位，2026-10-09 §7.2 批）、`error`（节点错误 {code, message}，仅出错连线条件位与 error_mappings 位——节点出错并被 on_error 接住时注入；code＝NodeError 的 code，其余取原始异常类名，2026-12-30）——与变量读写面（§10 variables_updated、§11 变量三方法）互补。词汇目录权威在 `expr/catalog.py`（保留词与位点白名单表驱动），validator 规则名 `*.{name}_unavailable`。路由决策审计落 `wf_route_decision`（§14），查询面 `history.route_decisions`。
 - **自定义函数**：经 SPI 端口 `ExpressionFunctions` 注册（第 9 章），**必须声明参数与返回类型**（词汇表 one_user/users/groups/mixed/bool，兼容性检查见 5.5）。**内核函数注册表出厂为空**——取人词汇全部由宿主注册（v2.1 定稿，理由见 5.5）；`procedo.contrib` 便利包提供 `manager_of` / `manager_chain` / `manager_at` / `users_with_role` / `users_in_org` / `has_role` 六个常见词汇，纯基于 OrgDirectory 端口实现，一行代码挂上。
 - **设计时检查**：`validate` 阶段做 CEL 静态检查（**全位点**，validator_conditions）——
   编译护栏/引用未声明变量/未注册函数与参数个数直接报错（K8s CRD 校验同款体验）；
@@ -414,6 +420,21 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 4. 重试参数：默认初次 1 秒、每次翻倍、单次上限 100×初次、默认最多 3 次（与现状 max_retries=3 一致）；次数耗尽 → 死信 + 故障单。
 
 **失败不重试的口子**：`non_retryable_types` 可配错误类型清单，命中直接进故障单。
+
+**出错处置（on_error）【2026-12-30，飞书 aPaaS 对拍借鉴件；设计=assign-and-error-handling-design.md】**：
+service_task / call_activity 可声明出错处理——缺省 `fail` 不变（技术故障整笔回滚、挂起、故障单）；
+`continue`＝节点进入段（声明式 on_enter + 行为 on_enter）在存档点内执行，失败**回滚到进入段之前**
+（handler 写了一半的变量、嵌套命令建的行、子实例、路由审计行全部撤销；令牌与 node_entered 保留）
+后照常完结、走普通出边（节点等于没做成——下游要知道出过错靠 error_mappings 写的变量）；
+`route`＝回滚后按声明顺序求值出错连线（`trigger=error`），`error.code`/`error.message` 分流、命中即走、
+无条件出错连线兜底，**无一命中＝未被接住**（按原错误挂起）。`error_mappings` 在处置时刻求值写入实例变量
+（写方 `node_error_mapping`）。处置**不落故障单**（故障单＝需要人介入），落 `node_error_handled` 事件 +
+一行路由决策（`mode=on_error`，快照带错误码/消息）。命令级缓冲随回滚复原（区间内事件不投 outbox、
+新触及的实例退出归因集合、变量改前快照复原、handler 内嵌套命令失败的延迟故障单作废）。
+`call_activity` 的出错处理覆盖**子流程在启动命令内失败**（含子流程首节点即失败整笔回滚）——子流程进入
+人工等待后再出故障属故障单域（子挂起、父等待，管理员 resolve）。handler 抛 `NodeError(code, message)`
+（`procedo.api` 导出）带码出错，出错分支按码分流不必解析消息文本。只属于会调用外部代码的两种节点——
+其它节点的失败是图纸/配置缺陷，兜底分支救不了（设计期 `on_error.kind_unsupported` ERROR）。
 
 ### 5.3 两个辅助节点
 
@@ -606,6 +627,7 @@ CRUD：新增与更新＝同一操作 `deploy`——**纯数据写入（INSERT �
 | 类别 | 例子 | 处理 |
 |---|---|---|
 | 业务失败 | 审批驳回；output 不符合 input 契约（拒绝提交）；**流程响应的 outcome=failure【2026-12-30】**（结束节点声明的业务结果只进结果信封，实例状态恒 completed——业务被拒不触发运维告警；引擎级 `failed` 留给技术故障语义） | 驳回走 reject_target；契约不合格当场拒收——都不产生故障单 |
+| 被接住的节点出错【2026-12-30】 | action 抛错但节点声明了 `on_error`（continue/route） | 不算故障单：出错段回滚后按声明处置（走出错连线 / 忽略继续），`node_error_handled` 事件 + 路由决策行进审计面；出错连线无一命中回落到下一行 |
 | 技术故障 | action 抛异常、CEL 求值错、**响应映射求值错 / 输出不合 response.data_schema【2026-12-30】**、外部 worker 重试耗尽、**声明式钩子未注册/执行异常【2026-10-13】**、**推进深度超限（深直通链递归栈溢出，命令边界归一）【2026-10-13】** | 先自动重试（5.2）；耗尽 → 死信 + 故障单（state=open）。人工处置：`resolve_incident(incident_id, action, actor)`，五动作 resume/cancel/retry/skip/fail 均已实装；孤儿故障单（首节点失败、实例未落库）只能用 resume/retry 关闭（skip/cancel/fail 返回 409）。根因没修好，故障单会再冒出来（允许复发，成文） |
 
 ## Part B：接口层（怎么跟内核打交道）
@@ -635,6 +657,11 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 铁律（CI 强制）：内核模块 import 任何插件包即红灯。
 
 ## 10. 领域事件
+
+【出错处理批，2026-12-30】`node_error_handled` 入册（46 个）：节点出错并被 `on_error` 接住——载荷
+`{activity_code, token_id, on_error: continue|route, code, message, selected}`（selected＝route 选中的
+出错连线）。处置不落故障单，订阅方要告警「兜底分支触发了」靠它；模拟实例事件静默口径不变（试跑报告
+经路由决策行 `snapshot.error` 呈现 `errors_handled`）。
 
 现有 13 个 ✓（process_started/completed/cancelled；node_entered/exited/cancelled；task_created/completed/rejected/claimed/transferred；incident_raised；job_dead_lettered）。【v2】增补 14 个：process_paused / process_resumed / process_terminated / definition_deployed / definition_retired / definition_purged / task_escalated / timer_fired / instance_deadline_reached【v2.2】 / message_received / message_correlated / sub_process_started / task_withdrawn / incident_resolved。【变量 I/O 批，2026-10-08】增补 variables_updated（仅外部变量更新命令发射，payload 含 actor 与逐键改前/改后值）。幂等部署（内容哈希相同）不发 definition_deployed（降噪）。
 
@@ -1113,6 +1140,7 @@ Subject：人字段＝**裸 id**（`u_zhang` / `bot1`，引擎不解析前缀）
 | instance | 实例全局事实 {id, started_at, business_key}（全位点注入；started_at 为 datetime 与 now 同口径，可直接做时长运算；dry-run/公式试算面注入占位形状；2026-10-09 落地） |
 | now | datetime（引擎统一时钟 naive UTC；一次装配钉一时刻，expression-dataface F1；**全引擎位点恒注入 `EngineConfig.now`【v2.3 第十五轮时钟统一】**——FakeClock 下条件求值、任务时限与路由审计同源；`expression_context` 缺省墙钟仅供无引擎装配面：dry-run 静态预检、web 公式试算） |
 | prev_task | 上一站已完成任务快照 {assignee, outcome, comment, finished_at, used_time}（条件+取人位；查无不注入，F2；used_time 为自然时长口径——暂停剔除待定） |
+| error | 节点错误 {code, message}（**仅出错连线条件位与 error_mappings 位**：节点出错并被 on_error 接住时注入；code＝NodeError 的 code，其余取原始异常类名；2026-12-30 出错处理批） |
 | node("code") | 引擎注入函数 → 平铺 {assignee, outcome, comment, finished_at, used_time, runs, skipped, item_count, approve_count, disapprove_count}（runs=已结束轮数；票数取最近轮令牌三计数；查无＝固定形状：人物 null 计数 0，F2） |
 
 contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`manager_of(one_user)→one_user`（返回其上级；吃 `org:` 返回部门负责人；吃 `role:` 设计期报错）、`users_with_role(string)→users`、`has_role(one_user, string)→bool`。部门类词汇（org_of 等）数据源无端口支撑，由宿主注册。自定义函数注册必须带全签名（参数＋返回，词汇表见 5.5）；内核注册表出厂为空。词汇目录（标识符＋函数，含中文 label 与位点）权威在 `expr/catalog.py`。
@@ -1222,3 +1250,37 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
 发现未动：`CallActivitySpec.is_synchronous` 引擎零消费（设计器可勾、运行期恒等待）——与本批正交，记 backlog。
 回归：`tests/semantics/test_flow_result.py`（9）+ `tests/test_rest_sync_invoke.py`（4）+
 `tests/test_sync_invoke_projections.py`（5）；守卫同步（公开面快照/REST 路由快照/错误映射表/目录位点/Alembic 元数据）。
+
+### 第三十五轮（2026-12-30，变量赋值节点 + 流程内出错处理——飞书 aPaaS 对拍第二、三件落地）
+
+起因：对拍结论里「成本最低」「让非关键步骤失败不再卡死主流程」的两件，用户裁定一起做。
+设计=assign-and-error-handling-design.md。
+
+1. **变量赋值节点 `assign`（第九种内置 kind）**：进入即按 `mappings`（变量名 → CEL 值表达式）求值写入
+   实例变量、随即完成。求值结果归一为原生 JSON 类型（celpy 的 IntType/MapType 等子类进变量字典是隐患：
+   `IntType(1) == None` 直接 TypeError）；写入口＝节点输出边界；写方 `node_assign` 进变量血缘
+   （`variable_write_source` 分段结算，与嵌套命令边界同一套）；replay_safe。
+2. **出错处理 `on_error`**（service_task / call_activity）：fail（缺省不变）/ continue（出错段回滚后照常
+   完结走普通出边）/ route（走出错连线 `trigger=error`，按 `error.code` 分流、命中即走、无条件兜底、
+   无一命中＝未接住）。进入段在存档点内执行；回滚后**命令级缓冲复原**（事件/归因集合/变量改前快照/
+   延迟故障单——存档点只管行，不管这些 Python 态）。处置出口不走 on_exit、不落故障单，落
+   `node_error_handled` 事件 + 路由决策行（`mode=on_error`）。`NodeError(code, message)` 上公开面
+   ；`SimulationFaultError`（模拟启动阶段撞上未处置故障，422）同批上公开面——API_VERSION 1.2→1.3，104 符号）。
+3. **词汇**：`error.{code,message}` 仅出错连线条件位与 error_mappings 位；`assign` 新位点；prev_task/node()
+   位点扩至赋值与出错处置三位。
+4. **校验**（设计期）：`on_error.kind_unsupported` / `route_without_flow` / `continue_with_error_flow` /
+   `mappings_without_handling`、`flow.error.is_default` / `only_exit` 全 ERROR，`flow.error.unconditional_first`
+   WARNING、`assign.mappings_empty` WARNING；出错连线条件走全位点单轨检查（`error.condition.*`）。
+5. **普通路由不见出错连线**：`ProcessDefinition.normal_outgoing`（基类/分支/等待三处 get_outgoing、
+   anticipate、dry-run、故障跳过）；图遍历（basin/可达性）仍把它当边。
+6. **模拟故障注入**：桩 `{"$error": {"code", "message"}}`（service_task＝动作出错；call_activity＝子流程
+   启动失败不建子实例），与真实 handler 抛错同路——兜底分支「到底走不走」在试跑里可验；报告增
+   `errors_handled`；注入到没声明 on_error 的节点 → `SimulationFaultError`（422）。
+7. **顺带修既有缺陷**：映射右侧的 `true`/`false`/`null` 被三处既有映射位（流程响应、子流程输入/输出映射）
+   当「裸标识符缺键」求成 None（响应契约写 `"flag": "true"` 返回 null）——收口为 `missing_bare`。
+8. **设计器**：赋值节点（calculator 图标）、服务任务/子流程「出错处理」分组、连线「出错连线」开关
+   （红色虚线、词汇位点切 error_condition、默认边互斥）、模拟报告「被接住的出错」。
+
+范围变更记《本期建设边界》backlog 附录。回归：`tests/semantics/test_assign_node.py`（9）+
+`tests/semantics/test_error_handling.py`（13）+ 套件走查 `test_assign.py`/`test_error_branch.py`；
+命令级缓冲复原三处逐条红绿验证（关掉即红：事件泄漏/孤儿故障单/反向血缘行）。

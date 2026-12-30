@@ -65,8 +65,8 @@ v2 扩展面（`procedo/persistence/orm_v2.py`）：
 | wf_designer_draft | 设计器草稿（独立于发布版） |
 | wf_message_buffer / wf_message_subscription | 消息缓冲（TTL）/ 等待节点订阅 |
 | wf_variable_index | 变量检索（searchable 值索引） |
-| wf_variable_history | 变量血缘（全写方留痕：改前/改后+归因） |
-| wf_route_decision | 路由决策审计（逐条件边 result、selected、求值快照） |
+| wf_variable_history | 变量血缘（全写方留痕：改前/改后+归因；`source` 取值含 engine/task_output/task_reject/external_update 与节点写方 node_assign〔赋值节点〕/node_error_mapping〔出错处置映射〕） |
+| wf_route_decision | 路由决策审计（逐条件边 result、selected、求值快照；出错处置另落一行 `mode=on_error`，`snapshot.error` 带错误码/消息/处置方式——模拟报告 `errors_handled` 的数据源） |
 
 目录表（M-A，`procedo/directory/orm.py`）：org_unit / org_user / org_role /
 org_role_assignment / org_delegation（审批委托，窗口式单跳替换）/ org_directory_audit
@@ -194,8 +194,14 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   `database is locked`；外层尚未写过数据时，引擎内部的只读嵌套不开启存档点
   （避免钉住读快照让并发写者冲突）。
 - 不要另起线程或长阻塞调用引擎（连接与事务都绑定在当前命令上）。
+- **节点声明了 `on_error` 时进入段是存档点（2026-12-30）**：handler/声明式 on_enter 钩子抛
+  `EngineExecutionError`（含 `NodeError`）→ 引擎回滚进入段后按声明处置（continue / 走出错
+  连线）。handler 里的半截写入、嵌套命令建的行、嵌套命令失败留下的延迟故障单全部随段作废
+  ——**已处置的错误不会在提交后再冒出故障单**；handler 想让兜底分支按码分流就抛
+  `NodeError(code, message)`。详见 `docs/product/kernel-v2/assign-and-error-handling-design.md`。
 
-证据：`tests/semantics/test_nested_command.py`（内存库与文件库双形态）。
+证据：`tests/semantics/test_nested_command.py`（内存库与文件库双形态）、
+`tests/semantics/test_error_handling.py`（命令级缓冲复原逐条红绿）。
 
 ## 与后续系统对接（二期入口已预留）
 

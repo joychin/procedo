@@ -63,6 +63,8 @@ def snapshot_of(variables: dict[str, Any], node_calls: dict[str, Any]) -> dict[s
         snapshot["prev_task"] = _jsonable(dict(variables["prev_task"]))
     if "wait" in variables:
         snapshot["wait"] = _jsonable(dict(variables["wait"]))
+    if "error" in variables:  # 出错处置的决策行：钉住当时的错误码/消息
+        snapshot["error"] = _jsonable(dict(variables["error"]))
     if node_calls:
         snapshot["node"] = _jsonable(node_calls)
     return snapshot

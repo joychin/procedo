@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from procedo.definitions.builtin import (
+    KIND_ASSIGN,
     KIND_BRANCH,
     KIND_CALL_ACTIVITY,
     KIND_CC_TASK,
@@ -43,6 +44,7 @@ def test_builtin_kinds_registered():
         KIND_CC_TASK,
         KIND_BRANCH,
         KIND_WAIT,
+        KIND_ASSIGN,
     }
 
 

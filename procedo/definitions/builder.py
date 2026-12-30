@@ -131,6 +131,17 @@ class FlowBuilder:
         payload.update(fields)
         return self._add_node(code, "wait", name, payload)
 
+    def assign(
+        self,
+        code: str,
+        name: str = "",
+        *,
+        mappings: dict[str, str] | None = None,
+        **fields: Any,
+    ) -> FlowBuilder:
+        """变量赋值节点：mappings（变量名 → CEL 值表达式）进入即求值写入实例变量。"""
+        return self._add_node(code, "assign", name, {"mappings": mappings or {}, **fields})
+
     def node(self, code: str, *, kind: str, name: str = "", **fields: Any) -> FlowBuilder:
         """自定义节点入口：kind 必须已在注册表注册。"""
         if not kind:
@@ -147,8 +158,10 @@ class FlowBuilder:
         name: str = "",
         condition: str | None = None,
         default: bool = False,
+        on_error: bool = False,
         **fields: Any,
     ) -> FlowBuilder:
+        """连线；``on_error=True`` 画出错连线（源节点 on_error=route 时才走）。"""
         self._flows.append(
             SequenceFlow(
                 source=source,
@@ -156,6 +169,7 @@ class FlowBuilder:
                 name=name,
                 is_default=default,
                 condition=condition,
+                trigger="error" if on_error else None,
                 **fields,
             )
         )

@@ -1483,3 +1483,43 @@ Alembic 元数据对比）。**发现未动**：`CallActivitySpec.is_synchronous
 恒等待子实例结算）——与本批正交，记 backlog。测试：semantics/test_flow_result.py 10 例 +
 test_rest_sync_invoke.py 4 例 + test_sync_invoke_projections.py 5 例。**1772 全绿（randomized 3 例
 另跑全绿），五道门全过。**
+
+**变量赋值节点 + 流程内出错处理批（2026-12-30，飞书 aPaaS 对拍第二、三项；用户裁定「这两个也给干掉吧」；
+设计=docs/product/kernel-v2/assign-and-error-handling-design.md；范围变更已记《本期建设边界》backlog
+增补三）**：① **`assign` 第九种内置节点**：进入即按 `mappings`（变量名 → CEL 值表达式）求值写入实例
+变量、随即完成（`tasks/assign.py`；replay_safe、模拟真实执行不 stub）；求值结果经 `_native` 归一为原生
+JSON 类型（**celpy 的 IntType/MapType 是原生类型子类——进了变量字典，`IntType(1) == None` 直接
+TypeError，变量血缘结算比对新键旧值时踩中**）；写入口＝节点输出边界；写方 `node_assign` 进血缘
+（`command_tail.variable_write_source` 分段结算，与嵌套命令边界同一套）。② **`on_error`**（仅
+service_task/call_activity——其它节点的失败是图纸缺陷，`on_error.kind_unsupported` ERROR）：fail 缺省
+不变 / continue＝出错段回滚后照常完结走普通出边 / route＝走出错连线（`SequenceFlow.trigger="error"`，
+按声明顺序 `error.code`/`error.message` 分流、无条件兜底、**无一命中＝未接住**）。进入段（声明式
+on_enter + 行为 on_enter）在存档点内执行（`engine/error_handling.py`）；回滚后**命令级缓冲复原**四处
+（kernel.events 截断 / instances_touched 复原 / variable_before 复原 / deferred_incidents 截断——存档点
+只管行不管 Python 态；三处逐条红绿验证：关掉即出现事件泄漏、孤儿故障单、反向血缘行）；处置出口挂
+内核 `error_exits`（令牌 id → ErrorExit），`_maybe_complete` 跳过完成判定、`_finish_and_route` **不走
+on_exit**（节点没做成）并按模式换路由覆写；`error_mappings` 处置时刻写入（写方 `node_error_mapping`）；
+落 `node_error_handled` 事件（枚举 45→46）+ 路由决策行 `mode=on_error`（快照带 error）；`NodeError(code,
+message)` 上公开面。call_activity 只覆盖子流程启动命令内失败。③ **普通路由不见出错连线**：
+`ProcessDefinition.normal_outgoing`（基类/分支/等待三处 get_outgoing、anticipate、dry-run、incident_skip
+改用它）；图遍历仍当普通边。④ **词汇/校验**：`error` 第 11 个保留标识符（仅出错连线条件位与
+error_mappings 位）；新位点 assign/error_condition/error_mapping 进全位点单轨；规则组五
+`validator_error_handling.py`（六 ERROR + 两 WARNING）。⑤ **模拟故障注入**：桩 `{"$error": {code,
+message}}`（`simulation_fault.py`；call_activity＝子流程启动失败不建子实例）与真实 handler 抛错同路；
+`SimulationReport.errors_handled`；注入到未声明 on_error 的节点 → `SimulationFaultError`（422，
+`simulation_start` 包装）；设计器完整模拟 Tab 不加桩框（沿用「决策/桩/时钟归场景脚本」裁定）——场景脚本
+`controls.stubs` + 选路断言验兜底。⑥ **设计器**：赋值节点（calculator 图标）、连线「出错连线」开关
+（红色虚线、词汇位点切 error_condition、默认边互斥）、服务任务/子流程「出错处理」分组、模拟报告
+「被接住的出错」；浏览器实测四项通过。⑦ 公开面 +2（NodeError/SimulationFaultError，API_VERSION
+1.2→1.3，104 符号）；README 事实同步（46 事件 / 九种节点 / 104 符号）。**顺带修两个既有缺陷**：
+映射右侧 CEL 字面量 `true/false/null` 被「裸标识符缺键」捷径求成 None（流程响应 + 子流程输入/输出
+映射三处，`mapping_values.missing_bare` 收口）；Skill 同步调用示例 `credit_check` 缺变量声明照抄发不了
+（补声明 + 守卫「Skill 每份完整流程示例零告警可发布」）。**随批发现未动**（记 backlog）：**CEL 整型与
+浮点混算不通**——这是 CEL 语言规范本身（整数与小数不自动转换，须显式 `double(amount)`），cel-python 照此
+实现：`amount * 0.5`/`amount + 0.5`/`amount > 1.5` 运行期「no matching overload」＝技术故障；cel-python
+自己另有一处静默错误——`amount / 2.0` 不报错却按整数除法算。设计期不查类型所以发布能过、跑到才炸，
+对 AI 生成流程是高频坑（方向三选一待拍板：表达式层数值提升 / 设计期 WARNING / 仅文档+Skill 提示）。**操作事故入档**：批量改文件脚本里手滑 `write_text(t, t)`
+（内容当编码）——`open('w')` 先截断再报未知编码，kernel.py 被清空；已提交文件 `git checkout` 恢复后
+重套改动，零损失；教训＝改文件走 Edit 工具，脚本只做单行替换且断言先行。测试：semantics/
+test_assign_node.py 9 例 + test_error_handling.py 14 例 + suite test_assign.py / test_error_branch.py +
+test_skill_recipes.py 2 例。**1829 全绿（randomized 3 例另跑全绿），五道门全过。**

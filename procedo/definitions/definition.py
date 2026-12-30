@@ -178,7 +178,16 @@ class ProcessDefinition(BaseModel):
         return next((n for n in self.nodes if n.code == code), None)
 
     def outgoing(self, code: str) -> list[SequenceFlow]:
+        """全部出边（含出错连线——图遍历/可达性的视角：出错路径也是下游）。"""
         return [f for f in self.flows if f.source == code]
+
+    def normal_outgoing(self, code: str) -> list[SequenceFlow]:
+        """正常完成时的出边（排除出错连线——正常路由、预演、故障跳过的视角）。"""
+        return [f for f in self.flows if f.source == code and not f.is_error()]
+
+    def error_outgoing(self, code: str) -> list[SequenceFlow]:
+        """出错连线（源节点 on_error=route 时按声明顺序求值）。"""
+        return [f for f in self.flows if f.source == code and f.is_error()]
 
     def incoming(self, code: str) -> list[SequenceFlow]:
         return [f for f in self.flows if f.target == code]

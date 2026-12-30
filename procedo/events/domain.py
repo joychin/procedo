@@ -82,3 +82,6 @@ class DomainEvent(StrEnum):
     TASK_AUTO_PASSED = "task_auto_passed"
     TASK_UNCLAIMED = "task_unclaimed"
     TASK_ASSIST_FINISHED = "task_assist_finished"
+    # 节点出错并被 on_error 接住（continue/route）：处置过的事实进审计面——
+    # 不落故障单（故障单＝需要人介入），订阅方要告警「兜底分支触发了」靠它
+    NODE_ERROR_HANDLED = "node_error_handled"

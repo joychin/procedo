@@ -3,7 +3,8 @@
 全仓「哪些字段是 CEL 公式」的**唯一清单**：`iter_expression_positions` 供
 validator_conditions（合法性）与 validator_references（引用/函数对位）共用；
 规则名前缀表 `_RULE_PREFIX` 同处（位点 kind → 规则名，连线位沿用 condition.*、
-节点位用 expression.*、等待关联键用 wait.correlation.*）。
+节点位用 expression.*、等待关联键用 wait.correlation.*、出错连线用 error.condition.*、
+出错处置映射用 error.mapping.*）。
 
 入口符号原位再导出，
 既有 import 路径不变。
@@ -19,6 +20,7 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 from procedo.definitions.builtin import (
+    KIND_ASSIGN,
     KIND_CALL_ACTIVITY,
     KIND_CC_TASK,
     KIND_USER_TASK,
@@ -53,6 +55,9 @@ RULE_PREFIX = {
     "wait_correlation": "wait.correlation",
     "completion": "call_mi.completion",  # MI 完成公式（三计数注入，catalog@completion）
     "response": "response",  # 流程响应 mappings（结束时刻实例上下文求值）
+    "assign": "assign",  # 变量赋值节点 mappings（进入时刻实例上下文求值）
+    "error_condition": "error.condition",  # 出错连线条件（error.* 可用）
+    "error_mapping": "error.mapping",  # 出错处置 error_mappings（error.* 可用）
 }
 
 _RULE_PREFIX = RULE_PREFIX  # 历史名（validator_conditions 内部按旧名引用）
@@ -74,14 +79,22 @@ def iter_expression_positions(definition: ProcessDefinition) -> Iterator[tuple[s
     candidates（候选槽：candidate_users·candidate_groups——每项是 CEL 公式而非字面量清单）/
     reassign（超时改派）/ exit（会签出口 approve_exit·disapprove_exit）/
     mapping_input·mapping_output（子流程映射值，后者在子上下文求值——父定义
-    静态不可知其变量，跳过未声明变量检查）。task.* 在 reassign 与 exit 位可用。
+    静态不可知其变量，跳过未声明变量检查）/ assign（变量赋值节点 mappings）/
+    error_condition（出错连线条件，error.* 仅此位与 error_mapping 可用）/
+    error_mapping（出错处置映射）。task.* 在 reassign 与 exit 位可用。
     """
     for flow in definition.flows:
         # is not None 而非真值：空串条件要进位让 condition.empty 规则拦下
         # （修前空串既非无条件也非可求值条件——校验零错误、首次路由即挂起实例）
         if flow.condition is not None:
-            yield "condition", flow.flow_code(), flow.condition, flow.source
+            kind = "error_condition" if flow.is_error() else "condition"
+            yield kind, flow.flow_code(), flow.condition, flow.source
     for node in definition.nodes:
+        if node.kind == KIND_ASSIGN:
+            for target, expression in (getattr(node, "mappings", None) or {}).items():
+                yield "assign", f"{node.code}.mappings.{target}", expression, node.code
+        for target, expression in (getattr(node, "error_mappings", None) or {}).items():
+            yield "error_mapping", f"{node.code}.error_mappings.{target}", expression, node.code
         if node.kind == KIND_USER_TASK:
             assignee = getattr(node, "assignee", None)
             if assignee:

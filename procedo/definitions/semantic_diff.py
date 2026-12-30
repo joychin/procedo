@@ -103,6 +103,8 @@ def semantic_diff(base: ProcessDefinition, target: ProcessDefinition) -> list[di
             aspects.append("默认边标记")
         if base_flow.condition != target_flow.condition:
             aspects.append("条件")
+        if base_flow.trigger != target_flow.trigger:
+            aspects.append("出错连线标记")
         if base_flow.on_take != target_flow.on_take:
             aspects.append("on_take 钩子")
         if aspects:

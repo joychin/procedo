@@ -134,7 +134,14 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
         "form_groups": [
             {"title": "基础", "fields": ["name"]},
             {"title": "动作", "fields": ["action", "params"]},
+            {"title": "出错处理", "fields": ["on_error", "error_mappings"], "collapsed": True},
         ],
+        "field_labels": {
+            "on_error": (
+                "出错时(缺省=挂起+故障单;忽略并继续=节点等于没做成;走出错连线=按 error.code 分流)"
+            ),
+            "error_mappings": ("出错时写入的变量(变量名 → CEL;可用 error.code / error.message)"),
+        },
     },
     "call_activity": {
         "name": "子流程",
@@ -156,15 +163,35 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
                 "fields": ["input_mappings", "output_mappings"],
                 "collapsed": True,
             },
+            {"title": "出错处理", "fields": ["on_error", "error_mappings"], "collapsed": True},
         ],
         "field_labels": {
             "binding": "绑定方式",
+            "on_error": "出错时(子流程在启动命令内失败才适用;缺省=挂起+故障单)",
+            "error_mappings": (
+                "出错时写入父流程的变量(变量名 → CEL;可用 error.code / error.message)"
+            ),
             "multi_instance": "多实例子流程",
             "multi_instance.subjects": "参与主体(每项一个 CEL 表达式=一个子实例)",
             "multi_instance.completion": (
                 "完成公式(child_total/completed/failed 三计数;缺省 all=全员结算)"
             ),
             "multi_instance.output_mode": "输出聚合方式",
+        },
+    },
+    "assign": {
+        "name": "变量赋值",
+        "category": "自动化",
+        "shape": "rect",
+        "color": "#0891b2",
+        "icon": "calculator",
+        "palette": [{"label": "变量赋值", "defaults": {"mappings": {}}}],
+        "form_groups": [
+            {"title": "基础", "fields": ["name"]},
+            {"title": "赋值", "fields": ["mappings"]},
+        ],
+        "field_labels": {
+            "mappings": "赋值(变量名 → CEL 值表达式,如 total: amount * 2;进入即写入,应写派生计算)",
         },
     },
     "cc_task": {

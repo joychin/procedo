@@ -84,7 +84,9 @@ export function ContextMenu() {
     const edgeId = `${flow.source}->${flow.target}`
     // 默认边只在条件分支的路由里被引擎消费(routing/validator 均只认 branch 出边),
     // 其他连线设了是发布不拦、运行不用的死配置——菜单直接拦在门口
-    const defaultEligible = spec.nodes.find((n) => n.code === flow.source)?.kind === 'branch'
+    // 出错连线按声明顺序命中即走(无条件即兜底),没有「默认」语义——同样拦在门口
+    const defaultEligible =
+      flow.trigger !== 'error' && spec.nodes.find((n) => n.code === flow.source)?.kind === 'branch'
     items.push(
       { label: '编辑连线', hint: flow.condition ? '含条件公式' : '无条件', run: () => select({ type: 'edge', id: edgeId }) },
       {

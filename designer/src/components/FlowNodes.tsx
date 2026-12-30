@@ -27,6 +27,8 @@ export function Icon({ name, size = 14 }: { name?: string; size?: number }) {
       return <svg {...common}><path d="M2.5 4h5M2.5 12h5M7.5 4c2.8 0 3.6 2.2 4 4M7.5 12c2.8 0 3.6-2.2 4-4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" /><circle cx="12.4" cy="8" r="1.3" fill="currentColor" /></svg>
     case 'clock':
       return <svg {...common}><circle cx="8" cy="8" r="5.6" stroke="currentColor" strokeWidth="1.4" fill="none" /><path d="M8 4.8V8l2.3 1.6" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" /></svg>
+    case 'calculator':
+      return <svg {...common}><rect x="3" y="2.2" width="10" height="11.6" rx="1.6" stroke="currentColor" strokeWidth="1.4" /><path d="M5.4 5h5.2M5.4 8.2h.01M8 8.2h.01M10.6 8.2h.01M5.4 11h.01M8 11h.01M10.6 11h.01" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
     default:
       // 未知图标名兜底:实心小方点(带 ui.icon 的节点不再无声消失)
       return <svg {...common}><rect x="5" y="5" width="6" height="6" rx="1.2" fill="currentColor" /></svg>
@@ -169,7 +171,8 @@ function CircleNodeImpl({ data, selected }: NodeProps) {
 
 function SmoothEdgeImpl(props: EdgeProps) {
   const { id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, label, selected, markerEnd } = props
-  const d = props.data as { hit?: boolean; highlight?: boolean; srcOffset?: number; tgtOffset?: number } | undefined
+  const d = props.data as { hit?: boolean; highlight?: boolean; srcOffset?: number; tgtOffset?: number; flow?: { trigger?: string | null } } | undefined
+  const isError = d?.flow?.trigger === 'error' // 出错连线：红色虚线
   const hit = Boolean(d?.hit)
   const highlight = Boolean(d?.highlight)
   // 拖拽聚焦:订阅 RF 内部 store 的拖动节点(不经过受控 nodes 管线,不会触发画布级重渲染);
@@ -309,7 +312,7 @@ function SmoothEdgeImpl(props: EdgeProps) {
       }}
       style={{ cursor: 'pointer' }}
     >
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={{ stroke: active ? '#2f6bff' : hit ? '#16a34a' : '#9aa8bd', strokeWidth: active || hit ? 2.2 : 1.6 }} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={{ stroke: active ? '#2f6bff' : hit ? '#16a34a' : isError ? '#dc2626' : '#9aa8bd', strokeWidth: active || hit ? 2.2 : 1.6, strokeDasharray: isError ? '7 5' : undefined }} />
       {rubberPath && (
         <path
           d={rubberPath}

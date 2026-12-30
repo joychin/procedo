@@ -130,7 +130,7 @@ class NodeBehavior:
         from procedo.tasks.facts import attach_node
 
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)  # type: ignore[attr-defined]
-        outgoing = definition.outgoing(ctx.node.code)
+        outgoing = definition.normal_outgoing(ctx.node.code)
         engine = getattr(ctx.kernel, "engine", None)
         audit = RoutingAudit()
         selected = select_outgoing(

@@ -51,10 +51,10 @@ engine.close()
 | `update_variables(instance_id, updates, *, actor, reason="") -> dict` | 外部受控改值（PATCH 合并；白名单=声明∪input schema∪既有键、保留键拒、类型对位、≤256KB、终态拒；发 variables_updated） |
 | `variables_of(instance_id) -> dict` | 变量值全集（只读，含运行期键） |
 | `variable_history(instance_id, *, name=None, limit=50, offset=0)` | 变量血缘（改前/改后+写方归因，倒序；引擎与外部全写方留痕） |
-| `simulate(code, *, spec=None, variables=None, start_user=None, controls=None, major=None, revision=None) -> SimulationReport` | 整图模拟试跑（一等公民）：真跑定义——终态/令牌时间线/stub 清单/卡点/路由轨迹/办理记录；`spec=` 草稿直通（证据先于发布）；`controls=` 控制面四键（`decisions` 决策清单〔给即禁机器人〕/`stubs` 桩返回值/`waits` 等待假设/`clock` 虚拟时钟推钟，`parse_controls` 校验）；`start_user` 发起人（缺省 simulator）；隔离语义（事件不投 outbox、不建真实 Job、失败不产故障单）|
+| `simulate(code, *, spec=None, variables=None, start_user=None, controls=None, major=None, revision=None) -> SimulationReport` | 整图模拟试跑（一等公民）：真跑定义——终态/令牌时间线/stub 清单/卡点/路由轨迹/办理记录；`spec=` 草稿直通（证据先于发布）；`controls=` 控制面四键（`decisions` 决策清单〔给即禁机器人〕/`stubs` 桩返回值/`waits` 等待假设/`clock` 虚拟时钟推钟，`parse_controls` 校验）；`start_user` 发起人（缺省 simulator）；隔离语义（事件不投 outbox、不建真实 Job、失败不产故障单）。**故障注入（2026-12-30）**：`stubs` 里 `{节点: {"$error": {"code", "message"}}}`＝该节点出错（service_task＝动作抛错；call_activity＝子流程启动失败、不建子实例），与真实出错同路——节点声明了 `on_error` 按处置分支走，报告 `errors_handled` 列出被接住的出错；没声明则抛 `SimulationFaultError`（422）|
 | `list_instances(*, definition_code=None, major=None, revision=None, state=None, include_simulated=False)` | 实例清单（可按定义版本过滤——「多少在跑实例钉旧版」查询） |
 
-**变量写入口共用闸**：`start_process` 的 variables、`complete` / `reject` 携带的 variables、等待节点回调载荷（缺省全量合并或按 `output_mappings`）、`update_variables` 的 updates——全部先拒收**保留标识符**（`initiator` / `task` / `instance` / `now` / `prev_task` 等十个，清单单源 `expr.catalog.reserved_identifiers`），报 `InputContractError`（业务失败，不产生故障单）；有 input 契约时再校验合并后全集。同名变量会遮蔽引擎注入值（实测可伪造会签计数、改写发起人取人），故无论有无契约一律拦；映射目标名（子流程输入/输出映射、等待节点输出映射、消息启动输入映射）用了保留词则是设计期 ERROR `mapping.reserved_name`。
+**变量写入口共用闸**：`start_process` 的 variables、`complete` / `reject` 携带的 variables、等待节点回调载荷（缺省全量合并或按 `output_mappings`）、`update_variables` 的 updates——全部先拒收**保留标识符**（`initiator` / `task` / `instance` / `now` / `prev_task` 等十一个，清单单源 `expr.catalog.reserved_identifiers`），报 `InputContractError`（业务失败，不产生故障单）；有 input 契约时再校验合并后全集。同名变量会遮蔽引擎注入值（实测可伪造会签计数、改写发起人取人），故无论有无契约一律拦；映射目标名（子流程输入/输出映射、等待节点输出映射、消息启动输入映射）用了保留词则是设计期 ERROR `mapping.reserved_name`。
 
 **发起口与修改口的闸门不对称（已知语义）**：`update_variables` 有白名单（声明∪input schema∪既有键）、类型对位与 ≤256KB 上限，`start_process` 只过 input 契约——未声明的额外变量与超大值会原样落库（input schema 默认不禁多余属性）。要严就在 schema 写 `additionalProperties: false` 或由宿主在发起前校验。
 
@@ -193,6 +193,8 @@ MCP 冻结在 21 工具不再扩——2026-12-28 用户拍板：与 REST 三面�
 | 类 | 含义 | 处置建议 |
 | --- | --- | --- |
 | `EngineExecutionError` | 技术故障（已挂起+故障单） | 告警/等修复，勿盲目重试 |
+| `NodeError` | 带码的节点技术故障——**宿主 handler 抛它**（`NodeError(code, message)`）；未被节点 `on_error` 接住时与 `EngineExecutionError` 同管线 | 抛它给出错连线按 `error.code` 分流；接住后不产生故障单 |
+| `SimulationFaultError` | 模拟在启动阶段撞上未处置的节点故障（桩 `$error` 注入打到没声明 `on_error` 的节点）；422 | 改图纸（给出错处理）或改注入 |
 | `LockConflictError` | 乐观锁冲突 | **可重试**（唯一重试信号） |
 | `InputContractError` | input 契约违规 | 调用方修正输入 |
 | `NoParticipantError` / `ParticipantLimitError` / `ParticipantCountMismatchError` | 取人失败/护栏触发 | 定义或目录问题 |

@@ -1,10 +1,12 @@
 """内置节点行为：Start / End / UserTask / ServiceTask / CallActivity / CcTask。
-（分支行为在 engine/branch.py 提供；本文件不含任何 if kind 分支——每 kind 一个类。）
+（分支行为在 engine/branch.py、等待在 tasks/wait.py、变量赋值在 tasks/assign.py；
+本文件不含任何 if kind 分支——每 kind 一个类。）
 """
 
 from __future__ import annotations
 
 from procedo.definitions.builtin import (
+    AssignSpec,
     CallActivitySpec,
     CcTaskSpec,
     EndSpec,
@@ -18,10 +20,12 @@ from procedo.engine.kernel import EngineExecutionError
 from procedo.errors import UnknownHandler
 from procedo.runtime.behavior import NodeBehavior, NodeContext
 from procedo.runtime.registry import NodeRegistry
+from procedo.tasks.assign import AssignBehavior
 from procedo.tasks.user_task import UserTaskBehavior
 from procedo.tasks.wait import WaitBehavior
 
 __all__ = [
+    "AssignBehavior",
     "CallActivityBehavior",
     "CcTaskBehavior",
     "EndBehavior",
@@ -46,6 +50,7 @@ def register_builtin_behaviors(registry: NodeRegistry) -> None:
     registry.register("cc_task", CcTaskSpec, CcTaskBehavior, replace=True)
     registry.register("branch", BranchSpec, BranchBehavior, replace=True)
     registry.register("wait", WaitSpec, WaitBehavior, replace=True)
+    registry.register("assign", AssignSpec, AssignBehavior, replace=True)
 
 
 class StartBehavior(NodeBehavior):
@@ -127,10 +132,13 @@ class ServiceTaskBehavior(NodeBehavior):
         assert isinstance(spec, ServiceTaskSpec)
         if ctx.instance.simulated:  # stub（行业共识：模拟绝不执行外部副作用）
             from procedo.engine.simulation_controls import simulation_stub_of
+            from procedo.engine.simulation_fault import simulation_fault
 
-            stub = simulation_stub_of(
-                getattr(ctx.kernel, "engine", None), ctx.instance.id, spec.code
-            )
+            engine = getattr(ctx.kernel, "engine", None)
+            fault = simulation_fault(engine, ctx.instance.id, spec.code)
+            if fault is not None:  # 桩故障注入：按真实 handler 抛错同路走 on_error
+                raise fault
+            stub = simulation_stub_of(engine, ctx.instance.id, spec.code)
             if stub:
                 # 桩＝替身 handler：经与真实 handler 相同的写入口（ctx.variables
                 # 直接引用实例行字典）注入——下游条件按真实语义求值
@@ -171,6 +179,14 @@ class CallActivityBehavior(NodeBehavior):
         assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
         assert isinstance(spec, CallActivitySpec)
+        if ctx.instance.simulated:  # 模拟故障注入：子流程「启动失败」，不建子实例
+            from procedo.engine.simulation_fault import simulation_fault
+
+            fault = simulation_fault(
+                getattr(ctx.kernel, "engine", None), ctx.instance.id, spec.code
+            )
+            if fault is not None:
+                raise fault
         start_sub_process(ctx, spec)
 
     def try_complete(self, ctx: NodeContext) -> bool:

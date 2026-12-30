@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from procedo.definitions.builtin import KIND_ASSIGN
 from procedo.definitions.validator_positions import (
     RULE_PREFIX as _RULE_PREFIX,
 )
@@ -40,10 +41,14 @@ RESERVED_POSITIONS = {entry.name: entry.positions for entry in identifier_entrie
 
 
 def _mapping_targets(definition: ProcessDefinition) -> list[tuple[str, str]]:
-    """全部映射目标位 ``(位置标签, 目标名)``：节点输入/输出映射 + 消息启动输入映射。"""
+    """全部映射目标位 ``(位置标签, 目标名)``：节点输入/输出映射、变量赋值节点的
+    赋值目标、出错处置的 error_mappings、消息启动输入映射。"""
     targets: list[tuple[str, str]] = []
     for node in definition.nodes:
-        for field in ("input_mappings", "output_mappings"):
+        fields = ["input_mappings", "output_mappings", "error_mappings"]
+        if node.kind == KIND_ASSIGN:
+            fields.append("mappings")
+        for field in fields:
             mappings = getattr(node, field, None)
             if isinstance(mappings, dict):
                 targets.extend((f"{node.code}.{field}.{target}", target) for target in mappings)
@@ -98,7 +103,8 @@ def check_variable_references(
                 node=prop,
             )
     # 映射目标同样是变量声明位：子流程输入/输出映射、等待节点输出映射、
-    # 消息启动的输入映射——目标名为保留词即写入时遮蔽引擎注入值
+    # 变量赋值节点的赋值目标、出错处置的 error_mappings、消息启动的输入映射
+    # ——目标名为保留词即写入时遮蔽引擎注入值
     for where, target in _mapping_targets(definition):
         if target in RESERVED_IDENTIFIERS:
             error(

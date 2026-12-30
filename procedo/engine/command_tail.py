@@ -8,12 +8,19 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from procedo.engine.ops import CommandContext
 
-__all__ = ["settle_variables", "sync_variable_history", "sync_variable_index"]
+__all__ = [
+    "settle_variables",
+    "sync_variable_history",
+    "sync_variable_index",
+    "variable_write_source",
+]
 
 
 def sync_variable_index(ctx: CommandContext) -> None:
@@ -89,3 +96,26 @@ def settle_variables(ctx: CommandContext) -> None:
     整条命令被嵌套的归因覆盖，人对任务写入的变量记成机器人写的）。
     """
     sync_variable_history(ctx)
+
+
+@contextmanager
+def variable_write_source(ctx: CommandContext | None, source: str) -> Iterator[None]:
+    """节点写变量的归因分段：段内的改动在变量血缘里记 ``source`` 写方。
+
+    与嵌套命令边界同一套分段结算（进段前按外层归因落账、出段按本段归因
+    落账、恢复外层归因）——赋值节点/出错处置映射写的值，血缘里能和
+    「任务提交写的」「外部命令改的」区分开。``write_actor`` 保留触发者
+    （启动链＝None，人工办理触发的推进＝办理人）。``ctx`` 为 None（直调
+    内核的测试路径）时只写变量不落账。
+    """
+    if ctx is None:
+        yield
+        return
+    attribution = (ctx.write_source, ctx.write_actor, ctx.write_reason, ctx.suppress_events)
+    settle_variables(ctx)
+    ctx.write_source = source
+    try:
+        yield
+    finally:
+        settle_variables(ctx)
+        ctx.write_source, ctx.write_actor, ctx.write_reason, ctx.suppress_events = attribution

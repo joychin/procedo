@@ -69,7 +69,7 @@ engine.repository.deploy(load_definition_file("flows/expense.json", create_regis
 ```
 
 要点（全部实测）：
-- `kind` 八种：start / end / user_task / service_task / branch / cc_task / call_activity / wait。
+- `kind` 九种：start / end / user_task / service_task / branch / cc_task / call_activity / wait / assign。
 - 单人节点用 `assignee`（一个公式）；多人用 `assignees`（公式数组）+ `multi_instance.mode=parallel`（每人一票）。单人节点解析出多人是运行期错误，别靠它做并行。
 - 会签出口：`approve_exit` / `disapprove_exit` 是 CEL 布尔公式；`task.approve_count * 2 > task.item_count` 即严格过半。缺省＝该侧全票达成。
 - branch 出边带 `condition`（CEL，读 variables 里声明的变量），一条出边写 `is_default: true` 兜底。
@@ -256,6 +256,7 @@ CREATE TABLE claims (
 ```json
 {
   "code": "credit_check", "invocation": "sync",
+  "variables": [{"name": "amount", "type": "number"}, {"name": "limit", "type": "number"}],
   "response": {
     "mappings": {"approved": "amount <= limit", "reason": "amount > limit ? '超额' : '正常'"},
     "data_schema": {"type": "object", "properties": {"approved": {"type": "boolean"}}}
@@ -300,6 +301,90 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
   `node("code")`/`prev_task`；写错是 ERROR 不是警告。`task.*` 在这里不可用。
   业务失败（`outcome: "failure"`）时实例状态仍是 `completed`——它是流程语义，不是故障，
   不要按 `failed` 去告警。
+
+## 该算的算、该兜底的兜底（赋值节点 + 出错处理）
+
+- **简单计算不写 Python**：`assign` 节点进入即按 `mappings`（变量名 → CEL 表达式）写入变量。
+  公式写派生计算（由当前变量推目标变量，别写 `x = x + 1`）；目标变量先在 `variables` 里声明
+  （发布期检查引用，未声明＝ERROR）。
+- **调外部的动作会失败**：`service_task` / `call_activity` 可声明 `on_error`——
+  `"continue"`＝忽略并继续走普通出边（非关键步骤，如发通知；配 `error_mappings` 让下游知道出过错）；
+  `"route"`＝走出错连线（连线标 `"trigger": "error"`，条件用 `error.code` / `error.message` 分流，
+  无条件出错连线是兜底）。缺省 `fail`＝挂起并出故障单——关键步骤就该这样，别乱兜。
+  动作写了一半的变量会回滚；被接住的错误不落故障单，落 `node_error_handled` 事件。
+  其它节点不能声明出错处理（它们的失败是图纸缺陷，兜底救不了，发布期 ERROR）。
+- **handler 想带错误码**：`raise NodeError(code, message)`（`from procedo.api import NodeError`），
+  出错连线按码分流；不带的错误码是异常类名（如 `TimeoutError`）。
+- **试跑时验兜底**：模拟控制面 `stubs` 里写 `{"节点": {"$error": {"code": "...", "message": "..."}}}`
+  注入故障——Python `engine.runtime.simulate(..., controls={"stubs": ...})` 的报告 `errors_handled`
+  列出被接住的出错与走的分支；设计器里写场景脚本（`controls.stubs` 同一写法 + 选路断言
+  `{"type": "route", "node": "pay", "selected": "pay->fallback"}`）。注入到没声明 `on_error` 的节点
+  会直接报错（422）——那正是要发现的图纸缺陷。
+
+```json
+{
+  "code": "notify_then_calc",
+  "name": "通知失败不卡单",
+  "variables": [
+    {
+      "name": "amount",
+      "type": "number"
+    },
+    {
+      "name": "notify_failed",
+      "type": "boolean"
+    },
+    {
+      "name": "total",
+      "type": "number"
+    }
+  ],
+  "nodes": [
+    {
+      "code": "start",
+      "name": "开始",
+      "kind": "start"
+    },
+    {
+      "code": "notify",
+      "name": "发通知(非关键)",
+      "kind": "service_task",
+      "action": "notify",
+      "on_error": "continue",
+      "error_mappings": {
+        "notify_failed": "true"
+      }
+    },
+    {
+      "code": "calc",
+      "name": "算总额",
+      "kind": "assign",
+      "mappings": {
+        "total": "amount * 2"
+      }
+    },
+    {
+      "code": "end",
+      "name": "结束",
+      "kind": "end"
+    }
+  ],
+  "flows": [
+    {
+      "source": "start",
+      "target": "notify"
+    },
+    {
+      "source": "notify",
+      "target": "calc"
+    },
+    {
+      "source": "calc",
+      "target": "end"
+    }
+  ]
+}
+```
 
 ## 任务动作：别自己写状态机
 
@@ -442,5 +527,6 @@ issues = validate_definition(spec, create_registry(),
 - `docs/manual/`：03 定义 / 05 表达式 / 06 任务 / 07 实例 / 08 异步消息 / 09 观察审计 / 11 部署
 - `docs/API.md`：四服务全 API 参考
 - `docs/product/kernel-v2/sync-invocation-design.md`：同步调用 + 响应契约的完整语义（校验规则、事件载荷、MCP/CLI 对应面）
+- `docs/product/kernel-v2/assign-and-error-handling-design.md`：赋值节点与出错处理的完整语义（回滚范围、`on_exit` 不跑、校验规则、模拟故障注入）
 - `docs/integration.md`：部署、运维、日志接入
 - `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）、`todo_center/`（待办中心单文件参考实现，见上方契约）

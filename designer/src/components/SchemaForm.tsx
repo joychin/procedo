@@ -51,6 +51,9 @@ const FIELD_LABELS: Record<string, string> = {
   outcome: '业务结果',
   response_code: '响应码',
   response_message: '响应描述',
+  mappings: '赋值(变量名 → CEL 值表达式)',
+  on_error: '出错时',
+  error_mappings: '出错时写入的变量(变量名 → CEL;可用 error.code / error.message)',
 }
 
 const ENUM_LABELS: Record<string, string> = {
@@ -73,6 +76,9 @@ const ENUM_LABELS: Record<string, string> = {
   terminate: '终止实例',
   success: '成功',
   failure: '失败(业务)',
+  fail: '挂起并出故障单(缺省)',
+  continue: '忽略并继续(节点等于没做成)',
+  route: '走出错连线(按 error.code 分流)',
 }
 
 /** 按字段语境区分的枚举标签(如 multi_instance.mode 的 parallel 是「并签」而非「并行」) */

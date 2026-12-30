@@ -145,6 +145,47 @@ def test_skill_example_is_publishable_with_zero_warnings() -> None:
     ]
 
 
+def test_every_flow_example_in_skill_is_publishable_with_zero_warnings() -> None:
+    """Skill 里每份完整流程示例（带 nodes 的 json 块）都要能零告警发布——示例不是装饰。
+
+    来源：2026-12-30 给 Skill 补「赋值节点 + 出错处理」一节时立；示例随批次只增不减，
+    只守 purchase_request 一份会让后加的示例绕过验证。唯一豁免 ``expression.function.unknown``：
+    示例引用宿主词汇（manager_of 等）而无注册表时静态无法核对，属环境告警不是图纸缺陷。
+    """
+    flows = [block for block in _json_blocks() if "nodes" in block]
+    assert len(flows) >= 2
+    for spec in flows:
+        issues = [issue for issue in _issues(spec) if issue.rule != "expression.function.unknown"]
+        assert issues == [], [
+            (spec.get("code"), issue.level.value, issue.rule, issue.message) for issue in issues
+        ]
+
+
+def test_assign_and_on_error_example_runs_as_documented() -> None:
+    """Skill「该算的算、该兜底的兜底」示例实跑：通知失败被忽略、半截写入回滚、赋值照算。"""
+    (spec,) = [block for block in _json_blocks() if block.get("code") == "notify_then_calc"]
+    engine = ProcessEngine()
+    try:
+        engine.register_handler(
+            "notify",
+            lambda ctx, params: (
+                ctx.variables.update({"half": 1}),
+                (_ for _ in ()).throw(TimeoutError("邮件服务不可达")),
+            )[1],
+        )
+        engine.repository.deploy(load_definition(spec, create_registry()))
+        instance_id = engine.runtime.start_process(
+            "notify_then_calc", start_user="u_zhang", variables={"amount": 21}
+        )
+        assert engine.runtime.get_instance(instance_id).state == "completed"
+        variables = engine.runtime.variables_of(instance_id)
+        assert variables["notify_failed"] is True and variables["total"] == 42
+        assert "half" not in variables
+        assert engine.runtime.list_incidents() == []
+    finally:
+        engine.close()
+
+
 def test_scenario_written_in_skill_is_green(engine: ProcessEngine) -> None:
     engine.repository.deploy(load_definition(_definition(), create_registry()))
     report = run_scenario(engine, _CODE, _scenario_in_skill())

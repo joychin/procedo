@@ -80,7 +80,7 @@ class WaitBehavior(NodeBehavior):
 
         assert isinstance(ctx, RuntimeNodeContext)
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
-        outgoing = definition.outgoing(ctx.node.code)
+        outgoing = definition.normal_outgoing(ctx.node.code)
         engine = getattr(ctx.kernel, "engine", None)
         audit = RoutingAudit()
         variables = evaluation_variables(

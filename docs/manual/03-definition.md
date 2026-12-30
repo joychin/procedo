@@ -1,6 +1,6 @@
 # 03 画流程：定义（完整参考）
 
-本章是流程定义的**数据结构参考**：顶层字段、八种节点、连线、嵌套配置对象，
+本章是流程定义的**数据结构参考**：顶层字段、九种节点、连线、嵌套配置对象，
 逐表给出字段含义与是否必填。定义的**发布与版本管理**（deploy 管线、破坏性
 判定、更新策略）单独在第 4 章讲——本章只管「怎么把图画对」。
 
@@ -147,13 +147,13 @@ completed 实例恒有（取消/终止为 `null`）；`process_completed` 事件
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 |---|---|---|---|---|
 | `code` | str | **装载必填** | — | 节点代码，图内唯一——事件、任务、路由审计都用它定位 |
-| `kind` | str | **装载必填** | — | 节点类型（八种内置或已注册的自定义类型），未知值装载即抛 `UnknownNodeKind` |
+| `kind` | str | **装载必填** | — | 节点类型（九种内置或已注册的自定义类型），未知值装载即抛 `UnknownNodeKind` |
 | `name` | str | 可选 | `""` | 显示名 |
 | `advance_policy` | str | 可选 | `null`（行为等同 any） | 汇聚策略：`any`＝任一入边到达即激活（同批兄弟臂竞速取消）；`all`＝全部到齐才激活。只在多入边节点上有意义；`cc_task` 缺省 any（显式配置同样生效） |
 | `hooks` | 对象 | 可选 | 空对象 | 声明式钩子 `{on_enter/on_exit/on_cancel/on_fail: {handler, params}}`（第 10 章）；`handler` 名必填 |
 | `properties` | 映射 | 可选 | `{}` | 扩展袋——放 UI / 外部系统的附加配置，引擎不解释 |
 
-## 八种内置节点逐个讲
+## 九种内置节点逐个讲
 
 ### start / end：起终点
 
@@ -244,11 +244,34 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 |---|---|---|---|---|
 | `action` | str | 可选 | `""` | 动作名——`engine.register_handler(action, fn)` 注册的键。未注册：部署期 WARNING（先部署后注册合法），运行期解析不到＝技术故障挂起；空 action＝节点静默直通（设计期与运行期都不报） |
 | `params` | 映射 | 可选 | `{}` | 静态参数，原样传给 handler 的 `params` 参数 |
+| `on_error` | str | 可选 | `"fail"` | 出错时怎么办：`fail`＝挂起并出故障单（缺省）；`continue`＝忽略并继续走普通出边（节点等于没做成）；`route`＝走出错连线 |
+| `error_mappings` | 映射 | 可选 | `{}` | 出错被接住那一刻写入的变量（字段名 → CEL，可用 `error.code`/`error.message`） |
 
 ```json
 { "code": "payment", "name": "执行打款", "kind": "service_task",
   "action": "make_payment", "params": { "channel": "default" } }
 ```
+
+**出错处理**（`on_error`，子流程节点同样支持）：调外部的动作可能失败——支付网关超时、
+消息服务不可达。缺省行为是整单挂起、出故障单等人修；声明了 `on_error` 就按图纸画的
+兜底分支走：
+
+```json
+{ "code": "payment", "kind": "service_task", "action": "make_payment",
+  "on_error": "route", "error_mappings": { "pay_error": "error.code" } }
+```
+
+```json
+{ "source": "payment", "target": "pay_later", "trigger": "error",
+  "condition": "error.code == \"GATEWAY_DOWN\"" }
+```
+
+要点：动作**写了一半的变量会回滚**（出错那一刻之前写的全部撤销，不会带着半截状态往下走）；
+节点不算正常完成（不跑 `on_exit` 钩子）；被接住的错误**不落故障单**，落 `node_error_handled`
+事件与一行路由决策；出错连线无一命中＝没接住，照常挂起。handler 想带错误码就抛
+`NodeError(code, message)`，出错连线按码分流；其它异常的错误码是异常类名（如 `TimeoutError`）。
+非关键步骤（发通知、记日志）用 `on_error: "continue"`——记得配 `error_mappings`，否则下游
+不知道出过错。
 
 ### branch：条件分支
 
@@ -323,6 +346,23 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
   "output_mappings": { "signed_at": "payload.signed_at" } }
 ```
 
+### assign：变量赋值
+
+走到这里「算一下」：把若干变量按公式赋值，随即继续。金额换算、拼单号、按金额推标志位
+这类简单计算不用再注册 handler。
+
+| 字段 | 类型 | 必填 | 默认 | 含义 |
+|---|---|---|---|---|
+| `mappings` | 映射 | 可选（空＝WARNING） | `{}` | 变量名 → CEL 值表达式，**进入节点那一刻**按当时的变量求值（可用 `initiator`/`instance.*`/`now`/`node("code")`/`prev_task`）；裸变量名缺键得 `null`，其余表达式求值失败＝技术故障 |
+
+```json
+{ "code": "quota", "name": "算额度", "kind": "assign",
+  "mappings": { "limit": "5000", "over_limit": "amount > 5000", "summary": "'报销 ' + string(amount)" } }
+```
+
+公式写**派生计算**（由当前变量推目标变量）——撤回重做会重算，`x = x + 1` 这类会重复生效。
+赋值目标写进 input 契约的校验范围（不合格＝拒绝写入）；变量血缘里写方记 `node_assign`。
+
 ## 连线与路由
 
 连线（`flows` 数组里的每个对象）的完整字段：
@@ -335,6 +375,7 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 | `condition` | str | 可选 | 无（＝恒真） | CEL 布尔公式，≤2048 字符。**没有条件的边恒为真** |
 | `is_default` | bool | 可选 | `false` | 默认边——其他条件边全不中时走它（branch 节点的默认边至多一条＝ERROR；其他节点多条默认边不拦，命中时**全部激活**） |
 | `on_take` | 对象 | 可选 | 无 | 连线被走过时触发的声明式钩子 `{handler, params}`（第 10 章） |
+| `trigger` | str | 可选 | 无 | `"error"`＝出错连线：只在起点节点出错并被接住（`on_error: "route"`）时求值条件（可用 `error.code`/`error.message`），按声明顺序命中即走、无条件即兜底；节点正常完成时不走 |
 
 结构规则：同源同目标两条连线＝ERROR（`structure.flow.duplicate`，平行重边禁止）。
 
@@ -362,6 +403,8 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
   兜底边；真要「等某个条件成立再走」，用 wait 节点（第 8 章）。
 - **改图注意拓扑**：任何节点**入边集合**的变化都算破坏性变更（第 4 章 R4），
   往中间插一个节点会把前后两个节点的入边都改掉。
+- **出错连线不是普通出边**：节点正常完成时看不见它；它也不能是节点唯一的出边
+  （`flow.error.only_exit`），更不能同时是默认边。只有服务任务和子流程能配出错处理。
 
 ## 输入契约（input）
 
@@ -417,6 +460,12 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `invocation.sync.subprocess_async` / `subprocess_blocking` | ERROR（部署期） | sync 流程调用的子流程声明 async / 含人工任务或等待 |
 | `response.formula.invalid` / `response.variable.unknown` / `response.task_unavailable` | ERROR | 响应映射表达式语法错 / 引用未声明变量 / 用了该位点不可用的保留词 |
 | `response.schema.invalid` | ERROR | `response.data_schema` 不是合法 JSON Schema |
+| `on_error.kind_unsupported` | ERROR | 服务任务/子流程之外的节点声明了出错处理（其它节点的失败是图纸缺陷，兜底救不了） |
+| `on_error.route_without_flow` / `continue_with_error_flow` / `mappings_without_handling` | ERROR | route 没有出错连线 / continue 或 fail 配了出错连线 / fail 配了 error_mappings |
+| `flow.error.is_default` / `flow.error.only_exit` | ERROR | 出错连线同时是默认边 / 出错连线是节点唯一出边 |
+| `flow.error.unconditional_first` | WARNING | 无条件出错连线排在前面（其后的出错连线永远走不到） |
+| `error.condition.*` / `error.mapping.*` / `assign.*` | ERROR | 出错连线条件、error_mappings、赋值表达式的语法/未声明变量/位点检查（与其它表达式位同款） |
+| `assign.mappings_empty` | WARNING | 赋值节点没配任何赋值 |
 | `user_task.deadlines.too_many` | ERROR | 超时动作超过 8 条 |
 | `user_task.deadline.reassign_to_missing` / `escalate_to_missing` | ERROR | reassign/escalate 动作没带目标 |
 | `wait.mode.required` | ERROR | 等待节点既没 message 也没 timeout |

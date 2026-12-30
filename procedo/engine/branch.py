@@ -35,7 +35,7 @@ class BranchBehavior(NodeBehavior):
     def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
         assert isinstance(ctx, RuntimeNodeContext)
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
-        outgoing = definition.outgoing(ctx.node.code)
+        outgoing = definition.normal_outgoing(ctx.node.code)
         from procedo.engine.route_audit import RoutingAudit, persist_route_decision
         from procedo.engine.routing import Mode, evaluation_variables, select_outgoing
         from procedo.expr.context import expression_functions_of

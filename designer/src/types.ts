@@ -9,6 +9,8 @@ export type SequenceFlow = {
   is_default?: boolean
   /** CEL 公式（条件单轨化，spec §4.1）；null＝无条件 */
   condition?: string | null
+  /** 出错连线：源节点出错并被接住（on_error=route）时才走；条件可用 error.code / error.message */
+  trigger?: 'error' | null
 }
 
 export type SpecNode = Record<string, unknown> & {

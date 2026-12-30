@@ -14,11 +14,13 @@ __all__ = [
     "DeadLoopError",
     "EngineExecutionError",
     "NoParticipantError",
+    "NodeError",
     "ParticipantCountMismatchError",
     "ParticipantLimitError",
     "RejectTargetMissing",
     "RouteError",
     "attribute_node_error",
+    "error_code_of",
 ]
 
 
@@ -38,6 +40,29 @@ def attribute_node_error(error: EngineExecutionError, activity_code: str | None)
     """节点作用域帧的错误归因咽喉：只补不覆盖（内层帧更精确）。"""
     if activity_code and getattr(error, "activity_code", None) is None:
         error.activity_code = activity_code
+
+
+def error_code_of(error: Exception) -> str:
+    """技术故障的短码（出错连线的 ``error.code``）：NodeError 取其 code；
+    其余取原始异常类名（handler 的异常被包成 EngineExecutionError 时沿
+    ``__cause__`` 取根因，如 TimeoutError）。"""
+    if isinstance(error, NodeError):
+        return error.code
+    cause = error.__cause__
+    return type(cause).__name__ if cause is not None else type(error).__name__
+
+
+class NodeError(EngineExecutionError):
+    """节点动作抛出的带码技术故障（handler 经 ``procedo.api.NodeError`` 抛出）。
+
+    ``code`` 进出错连线的 ``error.code`` 与 ``error_mappings``——出错分支按码
+    分流不必解析消息文本；未被 ``on_error`` 接住时与其它技术故障同管线
+    （挂起+故障单，消息带码）。
+    """
+
+    def __init__(self, code: str, message: str = "") -> None:
+        self.code = code
+        super().__init__(f"{code}: {message}" if message else code)
 
 
 class RouteError(EngineExecutionError):

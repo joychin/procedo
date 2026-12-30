@@ -29,15 +29,27 @@ def test_catalog_reserved_identifiers_and_positions():
             "child_total",
             "child_completed",
             "child_failed",
+            "error",  # 节点出错处置（出错连线条件 / error_mappings）
         }
     )
     assert positions_of("subject") == frozenset({"mapping_input"})
     assert positions_of("child_total") == frozenset({"completion"})
     assert positions_of("task") == frozenset({"reassign", "exit"})
-    # prev_task / node() 在响应映射位可用（结束时刻按实例上下文求值，同步调用批）
-    assert positions_of("prev_task") == frozenset(
-        {"condition", "subjects", "wait_correlation", "response"}
+    # error.* 只在出错连线条件与 error_mappings 两位可用（节点出错被接住时才注入）
+    assert positions_of("error") == frozenset({"error_condition", "error_mapping"})
+    # prev_task / node()：条件/取人/等待关联键/响应映射/赋值节点/出错处置两位
+    fact_positions = frozenset(
+        {
+            "condition",
+            "subjects",
+            "wait_correlation",
+            "response",
+            "assign",
+            "error_condition",
+            "error_mapping",
+        }
     )
+    assert positions_of("prev_task") == fact_positions
     assert positions_of("wait") == frozenset({"condition"})  # 仅等待节点出边条件（§7.2）
     assert positions_of("initiator") == positions_of("now")
     assert positions_of("instance") == positions_of("now")  # 全位点全局词
@@ -50,7 +62,7 @@ def test_engine_function_catalog():
 
     entry = engine_functions()["node"]
     assert entry.params == ("string",) and entry.returns == "map"
-    assert entry.positions == frozenset({"condition", "subjects", "wait_correlation", "response"})
+    assert entry.positions == positions_of("prev_task")
 
 
 def test_catalog_entries_carry_chinese_labels():
@@ -66,6 +78,7 @@ def test_catalog_entries_carry_chinese_labels():
         "child_total": "子实例总数",
         "child_completed": "已完成子实例数",
         "child_failed": "失败子实例数",
+        "error": "节点错误",
     }
 
 

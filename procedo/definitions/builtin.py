@@ -1,12 +1,14 @@
 """内置节点类型：与自定义类型走同一注册机制（dogfooding，边界 G4）。
 
-内置 kind：start/end/user_task/service_task/call_activity/cc_task/branch/wait
+内置 kind：start/end/user_task/service_task/call_activity/cc_task/branch/wait/assign
 （wait 定义在 wait_node.py，本文件挂 300 行红线拆出）。
 
 用户词汇（对齐现代工作流产品，无「网关」）：
 - 条件分支（branch）：出边挂条件，route_mode 决定匹配方式；
 - 同时进行：任意节点多条无条件出边即并行，无需专门节点；
-- 开始条件（advance_policy）：多条入边 any/all；汇聚语义在目标节点上。
+- 开始条件（advance_policy）：多条入边 any/all；汇聚语义在目标节点上；
+- 出错处理（on_error）：service_task/call_activity 出错时 continue（忽略继续）
+  或 route（走出错连线 trigger=error）——缺省 fail（挂起+故障单）。
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ if TYPE_CHECKING:
     from procedo.runtime.registry import NodeRegistry
 
 __all__ = [
+    "KIND_ASSIGN",
     "KIND_BRANCH",
     "KIND_CALL_ACTIVITY",
     "KIND_CC_TASK",
@@ -43,10 +46,12 @@ __all__ = [
     "KIND_START",
     "KIND_USER_TASK",
     "KIND_WAIT",
+    "AssignSpec",
     "BranchSpec",
     "CallActivitySpec",
     "CcTaskSpec",
     "EndSpec",
+    "OnError",
     "RouteMode",
     "ServiceTaskSpec",
     "StartSpec",
@@ -64,6 +69,11 @@ KIND_SERVICE_TASK: Literal["service_task"] = "service_task"
 KIND_CALL_ACTIVITY: Literal["call_activity"] = "call_activity"
 KIND_CC_TASK: Literal["cc_task"] = "cc_task"
 KIND_BRANCH: Literal["branch"] = "branch"
+KIND_ASSIGN: Literal["assign"] = "assign"
+
+# 出错处置：fail＝缺省，技术故障整笔回滚+挂起+故障单；continue＝节点出错段回滚后
+# 照常完结、走普通出边（节点等于没做成）；route＝走出错连线（trigger=error）。
+OnError = Literal["fail", "continue", "route"]
 
 
 class RouteMode(StrEnum):
@@ -148,15 +158,27 @@ class UserTaskSpec(FlowNode):
 
 
 class ServiceTaskSpec(FlowNode):
-    """系统节点：执行 HandlerRegistry 中注册的动作。"""
+    """系统节点：执行 HandlerRegistry 中注册的动作。
+
+    出错处理（可选）：``on_error`` 决定动作/声明式 on_enter 钩子抛技术故障时的
+    处置——continue 忽略并照常完结；route 走出错连线；``error_mappings`` 在处置
+    时刻求值写入实例变量（``error.code`` / ``error.message`` 可用）。缺省 fail。
+    """
 
     kind: Literal["service_task"] = KIND_SERVICE_TASK
     action: str = ""
     params: dict[str, Any] = Field(default_factory=dict)
+    on_error: OnError = "fail"
+    error_mappings: dict[str, str] = Field(default_factory=dict)
 
 
 class CallActivitySpec(FlowNode):
-    """子流程调用：process_code 指向被调定义；数据映射 M5。"""
+    """子流程调用：process_code 指向被调定义；数据映射 M5。
+
+    出错处理覆盖**子流程在启动命令内失败**（含子流程首节点即失败整笔回滚）
+    ——处置后子实例不留痕、父节点按 continue/route 走；子流程进入人工等待后
+    再出故障属故障单域（子挂起、父等待，管理员 resolve）。
+    """
 
     kind: Literal["call_activity"] = KIND_CALL_ACTIVITY
     process_code: str = ""
@@ -165,6 +187,22 @@ class CallActivitySpec(FlowNode):
     is_synchronous: bool = True
     input_mappings: dict[str, str] = Field(default_factory=dict)
     output_mappings: dict[str, str] = Field(default_factory=dict)
+    on_error: OnError = "fail"
+    error_mappings: dict[str, str] = Field(default_factory=dict)
+
+
+class AssignSpec(FlowNode):
+    """变量赋值节点：进入即把 ``mappings``（变量名 → CEL 值表达式）逐条求值写入
+    实例变量，随即完成（不等外部、不建待办）。
+
+    求值上下文＝实例变量 + initiator/instance/now + node()/prev_task；裸标识符
+    缺键得 None（同映射语义），其余求值错＝技术故障；写入过节点输出边界
+    （保留词拒收 + input 契约）。公式应是**派生计算**（由当前变量推目标变量）——
+    撤回重走会重算，自增类公式会重复生效。
+    """
+
+    kind: Literal["assign"] = KIND_ASSIGN
+    mappings: dict[str, str] = Field(default_factory=dict)
 
 
 class CcTaskSpec(FlowNode):
@@ -192,6 +230,7 @@ def register_builtin_nodes(registry: NodeRegistry) -> None:
         (KIND_SERVICE_TASK, ServiceTaskSpec),
         (KIND_CALL_ACTIVITY, CallActivitySpec),
         (KIND_CC_TASK, CcTaskSpec),
+        (KIND_ASSIGN, AssignSpec),
     ):
         registry.register(kind, spec_cls, ui=BUILTIN_UI[kind])
     register_wait_node(registry)

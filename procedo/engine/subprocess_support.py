@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from typing import TYPE_CHECKING
 
@@ -17,6 +16,7 @@ from sqlalchemy import select
 
 from procedo.definitions.definition import load_definition
 from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.mapping_values import missing_bare
 from procedo.errors import DefinitionNotPublishedError
 from procedo.events.domain import DomainEvent
 from procedo.expr.cel import FormulaError, evaluate_formula_value
@@ -37,8 +37,6 @@ if TYPE_CHECKING:
 
 __all__ = ["resume_parent_if_waiting", "start_sub_process", "sub_process_finished"]
 
-
-_BARE_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 # 子实例「已结算」= 终态；running/paused/suspended 一律未结算（回归：原只挡 running，
 # 暂停/挂起中的子实例被当已结算，父侧无输出映射直通）。cancelled/failed 算结算：
@@ -73,7 +71,7 @@ def _mapping_values(
         variables = {**variables, **extra}
     values: dict[str, object] = {}
     for target, expression in mappings.items():
-        if _BARE_IDENT.match(expression) and expression not in variables:
+        if missing_bare(expression, variables):
             values[target] = None
             continue
         try:

@@ -130,7 +130,7 @@ and say "use procedo for the approval flow" — the skill file takes it from the
 
 | Area | Capabilities |
 |---|---|
-| Process definition | JSON as the single source of truth; eight built-in node types; design-time validation (structure / reachability / static expression checks) + deploy-time reference checks |
+| Process definition | JSON as the single source of truth; nine built-in node types (incl. variable assignment); design-time validation (structure / reachability / static expression checks) + deploy-time reference checks |
 | Human tasks | Claim / complete / reject-and-rewind / transfer / assist / consult / add-countersigner / withdraw / candidate pools; `available_actions` computed server-side |
 | Countersign | Parallel / serial; exit formulas (any vote, all votes, strict majority, any CEL boolean); the vote follows the person; one definition of a counted vote |
 | Timeouts | Multi-level deadlines per task with five actions (notify / reassign / escalate / auto_approve / auto_reject); instance-level time limits |
@@ -138,7 +138,7 @@ and say "use procedo for the approval flow" — the skill file takes it from the
 | Sub-processes | Synchronous calls + multi-instance sub-processes (one child per person on a list, results aligned by index, early completion by formula) |
 | Versioning | Immutable releases; automatic major/revision verdict + breaking-change list (four rule families: tightened input contract, deleted or retyped nodes, changed topology); idempotent re-deploy; in-flight instances are pinned to their deployment snapshot |
 | Expressions | CEL as the single syntax in every position (conditions / assignment / CC / countersign exits / timeout reassignment / mappings); functions registered as needed |
-| Audit | 45 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
+| Audit | 46 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
 | Simulation | Whole-graph simulation (act decisions, stub external systems, virtual clock, assume wait outcomes); scenario regression scripts + assertions + coverage lighting; CI-friendly |
 | Organization | Organizations / roles / delegation (time windows) / candidate pools; a "tasks I can claim" query dimension |
 | Surfaces | REST `/v2` (uniform error body and cursor pagination) + 21 MCP tools + CLI; AI and humans use the same task actions, attributed uniformly as `actor` |
@@ -350,18 +350,19 @@ countersign + reject-and-rewind; node names translated, top-level `name` / `vers
 The full field reference is in [manual, chapter 3](docs/manual/03-definition.md); `uv run procedo graph examples/04_expense_claim.json`
 exports it as a Mermaid diagram (paste it into a README, a review, or any Markdown page).
 
-## Built-in node types (eight)
+## Built-in node types (nine)
 
 | kind | Purpose | Key capabilities |
 |---|---|---|
 | `start` | Start | Supports `start_on_message` (start on a message) |
 | `end` | End | Terminal close-out |
 | `user_task` | Human task | Claim / complete / reject / countersign / add-countersigner / assist / consult / withdraw / candidate pools / multi-level timeouts |
-| `service_task` | Service task | Runs a host-registered handler for external actions; unregistered = runnable in simulation, incident in real runs |
+| `service_task` | Service task | Runs a host-registered handler for external actions; unregistered = runnable in simulation, incident in real runs; optional `on_error` (ignore and continue / take an error edge) |
 | `branch` | Conditional branch | Two routing modes: `first_match` / `all_match` |
 | `cc_task` | CC | Notification-only task; does not count as a vote |
-| `call_activity` | Sub-process | Version binding (latest / deployment) + multi-instance (one child per person on a list, aligned aggregation, early-completion formula) |
+| `call_activity` | Sub-process | Version binding (latest / deployment) + multi-instance (one child per person on a list, aligned aggregation, early-completion formula); error handling covers start-up failures of the child |
 | `wait` | Wait | Wait for a message (correlation key evaluated automatically) / wait for a duration / race; result vocabulary `wait.*` |
+| `assign` | Variable assignment | Writes variables on entry from "name → CEL expression" pairs; simple calculations need no Python |
 
 ## The full task-action surface
 
@@ -388,7 +389,7 @@ front ends and AI know what can be done the moment they see it:
 
 ## Audit and events
 
-- **45 domain events** (node enter/exit, task created/completed/transferred/timed out, routing, messages,
+- **46 domain events** (node enter/exit, task created/completed/transferred/timed out, routing, messages, handled errors,
   terminal states, …) land in a table through a transactional outbox; consumers pull by cursor and
   de-duplicate by event id. Events are totally ordered, so any case can be replayed in full;
 - **Every route decision is on the record**: each routing records which conditional flows were evaluated,
@@ -459,7 +460,7 @@ Host application / front end / AI agent
 │CLI · REST /v2 · MCP · designer web · expression vocab  │
 └───────┬────────────────────────────────────────────────┘
         │ may import only procedo.api
-════════ procedo.api public facade (102 public symbols, frozen; snapshot-tested) ════════
+════════ procedo.api public facade (104 public symbols, frozen; snapshot-tested) ════════
         │
 ┌───────┴────────────────────────────────────────────────┐
 │Kernel                                                  │
@@ -468,7 +469,7 @@ Host application / front end / AI agent
 │expr         CEL sandbox + vocabulary                   │
 │engine       advance / route / join / hooks             │
 │tasks        actions / candidates / votes               │
-│events       45 domain events + outbox                  │
+│events       46 domain events + outbox                  │
 │directory    org / roles / delegation                   │
 │jobs         timeout scheduling                         │
 └───────┬────────────────────────────────────────────────┘

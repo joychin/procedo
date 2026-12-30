@@ -83,3 +83,14 @@ class InvocationNotSupportedError(ProcedoError):
     """
 
     status = 422
+
+
+class SimulationFaultError(ProcedoError):
+    """模拟在启动阶段就撞上未处置的节点故障（典型：桩故障注入打到没声明
+    ``on_error`` 的节点）。
+
+    启动命令整笔回滚、模拟实例不落库（模拟实例不落故障单）——出不了报告，
+    只能把事实报给调用方。REST 映射 422：改图纸（给出错处理）或改注入即可修。
+    """
+
+    status = 422

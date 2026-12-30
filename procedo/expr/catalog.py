@@ -14,7 +14,9 @@ subjects 登记、查询前经 lookup_kind 归一，两槽共享取人词汇）/
 reassign（超时改派/升级）/ exit（会签出口）/ mapping_input·mapping_output（子流程映射，
 后者亦承载等待节点 output 映射——同款子上下文语义）/
 wait_correlation（等待节点关联键，实例上下文求值）/ response（流程响应
-mappings——结束时刻按实例上下文求值，2026-12-30 同步调用批）。
+mappings——结束时刻按实例上下文求值）/ assign（变量赋值节点 mappings，
+进入时刻按实例上下文求值）/ error_condition·error_mapping（出错连线的条件与
+出错处置的 error_mappings——节点出错并被接住时求值，``error.*`` 仅此两位可用）。
 """
 
 from __future__ import annotations
@@ -45,6 +47,9 @@ ALL_POSITIONS = frozenset(
         "wait_correlation",
         "completion",
         "response",
+        "assign",
+        "error_condition",
+        "error_mapping",
     }
 )
 
@@ -99,9 +104,27 @@ IDENTIFIER_CATALOG: tuple[IdentifierEntry, ...] = (
         name="prev_task",
         type="map",
         label="上一站",
-        positions=frozenset({"condition", "subjects", "wait_correlation", "response"}),
+        positions=frozenset(
+            {
+                "condition",
+                "subjects",
+                "wait_correlation",
+                "response",
+                "assign",
+                "error_condition",
+                "error_mapping",
+            }
+        ),
         note="最近一条已完成任务（含会签最后一票/加签/改派后的办理人）；"
         "查无＝条件不满足/贡献空（预检温和）",
+    ),
+    IdentifierEntry(
+        name="error",
+        type="map",
+        label="节点错误",
+        positions=frozenset({"error_condition", "error_mapping"}),
+        note="code=错误码（NodeError 的 code，其余取原始异常类名）/message=错误描述；"
+        "仅出错连线条件与 error_mappings 可用（节点出错并被 on_error 接住时注入）",
     ),
     IdentifierEntry(
         name="task",
@@ -157,7 +180,17 @@ ENGINE_FUNCTION_CATALOG: tuple[FunctionEntry, ...] = (
         params=("string",),
         returns="map",
         label="点名查节点事实",
-        positions=frozenset({"condition", "subjects", "wait_correlation", "response"}),
+        positions=frozenset(
+            {
+                "condition",
+                "subjects",
+                "wait_correlation",
+                "response",
+                "assign",
+                "error_condition",
+                "error_mapping",
+            }
+        ),
         note='node("code")：runs/skipped/最近轮 assignee·outcome·comment·'
         "finished_at·used_time/最近轮票数；查无＝固定形状（人物 null、计数 0）",
     ),

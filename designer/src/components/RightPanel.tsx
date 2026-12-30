@@ -91,7 +91,8 @@ function PropsTab() {
           })}
         />
         <div className="panel-note">
-          条件挂在出边。条件分支按条件取路,全部不满足走「默认」边。
+          条件挂在出边。条件分支按条件取路,全部不满足走「默认」边;红色虚线是出错连线,
+          只在源节点出错并被接住时走。
         </div>
       </div>
     )
@@ -241,6 +242,10 @@ function EdgeForm({ flow, onChange }: {
   const spec = useStore((s) => s.spec)
   const showToast = useStore((s) => s.showToast)
   const formula = typeof flow.condition === 'string' ? flow.condition : ''
+  const isError = flow.trigger === 'error' // 出错连线：源节点出错并被接住时才走
+  const setFormula = (text: string) => {
+    onChange({ condition: text.trim() ? text : null })
+  }
   const [preview, setPreview] = useState<{ ok: boolean; text: string } | null>(null)
   const areaRef = useRef<HTMLTextAreaElement | null>(null)
   // 词汇目录(F4):与 validator 同源;连线条件位点 = 'condition'
@@ -257,10 +262,6 @@ function EdgeForm({ flow, onChange }: {
       el.focus()
       el.setSelectionRange(start + token.length, start + token.length)
     })
-  }
-
-  const setFormula = (text: string) => {
-    onChange({ condition: text.trim() ? text : null })
   }
 
   const runPreview = async () => {
@@ -287,26 +288,45 @@ function EdgeForm({ flow, onChange }: {
         <div className="field-label"><span>连线名称</span></div>
         <input value={flow.name ?? ''} onChange={(e) => onChange({ name: e.target.value })} placeholder="可选" />
       </div>
+      {!isError && (
+        <div className="field">
+          <div className="field-label">
+            <span>默认边</span>
+            <button
+              type="button"
+              className={`switch ${flow.is_default ? 'on' : ''}`}
+              onClick={() => onChange({ is_default: !flow.is_default })}
+            >
+              {flow.is_default ? '是默认边' : '否'}
+            </button>
+          </div>
+          <div className="field-desc">条件分支的条件全不满足时走默认边;默认边不能再挂条件。</div>
+        </div>
+      )}
       <div className="field">
         <div className="field-label">
-          <span>默认边</span>
+          <span>出错连线</span>
           <button
             type="button"
-            className={`switch ${flow.is_default ? 'on' : ''}`}
-            onClick={() => onChange({ is_default: !flow.is_default })}
+            className={`switch ${isError ? 'on' : ''}`}
+            onClick={() => onChange(isError ? { trigger: null } : { trigger: 'error', is_default: false })}
           >
-            {flow.is_default ? '是默认边' : '否'}
+            {isError ? '出错时才走' : '否'}
           </button>
         </div>
-        <div className="field-desc">条件分支的条件全不满足时走默认边;默认边不能再挂条件。</div>
+        <div className="field-desc">
+          源节点(服务任务/子流程)出错并被接住时才走这条线,按声明顺序命中即走、无条件即兜底;
+          源节点须把「出错时」设为「走出错连线」。
+        </div>
       </div>
 
       <div className="field">
-        <div className="field-label"><span>条件公式(CEL)</span></div>
+        <div className="field-label"><span>{isError ? '出错条件(CEL)' : '条件公式(CEL)'}</span></div>
         <div className="formula-area">
           <div className="field-desc">
-            变量直接写名字;逻辑用 && / || / !,布尔 true/false,列表 in [1, 2],长度 x.size();
-            发起人内置标识符 initiator。
+            {isError
+              ? '可用 error.code(错误码) / error.message(错误描述) 与流程变量分流,如 error.code == "GATEWAY_DOWN"。'
+              : '变量直接写名字;逻辑用 && / || / !,布尔 true/false,列表 in [1, 2],长度 x.size();发起人内置标识符 initiator。'}
           </div>
           <textarea
             ref={areaRef}
@@ -317,7 +337,7 @@ function EdgeForm({ flow, onChange }: {
             placeholder={'如 amount > 10000 && level == "L2"'}
             onChange={(e) => setFormula(e.target.value)}
           />
-          <FormulaChips catalog={catalog} onInsert={insert} />
+          <FormulaChips catalog={catalog} onInsert={insert} position={isError ? 'error_condition' : 'condition'} />
           <div className="formula-actions">
             <button className="mini-btn" type="button" onClick={() => void runPreview()}>▶ 按样例值试算</button>
           </div>
@@ -453,17 +473,19 @@ function RejectTargetPicker({ value, onChange }: { value: unknown; onChange: (v:
 
 /* ── 公式词汇点选(F4):变量 + 保留词(按位点过滤) + 引擎函数,点击插入光标处 ── */
 
-const INSERT_AS: Record<string, string> = { wait: 'wait.result' }
+const INSERT_AS: Record<string, string> = { wait: 'wait.result', error: 'error.code' }
 
-function FormulaChips({ catalog, onInsert }: {
+function FormulaChips({ catalog, onInsert, position = 'condition' }: {
   catalog: Catalog | null
   onInsert: (token: string) => void
+  /** 词汇位点:普通连线条件 / 出错连线条件(与 validator 的位点白名单同源) */
+  position?: 'condition' | 'error_condition'
 }) {
   const spec = useStore((s) => s.spec)
   if (!catalog) return null
   const vars = (spec?.variables ?? []).filter((v) => v.name)
-  const idents = catalog.identifiers.filter((e) => e.positions.includes('condition'))
-  const fns = catalog.functions.filter((e) => e.positions.includes('condition'))
+  const idents = catalog.identifiers.filter((e) => e.positions.includes(position))
+  const fns = catalog.functions.filter((e) => e.positions.includes(position))
   if (!vars.length && !idents.length && !fns.length) return null
   return (
     <div className="formula-chips">

@@ -9,7 +9,9 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from procedo.engine.errors import EngineExecutionError
 from procedo.engine.ops import CommandContext
+from procedo.errors import SimulationFaultError
 
 if TYPE_CHECKING:
     from procedo.engine.engine import ProcessEngine
@@ -33,7 +35,11 @@ def start_simulation(
     场景运行器需要自己掌控驱动节奏（脚本按序推进），与 simulate
     共用同一启动路径（草稿直通、桩注册先于启动链、隔离语义全同）。
     """
-    from procedo.engine.simulation_controls import parse_controls, register_simulation_stubs
+    from procedo.engine.simulation_controls import (
+        clear_simulation_state,
+        parse_controls,
+        register_simulation_stubs,
+    )
 
     parsed = parse_controls(controls)
     # 先定实例 id：桩注册必须先于启动链（服务节点在启动命令内即会到访）
@@ -59,5 +65,14 @@ def start_simulation(
             instance_id=instance_id,
         )
 
-    engine.execute(_command)
+    try:
+        engine.execute(_command)
+    except EngineExecutionError as error:
+        # 启动链上的未处置故障（典型：桩故障注入打到没声明 on_error 的节点）
+        # ——实例整笔回滚出不了报告；桩值随即清理（实例已不存在）
+        clear_simulation_state(engine, instance_id)
+        raise SimulationFaultError(
+            f"模拟在启动阶段失败——节点 {error.activity_code or '?'} 出错且未被接住：{error}"
+            "（给该节点声明 on_error，或去掉这处故障注入）"
+        ) from error
     return instance_id, parsed
