@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+LIB_JS_SUFFIX = "/designer/dist-lib/procedo-designer.es.js"
+LIB_CSS_SUFFIX = "/designer/dist-lib/procedo-designer.css"
 
 
 def build_sdist(out_dir: Path) -> Path:
@@ -70,6 +72,15 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
     ]
     for suffix in prefixes:
         assert any(n.endswith(suffix) for n in names), f"sdist 缺少 {suffix}"
+
+    # 来源：batch-review-2026-12-31 F-P1-07——预构建产物必须是现构真文件而非空占位，
+    # 且自定义构建钩子文件自身也进 sdist，保证解包 sdist 后仍能二次构建。
+    assert any(n.endswith("/hatch_sdist_hook.py") for n in names)
+    with tarfile.open(archive, "r:gz") as tf:
+        es_member = next(m for m in tf.getmembers() if m.name.endswith(LIB_JS_SUFFIX))
+        css_member = next(m for m in tf.getmembers() if m.name.endswith(LIB_CSS_SUFFIX))
+    assert es_member.size > 100_000, f"dist-lib ES 包异常小：{es_member.size}"
+    assert css_member.size > 5_000, f"dist-lib CSS 异常小：{css_member.size}"
 
 
 def test_wheel_stays_clean_of_surrounding_assets(tmp_path: Path) -> None:

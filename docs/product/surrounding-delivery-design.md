@@ -385,8 +385,9 @@ README.md  .env.example      H
 ./procedo-src` 后拷 `designer/`，或 `git clone --depth 1 --branch v<version>
 https://github.com/joychin/procedo`（或从已有 checkout 拷 `designer/`）；版本判定读
 `designer/package.json` 的 `version`（离线可行，现 0.4.0 与引擎同号）。注意 `dist` / `dist-lib`
-不入 git，宿主需 `npm install` + `npm run build:lib` 才有可嵌入产物——除非把 `dist-lib` 有意纳入
-sdist（见 §12 开放项 3）。
+不入 git；sdist 则由 `hatch_sdist_hook.py` 在打包时现构并强制纳入 `dist-lib`（开放项 3），
+宿主经 `assets fetch` 解出 sdist 即可免 Node 直接取 `dist-lib`；走 `git clone` 自取源码时才需
+`npm install` + `npm run build:lib`。
 
 ## 7. 移动审批（飞书卡片 + 响应式 H5）
 
@@ -491,6 +492,8 @@ sdist（见 §12 开放项 3）。
    取回；不再需要「模板随 wheel 换离线可用」的例外。
 3. ~~designer 预构建产物~~ —— **批 3 实施期自主拍板保留（2026-12-30）**：`dist-lib` 仅 2 文件约 668K，
    有意保留在 sdist，让只读嵌入宿主免 Node 工具链直接可用；`tests/test_sdist_contents.py` 显式断言保留。
+   （2026-12-31 F-P1-07 收口：由根目录 `hatch_sdist_hook.py` 在 sdist 构建时自动执行 `npm run build:lib`
+   （缺 `node_modules` 先 `npm ci`）并 `force_include` 进包，保证干净 checkout 无本地残留也可复现。）
 4. ~~索引登记~~ —— **已完成**（2026-12-30 已收录进 `docs/product/README.md` 的「设计稿」清单）。
 5. ~~`assets fetch` 的镜像形态~~ —— **批 3 实施升级并实测**：实测发现 uv 创建的 venv **默认没有 pip
    模块**（`No module named pip`），单纯回退 `pip download` 会在 uv 环境直接失败。改为**三级取包链**：

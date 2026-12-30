@@ -115,10 +115,12 @@ class TokenRow(Base):
     disapprove_count: Mapped[int] = mapped_column(Integer, default=0)
     reject_flag: Mapped[bool] = mapped_column(Boolean, default=False)  # 驳回产生
     approval_exit: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    # 手动选人；MutableDict 追踪原地变更
     manual_participants: Mapped[dict[str, Any]] = mapped_column(
         MutableDict.as_mutable(JSON), default=dict
     )
+    serial_roster: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)  # 串行席位快照
+    # 撤回重建继承计数基数的来源令牌（并行会签完结后撤回）；NULL＝未继承
+    count_base_token_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
@@ -263,28 +265,12 @@ class JobRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
-class IncidentRow(Base):
-    """流程事件（Incident）：需运维关注的异常，修复后实例恢复。"""
-
-    __tablename__ = "wf_incident"
-    __table_args__ = (Index("ix_incident_instance", "instance_id"),)
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    instance_id: Mapped[str] = mapped_column(String(36))
-    message: Mapped[str] = mapped_column(Text)
-    error_class: Mapped[str] = mapped_column(String(100), default="")
-    # 故障节点定位（错误归因帧标注；无节点作用域的故障为 NULL）——
-    # skip 处置只砍该节点的令牌，靠它圈定手术范围
-    activity_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    state: Mapped[str] = mapped_column(String(16), default="open")  # open/resolved
-    resolution: Mapped[str] = mapped_column(Text, default="")  # resume/cancel/retry/skip/fail
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-
 # v2 新表再导出（同 Base 元数据；独立模块控制本文件行数，建表入口不变）
 from procedo.persistence.orm_v2 import (
     DesignerDraftRow as DesignerDraftRow,
+)
+from procedo.persistence.orm_v2 import (
+    IncidentRow as IncidentRow,
 )
 from procedo.persistence.orm_v2 import (
     MessageBufferRow as MessageBufferRow,

@@ -397,8 +397,8 @@ def test_withdraw_gate_ignores_downstream_assist(engine):
     assert _ready(engine, instance_id) == [("a", "u_a")]
 
 
-def test_withdraw_gate_still_blocks_real_downstream_vote(engine):
-    """对照：下游真实表决仍拦撤回（收口没有放开过头）。"""
+def test_withdraw_gate_still_allows_real_downstream_vote_and_reruns(engine):
+    """v3 D1/D4：下游真实表决不再构成撤回阻断，撤回后取消下游待办并回到 a。"""
     engine.repository.deploy(
         FlowBuilder("wd2")
         .start()
@@ -419,8 +419,9 @@ def test_withdraw_gate_still_blocks_real_downstream_vote(engine):
     history = next(
         h for h in engine.history.task_history(instance_id=instance_id) if h.activity_code == "a"
     )
-    with pytest.raises(Exception, match="下游已办理"):
-        engine.task.withdraw(history.task_id, actor="u_a")
+    revived = engine.task.withdraw(history.task_id, actor="u_a")
+    assert (revived.activity_code, revived.assignee) == ("a", "u_a")
+    assert _ready(engine, instance_id) == [("a", "u_a")]
 
 
 # —— ⑦ 无声死锁回归钉子：吞行后不应残留 running+零待办+零故障单 ——

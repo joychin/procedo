@@ -1,7 +1,8 @@
 """消息服务：缓冲、TTL、按关联键匹配订阅。
 
-- ``publish_message``：先到进缓冲（TTL），命中即关联（FCFS）；message_id 全局
-  唯一防重。``subscribe``：登记并反查缓冲（消息先到竞态）；命中即完整关联动作
+- ``publish_message``：先到进缓冲（TTL），命中即关联（FCFS）；message_id 按
+  「未消费缓冲 ∪ 未作废订阅」防重（撤回 supersede 旧轮订阅后同 id 可进新轮）。
+  ``subscribe``：登记并反查缓冲（消息先到竞态）；命中即完整关联动作
   （同事务）：matched＋载荷写入＋ ``message_correlated``＋推进（等待节点）。
 - ``correlate_message``：同步关联（不缓冲）——签收凭证/无人在等 None/幂等回放；
   ``instance_id`` 定向＝signal 面只消费本实例订阅。
@@ -47,13 +48,15 @@ class MessageService:
     ) -> bool:
         """发布消息：命中 open 订阅立即关联（返回 True）；否则入缓冲（False）。
 
-        message_id 重复发布静默忽略（幂等防重，返回 False 且不入库）。
+        message_id 防重域＝未消费缓冲 ∪ 未作废订阅（含未作废定格，排除 superseded）：
+        命中防重时返回 False 且不入库。撤回开启新轮次会把旧轮订阅置 superseded、退出防重，
+        同一 message_id 可再次命中新轮订阅；跨轮业务幂等由宿主外部契约保障（D7）。
         """
 
         def _command(ctx: CommandContext) -> bool:
             message_id_ = message_id or uuid.uuid4().hex
             self._purge_expired(ctx)
-            # 防重只按 message_id：未消费缓冲 ∪ 已消费定格记录，与关联键无关。
+            # 防重只按 message_id：未消费缓冲 ∪ 未作废的订阅定格（superseded 不算），与关联键无关。
             duplicate = (
                 ctx.session.scalars(
                     select(MessageBufferRow.id).where(MessageBufferRow.message_id == message_id_)
@@ -61,7 +64,8 @@ class MessageService:
                 is not None
                 or ctx.session.scalars(
                     select(MessageSubscriptionRow.id).where(
-                        MessageSubscriptionRow.message_id == message_id_
+                        MessageSubscriptionRow.message_id == message_id_,
+                        MessageSubscriptionRow.state != "superseded",
                     )
                 ).first()
                 is not None

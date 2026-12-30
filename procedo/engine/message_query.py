@@ -80,7 +80,10 @@ def correlate_message(
         mid = message_id or uuid.uuid4().hex
         body = dict(payload or {})
         stamped = ctx.session.scalars(
-            select(MessageSubscriptionRow).where(MessageSubscriptionRow.message_id == mid)
+            select(MessageSubscriptionRow).where(
+                MessageSubscriptionRow.message_id == mid,
+                MessageSubscriptionRow.state != "superseded",
+            )
         ).first()
         if stamped is not None:
             return _receipt_of(ctx, stamped, duplicate=True)  # 已消费：幂等回放

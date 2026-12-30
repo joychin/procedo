@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -29,6 +30,9 @@ class NodeRegistration:
     # 设计器 UI 元数据：name/icon/category/shape/color/palette（纯展示，引擎不消费）。
     # 缺省时设计器按 kind 兜底渲染——引擎新增节点类型，前端零代码跟进。
     ui: dict[str, Any] = field(default_factory=dict)
+
+
+_WITHDRAW_WARNED_BEHAVIORS: set[type] = set()
 
 
 class NodeRegistry:
@@ -58,6 +62,20 @@ class NodeRegistry:
         if ui is None and kind in self._kinds:
             # replace 重注册（如 Behavior 接入）不传 ui 时保留原元数据
             ui = self._kinds[kind].ui or {}
+        from procedo.runtime.behavior import NodeBehavior
+
+        if (
+            behavior is not None
+            and getattr(behavior, "performs_external_work", False)
+            and behavior.on_withdraw is NodeBehavior.on_withdraw
+            and behavior not in _WITHDRAW_WARNED_BEHAVIORS
+        ):
+            _WITHDRAW_WARNED_BEHAVIORS.add(behavior)
+            logging.getLogger(__name__).warning(
+                "节点 kind=%s 声明 performs_external_work=True 但未覆写 on_withdraw，"
+                "上游撤回时不会收到自定义撤销通知（仍可由 outbox 事件补偿）",
+                kind,
+            )
         self._kinds[kind] = NodeRegistration(kind=kind, spec=spec, behavior=behavior, ui=ui or {})
 
     def registration(self, kind: str) -> NodeRegistration:

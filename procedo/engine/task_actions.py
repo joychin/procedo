@@ -17,6 +17,7 @@ from procedo.runtime.lifecycle import InstanceState
 from procedo.tasks.actions import allowed_actions, assert_action_allowed
 from procedo.tasks.deadlines import carry_deadline_jobs
 from procedo.tasks.models import TaskInfo
+from procedo.tasks.serial_roster import sync_transfer_serial_seat
 
 if TYPE_CHECKING:
     from procedo.engine.engine import ProcessEngine
@@ -117,6 +118,7 @@ class TaskOpsMixin:
             ctx, task, assignee=to_user, operator=actor, root=task.root_task_id or task.id
         )
         carry_deadline_jobs(ctx.session, task, new_task)
+        sync_transfer_serial_seat(ctx.session, task.token_id, task.assignee, to_user)
         kernel.archive_task(ctx.session, task, outcome="transfer", comment=comment, actor=actor)
         return self._task_info(new_task)
 

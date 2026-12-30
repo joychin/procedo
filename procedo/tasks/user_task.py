@@ -12,7 +12,7 @@ from procedo.engine.context import RuntimeNodeContext
 from procedo.engine.kernel import NoParticipantError
 from procedo.events.domain import DomainEvent
 from procedo.expr.context import expression_functions_of
-from procedo.runtime.behavior import NodeBehavior, NodeContext
+from procedo.runtime.behavior import NodeBehavior, NodeContext, WithdrawRebuildPlan
 from procedo.tasks.countersign import exit_reached
 from procedo.tasks.deadlines import carry_deadline_jobs_of, schedule_deadline_jobs
 
@@ -61,6 +61,9 @@ class UserTaskBehavior(NodeBehavior):
                 reason="strategy",
             )
         sequential = spec.multi_instance is not None and spec.multi_instance.mode == "sequential"
+        if sequential:
+            # 席位快照定格当轮待办序列，供撤回后缀重建与后续换棒共用
+            ctx.token.serial_roster = list(resolution.todo)
         targets = [resolution.todo[0]] if sequential and resolution.todo else resolution.todo
         created = [
             ctx.create_task(assignee=assignee, priority=spec.priority) for assignee in targets
@@ -127,10 +130,14 @@ class UserTaskBehavior(NodeBehavior):
         if spec.multi_instance is None or spec.multi_instance.mode != "sequential":
             return
         assert ctx.token is not None
-        from procedo.participants.resolver import ParticipantResolution
+        from procedo.tasks.serial_roster import serial_roster_of
 
-        resolution: ParticipantResolution = ctx.kernel.resolve_participants(ctx, spec)
-        participants = resolution.todo + resolution.skipped
+        resolution = ctx.kernel.resolve_participants(ctx, spec)
+        participants = (
+            list(ctx.token.serial_roster)
+            if ctx.token.serial_roster is not None
+            else serial_roster_of(ctx.session, ctx.token, resolution=resolution)
+        )
         already = set(ctx.kernel.handled_assignees(ctx.session, ctx.token.id))
         remaining = [p for p in participants if p not in already]
         if remaining and not self._exit_reached(ctx):
@@ -142,6 +149,23 @@ class UserTaskBehavior(NodeBehavior):
             # 完成侧与驳回复活（reject_flow）共用本钩子，两侧同修。
             # 旧任务行已被 archive_task 删除——按 id 寻 Job（carry_deadline_jobs_of）。
             carry_deadline_jobs_of(ctx.session, task_id, ctx.instance.id, next_task)
+
+    def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
+        from procedo.runtime.behavior import WithdrawRebuildPlan
+        from procedo.tasks.serial_roster import serial_roster_of, serial_suffix_for
+
+        spec = self.spec
+        assert isinstance(spec, UserTaskSpec) and isinstance(ctx, RuntimeNodeContext)
+        mi = spec.multi_instance
+        if mi is not None and mi.mode == "parallel":
+            # 并行会签：完结后撤回的重建令牌继承原轮计数基数，只重开撤回人一席
+            return WithdrawRebuildPlan(inherit_counts=True)
+        if mi is None or mi.mode != "sequential" or ctx.token is None:
+            return super().plan_withdraw_rebuild(ctx, actor=actor)
+        resolution = ctx.kernel.resolve_participants(ctx, spec)
+        roster = serial_roster_of(ctx.session, ctx.token, resolution=resolution)
+        suffix = serial_suffix_for(roster, actor)
+        return WithdrawRebuildPlan(mode="serial_suffix", participants=tuple(suffix))
 
     def _finish_now(self, ctx: RuntimeNodeContext) -> None:
         """全员自动通过：节点立即完成（复用引擎完成路径）。"""

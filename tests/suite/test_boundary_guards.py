@@ -20,7 +20,6 @@ import pytest
 from procedo import contrib
 from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
 from procedo.definitions.contract import InputContractError
-from procedo.errors import TaskNotAvailableError
 from procedo.participants.org_directory import OrgDirectory
 from tests.suite.features import covers
 from tests.suite.walkthrough import task_of
@@ -85,7 +84,9 @@ def test_approver_cannot_forge_countersign_counts_by_submission() -> None:
 
 
 @covers("ops.withdraw_replay_guard")
-def test_withdraw_refused_once_downstream_payment_ran() -> None:
+def test_withdraw_replay_of_downstream_payment_uses_outbox_compensation() -> None:
+    """v3（behavior-withdraw-redesign.md）：下游付款已执行不再拒绝撤回；
+    源节点照常重激活，重走会再次触发服务节点，外部补偿由 on_withdraw/outbox 负责。"""
     engine = ProcessEngine()
     paid: list[str] = []
     engine.register_handler("make_payment", lambda ctx, params: paid.append(ctx.instance.id))
@@ -107,10 +108,12 @@ def test_withdraw_refused_once_downstream_payment_ran() -> None:
     engine.task.complete(done, actor="u_e")
     assert len(paid) == 1
 
-    with pytest.raises(TaskNotAvailableError, match="pay"):
-        engine.task.withdraw(done, actor="u_e")
+    revived = engine.task.withdraw(done, actor="u_e")
+    assert (revived.activity_code, revived.assignee) == ("apply", "u_e")
+    assert [t.activity_code for t in engine.task.list_tasks(instance_id=instance_id)] == ["apply"]
+    engine.task.complete(revived.id, actor="u_e")
+    assert len(paid) == 2  # 重跑语义如实重复外部副作用，绝不静默跳过
     assert [t.activity_code for t in engine.task.list_tasks(instance_id=instance_id)] == ["archive"]
-    assert len(paid) == 1
 
 
 @covers("participant.expression_manager_chain")

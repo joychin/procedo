@@ -12,6 +12,7 @@ from procedo.api import FlowBuilder, ProcessEngine
 
 
 def test_withdraw_cancels_running_child_instance() -> None:
+    """T15：未完结 call_activity 随上游撤回级联终止子实例。"""
     engine = ProcessEngine()
     engine.repository.deploy(
         FlowBuilder("k5_child")

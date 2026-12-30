@@ -72,7 +72,7 @@ engine.close()
 | `list_cc_tasks(*, recipient=None, instance_id=None)` / `mark_cc_read(cc_id, user)` | 传阅 |
 | `add_countersigner(task_id, users, actor)` | 加签（item_count 联动） |
 | `consult(task_id, users, actor)` / `complete_consult(task_id, actor, opinion)` | 咨询（A8）：先收意见、原办理人拍板——意见任务不占票，未收齐前主任务全动作被拦；`opinion` 为意见正文（第三参，非 comment） |
-| `withdraw(task_id, actor)` | 撤回已办（**仅审批表决行**——咨询意见/协办交回不是票、不可撤回；取消下游、原人重办） |
+| `withdraw(task_id, actor)` | 撤回本人已办 `approval + agree`（一票一撤且仅当前有效轮可撤——已被驳回重报/循环后续轮次取代的旧票拒撤；追加 `withdrawn` 历史行不改原票；取消源/下游并按重跑语义重建；钩子失败不回滚撤回） |
 | `activate_node(instance_id, activity_code, actor, participants=None)` / `cancel_node(...)` | 管理员激活/取消节点 |
 | `finish_instance(instance_id, actor)` / `remove_instance(instance_id, actor)` | 强制完成（终态守卫；令牌补发 node_exited；在办子实例连带置 cancelled；process_completed+process_finished_by_admin 两级事件）/ 删除实例（运行时数据按全树删；事件只删**已送达**行，未投递保留待消费） |
 | `anticipate(task_id, outcome="agree") -> AnticipateResult` | 只读预判「照此提交后节点是否出、实例是否完」（不落库；主流引擎无等价 API；返回模型 `node_exit`/`instance_complete`） |
@@ -122,7 +122,7 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 
 ## 扩展点
 
-- **自定义节点**：`FlowNode` 子类（Spec）+ `NodeBehavior` 子类 + `config.node_registry.register(kind, spec, behavior)`。行为契约标志：`owns_pending_tasks`（名下有待办）/`performs_external_work`（模拟恒 stub）/`advances_on_message`（消息命中即推进）/**`replay_safe`**（重走不重做对外业务动作——至多再发一次传阅件、再执行一次钩子；未声明的节点完结后，其上游不可撤回——缺省拦，新节点类型落在安全一侧）。
+- **自定义节点**：`FlowNode` 子类（Spec）+ `NodeBehavior` 子类 + `config.node_registry.register(kind, spec, behavior)`。行为契约标志：`owns_pending_tasks`（名下有待办）/`performs_external_work`（模拟恒 stub；若未覆写 `on_withdraw`，注册时发一次 WARNING）/`advances_on_message`（消息命中即推进）。撤回相关扩展点：`on_withdraw(ctx, reason)`（撤销通知钩子，`"source_withdrawn"`/`"upstream_withdrawn"`，best-effort、失败不阻断撤回）与 `plan_withdraw_rebuild(ctx, actor=...)`（默认 `WithdrawRebuildPlan()`）。`replay_safe` 已 **deprecated**（仅为属性兼容保留），不再用于拦截撤回。
 - **声明式钩子**：节点 `hooks={"on_exit": {"handler": "name", "params": {...}}}` + `engine.register_handler("name", fn)`。
 - **表达式函数（全位点 CEL 词汇）**：经 `ExpressionFunctions` 端口注册（必须带 FunctionSignature 签名，纯读闭包无 ctx）；一行挂官方词汇：`config.expression_functions = contrib.cel_vocabulary(org)`（manager_of/manager_chain/manager_at/users_with_role/users_in_org/has_role——六词汇；`manager_of` 为纯人语义：人→部门主管、`org:`→部门负责人，查无返回 None；`manager_chain(user, n)→users` / `manager_at(user, n)→one_user` 沿管理链逐级上溯，n>0 取到第 n 级、chain 的 n<0 直到顶层，防环，`manager_at` 链不够长返回 None，起点须是人）。取人/传阅/改派+升级/连线条件/子流程映射共用同一注册面。
 - **判断面事实**：公式可用 `now`/`prev_task`/`node("code")`（引擎注入，词汇目录见 spec §4.3/C.4，权威在 `expr/catalog.py`）。
