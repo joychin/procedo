@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "CandidateDirectory",
+    "assignee_query_values",
     "candidate_hit",
     "candidate_links",
     "person_key",
@@ -49,6 +50,14 @@ def person_key(subject: str) -> str:
     空间），只有 ``user:`` 是同一个人的两种写法。
     """
     return subject.removeprefix("user:")
+
+
+def assignee_query_values(assignee: str) -> list[str]:
+    """非空 assignee 查询展开为「原写法 + 裸 id + user:<id>」互认值；空串保持精确匹配未认领。"""
+    bare = person_key(assignee)
+    if not assignee or not bare:
+        return [assignee]
+    return list(dict.fromkeys([assignee, bare, f"user:{bare}"]))
 
 
 def candidate_hit(user: str, candidate: str, org: CandidateDirectory | None) -> bool:

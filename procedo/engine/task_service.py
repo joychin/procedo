@@ -82,7 +82,8 @@ class TaskService(
         ``candidate``＝「我可认领的待办」（候选过滤维度）：候选
         关联含具体人（``user:`` 前缀与裸 id 互认）与组引用（认领时展开，有目录才
         命中）。``assignee=""`` 是显式条件＝尚未认领（候选池口径，与 candidate
-        组合即「我可认领且仍在池中」）；``None`` 才是不筛。
+        组合即「我可认领且仍在池中」）；``None`` 才是不筛。非空 ``assignee`` 支持
+        裸 id 与 ``user:`` 前缀互认。
 
         ``flow_code`` / ``priority`` / ``due_before``
         三过滤维：按流程编码（经实例行）、优先级精确值（0–100）、首条时限到期
@@ -94,7 +95,7 @@ class TaskService(
         """
         from sqlalchemy import select
 
-        from procedo.tasks.candidates import candidate_task_ids
+        from procedo.tasks.candidates import assignee_query_values, candidate_task_ids
 
         def _command(ctx: CommandContext) -> list[TaskInfo]:
             stmt = select(TaskRow)
@@ -105,7 +106,7 @@ class TaskService(
 
                 stmt = exclude_simulated(stmt, TaskRow.instance_id)
             if assignee is not None:
-                stmt = stmt.where(TaskRow.assignee == assignee)
+                stmt = stmt.where(TaskRow.assignee.in_(assignee_query_values(assignee)))
             if state:
                 stmt = stmt.where(TaskRow.state == state)
             if flow_code:

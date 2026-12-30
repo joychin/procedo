@@ -136,7 +136,9 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
 
                 stmt = exclude_simulated(stmt, TaskHistoryRow.instance_id)
             if assignee:
-                stmt = stmt.where(TaskHistoryRow.assignee == assignee)
+                from procedo.tasks.candidates import assignee_query_values
+
+                stmt = stmt.where(TaskHistoryRow.assignee.in_(assignee_query_values(assignee)))
             rows = ctx.session.scalars(stmt.limit(limit) if limit is not None else stmt)
             return [_history(row) for row in rows]
 
@@ -210,7 +212,9 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
         def _command(ctx: CommandContext) -> Any:
             stmt = select(TaskHistoryRow)
             if assignee:
-                stmt = stmt.where(TaskHistoryRow.assignee == assignee)
+                from procedo.tasks.candidates import assignee_query_values
+
+                stmt = stmt.where(TaskHistoryRow.assignee.in_(assignee_query_values(assignee)))
             if instance_id:
                 stmt = stmt.where(TaskHistoryRow.instance_id == instance_id)
             elif not include_simulated:

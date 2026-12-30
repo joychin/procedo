@@ -41,8 +41,14 @@ def activate(
 
     defer_completion=True 供 ``route`` 两段式扇出：先停靠（令牌+on_enter），
     完结推迟到兄弟臂令牌建齐后——否则即时完结臂会在兄弟令牌不存在时
-    触发下游 all 汇聚放行（盲窗）。
+    触发下游 all 汇聚放行（盲窗）。终态实例拒绝再建新令牌（业务异常，不转故障单）。
     """
+    from procedo.errors import TaskNotAvailableError
+
+    if instance.state in TERMINAL_INSTANCE_STATES:
+        raise TaskNotAvailableError(
+            f"实例 {instance.id} 已处于终态（{instance.state}），不可再激活节点 {node.code}"
+        )
     try:
         token = kernel.create_token(
             session,

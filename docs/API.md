@@ -62,7 +62,7 @@ engine.close()
 
 | 方法 | 说明 |
 |---|---|
-| `list_tasks(*, instance_id=None, assignee=None, candidate=None, state="ready", include_simulated=False, limit=None, flow_code=None, priority=None, due_before=None)` | 待办查询（按 created_at,id 稳定排序，`limit` 可选封顶）；`candidate`=与我相关的候选（**默认含已被他人认领的任务**——「仍在池内」须组合 `assignee=""`；组按目录展开）；`instance_id` 定向查询不隔离模拟，`include_simulated` 显式放开；**三过滤维（2026-12-28 扩参，spec §12）**：`flow_code`＝流程定义编码（经实例行）、`priority`＝优先级精确值 0–100（节点用 `priority` 字段声明，缺省 50）、`due_before`＝首条时限到期不晚于该 ISO 8601 时刻（naive UTC） |
+| `list_tasks(*, instance_id=None, assignee=None, candidate=None, state="ready", include_simulated=False, limit=None, flow_code=None, priority=None, due_before=None)` | 待办查询（按 created_at,id 稳定排序，`limit` 可选封顶）；`candidate`=与我相关的候选（**默认含已被他人认领的任务**——「仍在池内」须组合 `assignee=""`；组按目录展开）；非空 `assignee` 裸 id 与 `user:<id>` 互认（`assignee=""` 精确匹配未认领）；`instance_id` 定向查询不隔离模拟，`include_simulated` 显式放开；**三过滤维（2026-12-28 扩参，spec §12）**：`flow_code`＝流程定义编码（经实例行）、`priority`＝优先级精确值 0–100（节点用 `priority` 字段声明，缺省 50）、`due_before`＝首条时限到期不晚于该 ISO 8601 时刻（naive UTC） |
 | `get_task(task_id)` | 单任务 |
 | `complete(task_id, actor, *, comment, variables, idempotency_key)` | 同意提交（幂等） |
 | `reject(task_id, actor, *, comment, target=None, variables=None)` | 驳回回退（显式目标 > reject_target > 来源节点；`variables` 与 complete 同源校验，驳回理由可原子回写） |
@@ -83,7 +83,7 @@ engine.close()
 | 方法 | 说明 |
 |---|---|
 | `events(instance_id=None, limit=200, offset=0)` | 事件 outbox（`ORDER BY (occurred_at, id)`＝事件全序；id 为可排序串——同命令内按发射顺序；offset 分页；`limit=None` 取全量） |
-| `task_history(instance_id=None, assignee=None, limit=200)` | 已办（append-only；按人/全局最近优先，指定实例时按时间线升序；`limit=None` 取全量） |
+| `task_history(instance_id=None, assignee=None, limit=200)` | 已办（append-only；按人/全局最近优先，指定实例时按时间线升序；`limit=None` 取全量；非空 `assignee` 裸 id 与 `user:<id>` 互认） |
 | `paged_tasks(*, assignee, instance_id, offset, limit) -> Page` | 已办分页 |
 | `instances(*, state=None, definition_code=None, major=None, revision=None, limit=100, offset=0) -> list[InstanceInfo]` | 实例列表（默认隔离模拟实例；`limit=None` 取全量）。`runtime.list_instances` 为兼容别名——单源实现已并入本方法（2026-12-28 双 API 合并） |
 | `tokens(instance_id)` | 令牌轨迹 |

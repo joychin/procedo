@@ -9,7 +9,9 @@
 
 **先建全部子实例行，再逐个激活**：激活可能同步跑完（不含人工节点的子流程）并立刻
 唤醒父节点做汇聚判定——那时兄弟行必须都已存在，否则首个完成的子就把父节点判成
-「全员结算」，聚合结果只剩它一个（按人 / 按数据两种展开同此）。
+「全员结算」，聚合结果只剩它一个（按人 / 按数据两种展开同此）。若某子同步完成触发
+MI 提前收工（`completion` 命中），尚未激活的兄弟行已被整树级联置 `cancelled`——逐个
+激活前必须刷新并跳过非 `running` 子实例，不得在已取消实例上建 `start` 令牌（F-P1-05）。
 """
 
 from __future__ import annotations
@@ -175,7 +177,10 @@ def _new_child(
 def _activate_child(
     ctx: NodeContext, spec: CallActivitySpec, definition: Any, child: ProcessInstanceRow
 ) -> None:
-    """激活子实例的 start 节点（可能同步跑完并唤醒父节点——见模块 docstring）。"""
+    """激活子实例的 start 节点（已终态子跳过；可能同步跑完并唤醒父节点）。"""
+    ctx.session.refresh(child)
+    if child.state != InstanceState.RUNNING.value:
+        return
     start_node = definition.start_node()
     if start_node is None:
         raise DefinitionNotPublishedError(f"子流程 {spec.process_code} 缺少 start 节点")

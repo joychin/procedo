@@ -105,12 +105,13 @@ class TaskRecordsMixin:
         from sqlalchemy import select
 
         from procedo.persistence.orm import TaskRow as _TaskRow
+        from procedo.tasks.candidates import assignee_query_values
 
         stmt = select(_TaskRow).where(_TaskRow.instance_id == instance_id)
         if token_id:
             stmt = stmt.where(_TaskRow.token_id == token_id)
         if assignee:
-            stmt = stmt.where(_TaskRow.assignee == assignee)
+            stmt = stmt.where(_TaskRow.assignee.in_(assignee_query_values(assignee)))
         return list(session.scalars(stmt))
 
     def resolve_participants(self, ctx: NodeContext, spec: UserTaskSpec) -> Any:
