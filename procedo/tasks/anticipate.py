@@ -43,7 +43,6 @@ class AnticipateMixin:
     def _anticipate(self, ctx: CommandContext, task_id: str, outcome: str) -> AnticipateResult:
         from procedo.definitions.builtin import CallActivitySpec, EndSpec, UserTaskSpec, WaitSpec
         from procedo.engine.routing import evaluation_variables, select_outgoing
-        from procedo.expr.context import expression_functions_of
         from procedo.persistence.orm import TaskRow as _TaskRow
         from procedo.persistence.orm import TokenRow as _TokenRow
         from procedo.tasks.countersign import exit_reached
@@ -63,11 +62,9 @@ class AnticipateMixin:
         variables = evaluation_variables(
             instance, instance.variables, session=ctx.session, now=ctx.engine.config.now()
         )
-        from procedo.tasks.facts import attach_node
+        from procedo.engine.routing import outgoing_functions
 
-        functions = attach_node(
-            expression_functions_of(self._engine.config), ctx.session, instance.id
-        )
+        functions = outgoing_functions(kernel, ctx.session, instance.id)
 
         def _exit(expr: str | None, *, approve: int, disapprove: int, side: str) -> bool:
             """假想计数下的出口判定（缺省全票语义下沉在 exit_reached）。"""

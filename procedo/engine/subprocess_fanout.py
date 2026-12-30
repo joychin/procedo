@@ -24,8 +24,8 @@ from procedo.runtime.lifecycle import InstanceState
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import CallActivitySpec
-    from procedo.runtime.behavior import NodeContext
     from procedo.persistence.orm import ProcessInstanceRow
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["start_mi_children"]
 

@@ -28,38 +28,8 @@ class BranchBehavior(NodeBehavior):
     spec_cls = BranchSpec
     spec: BranchSpec
 
-    def _spec(self) -> BranchSpec:
-        return self.spec
-
     def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
-        definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
-        outgoing = definition.normal_outgoing(ctx.node.code)
-        from procedo.engine.route_audit import RoutingAudit, persist_route_decision
-        from procedo.engine.routing import Mode, evaluation_variables, select_outgoing
-        from procedo.expr.context import expression_functions_of
-        from procedo.tasks.facts import attach_node
+        from procedo.engine.routing import Mode, route_outgoing
 
-        mode: Mode = (
-            "first_match" if self._spec().route_mode == RouteMode.FIRST_MATCH else "all_match"
-        )
-        audit = RoutingAudit()
-        selected = select_outgoing(
-            outgoing,
-            evaluation_variables(
-                ctx.instance, ctx.variables, session=ctx.session, now=ctx.kernel.config.now()
-            ),
-            mode=mode,
-            functions=attach_node(
-                expression_functions_of(
-                    getattr(getattr(ctx.kernel, "engine", None), "config", None)
-                ),
-                ctx.session,
-                ctx.instance.id,
-                node_calls=audit.node_calls,
-            ),
-            audit=audit,
-        )
-        persist_route_decision(
-            ctx.session, ctx.instance.id, ctx.token.id if ctx.token else None, audit
-        )
-        return selected
+        mode: Mode = "first_match" if self.spec.route_mode == RouteMode.FIRST_MATCH else "all_match"
+        return route_outgoing(ctx, mode=mode)

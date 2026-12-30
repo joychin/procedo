@@ -240,40 +240,11 @@ class NodeBehavior:
 
         命中即走（只走第一条真条件）由 BranchBehavior(FIRST_MATCH) 覆写；
         多条入边的等待/竞速由 kernel 推进门（advance_policy）决定，不经本钩子。
+        ``ctx.routing_extra`` 的一次性求值变量在此合并（wait 结果快照即走此路）。
         """
-        from procedo.engine.route_audit import RoutingAudit, persist_route_decision
-        from procedo.engine.routing import evaluation_variables, select_outgoing
-        from procedo.expr.context import expression_functions_of
-        from procedo.tasks.facts import attach_node
+        from procedo.engine.routing import route_outgoing
 
-        definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
-        outgoing = definition.normal_outgoing(ctx.node.code)
-        engine = getattr(ctx.kernel, "engine", None)
-        audit = RoutingAudit()
-        selected = select_outgoing(
-            outgoing,
-            evaluation_variables(
-                ctx.instance,
-                ctx.variables,
-                session=ctx.session,
-                now=ctx.kernel.config.now(),
-            ),
-            mode="all_match",
-            functions=attach_node(
-                expression_functions_of(getattr(engine, "config", None)),
-                ctx.session,
-                ctx.instance.id,
-                node_calls=audit.node_calls,
-            ),
-            audit=audit,
-        )
-        persist_route_decision(
-            ctx.session,
-            ctx.instance.id,
-            ctx.token.id if ctx.token else None,
-            audit,
-        )
-        return selected
+        return route_outgoing(ctx, extra_variables=ctx.routing_extra or None)
 
 
 class InMemoryNodeContext(NodeContext):

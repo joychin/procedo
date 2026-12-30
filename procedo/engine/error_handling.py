@@ -184,14 +184,11 @@ def _resolve_exit(
     from procedo.engine.routing import evaluation_variables, select_outgoing
     from procedo.errors import ProcedoError
     from procedo.events.domain import DomainEvent
-    from procedo.expr.context import expression_functions_of
-    from procedo.tasks.facts import attach_node
 
     config = kernel.config
     code = error_code_of(error)
     message = str(error)
     fact = {"code": code, "message": message}
-    engine = getattr(kernel, "engine", None)
     # 回滚后重建上下文：旧 ctx 持有的变量字典引用已随回滚失效
     fresh = RuntimeNodeContext(kernel, session, instance, node, token)
 
@@ -202,12 +199,9 @@ def _resolve_exit(
         }
 
     def functions(audit: RoutingAudit | None = None) -> Any:
-        return attach_node(
-            expression_functions_of(getattr(engine, "config", None)),
-            session,
-            instance.id,
-            node_calls=audit.node_calls if audit is not None else None,
-        )
+        from procedo.engine.routing import outgoing_functions
+
+        return outgoing_functions(kernel, session, instance.id, audit=audit)
 
     mappings = getattr(node, "error_mappings", None) or {}
     if mappings:

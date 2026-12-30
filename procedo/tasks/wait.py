@@ -73,39 +73,10 @@ class WaitBehavior(NodeBehavior):
 
     def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
         """默认路由 + wait 快照注入（求值副本，不落实例变量）。"""
-        from procedo.engine.route_audit import RoutingAudit, persist_route_decision
-        from procedo.engine.routing import evaluation_variables, select_outgoing
-        from procedo.expr.context import expression_functions_of
-        from procedo.tasks.facts import attach_node
+        from procedo.engine.routing import route_outgoing
 
-        definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
-        outgoing = definition.normal_outgoing(ctx.node.code)
-        engine = getattr(ctx.kernel, "engine", None)
-        audit = RoutingAudit()
-        variables = evaluation_variables(
-            ctx.instance, ctx.variables, session=ctx.session, now=ctx.kernel.config.now()
-        )
-        if self.resolution is not None:
-            variables = {**variables, "wait": dict(self.resolution)}
-        selected = select_outgoing(
-            outgoing,
-            variables,
-            mode="all_match",
-            functions=attach_node(
-                expression_functions_of(getattr(engine, "config", None)),
-                ctx.session,
-                ctx.instance.id,
-                node_calls=audit.node_calls,
-            ),
-            audit=audit,
-        )
-        persist_route_decision(
-            ctx.session,
-            ctx.instance.id,
-            ctx.token.id if ctx.token else None,
-            audit,
-        )
-        return selected
+        extra = {"wait": dict(self.resolution)} if self.resolution is not None else None
+        return route_outgoing(ctx, extra_variables=extra)
 
     # —— 内部 ——
 
