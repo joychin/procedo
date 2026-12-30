@@ -1610,6 +1610,9 @@ P3 review 收口（同日）：`new_token_id` 恒非 None（原地减票即原�
 风暴追加两修（同日，seed=20261037 账本实证）：① `join_rebuilt_token` 的递减必须前移到「本人已有在办待办即返回」
 早退**之前**——撤票与是否补建新待办无关，早退跳递减会把已撤的冻结票留在继承基数里（幻影票，出口按不存在的票达成）；
 ② 继承令牌上的加签不再按「定义名单∪手动名单」重算分母（会把继承来的 2 冲成 1、全票出口提前达成），改
-`base_seats=token.item_count`（原轮应办数）、去重口径＝手动名单∪基数令牌全部已办人，只累加全新席位。
-回归各 1 例（`test_join_with_existing_open_task_still_retracts_inherited_vote`、
-`test_add_countersigner_keeps_inherited_denominator`）；300 次风暴逐实例账本零差异。
+`base_seats=token.item_count`（原轮应办数），只累加全新席位（F-P1-02 进一步将基名单收口为 `seat_holder_criteria()`
+且沿 `count_base_token_id` 链去重，剔除咨询人/已转出/已撤票行，重复加签在写库前拒绝）。
+
+**behavior.py 行为契约全量评审整改批 S0–S5（2026-12-30，隔离 worktree 分支 `refactor/behavior-contract`）**：
+用户拍板「撤回重建选 B 策略注册表、行为无状态＋显式载体」。① S0：`NodeBehavior.__doc__` 归位（原标志覆盖 docstring 修复）、四标志补 `: bool`、契约三条款入 docstring、`WithdrawReason` StrEnum。② S1：`NodeContext` 基类契约补齐（`session`/`instance`/`kernel` 非 Optional property、`variables` 无 setter 只读引用、`routing_extra`/`failure` 与五受控原语），`spec_cls` 在 `NodeBehavior.__init__` 与 `NodeRegistry.register` 双重配对，内置行为删尽 `assert isinstance` 与 `# type: ignore`。③ S2：`routing.route_outgoing`/`outgoing_functions` 收敛全路由装配。④ S3/S4：完成序列唯一收口 `kernel_flow.complete_token_and_route`（新文件 `engine/kernel_flow.py`，`kernel.py` 薄委托守 ≤300 行），`ErrorExitBehavior`/`ErrorExit.routing_override`/`WaitBehavior.resolution`/`behavior_override` 退役，自动通过纳入死循环防线。⑤ S5：`WithdrawRebuildPlan` 纯数据化 `{strategy, participants}`（`mode`/`reject_flag`/`inherit_counts` 删），新文件 `engine/withdraw_strategies.py`（Protocol+四内置策略+`WithdrawRebuildRegistry`+工厂）挂 `EngineConfig.withdraw_strategies`，`task_rework` 零策略分支，支持第三方第 5 策略零引擎改动扩展。公开面 `API_VERSION` 1.3→**1.4**、符号 **104→108**（+`RebuildStrategy`/`WithdrawReason`/`WithdrawRebuildPlan`/`WithdrawRebuildStrategy`）。测试 **1998 passed**（基线 1985+净增 13），五道门 + randomized 30/80 迭代全绿。
+**合回 `main` 状态（2026-12-31）**：S0–S5 已合回 `main`（前置撤回 v3 提交 `70977d8`，正式合并 14 冲突路径按 `behavior-contract-review-report.md` F-P2-08 节原则解冲突，保留 F-P1-01 `assert_source_round_current` 守卫与 F-P1-02 加签修复；合并快照实测 2032 passed，公开面 1.4 / 108 符号）。

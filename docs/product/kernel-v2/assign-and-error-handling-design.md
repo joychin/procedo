@@ -117,7 +117,7 @@
 
 ### 3.9 普通路由不见出错连线
 
-`ProcessDefinition.normal_outgoing`：基类/分支/等待三处 `get_outgoing`、anticipate 预判、dry-run 预演、
+`ProcessDefinition.normal_outgoing`：统一路由装配 `route_outgoing`（基类/分支 `get_outgoing` 委托）、anticipate 预判、dry-run 预演、
 故障跳过手术只用普通连线（否则 `error.code` 条件在没有 error 的上下文里求值即炸）。图遍历
 （upstream/downstream basin、racing_basin、可达性）仍把出错连线当边——出错路径也是下游。
 

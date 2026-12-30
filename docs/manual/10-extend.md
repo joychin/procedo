@@ -125,16 +125,25 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
   （源节点收到 `"source_withdrawn"`，受影响下游收到 `"upstream_withdrawn"`）。
   默认空实现；声明 `performs_external_work=True` 却未覆写它时，注册阶段会收到一次
   WARNING 提醒。模拟实例不会调用它。
-- `plan_withdraw_rebuild(ctx, *, actor)`：声明撤回后源节点如何重建（默认返回
-  `WithdrawRebuildPlan()` 沿用原令牌撤票减票 / 完结后重建；串行会签行为声明
-  `mode="serial_suffix"` 按 `participants` 后缀新建令牌重建；并行会签声明
-  `inherit_counts=True`，原令牌经同意侧完结时重建令牌继承原轮计数基数——
-  应办数不变、同意数减一，只重开撤回人一席，绝对门槛出口因此仍然可达）。
-- `on_task_completed(ctx, task_id, outcome)`：本节点的任务办结时（串行会签
+- `plan_withdraw_rebuild(ctx, *, actor)`：只声明撤回后源节点重建的**纯数据计划**
+  `WithdrawRebuildPlan(strategy=..., participants=...)`（具体重建算法由策略注册表
+  `EngineConfig.withdraw_strategies` 中的策略对象执行，引擎不按策略名分支）：
+  默认 `RebuildStrategy.DEFAULT` 沿用原令牌撤票减票 / 完结后并入或新建；
+  串行会签声明 `RebuildStrategy.SERIAL_SUFFIX` 并按 `participants` 给后缀名单新建令牌换棒；
+  发起人重报声明 `RebuildStrategy.RESUBMIT`；并行会签声明 `RebuildStrategy.PARALLEL_INHERIT`
+  在原令牌经同意侧完结时继承原轮计数基数（应办数不变、同意数减一，只重开撤回人一席，
+  绝对门槛出口因此仍然可达）。自定义行为若需新重建形态，实现同签名策略对象注册到
+  `EngineConfig.withdraw_strategies` 并让 `plan_withdraw_rebuild` 返回对应策略名即可。- `on_task_completed(ctx, task_id, outcome)`：本节点的任务办结时（串行会签
   推进下一棒用）；
 - `get_outgoing(ctx)`：定制路由出口（branch 的 first_match 就这么实现）；
-- 类属性契约：`performs_external_work`（外部副作用，模拟恒桩）、
+- 类属性契约：`spec_cls`（绑定的 Spec 类型，注册时校验配对）、
+  `performs_external_work`（外部副作用，模拟恒桩）、
   `advances_on_message`（等消息推进）、`owns_pending_tasks`（生成待办）。
+
+**实例与上下文契约**：行为实例**无状态**（引擎每次激活临时构造，不要往 `self` 存跨命令状态）；
+`ctx` 上直接提供全部内核上下文（`ctx.session`/`ctx.instance`/`ctx.kernel`/`ctx.token`）与只读引用
+`ctx.variables`（原地写即持久化）及受控原语 `ctx.create_task(...)`、`ctx.complete_and_route(...)`
+——无需在自定义行为里写 `assert isinstance(ctx, RuntimeNodeContext)`。
 
 **铁律**：生命周期钩子（on_enter / on_exit / on_cancel / on_fail）只能观察与
 写变量，不得改变路由——路由决策属于引擎 + 条件求值 + `get_outgoing` 覆写点。

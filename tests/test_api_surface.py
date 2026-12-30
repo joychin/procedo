@@ -12,6 +12,10 @@ import procedo.api as api
 EXPECTED_SURFACE = frozenset(
     {
         "API_VERSION",
+        "RebuildStrategy",
+        "WithdrawReason",
+        "WithdrawRebuildPlan",
+        "WithdrawRebuildStrategy",
         "AnticipateResult",
         "ConditionError",
         "CoreOrgDirectory",

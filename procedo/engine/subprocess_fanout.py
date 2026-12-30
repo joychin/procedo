@@ -24,15 +24,13 @@ from procedo.runtime.lifecycle import InstanceState
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import CallActivitySpec
-    from procedo.engine.context import RuntimeNodeContext
     from procedo.persistence.orm import ProcessInstanceRow
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["start_mi_children"]
 
 
-def start_mi_children(
-    ctx: RuntimeNodeContext, spec: CallActivitySpec, row: Any, definition: Any
-) -> None:
+def start_mi_children(ctx: NodeContext, spec: CallActivitySpec, row: Any, definition: Any) -> None:
     """多实例 fan-out：按数据（items）或按人（subjects）展开，每个一项一个子实例。"""
     from procedo.engine.subprocess_support import _mapping_values
 
@@ -64,7 +62,7 @@ def start_mi_children(
         _activate_child(ctx, spec, definition, child)
 
 
-def _mi_items(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> list[Any]:
+def _mi_items(ctx: NodeContext, spec: CallActivitySpec) -> list[Any]:
     """按数据展开：items 逐条求值（父实例上下文，同输入映射），每个须返回数组，按序拼接。
 
     数据不去重（两条一样的明细就是两项）；求值错 / 结果不是数组 / 条数超上限
@@ -107,7 +105,7 @@ def _mi_items(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> list[Any]:
     return items
 
 
-def _mi_subjects(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> list[str]:
+def _mi_subjects(ctx: NodeContext, spec: CallActivitySpec) -> list[str]:
     """解析 subjects（取人语义：查无传播；求值错→技术故障；上限护栏同守）。"""
     from procedo.expr.context import expression_functions_of
     from procedo.participants.resolver import resolve_subjects
@@ -127,7 +125,7 @@ def _mi_subjects(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> list[str]:
 
 
 def _new_child(
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     spec: CallActivitySpec,
     row: Any,
     variables: dict[str, object],
@@ -175,7 +173,7 @@ def _new_child(
 
 
 def _activate_child(
-    ctx: RuntimeNodeContext, spec: CallActivitySpec, definition: Any, child: ProcessInstanceRow
+    ctx: NodeContext, spec: CallActivitySpec, definition: Any, child: ProcessInstanceRow
 ) -> None:
     """激活子实例的 start 节点（可能同步跑完并唤醒父节点——见模块 docstring）。"""
     start_node = definition.start_node()

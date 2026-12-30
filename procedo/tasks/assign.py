@@ -9,7 +9,6 @@ input 契约，不合格＝业务失败不产生故障单），并以 ``node_ass
 from __future__ import annotations
 
 from procedo.definitions.builtin import AssignSpec
-from procedo.engine.context import RuntimeNodeContext
 from procedo.runtime.behavior import NodeBehavior, NodeContext
 
 __all__ = ["AssignBehavior"]
@@ -18,14 +17,13 @@ __all__ = ["AssignBehavior"]
 class AssignBehavior(NodeBehavior):
     """变量赋值：纯变量派生、无对外副作用。"""
 
-    # 重走只按当前变量重算（穿透型）：公式应是派生计算——自增类公式
-    # （x = x + 1）撤回重做会重复生效，图纸质量问题是设计期可见的语义
+    # Deprecated 兼容属性：重走按当前变量重算（自增类公式重算风险由开发者评估）
     replay_safe = True
+    spec_cls = AssignSpec
+    spec: AssignSpec
 
     def on_enter(self, ctx: NodeContext) -> None:
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, AssignSpec)
         if not spec.mappings:
             return
         from procedo.definitions.contract import check_variable_write, input_schema_of

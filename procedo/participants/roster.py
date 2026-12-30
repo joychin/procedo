@@ -20,9 +20,9 @@ from procedo.participants.seat_handoff import hand_off_originator_seat
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import UserTaskSpec
-    from procedo.engine.context import RuntimeNodeContext
     from procedo.participants.org_directory import CoreOrgDirectory
     from procedo.participants.resolver import ParticipantResolution
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["dedupe", "evaluated_roster"]
 
@@ -32,7 +32,7 @@ def dedupe(items: list[str]) -> list[str]:
 
 
 def evaluated_roster(
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     spec: UserTaskSpec,
     functions: Mapping[str, Callable[..., object]] | None = None,
     *,
@@ -51,7 +51,7 @@ def evaluated_roster(
 
 
 def _apply_strategies(
-    ctx: RuntimeNodeContext, spec: UserTaskSpec, pool: list[str]
+    ctx: NodeContext, spec: UserTaskSpec, pool: list[str]
 ) -> tuple[list[str], list[str]]:
     """按策略把池中人员分流为 skipped（自动通过）与 todo。"""
     originator = ctx.instance.start_user
@@ -71,7 +71,7 @@ def _apply_strategies(
     return todo, skipped
 
 
-def _handlers_of(ctx: RuntimeNodeContext, activity_code: str) -> set[str]:
+def _handlers_of(ctx: NodeContext, activity_code: str) -> set[str]:
     """上一站**表决过**的人（表决行口径：协办/咨询/
     转办/自动通过都不算——跳过＝计同意票，成员资格必须严格）。"""
     from sqlalchemy import select
@@ -91,7 +91,7 @@ def _handlers_of(ctx: RuntimeNodeContext, activity_code: str) -> set[str]:
     return {row.assignee for row in rows}
 
 
-def _handled_anywhere(ctx: RuntimeNodeContext) -> set[str]:
+def _handled_anywhere(ctx: NodeContext) -> set[str]:
     """实例内**表决过**的人（表决行口径，同 _handlers_of）。"""
     from sqlalchemy import select
 
@@ -107,5 +107,5 @@ def _handled_anywhere(ctx: RuntimeNodeContext) -> set[str]:
     return {row.assignee for row in rows}
 
 
-def _source_activity(ctx: RuntimeNodeContext) -> str:
+def _source_activity(ctx: NodeContext) -> str:
     return ctx.token.source_activity_code or "" if ctx.token else ""

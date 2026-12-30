@@ -16,6 +16,7 @@ from procedo.runtime.behavior import NodeContext
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from procedo.definitions.flow import SequenceFlow
     from procedo.definitions.node import FlowNode
     from procedo.engine.kernel import Kernel
     from procedo.persistence.orm import ProcessInstanceRow, TaskRow, TokenRow
@@ -34,13 +35,8 @@ class RuntimeNodeContext(NodeContext):
         node: FlowNode,
         token: TokenRow | None,
     ) -> None:
-        super().__init__(node)
-        # variables 直接引用实例行字典：原地写经 MutableDict 追踪持久化
-        self.variables = instance.variables
+        super().__init__(node, session=session, instance=instance, token=token)
         self._kernel = kernel
-        self.session = session
-        self.instance = instance
-        self.token = token
         self._logs: list[str] = []
         # on_fail 载体：仅故障单事务的 run_fail_hooks 置值——
         # 声明式 on_fail handler 签名统一 (ctx, params)，错误从这里取
@@ -48,6 +44,11 @@ class RuntimeNodeContext(NodeContext):
         self.failure: BaseException | None = None
 
     # —— NodeContext 协议 ——
+
+    @property
+    def variables(self) -> dict[str, Any]:
+        # 直接引用实例行字典：原地写经 MutableDict 追踪持久化
+        return self.instance.variables
 
     @property
     def kernel(self) -> Kernel:
@@ -98,3 +99,23 @@ class RuntimeNodeContext(NodeContext):
     def token_updated(self) -> None:
         if self.token is not None:
             self.kernel.touch_token(self.session, self.token)
+
+    def complete_and_route(
+        self,
+        *,
+        approval_exit: str | None = None,
+        outgoing: list[SequenceFlow] | None = None,
+        extra_variables: Mapping[str, Any] | None = None,
+        run_exit_hooks: bool = True,
+    ) -> None:
+        assert self.token is not None, "无令牌节点不能完成推进"
+        self.kernel.complete_token_and_route(
+            self.session,
+            self.instance,
+            self.node,
+            self.token,
+            approval_exit=approval_exit,
+            outgoing=outgoing,
+            extra_variables=extra_variables,
+            run_exit_hooks=run_exit_hooks,
+        )

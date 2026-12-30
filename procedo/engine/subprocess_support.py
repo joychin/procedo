@@ -31,9 +31,9 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from procedo.definitions.builtin import CallActivitySpec
-    from procedo.engine.context import RuntimeNodeContext
     from procedo.engine.kernel import Kernel
     from procedo.persistence.orm import ProcessInstanceRow
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["resume_parent_if_waiting", "start_sub_process", "sub_process_finished"]
 
@@ -47,7 +47,7 @@ _CHILD_SETTLED_STATES = TERMINAL_INSTANCE_STATES
 def _mapping_values(
     where: str,
     mappings: dict[str, str],
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     owner: ProcessInstanceRow,
     *,
     extra: dict[str, object] | None = None,
@@ -92,7 +92,7 @@ def _mapping_values(
     return values
 
 
-def start_sub_process(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> None:
+def start_sub_process(ctx: NodeContext, spec: CallActivitySpec) -> None:
     """在同一事务内启动子流程实例（输入映射：子变量 ← 父上下文求值）。
 
     多实例：按人（subjects）或按数据（items）展开，每个一项一个子实例（parent_index
@@ -158,7 +158,7 @@ def start_sub_process(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> None:
     ctx.info(f"子流程 {spec.process_code} 已启动：{child.id[:8]}")
 
 
-def sub_process_finished(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> bool:
+def sub_process_finished(ctx: NodeContext, spec: CallActivitySpec) -> bool:
     """同步子流程：全部子实例结算后父节点完成（输出映射写回父变量）。
 
     结算=终态（completed/terminated/cancelled/failed）；paused/suspended 的

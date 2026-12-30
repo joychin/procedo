@@ -50,19 +50,16 @@ class TaskReworkMixin:
     def _withdraw(self, ctx: CommandContext, task_id: str, actor: str, comment: str) -> TaskInfo:
         from procedo.definitions.graph import downstream_basin
         from procedo.engine.withdraw_hooks import invoke_withdraw_hook
+        from procedo.engine.withdraw_strategies import RebuildRequest
         from procedo.engine.withdraw_support import (
             append_withdrawal_row,
-            apply_inherited_counts,
             assert_source_round_current,
             assert_vote_not_withdrawn,
             emit_downstream_withdraw_events,
-            first_rebuilt_task,
-            join_rebuilt_token,
-            live_rebuilt_token,
             supersede_subscriptions_of_tokens,
         )
+        from procedo.runtime.behavior import WithdrawReason
         from procedo.tasks.candidates import person_key
-        from procedo.tasks.deadlines import carry_deadline_jobs_of
 
         session = ctx.session
         kernel = self._engine.kernel_for(ctx)
@@ -103,6 +100,7 @@ class TaskReworkMixin:
         node = kernel.definition_of(session, instance).node(history.activity_code)
         if node is None:
             raise TaskNotAvailableError(f"节点不存在：{history.activity_code}")
+        # F-P1-01（仅当前有效轮可撤）：在任何重建计划、钩子与写库之前拦截跨轮旧票
         assert_source_round_current(session, instance.id, original_token)
         behavior = kernel.behavior_of(node)
         plan = behavior.plan_withdraw_rebuild(
@@ -135,7 +133,7 @@ class TaskReworkMixin:
             instance,
             node,
             original_token,
-            reason="source_withdrawn",
+            reason=WithdrawReason.SOURCE_WITHDRAWN,
             target_history_id=withdrawal_row.id,
             actor=actor,
         )
@@ -149,7 +147,7 @@ class TaskReworkMixin:
                     instance,
                     target_node,
                     token_row,
-                    reason="upstream_withdrawn",
+                    reason=WithdrawReason.UPSTREAM_WITHDRAWN,
                     target_history_id=withdrawal_row.id,
                     actor=actor,
                 )
@@ -173,70 +171,30 @@ class TaskReworkMixin:
             else:
                 completed_effects.append((token_row.activity_code, token_row.id))
 
-        # 串行重建统一新建令牌，源令牌（含其上未办的后缀席位）必须整体取消。
-        if plan.mode == "serial_suffix" and original_token.state == TokenState.UNFINISHED.value:
+        # 撤回重建交给策略注册表：引擎只读 cancels_source 属性与调用 rebuild，不判策略名。
+        strategy = kernel.config.withdraw_strategies.resolve(plan.strategy)
+        if strategy.cancels_source and original_token.state == TokenState.UNFINISHED.value:
+            # 串行等换棒策略：源令牌（含其上未办的后缀席位）整体取消
             kernel.cancel_token(session, original_token, actor=actor, cause="withdraw")
 
         supersede_subscriptions_of_tokens(session, [t.id for t in affected] + [original_token.id])
-
-        new_task: TaskRow
-        vote_retracted = False
-        count_base: str | None = None  # 继承计数基数的来源令牌（审计与票数账本用）
-        new_token_id: str
-        if plan.mode == "serial_suffix":
-            suffix = list(plan.participants) or [history.assignee]
-            rebuilt = kernel.activate(
-                session,
-                instance,
-                node,
-                source_activity_code=(
-                    original_token.source_activity_code if plan.reject_flag else None
-                ),
-                manual_participants={node.code: suffix},
-                reject_flag=plan.reject_flag,
-            )
-            new_token_id = rebuilt.id
-            new_task = first_rebuilt_task(kernel, session, instance.id, rebuilt.id, suffix[0])
-        elif original_token.state == TokenState.UNFINISHED.value:
-            original_token.approve_count = max(0, original_token.approve_count - 1)
-            session.flush()
-            new_task = kernel.create_task(
-                session,
-                instance,
-                original_token,
-                node,
-                assignee=history.assignee,
-                name=history.name,
-            )
-            carry_deadline_jobs_of(session, history.task_id, instance.id, new_task)
-            vote_retracted = True
-            new_token_id = original_token.id
-        else:
-            live = live_rebuilt_token(session, instance.id, node.code)
-            if live is not None:
-                new_task = join_rebuilt_token(
-                    kernel, ctx, instance, live, node, history, actor=actor, comment=comment
-                )
-                new_token_id = live.id
-            else:
-                rebuilt = kernel.activate(
-                    session,
-                    instance,
-                    node,
-                    source_activity_code=(
-                        original_token.source_activity_code if plan.reject_flag else None
-                    ),
-                    manual_participants={node.code: [history.assignee]},
-                    reject_flag=plan.reject_flag,
-                )
-                if plan.inherit_counts and original_token.approval_exit == "agree":
-                    # 仅同意侧完结的轮次继承基数；否决侧完结保持单席重建
-                    apply_inherited_counts(rebuilt, original_token)
-                    count_base = original_token.id
-                new_token_id = rebuilt.id
-                new_task = first_rebuilt_task(
-                    kernel, session, instance.id, rebuilt.id, history.assignee
-                )
+        rebuilt = strategy.rebuild(
+            kernel,
+            ctx,
+            RebuildRequest(
+                instance=instance,
+                node=node,
+                original_token=original_token,
+                history=history,
+                plan=plan,
+                actor=actor,
+                comment=comment,
+            ),
+        )
+        new_task = rebuilt.task
+        vote_retracted = rebuilt.vote_retracted
+        new_token_id = rebuilt.token_id
+        count_base = rebuilt.count_base_token_id
 
         kernel.record_event(
             DomainEvent.TASK_WITHDRAWN,

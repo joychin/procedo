@@ -76,6 +76,7 @@ from procedo.engine.simulation_controls import SimulationControls, parse_control
 from procedo.engine.simulation_runner import drive_simulation
 from procedo.engine.task_service import TaskService
 from procedo.engine.variable_actions import VariableChangeInfo
+from procedo.engine.withdraw_strategies import WithdrawRebuildStrategy
 from procedo.errors import (
     ConditionError,
     DefinitionConflictError,
@@ -123,7 +124,14 @@ from procedo.participants.org_directory import (
 # spi.ports 的同名四方法死协议已删除（与 OrgDirectoryLike 重复且零消费）
 # ——公开面不再有同名歧义。
 from procedo.participants.org_directory import OrgDirectory as StaticOrgDirectory
-from procedo.runtime.behavior import InMemoryNodeContext, NodeBehavior, NodeContext
+from procedo.runtime.behavior import (
+    InMemoryNodeContext,
+    NodeBehavior,
+    NodeContext,
+    RebuildStrategy,
+    WithdrawReason,
+    WithdrawRebuildPlan,
+)
 from procedo.runtime.lifecycle import InstanceState, TokenState
 from procedo.runtime.registry import NodeRegistry, create_registry
 from procedo.spi.ports import (
@@ -152,7 +160,7 @@ from procedo.tasks.models import (
     TokenInfo,
 )
 
-API_VERSION: Final = "1.3"
+API_VERSION: Final = "1.4"
 
 __all__ = [
     "API_VERSION",
@@ -215,6 +223,7 @@ __all__ = [
     "ProcessDefinition",
     "ProcessEngine",
     "ProcessVariable",
+    "RebuildStrategy",
     "RepositoryService",
     "RichOrgDirectory",
     "RouteDecisionInfo",
@@ -238,6 +247,9 @@ __all__ = [
     "ValidateIssue",
     "VariableChangeInfo",
     "VersionVerdict",
+    "WithdrawReason",
+    "WithdrawRebuildPlan",
+    "WithdrawRebuildStrategy",
     "create_registry",
     "dispatch_task_action",
     "drive_simulation",

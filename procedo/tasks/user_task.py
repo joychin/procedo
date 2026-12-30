@@ -8,11 +8,14 @@ from __future__ import annotations
 from typing import Any
 
 from procedo.definitions.builtin import UserTaskSpec
-from procedo.engine.context import RuntimeNodeContext
 from procedo.engine.kernel import NoParticipantError
-from procedo.events.domain import DomainEvent
 from procedo.expr.context import expression_functions_of
-from procedo.runtime.behavior import NodeBehavior, NodeContext, WithdrawRebuildPlan
+from procedo.runtime.behavior import (
+    NodeBehavior,
+    NodeContext,
+    RebuildStrategy,
+    WithdrawRebuildPlan,
+)
 from procedo.tasks.countersign import exit_reached
 from procedo.tasks.deadlines import carry_deadline_jobs_of, schedule_deadline_jobs
 
@@ -23,13 +26,12 @@ class UserTaskBehavior(NodeBehavior):
     """人工审批节点：进入时解析参与者并生成待办；完成判定走会签计数。"""
 
     owns_pending_tasks = True  # 名下有待办域（D4 出口不可达兜卫适用）
-    # 不声明 replay_safe：人工办理完结＝进展，下游已完结即拦撤回
-    # （表决行另有判据①，覆盖节点整体未完结但已有人表决的形态）
+    # replay_safe 保持默认 False（Deprecated 兼容属性；撤回门禁由 v3 投票撤回判据承担）
+    spec_cls = UserTaskSpec
+    spec: UserTaskSpec
 
     def on_enter(self, ctx: NodeContext) -> None:
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, UserTaskSpec)
         assert ctx.token is not None
         # 模拟实例同样建真实任务行（批 1a 基座）：待办由模拟驱动器办理
         # （机器人缺省全通过 / 决策清单 / 人点），语义与真实运行同源。
@@ -74,7 +76,7 @@ class UserTaskBehavior(NodeBehavior):
         if not resolution.todo:
             self._finish_now(ctx)
 
-    def _create_claimable_task(self, ctx: RuntimeNodeContext, candidates: list[str]) -> None:
+    def _create_claimable_task(self, ctx: NodeContext, candidates: list[str]) -> None:
         """有候选（已求值）：生成可认领任务（assignee 置空 + 候选关联）。
 
         候选关联＝求值后的人 ∪ 组引用，**引用保留不展开**（候选制下
@@ -88,7 +90,6 @@ class UserTaskBehavior(NodeBehavior):
 
         assert ctx.token is not None
         spec = self.spec
-        assert isinstance(spec, UserTaskSpec)
         ctx.token.item_count = 1
         ctx.token_updated()
         task = ctx.create_task(assignee="", priority=spec.priority)
@@ -108,7 +109,6 @@ class UserTaskBehavior(NodeBehavior):
 
     def on_exit(self, ctx: NodeContext) -> None:
         """会签出口达成：本令牌剩余待办撤销（记录为 auto_pass）。"""
-        assert isinstance(ctx, RuntimeNodeContext)
         assert ctx.token is not None
         from procedo.tasks.auto_pass import archive_auto_pass
 
@@ -124,9 +124,7 @@ class UserTaskBehavior(NodeBehavior):
 
     def on_task_completed(self, ctx: NodeContext, task_id: str, outcome: str) -> None:
         """串行会签：当前出口未达成时为下一位参与者生成待办。"""
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, UserTaskSpec)
         if spec.multi_instance is None or spec.multi_instance.mode != "sequential":
             return
         assert ctx.token is not None
@@ -151,50 +149,33 @@ class UserTaskBehavior(NodeBehavior):
             carry_deadline_jobs_of(ctx.session, task_id, ctx.instance.id, next_task)
 
     def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
-        from procedo.runtime.behavior import WithdrawRebuildPlan
         from procedo.tasks.serial_roster import serial_roster_of, serial_suffix_for
 
         spec = self.spec
-        assert isinstance(spec, UserTaskSpec) and isinstance(ctx, RuntimeNodeContext)
+        spec = self.spec
         mi = spec.multi_instance
         if mi is not None and mi.mode == "parallel":
             # 并行会签：完结后撤回的重建令牌继承原轮计数基数，只重开撤回人一席
-            return WithdrawRebuildPlan(inherit_counts=True)
+            return WithdrawRebuildPlan(strategy=RebuildStrategy.PARALLEL_INHERIT)
         if mi is None or mi.mode != "sequential" or ctx.token is None:
             return super().plan_withdraw_rebuild(ctx, actor=actor)
         resolution = ctx.kernel.resolve_participants(ctx, spec)
         roster = serial_roster_of(ctx.session, ctx.token, resolution=resolution)
         suffix = serial_suffix_for(roster, actor)
-        return WithdrawRebuildPlan(mode="serial_suffix", participants=tuple(suffix))
-
-    def _finish_now(self, ctx: RuntimeNodeContext) -> None:
-        """全员自动通过：节点立即完成（复用引擎完成路径）。"""
-        assert ctx.token is not None
-        # 声明式 on_exit 补齐：对齐
-        # kernel._finish_and_route 次序契约（行为 on_exit → 声明式 → finish_token）
-        # ——修前三处手工完成路径静默跳过宿主钩子
-        from procedo.engine.declared_hooks import run_declared_hook
-
-        self.on_exit(ctx)
-        run_declared_hook(ctx, ctx.node.hooks.on_exit)
-        ctx.kernel.finish_token(ctx.session, ctx.token, approval_exit="agree")
-        ctx.kernel.record_event(
-            DomainEvent.NODE_EXITED,
-            {"activity_code": ctx.node.code, "token_id": ctx.token.id},  # B4
-            ctx.instance.id,
+        return WithdrawRebuildPlan(
+            strategy=RebuildStrategy.SERIAL_SUFFIX, participants=tuple(suffix)
         )
-        node = ctx.kernel.definition_of(ctx.session, ctx.instance).node(ctx.node.code)
-        assert node is not None
-        ctx.kernel.route(ctx.session, ctx.instance, node, ctx.token)
 
-    def _exit_reached(self, ctx: RuntimeNodeContext) -> bool:
+    def _finish_now(self, ctx: NodeContext) -> None:
+        """全员自动通过：节点立即完成（与内核统一完成序列同源，含死循环防线）。"""
+        ctx.complete_and_route(approval_exit="agree")
+
+    def _exit_reached(self, ctx: NodeContext) -> bool:
         assert ctx.token is not None
         return self.try_complete(ctx)
 
     def try_complete(self, ctx: NodeContext) -> bool:
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, UserTaskSpec)
         token = ctx.token
         assert token is not None
         mi = spec.multi_instance

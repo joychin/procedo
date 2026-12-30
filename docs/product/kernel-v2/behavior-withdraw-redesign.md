@@ -117,23 +117,23 @@ def on_withdraw(self, ctx: NodeContext, reason: str) -> None:
 * 模拟实例不调用该钩子，避免对从未发生的外部工作发补偿。
 * 钩子内直连外部系统只按 best-effort 处理；可靠补偿推荐消费 outbox。
 
-### 4.3 撤回重建策略
+### 4.3 撤回重建策略（2026-12-30 策略注册表化定稿；取代原 mode/reject_flag/inherit_counts 描述）
 
-新增纯决策契约 `plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan`，返回冻结数据类（定义在 `procedo.runtime.behavior`）：`WithdrawRebuildPlan(mode="default" | "serial_suffix", participants=tuple(...), reject_flag=False)`。`StartBehavior` 覆写返回 `reject_flag=True`（发起人的「修改后重新提交」任务本身也是 `task_type=approval` 的 `agree` 票，撤回后按重报形态重入 `start` 并保留原令牌 `source_activity_code` 供再次驳回（普通节点重建令牌 `source_activity_code=None` 不变）；若其他自定义节点重入后立即完结未留待办，抛领域拒绝 `TaskNotAvailableError` 整笔回滚，绝不抛裸 `IndexError`）。
+`plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan` 只声明纯数据计划
+`WithdrawRebuildPlan(strategy: RebuildStrategy | str = RebuildStrategy.DEFAULT, participants: tuple[str, ...] = ())`
+（`mode`/`reject_flag`/`inherit_counts` 三字段已退役）。具体重建算法由策略注册表
+`EngineConfig.withdraw_strategies`（`WithdrawRebuildRegistry`）中的 `WithdrawRebuildStrategy`
+实现承载（协议＝属性 `cancels_source: bool` + 方法 `rebuild(kernel, ctx, request: RebuildRequest) -> RebuildResult`）：
 
-* 默认 `mode="default"`：沿用现有「同令牌减票」或「新令牌重建 / 并入重建令牌」；
-* `UserTaskBehavior` 对 `multi_instance.mode == "sequential"` 返回 `WithdrawRebuildPlan(mode="serial_suffix", participants=tuple(suffix))`；
-* **实施修订（2026-12-30，第三十九轮）**：`WithdrawRebuildPlan` 增 `inherit_counts`，
-  `UserTaskBehavior` 对 `multi_instance.mode == "parallel"` 返回
-  `WithdrawRebuildPlan(inherit_counts=True)`。原令牌经同意侧完结时，重建令牌继承原轮
-  `item_count`/`disapprove_count` 与 `approve_count-1`，只重开撤回人一席——修复
-  「3 人会签、2 人同意通过后撤一票」时单席重建导致绝对门槛出口不可达、办结即挂起的缺陷。
-  基数来源记 `wf_token.count_base_token_id`；并入继承令牌时分母不增、同意数递减。
-  否决侧完结的轮次不继承，保持单席重建。
-* 引擎只读 `plan.mode` 与 `plan.participants`，不 import `UserTaskSpec`、也不按 `kind` 分支。
+* `RebuildStrategy.DEFAULT`（`DefaultRebuildStrategy`）：原令牌未完减 `approve_count` 原地建撤回人待办（重绑时限 Job）；已完结优先并入既有非重报重建令牌，否则新建单席令牌；
+* `RebuildStrategy.SERIAL_SUFFIX`（`SerialSuffixRebuildStrategy`）：`cancels_source=True`，`UserTaskBehavior` 对 `multi_instance.mode == "sequential"` 声明，附 `participants=tuple(suffix)` 后缀名单（取自 `serial_roster` 快照），取消源令牌后新建令牌按后缀从第一棒重办；
+* `RebuildStrategy.RESUBMIT`（`ResubmitRebuildStrategy`）：`StartBehavior` 声明（取代原 `reject_flag=True`），重建发起人「修改后重新提交」任务并保留原令牌 `source_activity_code` 供再次驳回；若重建后节点立即完结未留待办，抛领域拒绝 `TaskNotAvailableError` 整笔回滚；
+* `RebuildStrategy.PARALLEL_INHERIT`（`ParallelInheritRebuildStrategy`）：`UserTaskBehavior` 对 `multi_instance.mode == "parallel"` 声明（取代原 `inherit_counts=True`），原令牌经同意侧完结时重建令牌继承原轮 `item_count`/`disapprove_count` 与 `approve_count-1`（记 `count_base_token_id`），只重开撤回人一席，绝对门槛出口因此可达；并入同源继承令牌时分母不增、同意数递减。
 
-这使后续自定义人工节点可以复用同一撤销面，而不必修改引擎核心。
-
+引擎 `task_rework._withdraw` 只执行：`strategy = kernel.config.withdraw_strategies.resolve(plan.strategy)` →
+（`strategy.cancels_source` 且源令牌未完时取消源令牌）→ `strategy.rebuild(...)`，源码不含任何策略名或布尔旗标分支。
+第三方扩展：把自定义策略对象注册进 `EngineConfig.withdraw_strategies`（支持自定义字符串策略名，`replace=True` 覆盖），
+自定义行为 `plan_withdraw_rebuild` 返回对应 `strategy` 即可，**无需修改引擎代码**。
 ---
 
 ## 5. 撤回标准事务
@@ -150,38 +150,6 @@ def on_withdraw(self, ctx: NodeContext, reason: str) -> None:
 实施修订：去掉原「本人在源节点没有在办待办」代理守卫——一票一撤已足以防同一票重撤，串行统一新建令牌、普通节点可并入既有重建令牌，不会再因转办重建待办误判或漏判。权限归宿主；不再检查下游是否已有进展。
 
 跨轮旧票守卫【2026-12-31 拍板补正，F-P1-01】：去代理守卫只解决「转办重建误判」，不放开「跨轮撤旧票」——若源节点已存在 `token_no` 大于被撤令牌的后续已运行/在跑轮次令牌（驳回重报、条件循环回边等非本票撤回重建令牌），拒绝撤回并抛 `TaskNotAvailableError`（提示已被后续轮次取代，请在当前轮处理）。只豁免本次原票对应的既有撤回重建令牌（供同源多票先后撤回并入同一令牌，不产生第二条活跃线），保证单人节点有且仅有一条活跃执行线。
-
-影响集合按**令牌**计算，而不是简单通知图纸上的所有下游节点：
-
-* 源令牌：被撤回表决所属令牌；
-* 活跃下游：源节点 `downstream_basin` 内所有 UNFINISHED 令牌；
-* 已完结下游：源令牌 `token_no` 之后、位于下游盆内且状态为 `FINISHED` 的令牌（已取消令牌未执行，不计入重跑通知）。
-
-`token_no` 下界用于排除源节点本次办理之前的旧循环轮次，避免反复补偿古老历史。每个受影响令牌独立留痕和通知。
-
-### 5.2 事务步骤
-
-```text
-校验本人 agree / 实例状态 / 一票一撤
-                │
-                ▼
-      追加 withdrawn 操作行（原 agree 不动）
-                │
-                ▼
-      计算源令牌与受影响下游令牌集合；先执行行为计划纯查询
-                │
-                ▼
-       源与受影响下游逐令牌调 on_withdraw
-       （每次独立保存点；失败回滚保存点+事件缓冲截断并写 NODE_WITHDRAWAL_FAILED，继续）
-                │
-                ▼
-       取消活跃下游（on_cancel / 子实例级联）＋串行源令牌取消
-                │
-                ▼
-       作废受影响及源令牌订阅（state→superseded）
-                │
-                ▼
-       按行为计划重建源节点（含 serial_suffix）
                 │
                 ▼
        写 NODE_WITHDRAWN（源及各受影响令牌）+ TASK_WITHDRAWN，单事务提交

@@ -469,7 +469,7 @@ Host application / front end / AI agent
 │CLI · REST /v2 · MCP · designer web · expression vocab  │
 └───────┬────────────────────────────────────────────────┘
         │ may import only procedo.api
-════════ procedo.api public facade (104 public symbols, frozen; snapshot-tested) ════════
+════════ procedo.api public facade (108 public symbols, frozen; snapshot-tested) ════════
         │
 ┌───────┴────────────────────────────────────────────────┐
 │Kernel                                                  │

@@ -36,7 +36,6 @@ from procedo.engine.declared_hooks import run_declared_hook
 from procedo.engine.errors import EngineExecutionError, RouteError, error_code_of
 from procedo.engine.nested_command import _in_dbapi_transaction
 from procedo.persistence.savepoint import savepoint
-from procedo.runtime.behavior import NodeBehavior, NodeContext
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -48,7 +47,7 @@ if TYPE_CHECKING:
     from procedo.engine.route_audit import RoutingAudit
     from procedo.persistence.orm import ProcessInstanceRow, TokenRow
 
-__all__ = ["AUDIT_MODE", "ErrorExit", "ErrorExitBehavior", "enter_with_error_handling"]
+__all__ = ["AUDIT_MODE", "ErrorExit", "enter_with_error_handling"]
 
 # 路由决策行的 mode 值：出错处置的决策行（与 all_match / first_match 并列）
 AUDIT_MODE = "on_error"
@@ -62,25 +61,6 @@ class ErrorExit:
     code: str
     message: str
     flows: list[SequenceFlow] = field(default_factory=list)
-
-    def routing_override(self, node: FlowNode) -> NodeBehavior | None:
-        """令牌完结时的路由覆写：route＝出错连线；continue＝None（交还普通路由）。"""
-        return ErrorExitBehavior(node, self.flows) if self.on_error == "route" else None
-
-
-class ErrorExitBehavior(NodeBehavior):
-    """出错出口的路由覆写（behavior_override 中介，同 wait 快照注入先例）。
-
-    只给出处置时刻已选定的出错连线——条件求值与路由决策行都已在处置点完成
-    （那里才知道错误码；重求一遍既浪费也会让决策行重复）。
-    """
-
-    def __init__(self, node: FlowNode, flows: list[SequenceFlow]) -> None:
-        super().__init__(node)
-        self.flows = flows
-
-    def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
-        return self.flows
 
 
 def enter_with_error_handling(
@@ -184,14 +164,11 @@ def _resolve_exit(
     from procedo.engine.routing import evaluation_variables, select_outgoing
     from procedo.errors import ProcedoError
     from procedo.events.domain import DomainEvent
-    from procedo.expr.context import expression_functions_of
-    from procedo.tasks.facts import attach_node
 
     config = kernel.config
     code = error_code_of(error)
     message = str(error)
     fact = {"code": code, "message": message}
-    engine = getattr(kernel, "engine", None)
     # 回滚后重建上下文：旧 ctx 持有的变量字典引用已随回滚失效
     fresh = RuntimeNodeContext(kernel, session, instance, node, token)
 
@@ -202,12 +179,9 @@ def _resolve_exit(
         }
 
     def functions(audit: RoutingAudit | None = None) -> Any:
-        return attach_node(
-            expression_functions_of(getattr(engine, "config", None)),
-            session,
-            instance.id,
-            node_calls=audit.node_calls if audit is not None else None,
-        )
+        from procedo.engine.routing import outgoing_functions
+
+        return outgoing_functions(kernel, session, instance.id, audit=audit)
 
     mappings = getattr(node, "error_mappings", None) or {}
     if mappings:

@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING, Any
 
 from procedo.errors import ProcedoError
 from procedo.events.domain import DomainEvent
-from procedo.expr.context import expression_functions_of
 from procedo.runtime.lifecycle import TERMINAL_INSTANCE_STATES, InstanceState, TokenState
 
 if TYPE_CHECKING:
@@ -51,9 +50,8 @@ def skip_failed_nodes(
 ) -> None:
     """跳过故障节点（incident resolve 动作之一；同事务内联执行）。"""
     from procedo.engine.route_audit import RoutingAudit, persist_route_decision
-    from procedo.engine.routing import evaluation_variables, select_outgoing
+    from procedo.engine.routing import evaluation_variables, outgoing_functions, select_outgoing
     from procedo.persistence.orm import ProcessInstanceRow
-    from procedo.tasks.facts import attach_node
 
     instance: ProcessInstanceRow | None = ctx.session.get(ProcessInstanceRow, instance_id)
     if instance is None:
@@ -141,7 +139,6 @@ def skip_failed_nodes(
             "或用 move_token 逐条手术"
         )
 
-    base_functions = expression_functions_of(engine.config)
     for token, hops in plans:
         # node_cancelled/task_cancelled 由 cancel_token 咽喉统一发（by=incident:skip）
         # ——此处不再手发防双发
@@ -150,9 +147,7 @@ def skip_failed_nodes(
         variables = evaluation_variables(
             instance, instance.variables, session=ctx.session, now=engine.config.now()
         )
-        functions = attach_node(
-            base_functions, ctx.session, instance.id, node_calls=audit.node_calls
-        )
+        functions = outgoing_functions(kernel, ctx.session, instance.id, audit=audit)
         for source_code, edges in hops:
             for flow in select_outgoing(
                 edges, variables, mode="all_match", functions=functions, audit=audit

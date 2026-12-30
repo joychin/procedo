@@ -15,8 +15,8 @@ from procedo.definitions.node import effective_deadlines
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import UserTaskSpec
-    from procedo.engine.context import RuntimeNodeContext
     from procedo.persistence.orm import TaskRow
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["carry_deadline_jobs", "carry_deadline_jobs_of", "schedule_deadline_jobs"]
 
@@ -78,7 +78,7 @@ def _carry(session: Any, old_task_id: str, instance_id: str, new: TaskRow) -> No
         new.due_at = earliest
 
 
-def schedule_deadline_jobs(ctx: RuntimeNodeContext, spec: UserTaskSpec, task_id: str) -> None:
+def schedule_deadline_jobs(ctx: NodeContext, spec: UserTaskSpec, task_id: str) -> None:
     """deadlines 逐条建 timer Job（≤8 条，validator 把关）。
 
     模拟实例的 Job 置 ``virtual``：真实调度器不可见（tick 只认 scheduled），

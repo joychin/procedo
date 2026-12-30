@@ -14,12 +14,12 @@ from procedo.participants.resolver import resolve_subjects
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import CcTaskSpec
-    from procedo.engine.context import RuntimeNodeContext
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["create_cc_items"]
 
 
-def create_cc_items(ctx: RuntimeNodeContext, spec: CcTaskSpec) -> None:
+def create_cc_items(ctx: NodeContext, spec: CcTaskSpec) -> None:
     """为接收人生成传阅件（recipients 逐项 CEL 求值，null/空=查无传播）。"""
     from procedo.expr.context import expression_functions_of
     from procedo.persistence.orm import CcItemRow

@@ -28,12 +28,12 @@ from procedo.errors import UnknownHandler
 
 if TYPE_CHECKING:
     from procedo.definitions.node import HandlerRef
-    from procedo.engine.context import RuntimeNodeContext
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["run_declared_hook"]
 
 
-def run_declared_hook(ctx: RuntimeNodeContext, ref: HandlerRef | None) -> None:
+def run_declared_hook(ctx: NodeContext, ref: HandlerRef | None) -> None:
     """执行一处声明式钩子；未声明（None）与模拟实例直接跳过。
 
     未注册与 handler 自身异常都归一为 EngineExecutionError——命令管线挂起

@@ -27,8 +27,17 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from procedo.definitions.flow import SequenceFlow
+    from procedo.engine.kernel import Kernel
+    from procedo.runtime.behavior import NodeContext
 
-__all__ = ["evaluation_variables", "select_outgoing"]
+__all__ = [
+    "Mode",
+    "evaluation_variables",
+    "node_evaluation_variables",
+    "outgoing_functions",
+    "route_outgoing",
+    "select_outgoing",
+]
 
 Mode = Literal["all_match", "first_match"]
 
@@ -151,3 +160,66 @@ def _match_in_order(
         if hit:
             matched.append(flow)
     return matched
+
+
+def outgoing_functions(
+    kernel: Kernel,
+    session: Session,
+    instance_id: str,
+    *,
+    audit: RoutingAudit | None = None,
+) -> Mapping[str, Callable[..., object]]:
+    """装配节点级 CEL 函数表（含 ``node()`` 判断面）；带 audit 时回填其 node_calls。"""
+    from procedo.expr.context import expression_functions_of
+    from procedo.tasks.facts import attach_node
+
+    engine = getattr(kernel, "engine", None)
+    return attach_node(
+        expression_functions_of(getattr(engine, "config", None)),
+        session,
+        instance_id,
+        node_calls=audit.node_calls if audit is not None else None,
+    )
+
+
+def node_evaluation_variables(
+    ctx: NodeContext, *, extra: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """装配当前节点的求值上下文并合并一次性额外变量（如 wait/error 快照）。"""
+    variables = evaluation_variables(
+        ctx.instance, ctx.variables, session=ctx.session, now=ctx.kernel.config.now()
+    )
+    return {**variables, **extra} if extra else variables
+
+
+def route_outgoing(
+    ctx: NodeContext,
+    *,
+    mode: Mode = "all_match",
+    extra_variables: Mapping[str, Any] | None = None,
+    outgoing: list[SequenceFlow] | None = None,
+    audit: bool = True,
+) -> list[SequenceFlow]:
+    """节点出边求值与决策审计的唯一装配（基类 / BranchBehavior / finish_wait 共用）。
+
+    ``extra_variables`` 仅注入求值副本与审计快照（不落实例变量）；``audit=False``
+    用于只读预演（不持久化路由决策行）。
+    """
+    from procedo.engine.route_audit import persist_route_decision
+
+    definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
+    edges = outgoing if outgoing is not None else definition.normal_outgoing(ctx.node.code)
+    variables = node_evaluation_variables(ctx, extra=extra_variables)
+    audit_obj = RoutingAudit()
+    selected = select_outgoing(
+        edges,
+        variables,
+        mode=mode,
+        functions=outgoing_functions(ctx.kernel, ctx.session, ctx.instance.id, audit=audit_obj),
+        audit=audit_obj,
+    )
+    if audit:
+        persist_route_decision(
+            ctx.session, ctx.instance.id, ctx.token.id if ctx.token else None, audit_obj
+        )
+    return selected

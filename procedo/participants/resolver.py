@@ -24,8 +24,8 @@ from procedo.participants.roster import dedupe as _dedupe
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import UserTaskSpec
-    from procedo.engine.context import RuntimeNodeContext
     from procedo.participants.org_directory import CoreOrgDirectory
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = [
     "ParticipantResolution",
@@ -108,7 +108,7 @@ def resolve_subjects(
 
 
 def resolve_participants(
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     spec: UserTaskSpec,
     functions: Functions | None = None,
     *,
@@ -128,7 +128,7 @@ def resolve_participants(
 
 
 def resolve_expression_list(
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     expressions: list[str],
     *,
     label: str = "",
@@ -158,7 +158,7 @@ def resolve_expression_list(
 
 
 def resolve_candidate_subjects(
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     spec: UserTaskSpec,
     functions: Functions | None = None,
 ) -> list[str]:
@@ -200,7 +200,7 @@ def delegation_replace(
 
 
 def resolve_with_delegation(
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     spec: UserTaskSpec,
     org: CoreOrgDirectory,
     functions: Functions | None = None,
@@ -212,7 +212,7 @@ def resolve_with_delegation(
 
 
 def fallback_when_empty(
-    ctx: RuntimeNodeContext, spec: UserTaskSpec, org: CoreOrgDirectory
+    ctx: NodeContext, spec: UserTaskSpec, org: CoreOrgDirectory
 ) -> ParticipantResolution:
     """无参与者兜底：to_admins / raise。"""
     if spec.no_participant_policy == "to_admins" and org.admins:

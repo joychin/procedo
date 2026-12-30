@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from procedo.definitions.builtin import BranchSpec, RouteMode
-from procedo.engine.context import RuntimeNodeContext
 from procedo.runtime.behavior import NodeBehavior, NodeContext
 
 if TYPE_CHECKING:
@@ -25,43 +24,12 @@ __all__ = ["BranchBehavior"]
 class BranchBehavior(NodeBehavior):
     """条件分支行为：仅覆写分支侧（get_outgoing）；进入即完成（基类默认）。"""
 
-    replay_safe = True  # 纯路由锚点，重走只重新选路
-
-    def _spec(self) -> BranchSpec:
-        spec = self.spec
-        assert isinstance(spec, BranchSpec)
-        return spec
+    replay_safe = True  # Deprecated 兼容属性（撤回 v3 起不参与撤回拦截）
+    spec_cls = BranchSpec
+    spec: BranchSpec
 
     def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
-        assert isinstance(ctx, RuntimeNodeContext)
-        definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
-        outgoing = definition.normal_outgoing(ctx.node.code)
-        from procedo.engine.route_audit import RoutingAudit, persist_route_decision
-        from procedo.engine.routing import Mode, evaluation_variables, select_outgoing
-        from procedo.expr.context import expression_functions_of
-        from procedo.tasks.facts import attach_node
+        from procedo.engine.routing import Mode, route_outgoing
 
-        mode: Mode = (
-            "first_match" if self._spec().route_mode == RouteMode.FIRST_MATCH else "all_match"
-        )
-        audit = RoutingAudit()
-        selected = select_outgoing(
-            outgoing,
-            evaluation_variables(
-                ctx.instance, ctx.variables, session=ctx.session, now=ctx.kernel.config.now()
-            ),
-            mode=mode,
-            functions=attach_node(
-                expression_functions_of(
-                    getattr(getattr(ctx.kernel, "engine", None), "config", None)
-                ),
-                ctx.session,
-                ctx.instance.id,
-                node_calls=audit.node_calls,
-            ),
-            audit=audit,
-        )
-        persist_route_decision(
-            ctx.session, ctx.instance.id, ctx.token.id if ctx.token else None, audit
-        )
-        return selected
+        mode: Mode = "first_match" if self.spec.route_mode == RouteMode.FIRST_MATCH else "all_match"
+        return route_outgoing(ctx, mode=mode)
