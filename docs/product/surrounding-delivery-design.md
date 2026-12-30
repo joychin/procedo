@@ -1,8 +1,9 @@
 # 周边工程交付设计（surrounding-delivery-design）
 
-> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1 已实施**
-> （2026-12-30，提交 5237cb3：hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 +
-> `ACTION_SPECS` 守卫）；批 2–5 未启动。
+> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–2 已实施**
+> （批 1：hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫；
+> 批 2：conformance 套件 world/C1–C12+C14/CLI+pytest 双入口/BadHost 自检/world 覆盖守卫）；
+> 批 3–5 进行中。
 > 制定 2026-12-30。前身＝[scaffolding-plan.md](scaffolding-plan.md)（批 1–3 已落地：业务蓝图 /
 > 待办中心参考实现 / Mermaid + designer 配方）——本稿把它从「AI 生成应用时的三样辅助」扩成
 > 「周边工程的交付形态 ＋ 可执行契约 ＋ 脚手架与升级口径」。
@@ -218,7 +219,8 @@ hatchling），且版本号不该由 agent 拼——版本错配是这条链路�
 }
 ```
 
-- `routes.done` / `routes.withdraw` / `routes.page` 可选：分别供 C12、C14 使用，缺省即「未覆盖」。
+- `routes.withdraw` / `routes.page`（及 `done`）可选：分别供 C12、C14 使用，缺省即「未覆盖」
+  （内置默认只给 `todos`/`act`/`evidence` 三条参考路径，可选路由不自动填默认值，防误打非预期端点）。
 - `engine.mode`：`db`（套件自开 `ProcessEngine` 读真值，SQLite 文件或数据库 URL）、`python`
   （`factory` 路径）、`rest`（宿主挂 `/v2`）。
 - `auth`：query / header / bearer 映射 / login 四型——宿主只需回答「怎么以某用户身份访问」。
@@ -269,13 +271,21 @@ oracle 一律向引擎取真值，不信宿主自述。
 | C11 `simulated.isolated` | 模拟实例任务不进列表 | `include_simulated=False` 语义 |
 | C12 `withdraw.own_only_and_one_vote` | 撤回他人已办 / 撤 reject / 冻结态 / 终态实例 → 4xx（409）；一票一撤（重复撤回被拒）；撤回追加 `outcome="withdrawn"` 行且**不改原票**；源节点重建（撤回人重新拿到待办）、下游未完令牌按重跑语义取消/重建（仅当 `allow_withdraw`） | 引擎 withdraw 守卫（`assert_vote_not_withdrawn`）+ 撤回前后 `get_task` / 令牌对比 + 历史行 |
 | C13 `card.*` | 3 秒内回执 / 迟到点击 / 点的人≠办理人必拒（仅当配置卡片回调端点） | 引擎 + 回调响应 |
-| C14 `surface.same_source` | 若宿主同时提供 HTML 面：页面中的 task id 集合 == JSON 面（弱判据，证伪「两套数据源」） | 两面 id 集合 |
+| C14 `surface.same_source` | 若宿主提供 `routes.page`：SSR 页（HTML 含任务 id）task id 集 == JSON 面；SPA 壳页（HTML 不含任务 id）必须引用同一 `routes.todos` 端点（证伪「两套数据源」）；未配 page → unavailable | 两面 id 集合 / 同源端点引用 |
 
 ### 4.5 套件自身的可信度
 
-- **自检（mutation）**：`tests/test_conformance_selftest.py` 的 `BadHost`，每个开关恰好打红一条判例——
-  `no_user_filter` / `trust_body_actor` / `no_403` / `no_reject_reason` / `hardcoded_actions` /
-  `everything_500` / `pool_includes_claimed` / `no_evidence`；干净宿主必须全绿。
+- **自检（mutation）**：包内 `procedo/contrib/conformance/badhost.py`（8 开关 `BadHost`），仓库守卫测试
+  `tests/test_conformance.py::test_badhost_mutation_selftest` + `procedo conformance selftest` 命令：
+  基线宿主全绿；`no_user_filter`→C1、`trust_body_actor`→C5、`no_403`→C4、`no_reject_reason`→C6、
+  `hardcoded_actions`→C3、`pool_includes_claimed`→C2、`no_evidence`→C9 **7 个开关精确各打红 1 条**；
+  `everything_500` 同属「引擎错误→HTTP 状态映射」轴，精确打红 `{C8, C12}` 两条（两者都要求引擎拒绝
+  映射 4xx 而非 500，自测断言精确集合相等，既非空也不误伤其余判例）。
+- **world 随 wheel 说明**：`world/` 是套件自带的**测试夹具**（测试工具自有资产，非宿主周边工程），
+  随 wheel 分发使 `pip install procedo[conformance]` 开箱可跑；仓库根 `conformance/` 是其逐字节镜像
+  （`test_world_repo_mirror_byte_identical` 守卫），供 SKILL 路径表与仓库读者使用。
+- **host_start 默认 body**：`world.start="host"` 默认 `{"amount": 8000, "reason": "conformance"}`
+  （参考业务流金额 >5000 进财务池，首票批完不到终态，使 C12 撤回主链路可在宿主业务流上成立）。
 - **world 覆盖守卫**：world 必须能为 `KNOWN_TASK_ACTIONS` 每个动作造出可用任务、并为两种冻结态造出
   待办——动作表或状态集扩了而 world 没跟上即红灯（思路沿用 `test_node_features_cover_engine_kinds`）。
 - **入口**：`procedo conformance run -c procedo-conformance.json`（CLI，不依赖 pytest）；
@@ -402,7 +412,7 @@ sdist（见 §12 开放项 3）。
 | 批 | 内容 | DoD（可证伪） |
 |---|---|---|
 | 1 ✅ 已落地（5237cb3） | hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫 | 达成：既有 9 例契约**断言未改**全绿（另加 4 例：已办/撤回面、撤回关闭、统一错误体、版本戳）；REST 错误映射与路由快照不变；各端点缩到几行 |
-| 2 | conformance（world / port / C1–C14 / 报告 / CLI + pytest 入口）+ 自检 + world 覆盖守卫 | 参考实现全绿；BadHost 每开关恰好打红对应判例；world 覆盖 10 动作 + 2 冻结态 |
+| 2 ✅（2026-12-30；C13 随批 4 补齐，本批落地其余 13 条） | conformance（world / port / C1–C12+C14 / 报告 / CLI + pytest 入口）+ 自检 + world 覆盖守卫 | 参考实现全绿（engine/host 两种 world.start + header 鉴权）；BadHost 7 开关精确 1 对 1 + everything_500 精确 {C8,C12}；world 覆盖 10 动作 + 2 冻结态；真 uvicorn HTTP 下 `conformance run` exit 0/1 与 `pytest --pyargs` 13 passed 实测通过 |
 | 3 | scaffold new/check/apply + 锁文件 + 模板（仓库侧）+ 参考实现版本戳 + **`procedo assets fetch`（sdist 取用）+ sdist 瘦身 exclude + 打包守卫测试** | `assets fetch` 取到的目录含参考实现与模板 → 生成 → 起服务 → 套件绿；改一个 E 文件 → check 报「本地已改」且 apply 不动它；现构 sdist 不含 `designer/node_modules` |
 | 4 | 飞书卡片参考适配器 + 响应式 H5 + C13 | 模拟回调（正常 / 迟到 / 越权 / 双击）判例绿；3 秒预算实测留档 |
 | 5 | SKILL / 手册 / 索引 / 发布说明（含 **SKILL「周边工程怎么取」一节**：版本对齐 / 路径表 / 三条纪律 / 一条禁令） | `test_skill_recipes` 覆盖新命令与路径表；发布说明写清新增插件位、extra 与 sdist 口径 |

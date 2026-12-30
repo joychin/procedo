@@ -48,6 +48,9 @@ dependencies = [
     "mcp>=1.10.1,<2",
 ]
 
+[project.optional-dependencies]
+conformance = ["pytest>=8.0", "httpx>=0.27"]
+
 [project.urls]
 Homepage = "https://github.com/joychin/procedo"
 Documentation = "https://github.com/joychin/procedo/tree/main/docs/manual"

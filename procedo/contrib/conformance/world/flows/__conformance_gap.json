@@ -1,0 +1,43 @@
+{
+  "code": "__conformance_gap",
+  "name": "conformance 公式故障（造 suspended 冻结态）",
+  "nodes": [
+    {
+      "code": "start",
+      "name": "开始",
+      "kind": "start"
+    },
+    {
+      "code": "pre",
+      "name": "前置审批",
+      "kind": "user_task",
+      "assignee": "manager_of(initiator)"
+    },
+    {
+      "code": "branch",
+      "name": "条件缝隙",
+      "kind": "branch",
+      "route_mode": "first_match"
+    },
+    {
+      "code": "end",
+      "name": "结束",
+      "kind": "end"
+    }
+  ],
+  "flows": [
+    {
+      "source": "start",
+      "target": "pre"
+    },
+    {
+      "source": "pre",
+      "target": "branch"
+    },
+    {
+      "source": "branch",
+      "target": "end",
+      "condition": "(1 / 0) > 0"
+    }
+  ]
+}

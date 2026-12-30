@@ -1,0 +1,36 @@
+users:
+  u_zhang:
+    manager: u_bob
+    department: d_eng
+    roles:
+    - employee
+  u_bob:
+    manager: u_ceo
+    department: d_eng
+    roles:
+    - manager
+  u_fin1:
+    manager: u_ceo
+    department: d_fin
+    roles:
+    - finance
+  u_fin2:
+    manager: u_ceo
+    department: d_fin
+    roles:
+    - finance
+  u_ceo:
+    department: d_all
+    roles:
+    - ceo
+departments:
+  d_eng:
+    head: u_bob
+    parent: d_all
+  d_fin:
+    head: u_ceo
+    parent: d_all
+  d_all:
+    head: u_ceo
+admins:
+- u_ceo

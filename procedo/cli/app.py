@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 
 import typer
@@ -33,6 +34,11 @@ for _name, _sub_app in (
     ("scenario", scenario_app),
 ):
     app.add_typer(_sub_app, name=_name)
+# 周边交付插件位命令组经动态加载挂载（保持 cli 不直接 import contrib 的纪律）
+for _pkg, _label in (("conformance", "conformance"),):
+    _mod = importlib.import_module(f"procedo.contrib.{_pkg}.cli")
+    app.add_typer(_mod.app, name=_label)
+
 app.command()(demo)
 app.command(name="demo-full")(demo_full)
 app.command()(walkthrough)
