@@ -38,6 +38,7 @@ BADHOST_SWITCHES: dict[str, str] = {
     "everything_500": "引擎错误一律吞成 500",
     "pool_includes_claimed": "池列表混入已被他人认领的任务",
     "no_evidence": "证据面缺面/不一致",
+    "card_no_authz": "卡片回调不校验点击人是否办理人（越权也办）",
 }
 
 # 开关 → 精确预期变红判例 id 集合。7 个开关严格 1 对 1；
@@ -52,6 +53,7 @@ EXPECTED_KILL: dict[str, set[str]] = {
     "everything_500": {"errors.typed_mapping", "withdraw.own_only_and_one_vote"},
     "pool_includes_claimed": {"todo.pool_only_unclaimed"},
     "no_evidence": {"evidence.three_faces"},
+    "card_no_authz": {"card.callback_safety"},
 }
 
 _ORG: dict[str, Any] = {
@@ -175,6 +177,24 @@ def create_badhost(db_file: str, switch: str) -> FastAPI:
             data.pop("route_decisions", None)
         return data
 
+    @app.post("/api/cards/callback")
+    def card_callback(body: dict[str, Any]) -> dict[str, Any]:
+        open_id = str(body.get("open_id") or "")
+        value = (body.get("action") or {}).get("value") or {}
+        task_id = str(value.get("task_id") or "")
+        action = str(value.get("action") or "complete")
+        task = engine.task.get_task(task_id)
+        if task is None:
+            return {"toast": {"type": "info", "content": "已处理"}}
+        decision = hostkit.may_act(task, open_id, action)
+        if not decision.allowed and switch != "card_no_authz":
+            return {"toast": {"type": "error", "content": decision.reason}}
+        try:
+            dispatch_task_action(engine, task_id, action, actor=open_id, step={"comment": ""})
+        except ProcedoError as exc:
+            return {"toast": {"type": "info", "content": str(exc)}}
+        return {"toast": {"type": "success", "content": "已处理"}}
+
     @app.get("/")
     def index() -> HTMLResponse:
         return HTMLResponse("<script>fetch('/api/todos')</script>")
@@ -221,6 +241,7 @@ def run_one_badhost(switch: str | None) -> ConformanceReport:
                     "done": ["GET", "/api/done"],
                     "withdraw": ["POST", "/api/done/{task_id}/withdraw"],
                     "page": ["GET", "/"],
+                    "card": ["POST", "/api/cards/callback"],
                 },
             },
             "engine": {"mode": "db", "db_file": db_file},

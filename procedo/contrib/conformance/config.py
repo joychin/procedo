@@ -13,6 +13,7 @@ from procedo.api import KNOWN_TASK_ACTIONS, ProcedoError
 __all__ = [
     "AppConfig",
     "AuthConfig",
+    "CardConfig",
     "ConformanceConfig",
     "FieldMap",
     "HostStartConfig",
@@ -88,6 +89,24 @@ def _default_routes() -> dict[str, Route]:
     return {key: Route(method=val[0], path=val[1]) for key, val in pairs.items()}
 
 
+class CardConfig(BaseModel):
+    """C13 卡片回调模拟参数（飞书卡片 webhook 形态）。
+
+    ``app.routes.card`` 未配置时 C13 标 unavailable（未豁免即算未通过）。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    # action.value 中 task_id 与动作名的键名（按适配器实际约定可改）
+    value_task_id_key: str = "task_id"
+    value_action_key: str = "action"
+    action: str = "complete"  # C13 模拟点击的轻动作
+    # 引擎主体 id → IM open_id 映射；缺省恒等映射（open_id 即引擎 id）
+    id_map: dict[str, str] = {}
+    attach_auth: bool = False  # 卡片回调是否同时附带宿主登录态（默认否：webhook 靠验签+身份映射）
+    value_extra: dict[str, Any] = {}  # 按钮 value 里额外的固定字段
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -95,6 +114,7 @@ class AppConfig(BaseModel):
     auth: AuthConfig = AuthConfig()
     routes: dict[str, Route] = Field(default_factory=_default_routes)
     fields: FieldMap = FieldMap()
+    card: CardConfig = CardConfig()
 
 
 class OracleConfig(BaseModel):

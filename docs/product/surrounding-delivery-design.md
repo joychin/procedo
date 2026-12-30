@@ -3,7 +3,7 @@
 > 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–3 已实施**
 > （批 1：hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫；
 > 批 2：conformance 套件 world/C1–C12+C14/CLI+pytest 双入口/BadHost 自检/world 覆盖守卫）；
-> 批 4–5 进行中。
+> 批 4 已实施；批 5 进行中。
 > 制定 2026-12-30。前身＝[scaffolding-plan.md](scaffolding-plan.md)（批 1–3 已落地：业务蓝图 /
 > 待办中心参考实现 / Mermaid + designer 配方）——本稿把它从「AI 生成应用时的三样辅助」扩成
 > 「周边工程的交付形态 ＋ 可执行契约 ＋ 脚手架与升级口径」。
@@ -270,15 +270,16 @@ oracle 一律向引擎取真值，不信宿主自述。
 | C10 `frozen.empty_actions` | 冻结态实例的待办动作为空且不 500 | 引擎实例态 |
 | C11 `simulated.isolated` | 模拟实例任务不进列表 | `include_simulated=False` 语义 |
 | C12 `withdraw.own_only_and_one_vote` | 撤回他人已办 / 撤 reject / 冻结态 / 终态实例 → 4xx（409）；一票一撤（重复撤回被拒）；撤回追加 `outcome="withdrawn"` 行且**不改原票**；源节点重建（撤回人重新拿到待办）、下游未完令牌按重跑语义取消/重建（仅当 `allow_withdraw`） | 引擎 withdraw 守卫（`assert_vote_not_withdrawn`）+ 撤回前后 `get_task` / 令牌对比 + 历史行 |
-| C13 `card.*` | 3 秒内回执 / 迟到点击 / 点的人≠办理人必拒（仅当配置卡片回调端点） | 引擎 + 回调响应 |
+| C13 `card.callback_safety` | 未配置 `app.routes.card` → unavailable（未显式 waiver 即失败）；点击 body 兼容飞书卡片回调（`action.value` 带 `task_id`/`action`，默认动作 `complete`，可用 `app.card.action`/`value_*_key` 改；IM id 经 `app.card.id_map` 映射后发给引擎回调端点）：① 越权点击（open_id 不属于当前办理人）→ HTTP<3 秒（恒要求 <3s）且任务未办结、无新 `agree` 行；② 本人点击 → <3s、HTTP<400、引擎恰 1 条 `agree` 且 `acted_by`（回退 `assignee`）== 当前办理人；③ 迟到点击（办完后再点）→ <3s、HTTP<500、不再新增 `agree`；④ 新实例双击两次 → 每次 <3s、HTTP<500、`agree` 恰 1 条 | 引擎 `get_task` / `task_history` + 回调 HTTP 状态与 `perf_counter` 实测耗时 |
 | C14 `surface.same_source` | 若宿主提供 `routes.page`：SSR 页（HTML 含任务 id）task id 集 == JSON 面；SPA 壳页（HTML 不含任务 id）必须引用同一 `routes.todos` 端点（证伪「两套数据源」）；未配 page → unavailable | 两面 id 集合 / 同源端点引用 |
 
 ### 4.5 套件自身的可信度
 
-- **自检（mutation）**：包内 `procedo/contrib/conformance/badhost.py`（8 开关 `BadHost`），仓库守卫测试
-  `tests/test_conformance.py::test_badhost_mutation_selftest` + `procedo conformance selftest` 命令：
+- **自检（mutation）**：包内 `procedo/contrib/conformance/badhost.py`（9 开关 `BadHost`），仓库守卫测试
+  `tests/test_conformance.py` 与 `procedo conformance selftest` 命令：
   基线宿主全绿；`no_user_filter`→C1、`trust_body_actor`→C5、`no_403`→C4、`no_reject_reason`→C6、
-  `hardcoded_actions`→C3、`pool_includes_claimed`→C2、`no_evidence`→C9 **7 个开关精确各打红 1 条**；
+  `hardcoded_actions`→C3、`pool_includes_claimed`→C2、`no_evidence`→C9、`card_no_authz`→C13
+  **8 个开关精确各打红 1 条**；
   `everything_500` 同属「引擎错误→HTTP 状态映射」轴，精确打红 `{C8, C12}` 两条（两者都要求引擎拒绝
   映射 4xx 而非 500，自测断言精确集合相等，既非空也不误伤其余判例）。
 - **world 随 wheel 说明**：`world/` 是套件自带的**测试夹具**（测试工具自有资产，非宿主周边工程），
@@ -401,6 +402,25 @@ sdist（见 §12 开放项 3）。
 **硬约束**（飞书）：回调 3 秒内必须响应；更新卡片的 token 30 分钟内最多 2 次；一个应用只有一个回调
 地址；按钮靠 key/value 区分 → 适配器必须「先回执、后更新」。
 
+**批 4 落地与实测（2026-12-30）**：
+- `examples/feishu_card/`（参考实现 H＝宿主面，不进 wheel，随 sdist）拆四模块：
+  `card_render.py`（卡片 JSON、验签、`TokenBudget` 30 分钟 2 次频控）、
+  `adapter.py`（`FeishuCardAdapter`：outbox 经 `OutboxConsumer + IdempotentSink` 推卡、按 `task_id` 去重、
+  候选池 `pool_recipients` 展开、`open_id ↔ user_id` 映射、14 天卡片有效期、`handle_callback` 返回
+  `(status, resp_json, defer)`，由 FastAPI `BackgroundTasks` 在响应发出后执行卡片更新；`sender` 返回真实
+  `message_id` 时替换本地占位 id）、`h5_pages.py`（响应式 H5 `/m` 与 `/task/{task_id}`，viewport 与 48px
+  触控按钮，动作按钮由引擎 `available_actions` 经 `hostkit.describe_actions` 下发）、
+  `feishu_card.py`（FastAPI 宿主 + `/api/cards/callback` + JSON 三面/已办/撤回/证据/发起，四文件首行均带版本戳）。
+- 轻动作口径：卡片只执行 `complete`（直派）与 `claim`（候选池认领）；`reject` 等需理由动作在卡片点击时
+  返回引导 H5 的回执且不触发引擎动作（理由与表单在 H5 完成）。
+- C13 实测：`world.start="engine"` 与 `"host"` 两档下，`examples/feishu_card` 开 `allow_unmapped_passthrough=False`
+  （强制走 `ou_*`→`u_*` 绑定映射）跑 **14/14 全绿、0 waiver**；参考实现 `todo_center` 本身无卡片端点，
+  其配置与模板默认显式 waiver C13（模板说明需要时挂 `examples/feishu_card` 并移除豁免）。
+- **3 秒预算实测留档**（`tests/test_feishu_card.py` 基准测试，SQLite 文件库，各 150 次事务）：
+  `complete` 事务 p50=5.791ms、p95=6.308ms、max=32.029ms；`reject` 事务 p50=2.680ms、p95=3.045ms、
+  max=5.076ms——最大耗时约为 3 秒预算的 1%，「先回执、后更新」主要防网络抖动与慢外呼而非本地事务本身。
+  未实测项如实记：真实飞书租户公网收发卡片（沙箱无凭证，`sender=None` 走本地台账）；Postgres 下同库并发跑套件。
+
 **范围**：只做飞书一家（webhook 形态；长连接留给宿主），落在 `examples/feishu_card/`（不进 wheel，
 随 sdist 分发）；
 跨 IM 不变的要点（身份映射 / `may_act` / 已处理回执 / 迟到先查现况 / 3 秒预算）写进 SKILL，作为
@@ -414,7 +434,7 @@ sdist（见 §12 开放项 3）。
 | 1 ✅ 已落地（5237cb3） | hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫 | 达成：既有 9 例契约**断言未改**全绿（另加 4 例：已办/撤回面、撤回关闭、统一错误体、版本戳）；REST 错误映射与路由快照不变；各端点缩到几行 |
 | 2 ✅（2026-12-30；C13 随批 4 补齐，本批落地其余 13 条） | conformance（world / port / C1–C12+C14 / 报告 / CLI + pytest 入口）+ 自检 + world 覆盖守卫 | 参考实现全绿（engine/host 两种 world.start + header 鉴权）；BadHost 7 开关精确 1 对 1 + everything_500 精确 {C8,C12}；world 覆盖 10 动作 + 2 冻结态；真 uvicorn HTTP 下 `conformance run` exit 0/1 与 `pytest --pyargs` 13 passed 实测通过 |
 | 3 ✅ 已落地（2026-12-30） | scaffold new/check/apply + 锁文件 + `python-fastapi` 模板 + `procedo assets fetch` + sdist 瘦身 exclude + 打包守卫 | 达成：sdist 从 ~15MB/3300+ 条目瘦到 **1.97MB / 685 条目**（0 node_modules/dist/.vite/tsbuildinfo，保留 dist-lib 与周边资产）；真实 sdist → CLI `assets fetch` → `scaffold new` → 真 uvicorn 起服务 → `conformance run` CLI exit 0（报告 ok=True）；模板 CI 测试 0.91s 全绿；四态表与 apply 三条护栏（仅快进 E、git 干净守卫、结束提示跑套件）全测；本地改 E 冲突不覆盖 |
-| 4 | 飞书卡片参考适配器 + 响应式 H5 + C13 | 模拟回调（正常 / 迟到 / 越权 / 双击）判例绿；3 秒预算实测留档 |
+| 4 ✅ 已落地（2026-12-30） | 飞书卡片参考适配器 + 响应式 H5 + C13（14 判例、BadHost 9 开关） | 达成：`tests/test_feishu_card.py` 8 例全绿（模拟回调正常/迟到/越权/双击由 C13 实测 + 飞书验签/open_id 映射/token 频控/先回执后更新/过期与复杂动作引导 H5）；feishu_card 应用在 engine/host 两种 world.start 下 14/14 零豁免通过；BadHost `card_no_authz` 精确只杀 C13；3 秒预算实测留档（complete p95 6.3ms、reject p95 3.0ms） |
 | 5 | SKILL / 手册 / 索引 / 发布说明（含 **SKILL「周边工程怎么取」一节**：版本对齐 / 路径表 / 三条纪律 / 一条禁令） | `test_skill_recipes` 覆盖新命令与路径表；发布说明写清新增插件位、extra 与 sdist 口径 |
 
 依赖：批 1 → 批 2（套件要打宿主，宿主先变薄）；批 2 → 批 3（模板里的 conformance 配置）；
@@ -450,7 +470,7 @@ sdist（见 §12 开放项 3）。
 |---|---|
 | 套件对非 Python 宿主是否够用（鉴权形态、非 JSON、SSR） | 拿参考实现 + BadHost + 一个 header 鉴权的第二宿主跑一遍，看能否不写宿主代码判红（拍板 8 挂起，故未做 Node 实证） |
 | 套件引擎与宿主引擎同库并发写（SQLite 锁 / Postgres） | 用 Postgres URL 对参考应用跑完整套件，记录 LockConflict 出现率 |
-| 卡片 3 秒预算 vs 动作事务耗时 | SQLite 文件库上测 complete / reject 耗时分布；超预算则先回执、后用 token 更新 |
+| ~~卡片 3 秒预算 vs 动作事务耗时~~（批 4 已实测销账） | SQLite 文件库各 150 次实测：complete p95=6.31ms / max=32.03ms，reject p95=3.05ms / max=5.08ms，远低于 3000ms；仍坚持「先回执、后用 token 更新」防网络与飞书接口抖动 |
 | 模板 / 参考实现不进 wheel ⇒ 生成与快进依赖 PyPI / 镜像可达 | 内网镜像跑 `procedo assets fetch --index-url`；镜像不支持 JSON API 时验证 `pip download` 回退；不可达时确认 `check` 降级路径可用 |
 | 嵌套 .gitignore 未生效 ⇒ sdist 被 `designer/node_modules` 污染（实测 2751 文件 / 15M） | 现构 sdist 后 `tar -tzf` 断言无 `designer/node_modules`、`dist`、`.vite`、`*.tsbuildinfo`；打包守卫测试入 CI（§9） |
 

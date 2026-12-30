@@ -17,6 +17,7 @@ from procedo.contrib.conformance.cases_base import (
     CaseSpec,
     CaseUnavailable,
 )
+from procedo.contrib.conformance.cases_card import CARD_CASES
 from procedo.contrib.conformance.cases_todo import TODO_CASES
 from procedo.contrib.conformance.config import ConformanceConfig
 from procedo.contrib.conformance.coverage import resolve_world_dir
@@ -32,7 +33,9 @@ def _sort_key(spec: CaseSpec) -> int:
     return int(m.group(1)) if m else 999
 
 
-CASES: list[CaseSpec] = sorted([*ACTION_CASES, *TODO_CASES, *AUDIT_CASES], key=_sort_key)
+CASES: list[CaseSpec] = sorted(
+    [*ACTION_CASES, *TODO_CASES, *AUDIT_CASES, *CARD_CASES], key=_sort_key
+)
 
 
 @dataclass
