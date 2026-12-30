@@ -188,3 +188,78 @@ def test_consult_hold_shows_empty_actions(client: TestClient):
     )
     freed = _manager_task(client, instance_id)
     assert "complete" in freed["available_actions"]
+
+
+def test_version_stamp_matches_package() -> None:
+    """版本戳守卫：scaffold 靠文件首行判断参考实现是否随包更新（批 1）。"""
+    import procedo
+
+    first_line = _EXAMPLE.read_text(encoding="utf-8").splitlines()[0]
+    assert first_line == f"# procedo-reference: todo_center@{procedo.__version__}"
+
+
+def test_done_and_withdraw_face(client: TestClient):
+    """已办 + 撤回面（拍板⑦）：行级可撤标记、仅本人可撤、一票一撤、源节点重建。
+
+    用大额单（8800）：经理批完进财务候选池、实例仍在运行——撤回拒终态实例。
+    """
+    instance_id = _submit(client, amount=8800)
+    task = _manager_task(client, instance_id)
+    client.post(f"/api/todos/{task['task_id']}/complete?as=u_bob", json={"comment": "同意"})
+    done = client.get("/api/done?as=u_bob").json()
+    assert done["withdraw_enabled"] is True
+    assert done["items"][0]["outcome"] == "agree"
+    assert done["items"][0]["withdrawable"] is True
+
+    # 他人撤回 → 引擎拒（409，仅本人 approval+agree 可撤）
+    other = client.post(f"/api/done/{task['task_id']}/withdraw?as=u_zhang", json={})
+    assert other.status_code == 409
+
+    ok = client.post(f"/api/done/{task['task_id']}/withdraw?as=u_bob", json={"comment": "改主意"})
+    assert ok.status_code == 200
+    rows = client.get("/api/done?as=u_bob").json()["items"]
+    assert {row["outcome"] for row in rows} == {"agree", "withdrawn"}  # 追加行，不改原票
+    assert all(row["withdrawable"] is False for row in rows)  # 一票一撤
+    # 源节点重建：撤回人重新拿到待办
+    assert any(
+        i["activity_code"] == "manager" for i in client.get("/api/todos?as=u_bob").json()["items"]
+    )
+
+
+def test_withdraw_disabled_hides_endpoint(tmp_path: Path):
+    """allow_withdraw=False：撤回端点不注册，页面也不出按钮（withdraw_enabled=false）。"""
+    module = _load_module()
+    with TestClient(module.create_app(str(tmp_path), allow_withdraw=False)) as client:
+        instance_id = _submit(client)
+        task = _manager_task(client, instance_id)
+        client.post(f"/api/todos/{task['task_id']}/complete?as=u_bob", json={"comment": "同意"})
+        done = client.get("/api/done?as=u_bob").json()
+        assert done["withdraw_enabled"] is False
+        assert (
+            client.post(f"/api/done/{task['task_id']}/withdraw?as=u_bob", json={}).status_code
+            == 404
+        )
+
+
+def test_error_body_is_unified(client: TestClient):
+    """宿主自拦与引擎拒绝走同一个错误体（前端只认一种形状）。"""
+    instance_id = _submit(client)
+    task = _manager_task(client, instance_id)
+    forbidden = client.post(f"/api/todos/{task['task_id']}/complete?as=u_zhang", json={})
+    assert forbidden.status_code == 403
+    assert forbidden.json()["error"]["code"] == "host.403"
+
+    unknown = client.post(f"/api/todos/{task['task_id']}/approve?as=u_bob", json={})
+    assert unknown.status_code == 422  # 未知动作 4xx（与 REST 口径一致），不落 500
+
+    missing = client.post("/api/todos/no_such_task/complete?as=u_bob", json={})
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "host.404"
+
+    big = _submit(client, amount=8800)
+    manager = _manager_task(client, big)
+    client.post(f"/api/todos/{manager['task_id']}/complete?as=u_bob", json={})
+    pool = next(i for i in client.get("/api/todos?as=u_fin1").json()["items"] if i["claimable"])
+    denied = client.post(f"/api/todos/{pool['task_id']}/complete?as=u_fin1", json={})
+    assert denied.status_code == 409  # 引擎候选守卫：先认领
+    assert denied.json()["error"]["code"] != "host.409"  # 引擎错误类名，非宿主自拦

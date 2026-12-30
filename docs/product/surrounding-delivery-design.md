@@ -1,0 +1,457 @@
+# 周边工程交付设计（surrounding-delivery-design）
+
+> 状态：**设计稿；九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发），未实施**。
+> 制定 2026-12-30。前身＝[scaffolding-plan.md](scaffolding-plan.md)（批 1–3 已落地：业务蓝图 /
+> 待办中心参考实现 / Mermaid + designer 配方）——本稿把它从「AI 生成应用时的三样辅助」扩成
+> 「周边工程的交付形态 ＋ 可执行契约 ＋ 脚手架与升级口径」。
+> 约束：**内核零改动**；`procedo.api` 公开面 104 符号与 `API_VERSION="1.3"` 不变；新增全部落在
+> `procedo/contrib/` 插件位（受 `tests/test_projection_surface.py` 的 `GUARDED_DIRS` 纪律自动覆盖）。
+> 实施中的范围变化按仓库纪律记《本期建设边界》backlog 附录。
+
+## 1. 问题与判据
+
+### 1.1 三个已发生的失效（决定形态选择）
+
+| 失效 | 证据 | 对设计的要求 |
+|---|---|---|
+| 散文契约会漂 | `available_actions` 与咨询软挂起不一致（多智能体对打发现，已由 scaffolding-plan 批 1 修正）；`list_tasks(candidate=)` 默认含已被他人认领的任务，须显式 `assignee=""` 才是「仍在池内」（全仓 review 2026-12-28 T5，见 `examples/todo_center/todo_center.py:163` 注释） | 契约必须可执行 |
+| 参考实现自身也会漂 | 参考实现 `act` 把所有 `ProcedoError` 一律映射 409（`todo_center.py:199`），与 SKILL 错误表按类型分型不一致；六条契约测试不覆盖这一条 | 引擎面知识要有单一来源 |
+| 契约测试有盲区 | `tests/test_todo_center_example.py` 的契约 5 用「非办理人 + 伪造 actor」断言 403，实际被契约 6 的 403 覆盖；真正的伪造场景（**合法办理人**带 `body.actor=他人`）没测 | 判例要能证伪具体机制 |
+
+### 1.2 两刀四象限
+
+| | 只读 | 改状态 |
+|---|---|---|
+| **引擎面**（正确性依赖引擎语义） | 进包：`contrib/hostkit` 查询组合 / 动作标签与入参 / 证据聚合；`contrib.web` 审计面；`export_mermaid` | 进包：`dispatch_task_action` 派发、`available_actions`、REST `/v2`、错误→HTTP 映射 |
+| **宿主面**（依赖登录 / 业务 / 界面） | 源码分发、拷改：页面、布局、列表、图页 | 源码分发 ＋ 可执行契约：动作按钮、认领、驳回表单、越权 403、卡片回调 |
+
+一句话判据：**必须跟着引擎版本走的 → 进包；必须迁就宿主的 → 源码给出去、用户拥有。**
+
+口径说明：本稿的「进包」一律指**进 wheel**。周边资产（模板 / 参考实现 / 卡片适配器 / designer）
+**不进 wheel，但随 sdist 分发**（拍板 9、§3.5）——sdist 只下载解包、不安装，用户照样拥有并可改。
+
+## 2. 拍板记录（2026-12-30 逐条确认）
+
+| # | 拍板项 | 结论 | 关键护栏 |
+|---|---|---|---|
+| 1 | 套件是否要求宿主提供 JSON 三面 | **要** | 字段只强制 `task_id`；world 两档供给；C14 同源判据；不适用项显式豁免且算「未覆盖」 |
+| 2 | 参考实现是否进包 | **不进 wheel** | 权威副本留仓库 `examples/todo_center/`；副本头部写版本戳 ＋ sha256；差异检测比对新版本 sdist（依赖 PyPI / 镜像可达，取不到只报本地改动） |
+| 3 | designer 怎么给 | **不主动拉取** | 锁文件记来源版本 ＋ 打印取法（`procedo assets fetch` 与 `git clone` 两条）；版本读 `designer/package.json`（现 0.4.0，与引擎同号） |
+| 4 | 卡片适配器 | **只做飞书一家**（webhook） | 跨 IM 不变的要点写进 SKILL；不做通用抽象层 |
+| 5 | scaffold `--apply` | **自动快进**「上游变了且本地未动」的引擎侧文件 | 双哈希判据；工作区必须干净；结束提示跑套件并列冲突清单 |
+| 6 | 隐藏动作清单 | **允许显式声明** `hidden_actions` | 只能写配置文件；报告固定打印；必须是 `KNOWN_TASK_ACTIONS` 子集 |
+| 7 | 已办 + 撤回面 | **补进参考实现** | hostkit 给 `done_list`；判例 C12；带 `allow_withdraw` 开关 |
+| 8 | Node/跨栈 REST 版参考实现 | **暂不处理（挂起）** | — |
+| 9 | 周边资产怎么到达 agent / 开发者 | **随 sdist 分发**（瘦身）＋ 包内命令 `procedo assets fetch` ＋ SKILL 增「周边工程怎么取」一节 | sdist 只下载解包、**不安装进 site-packages**（不违背拍板 2 的理由）；必须显式 exclude `designer/node_modules` 等并加打包守卫测试；资产与引擎严格同版本 |
+
+**由拍板 2/3/5 推出、拍板 9 收口的口径**：wheel 里只放**工具与引擎面知识**，不放任何要被用户改造的
+资产——骨架模板、参考实现、卡片适配器、designer 一律不进 wheel；但它们**随 sdist 分发**（整仓），
+由包内命令 `procedo assets fetch` 按已装版本取回并解包，`procedo scaffold` 从解包目录生成 / 更新
+（`--from <解包目录 | 仓库路径 | git URL>`），访问不到时退化为只做本地哈希比对。**「不进 wheel」不等于
+「不进 sdist」**——sdist 不安装、不进 site-packages、不覆盖用户代码。
+
+## 3. 分层与打包
+
+### 3.1 资产落位
+
+| 资产 | 形态 | 落点 | 版本锚 | 谁拥有 |
+|---|---|---|---|---|
+| 引擎面助手（查询组合 / 动作标签与入参 / 越权判据 / 证据聚合 / 错误映射 / 卡片回执语义） | 进 wheel，纯函数 | `procedo/contrib/hostkit/`、`procedo/contrib/_http_errors.py` | 随 wheel ＋ `REQUIRES_PROCEDO_API` | 引擎 |
+| 契约（判例） | 进 wheel，可执行套件 | `procedo/contrib/conformance/` | 随 wheel | 引擎 |
+| 脚手架命令（不含模板）＋ 资产取用命令 | 进 wheel，工具 | `procedo/contrib/scaffold/` ＋ CLI `procedo scaffold` / `procedo assets fetch` | 随 wheel | 引擎 |
+| 骨架模板 / 参考实现 / 卡片适配器 | **不进 wheel**；源码留仓库、**随 sdist 分发** | `examples/todo_center/`、`examples/feishu_card/`（新）、`scaffold/templates/`（新） | 副本头部版本戳 ＋ sha256；锁文件记 sdist 版本 | 宿主（拷走后） |
+| designer | 源码分发，**不进 wheel**、不主动拉取、**随 sdist 分发** | 仓库 `designer/`（git 跟踪 29 个 src 文件 / 336K；`dist`、`dist-lib` 不入 git） | 锁文件记 sdist 版本；版本读 `package.json` | 宿主 |
+
+**wheel 现状**：`pyproject.toml:78-79` 的 `packages = ["procedo"]`——`examples/`、`designer/`、`skills/`
+都不在 wheel 内（拍板 2「不进 wheel」的既有事实基础）。实测 0.3.0 wheel：**448K / 196 条目**
+（`procedo` 191 ＋ dist-info 5）。
+
+**sdist 现状**（实测 0.3.0，**15M / ~3300 条目**）：已是整仓——`designer` 2789（其中
+**`node_modules` 2751**、`src` 27、**`dist-lib` 2**，其余为配置与文档）、`tests` 234、`procedo` 191、
+`docs` 49、`examples` 21（含 `examples/todo_center`）、`migrations` 11、`skills/procedo-integration` 1、
+`scripts` 1，另有 `uv.lock` / `llms.txt` / `AGENTS.md` / `alembic.ini` / `.github` 等根文件。
+
+**两个必须治理的问题（拍板 9 的前提）**：
+
+1. `designer/.gitignore` 已写 `node_modules/ dist/ dist-lib/ .vite/ *.local *.tsbuildinfo`，但 sdist
+   仍含 `node_modules`（2751 文件，约占全部条目的 83%）与 `dist-lib`——**嵌套 .gitignore 未生效**
+   （现象为实测；机制为推断：hatchling 只读根 `.gitignore`）。`pyproject.toml` 现**没有**
+   `[tool.hatch.build.targets.sdist]` 段。
+2. 因此瘦身必须**显式 exclude**，不能指望 .gitignore：
+
+```toml
+[tool.hatch.build.targets.sdist]
+exclude = [
+  "designer/node_modules",
+  "designer/dist",
+  "designer/.vite",
+  "designer/*.tsbuildinfo",
+  "**/__pycache__",
+  "**/*.pyc",
+]
+```
+
+配套**打包守卫测试**（见 §9）：现构 sdist 后断言「不含 `node_modules` / `dist` / `.vite` /
+`*.tsbuildinfo`」且「含 `examples/todo_center`、`designer/src`、`skills/procedo-integration`、
+（落地后）`scaffold/templates` 与 `conformance`」。`tests/` 与 `docs/` 保留在 sdist（体积小、对
+照抄实现有价值）。
+
+### 3.2 hostkit（无头宿主助手）
+
+零路由、零会话、零状态。**停止条件**：一旦需要「记住用户」或「决定下一步跳哪」就停（那是框架）。
+
+| 模块 | 签名 | 回收的引擎面知识 |
+|---|---|---|
+| `todos.py` | `todo_list(engine, user, *, limit=None) -> list[TodoItem]` | assigned ∪ claimable 的组合与去重；`assignee=""` 才是「仍在池内」 |
+| `todos.py` | `done_list(engine, user, *, limit=200)` | 已办查询（`history.task_history(assignee=…)`，`engine/history_service.py:115`） |
+| `actions.py` | `ACTION_SPECS: dict[str, ActionSpec]`、`describe_actions(available, *, hidden=())` | 动作中文标签、引擎必填入参、work/dispatch 分组 |
+| `guard.py` | `may_act(task, actor, action) -> Decision` | 403 判据：assignee 非空且 ≠ actor → 拒；未认领且非 claim → 放行让引擎候选守卫答 409 |
+| `evidence.py` | `evidence(engine, instance_id) -> EvidenceView` | 证据三面（已办 / 路由决策 / 事件）聚合与归一 |
+| `errors.py` | `http_status_for(exc)`、`problem_body(exc)` | 与 REST 共用同一张映射表 |
+| `cards.py` | `card_receipt(outcome)` | 引擎结果 → IM 回执语义（成功 / 已处理 / 请重试 / 无权） |
+
+**`ACTION_SPECS` 的入参口径**（对齐 `procedo/tasks/action_steps.py`）：`step` 键为
+`comment / variables / target / to / users / opinion`；`transfer` 必填 `to`；`assist` / `consult` /
+`add_countersigner` 必填 `users`（`_users_of` 容忍 list 或逗号串）；`complete_consult` 的 `opinion`
+缺省 `agree`；`reject` 的 `comment` 必填是**宿主策略**（SKILL 契约 4）而非引擎必填——两者在
+`ActionSpec` 里分字段表达（`requires` / `policy`）。
+
+**守卫**：`set(ACTION_SPECS) == KNOWN_TASK_ACTIONS`（10 个：complete / reject / transfer / assist /
+consult / claim / unclaim / add_countersigner / complete_assist / complete_consult）——动作表新增动作
+而无标签 / 入参规格即红灯。`withdraw` 单列：它作用于已办历史行，不在动作表内
+（`procedo/tasks/actions.py` 的 `allowed_actions` 不含它；入口 `engine/task_rework.py:61`）。
+
+### 3.3 错误映射单一来源
+
+`procedo/contrib/rest/_common.py` 的 `status_of` / `error_payload` 抽到
+`procedo/contrib/_http_errors.py`，rest 与 hostkit 共用；REST 行为与错误体不变（REST 路由表快照守卫
+钉住）。现行判据：`exc.status` 显式值 → `NotFoundError` 404 →（`TaskNotAvailableError` /
+`DuplicateStartError` / `JobStateError`）409 →（`DefinitionError` / `ConditionError`）422 → 类名兜底表
+（`InputContractError` 422、`DefinitionConflictError` 409、`LockConflictError` 409、
+`ParticipantCountMismatchError` 422、`ParticipantLimitError` 422、`FormulaError` 422、
+`RestRequestError` 422、`RestConflictError` 409）→ 500。
+
+### 3.4 插件位与既有守卫
+
+- 新增 contrib 子包须声明 `REQUIRES_PROCEDO_API`；`tests/test_plugin_compat.py` 的 slots 是**硬编码
+  5 项**（`contrib.rest` / `contrib.mcp` / `contrib.web` / `contrib`（cel_vocabulary）/
+  `contrib.numeric_vocabulary`）——新增插件位必须同步登记，或把守卫改为自动发现 contrib 子包。
+- `tests/test_projection_surface.py` 的 `GUARDED_DIRS = ("procedo/cli", "procedo/contrib")` 自动覆盖
+  新子包（对内核的直接 import 只准经 `procedo.api`）。
+- 公开面快照 `tests/test_api_surface.py` 与死符号守卫 `tests/test_api_dead_symbols.py` 不动
+  （hostkit / conformance / scaffold 都不进 `procedo.api`）。
+
+### 3.5 周边资产取用通道（拍板 9）
+
+**问题**：agent 场景只有两样东西——SKILL 与 `pip install procedo`。wheel 纯净（周边资产不在内），
+而 SKILL 尚未告诉 agent「周边工程怎么取」；原口径「从仓库取」在 agent 场景有硬伤（git / GitHub
+未必可达、版本靠 agent 自己拼）。
+
+**载体＝sdist**：与已装 wheel **严格同版本**的整仓；只需 PyPI（内网镜像可用），不需要 git；
+**只下载解包、不安装**，故不违背拍板 2「进包后用户不容易修改」的理由。
+
+**三条命令（agent 视角）**
+
+1. `pip install procedo` —— 引擎；wheel 保持纯净。
+2. `procedo assets fetch --dest ./procedo-src [--index-url <镜像>]` —— 按**自身已装版本**
+   （`importlib.metadata.version("procedo")`）取 sdist 并解包；不安装、不进 site-packages。
+   内部优先走 PyPI JSON API（`/pypi/procedo/<version>/json` 取 `packagetype == "sdist"` 的 URL），
+   镜像不支持时回退 `pip download --no-deps --no-binary :all:`。
+3. `procedo scaffold new myapp --from ./procedo-src --with todo-center [--with designer]` ——
+   从解包目录生成；副本头部写版本戳 ＋ sha256，锁文件记来源。
+
+**为什么不让 agent 自己跑 `pip download --no-binary`**：它会触发构建后端取元数据（依赖网络与
+hatchling），且版本号不该由 agent 拼——版本错配是这条链路最容易出的错。
+
+**SKILL 要写的一节「周边工程怎么取」**（批 5 落地；`skills/procedo-integration/SKILL.md` 现 656 行
+无此节）：
+
+- **版本对齐**：资产必须与已装引擎同版本（`assets fetch` 自动保证；手工取用
+  `importlib.metadata.version("procedo")` 拼版本号）。
+- **路径表**：待办中心参考实现＝`examples/todo_center/`；飞书卡片适配器＝`examples/feishu_card/`；
+  骨架模板＝`scaffold/templates/`；designer＝`designer/`；契约 world＝`conformance/`（落地后）。
+- **三条纪律**：拷进自己的项目再改（不 import 仓库件）；保留副本头部版本戳（否则
+  `scaffold check` 判断不了来源）；改完跑 `procedo conformance run`。
+- **一条禁令**：不要 `pip install --no-binary :all: procedo` 从源码装——它只会构建 wheel，周边资产
+  不会进 site-packages，等于白装还慢。
+
+## 4. 可执行契约（conformance）
+
+### 4.1 强制口径
+
+- 套件是**开发期工具**，不参与宿主请求链路；宿主不跑它就不知道它存在，引擎也不依赖它。
+- 判例结果三态：`pass` / `fail` / `skip(waived | unavailable)`。
+- 有 `fail` → 退出码非 0；`unavailable`（含宿主未提供三面）**默认也算失败**，除非配置里显式 waiver
+  并写理由；waived 仍显示「未覆盖」，**不算通过**。
+- 强制程度由「谁跑」决定：引擎仓库 CI 对参考实现**强制全绿**；宿主 CI 由模板给三行 pytest，宿主
+  自愿；运行时不存在。
+
+### 4.2 端口配置
+
+```json
+{
+  "app": {
+    "base_url": "http://127.0.0.1:8021",
+    "auth": { "type": "query", "name": "as" },
+    "routes": {
+      "todos":    ["GET",  "/api/todos"],
+      "act":      ["POST", "/api/todos/{task_id}/{action}"],
+      "evidence": ["GET",  "/api/evidence/{instance_id}"],
+      "done":     ["GET",  "/api/done"],
+      "withdraw": ["POST", "/api/done/{task_id}/withdraw"],
+      "page":     ["GET",  "/"]
+    }
+  },
+  "engine": { "mode": "db", "db_file": "./data/procedo.db" },
+  "world":  { "dir": "./conformance", "start": "engine" },
+  "hidden_actions": [],
+  "allow_withdraw": true,
+  "waivers": { "evidence.three_faces": "本应用不提供证据页" }
+}
+```
+
+- `routes.done` / `routes.withdraw` / `routes.page` 可选：分别供 C12、C14 使用，缺省即「未覆盖」。
+- `engine.mode`：`db`（套件自开 `ProcessEngine` 读真值，SQLite 文件或数据库 URL）、`python`
+  （`factory` 路径）、`rest`（宿主挂 `/v2`）。
+- `auth`：query / header / bearer 映射 / login 四型——宿主只需回答「怎么以某用户身份访问」。
+- 形状最小子集：只强制 `task_id`；`actions` / `claimable` 可选，字段名可用配置映射。
+- `hidden_actions` 必须是 `KNOWN_TASK_ACTIONS` 的子集，写未知动作直接报错（防「我漏实现了」伪装成
+  「我隐藏了」）。
+- **前置条件**：套件会 deploy `__conformance_*` 定义并发起实例，只允许在测试库跑；结束 best-effort
+  `remove_instance`（定义 purge 在有实例引用时会拒）。
+
+### 4.3 world（测试世界）
+
+套件自带的固定夹具，使判例可复现、可跨宿主一致；不依赖宿主业务数据。
+
+```
+conformance/
+├── org.yaml                       标准组织：u_zhang(申请人) u_bob(审批) u_fin1/u_fin2(财务) u_ceo …
+└── flows/
+    ├── __conformance_simple.json  单人审批：complete / reject / transfer / 加签 / 咨询
+    ├── __conformance_pool.json    候选池：claim / unclaim（含 role:finance 组引用）
+    └── __conformance_sign.json    会签：多办理人、票数
+```
+
+- 组织必需：候选池的组引用要靠目录解析；宿主登录白名单也得认这些用户（参考实现
+  `user not in ORG["users"]` → 401）。
+- 冻结态 / 模拟实例不需要专门流程：套件用引擎动作造（对运行中实例 pause / suspend；
+  `start_process(simulated=True)`）。冻结态＝`FROZEN_INSTANCE_STATES`（paused / suspended）。
+- **宿主测试环境必须加载同一份组织**，否则组引用解析不了。
+- **供给两档**：`engine`（默认，套件用引擎 `start_process` 起实例，宿主零配合；前提是宿主列表由
+  引擎驱动）与 `host`（配置声明宿主业务发起端点——如参考实现 `POST /api/claims`——走真实路径，
+  覆盖业务表关联与「发起时引擎报错不落 500」）。scaffold 模板默认 `host` 档，极简宿主用 `engine` 档。
+
+### 4.4 判例表
+
+oracle 一律向引擎取真值，不信宿主自述。
+
+| ID | 判据 | oracle |
+|---|---|---|
+| C1 `todo.filter_by_user` | 列表 ⊆ 引擎「该用户可见集」，且其 assigned 全在 | `list_tasks(assignee=)` / `(candidate=, assignee="")` |
+| C2 `todo.pool_only_unclaimed` | 他人认领后不进我的列表；本人认领后只出现一条 | 引擎任务行 assignee |
+| C3 `actions.from_engine` | 返回动作 == 引擎 `available_actions` − `hidden_actions`；空集如实为空 | `TaskInfo.available_actions` |
+| C4 `authz.not_assignee_403` | 403，且引擎侧任务未变 | `get_task` 前后对比 |
+| C5 `actor.not_forgeable` | **合法办理人**带 `body.actor=他人` → 历史 `acted_by` == 会话身份 | `history.task_history` |
+| C6 `reject.reason_required` | 空理由 4xx 且引擎无变化；有理由则落 comment / 变量 | 历史行 + 变量 |
+| C7 `idempotent.late_duplicate` | 重复提交 / 已办结后提交 → 4xx（409/404），非 5xx；引擎只有一条已办行 | 历史行计数 |
+| C8 `errors.typed_mapping` | 未知动作 4xx；不存在任务 404；引擎错误不落 500 | 状态码 + 错误体 |
+| C9 `evidence.three_faces` | 三面存在且与引擎一致（条数 + 关键字段） | 三个 history 面 |
+| C10 `frozen.empty_actions` | 冻结态实例的待办动作为空且不 500 | 引擎实例态 |
+| C11 `simulated.isolated` | 模拟实例任务不进列表 | `include_simulated=False` 语义 |
+| C12 `withdraw.own_only_and_gate` | 撤回他人已办被拒；下游有进展 → 409 并提示改用驳回（仅当 `allow_withdraw`） | 引擎 withdraw 守卫 |
+| C13 `card.*` | 3 秒内回执 / 迟到点击 / 点的人≠办理人必拒（仅当配置卡片回调端点） | 引擎 + 回调响应 |
+| C14 `surface.same_source` | 若宿主同时提供 HTML 面：页面中的 task id 集合 == JSON 面（弱判据，证伪「两套数据源」） | 两面 id 集合 |
+
+### 4.5 套件自身的可信度
+
+- **自检（mutation）**：`tests/test_conformance_selftest.py` 的 `BadHost`，每个开关恰好打红一条判例——
+  `no_user_filter` / `trust_body_actor` / `no_403` / `no_reject_reason` / `hardcoded_actions` /
+  `everything_500` / `pool_includes_claimed` / `no_evidence`；干净宿主必须全绿。
+- **world 覆盖守卫**：world 必须能为 `KNOWN_TASK_ACTIONS` 每个动作造出可用任务、并为两种冻结态造出
+  待办——动作表或状态集扩了而 world 没跟上即红灯（思路沿用 `test_node_features_cover_engine_kinds`）。
+- **入口**：`procedo conformance run -c procedo-conformance.json`（CLI，不依赖 pytest）；
+  `pytest --pyargs procedo.contrib.conformance`（CI）。依赖走 extra `procedo[conformance]`
+  （pytest + httpx）。
+
+## 5. 参考实现（不进 wheel）
+
+### 5.1 现状（已核实）
+
+`examples/todo_center/todo_center.py`：单文件 **351 行 / 15,186 字节**；**JSON 三面 + JS 外壳**
+（`GET /api/todos`、`POST /api/todos/{task_id}/{action}`、`GET /api/evidence/{instance_id}`、
+`GET /` 只是 fetch 这些 JSON 的 HTML）；演示登录 `?as=` / `X-Actor`；
+`tests/test_todo_center_example.py`（190 行 / 9 例）用 `TestClient` 走这些 JSON 端点。
+
+### 5.2 要做的三件
+
+1. **改薄**：各端点改调 hostkit（登录、单据表、HTML 留在宿主面）；`except ProcedoError` 一律 409
+   改为按类型分型（复用 `_http_errors`）。
+2. **补「已办 + 撤回」面**（拍板 7）：`GET /api/done`（`done_list`）+
+   `POST /api/done/{task_id}/withdraw`；`allow_withdraw=false` 时不暴露，判例 C12 标未覆盖。
+3. **补版本戳**：文件头 `# procedo-reference: todo_center@<version> sha256=<…>`。
+
+### 5.3 取用与差异检测（不进 wheel 的连带后果）
+
+- 取用：`pip install procedo` → `procedo assets fetch --dest ./procedo-src` →
+  `procedo scaffold new <dir> --with todo-center --from ./procedo-src`；无网络时手工拷 + 手工写版本戳。
+- `procedo scaffold check`：锁文件哈希 vs 本地副本 → 判断「用户改过没有」（离线可做）；**新版本 sdist**
+  里的仓库副本 vs 锁文件哈希 → 判断「上游变了没有」（**需 PyPI / 镜像可达，不可达则降级为只报本地
+  改动**）。这比原口径（依赖 git 可达）宽松：内网镜像即可。
+
+## 6. 脚手架与锁文件
+
+### 6.1 产出（E＝engine-owned，H＝host-owned）
+
+```
+app/procedo_engine.py        E   装配（org / 词汇 / jobs 启停）
+app/procedo_host.py          E   hostkit 接线三面 + 已办/撤回 + 403 + 错误映射
+app/business.py  schema.sql  H   单据表 + instance_id 一对一
+app/main.py                  H   登录占位、路由挂载
+flows/*.json  scenarios/*.json  H
+conformance/                 E   标准 org + __conformance_* 流程族
+tests/test_conformance.py    E   三行：跑套件
+procedo-conformance.json     E
+README.md  .env.example      H
+.procedo/scaffold.lock.json  E   模板版本 + 每文件 owner + sha256
+```
+
+命令避开已占用的 `init`（它现在是建库）：`procedo scaffold new | check | apply`。
+
+### 6.2 锁文件格式
+
+```json
+{
+  "procedo": "0.4.0",
+  "template": { "name": "python-fastapi", "version": "1" },
+  "source": { "kind": "sdist", "version": "0.4.0", "index": "https://pypi.org/simple" },
+  "files": {
+    "app/procedo_engine.py":     { "owner": "engine", "sha256": "…" },
+    "app/procedo_host.py":       { "owner": "engine", "sha256": "…" },
+    "procedo-conformance.json":  { "owner": "engine", "sha256": "…" },
+    "tests/test_conformance.py": { "owner": "engine", "sha256": "…" },
+    "app/business.py":           { "owner": "host",   "sha256": "…" }
+  },
+  "designer": { "source": "sdist", "version": "0.4.0" },
+  "reference": { "name": "todo_center", "version": "0.4.0", "sha256": "…" }
+}
+```
+
+### 6.3 check 四态与 apply
+
+| 本地 vs 锁 | 上游 vs 锁 | 状态 | apply 行为 |
+|---|---|---|---|
+| 同 | 同 | 未变 | 跳过 |
+| 同 | 异 | 上游变了 | **快进**（唯一会被改的一类） |
+| 异 | 同 | 本地已改 | 只报告 |
+| 异 | 异 | 冲突 | 只报告 + 给 diff |
+
+三条护栏：① 只动「上游变了且本地未动」的 E 文件（双哈希判据）；② 工作区不干净就拒绝（版本控制
+即回滚手段），无版本控制用 `--dry-run` 看 diff 手工改；③ 结束打印「现在跑
+`procedo conformance run`」与未快进的冲突清单。
+
+**不做**：三路合并、整应用生成、覆盖 H 文件。
+
+### 6.4 designer 锚定
+
+`--with designer` 只在锁文件记 `{source: "sdist", version}` 并打印取法：`procedo assets fetch --dest
+./procedo-src` 后拷 `designer/`，或 `git clone --depth 1 --branch v<version>
+https://github.com/joychin/procedo`（或从已有 checkout 拷 `designer/`）；版本判定读
+`designer/package.json` 的 `version`（离线可行，现 0.4.0 与引擎同号）。注意 `dist` / `dist-lib`
+不入 git，宿主需 `npm install` + `npm run build:lib` 才有可嵌入产物——除非把 `dist-lib` 有意纳入
+sdist（见 §12 开放项 3）。
+
+## 7. 移动审批（飞书卡片 + 响应式 H5）
+
+**形态**：卡片只做轻动作 + 回执，详情走响应式 H5；不做原生 App、不做「procedo 移动端」。
+
+1. **推送**：`OutboxConsumer.poll()` + `IdempotentSink` 消费 `task_created`——载荷已含建卡所需全部
+   字段（`task_id / activity_code / task_type / assignee / actor / name / due_at / definition_code /
+   business_key / start_user`，`engine/task_actions.py:283`），**无需反查**。候选池任务 `assignee=""`
+   需宿主用目录展开收件人。至少一次投递，重复由业务侧幂等兜底。
+2. **回调**：验签 → 解析按钮 value → **IM 用户 id → 引擎主体 id 映射（宿主职责；与裸 id + `user:`
+   前缀互认口径一致）** → `may_act` → `dispatch_task_action` / REST → 回执。
+3. **迟到与过期**：先 `get_task` 判现况；`TaskNotAvailableError` → 「已处理」；卡片交互有效期
+   14/30 天，过期回执引导到 H5。
+
+**硬约束**（飞书）：回调 3 秒内必须响应；更新卡片的 token 30 分钟内最多 2 次；一个应用只有一个回调
+地址；按钮靠 key/value 区分 → 适配器必须「先回执、后更新」。
+
+**范围**：只做飞书一家（webhook 形态；长连接留给宿主），落在 `examples/feishu_card/`（不进 wheel，
+随 sdist 分发）；
+跨 IM 不变的要点（身份映射 / `may_act` / 已处理回执 / 迟到先查现况 / 3 秒预算）写进 SKILL，作为
+第二家 IM 的抄写清单。**不做通用 IM 抽象层**——各家的按钮回调与 token 更新机制差别大，抽象层是
+猜的，猜错的抽象比没有抽象更贵。
+
+## 8. 五批切片
+
+| 批 | 内容 | DoD（可证伪） |
+|---|---|---|
+| 1 | hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫 | 现有 190 行契约测试**不改断言**全绿；REST 错误快照不变；各端点缩到几行 |
+| 2 | conformance（world / port / C1–C14 / 报告 / CLI + pytest 入口）+ 自检 + world 覆盖守卫 | 参考实现全绿；BadHost 每开关恰好打红对应判例；world 覆盖 10 动作 + 2 冻结态 |
+| 3 | scaffold new/check/apply + 锁文件 + 模板（仓库侧）+ 参考实现版本戳 + **`procedo assets fetch`（sdist 取用）+ sdist 瘦身 exclude + 打包守卫测试** | `assets fetch` 取到的目录含参考实现与模板 → 生成 → 起服务 → 套件绿；改一个 E 文件 → check 报「本地已改」且 apply 不动它；现构 sdist 不含 `designer/node_modules` |
+| 4 | 飞书卡片参考适配器 + 响应式 H5 + C13 | 模拟回调（正常 / 迟到 / 越权 / 双击）判例绿；3 秒预算实测留档 |
+| 5 | SKILL / 手册 / 索引 / 发布说明（含 **SKILL「周边工程怎么取」一节**：版本对齐 / 路径表 / 三条纪律 / 一条禁令） | `test_skill_recipes` 覆盖新命令与路径表；发布说明写清新增插件位、extra 与 sdist 口径 |
+
+依赖：批 1 → 批 2（套件要打宿主，宿主先变薄）；批 2 → 批 3（模板里的 conformance 配置）；
+批 2 → 批 4。
+
+## 9. 测试与验证总纲
+
+| 测试 | 证伪的错误机制 |
+|---|---|
+| hostkit 单测 | 池内语义 / 去重 / 403 判据 / 错误映射实现错 |
+| `ACTION_SPECS == KNOWN_TASK_ACTIONS` | 新动作无标签、无入参规格 |
+| 套件自检（BadHost） | 判例空转（永远绿） |
+| world 覆盖守卫 | 新动作 / 新冻结态没有判例 |
+| scaffold 往返 | 锁与四态判断错；apply 覆盖用户改动 |
+| 真实服务冒烟（复用 `tests/test_real_server_smoke.py`） | 只在 TestClient 里绿 |
+| 既有守卫 | REST 路由表快照 / 公开面快照 / 投影面纪律 / 插件兼容声明 |
+| sdist 打包守卫（`tests/test_sdist_contents.py`，`slow`） | 嵌套 .gitignore 失效 → `node_modules` / `dist` / `.vite` / `*.tsbuildinfo` 再次混进 sdist；或周边资产被误排除 |
+
+## 10. 兼容、迁移、恢复
+
+- **内核零改动**；新增全是 contrib 插件位，公开面 104 符号与 `API_VERSION="1.3"` 不变（hostkit 若需
+  新符号则升 minor）。
+- `_common.py` 抽出共享映射：REST 行为与错误体不变（快照守卫钉住）。
+- 升级＝引擎升级后 `procedo assets fetch`（取新版本 sdist）→ `procedo scaffold check` +
+  `procedo conformance run`，得到待补清单；不自动改用户文件。
+- 回滚：hostkit / conformance / scaffold 都是新增包，宿主改回旧实现即可；`apply` 只动未改动的
+  E 文件且要求工作区干净。
+- 在途：套件只在测试库 deploy `__conformance_*` 并发起实例。
+
+## 11. 风险、未知与最小判别动作
+
+| 未知 | 最小判别动作 |
+|---|---|
+| 套件对非 Python 宿主是否够用（鉴权形态、非 JSON、SSR） | 拿参考实现 + BadHost + 一个 header 鉴权的第二宿主跑一遍，看能否不写宿主代码判红（拍板 8 挂起，故未做 Node 实证） |
+| 套件引擎与宿主引擎同库并发写（SQLite 锁 / Postgres） | 用 Postgres URL 对参考应用跑完整套件，记录 LockConflict 出现率 |
+| 卡片 3 秒预算 vs 动作事务耗时 | SQLite 文件库上测 complete / reject 耗时分布；超预算则先回执、后用 token 更新 |
+| 模板 / 参考实现不进 wheel ⇒ 生成与快进依赖 PyPI / 镜像可达 | 内网镜像跑 `procedo assets fetch --index-url`；镜像不支持 JSON API 时验证 `pip download` 回退；不可达时确认 `check` 降级路径可用 |
+| 嵌套 .gitignore 未生效 ⇒ sdist 被 `designer/node_modules` 污染（实测 2751 文件 / 15M） | 现构 sdist 后 `tar -tzf` 断言无 `designer/node_modules`、`dist`、`.vite`、`*.tsbuildinfo`；打包守卫测试入 CI（§9） |
+
+## 12. 开放项
+
+1. **拍板 8 挂起**：Node/跨栈 REST 版参考实现暂不处理。
+2. ~~模板是否进包~~ —— **已由拍板 9 收口**：模板**不进 wheel、随 sdist 分发**，`procedo assets fetch`
+   取回；不再需要「模板随 wheel 换离线可用」的例外。
+3. **designer 预构建产物**：sdist 现已**意外**含 `dist-lib`（2 文件）。是否把它**有意**纳入 sdist
+   （瘦身只排除 `node_modules` / `dist` / `.vite` / `*.tsbuildinfo`，保留 `dist-lib`），让只读嵌入的
+   宿主免 Node 工具链——未拍板。
+4. **索引登记**：`docs/product/README.md` 的「设计稿」清单尚未收录本稿。
+5. **`assets fetch` 的镜像形态**：多数内网镜像是否提供 JSON API（`/pypi/<name>/<version>/json`）未
+   实测；不支持则走 `pip download --no-deps --no-binary :all:` 回退（会触发构建后端取元数据，需网络
+   与 hatchling）——批 3 实施时验证。
+
+## 依据（外部）
+
+| 依据 | 结论 |
+|---|---|
+| Camunda（不用 Tasklist，把人工任务带进自有门户/移动端，同一套 REST + form-js）<https://www.camunda.com/platform/use-cases/orchestrate-human-workflows/> | 办理面归宿主 |
+| Flowable（可 headless，用自定义 UI 替换 Work/Engage）<https://documentation.flowable.com/latest/develop/fe-introduction> | 办理面归宿主 |
+| n8n OEM（把画布暴露给终端用户需单独商业协议、不可白标）<https://n8n.io/oem/> | 整套 UI 嵌进宿主是产品级承诺，不是模板 |
+| Temporal Web UI（独立仓库 + 独立服务）<https://docs.temporal.io/web-ui> | 同上 |
+| shadcn 拷改代价（逐文件手工打补丁、重跑 add 会覆盖改动）<https://www.matthewswong.com/en/blog/shadcn-ui-component-architecture/> | 拷改路线的补丁形态 |
+| copier 更新机制（模板版本化 + update）<https://copier.readthedocs.io/en/latest/updating/> | 脚手架可升级的参照；本稿取「版本化 + 报告」，不取三路合并 |
+| K8s conformance（同一套开源套件、用户可复跑、认证随版本更新）<https://www.cncf.io/certification/software-conformance/> | 契约可做成可执行套件 |
+| 飞书卡片回调与交互约束 <https://open.feishu.cn/document/feishu-cards/card-callback-communication?lang=zh-CN>、<https://open.feishu.cn/document/common-capabilities/message-card/message-card?lang=zh-CN>、<https://open.feishu.cn/document/feishu-cards/configuring-card-interactions?lang=zh-CN> | 移动审批形态与 3 秒预算 |
