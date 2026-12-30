@@ -45,6 +45,8 @@ procedo/contrib/mcp/
 | `GET /v2/definitions/{code}?major=&revision=` | `repository.get_definition_json` |
 | `POST /v2/definitions/{code}/retire` | `repository.retire(actor, reason)` |
 | `POST /v2/instances` | `runtime.start_process`（**补 §12 缺口**：spec 只列动作没列发起——对外集成面没有发起端点不可用；显式扩面，见 §2.1 尾注） |
+| `POST /v2/instances`（`body.sync=true`） | `runtime.start_process_result(sync=True)`（**2026-12-30 同步调用批**，sync-invocation-design.md）：跑完 200 / 仍在跑 202，均返回 `InstanceResult{instance_id, state, result}`；缺省形状不变 |
+| `GET /v2/instances/{id}/result` | `runtime.instance_result`（结果查询；不存在 404） |
 | `POST /v2/instances/search` | `history.instances(state, definition_code)` |
 | `POST /v2/instances/{id}/{pause\|resume\|cancel\|terminate}` | `runtime.*` |
 | `POST /v2/instances/{id}/signal` | 见 §2.4（关联回执核验式映射） |

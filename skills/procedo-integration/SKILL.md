@@ -246,6 +246,61 @@ CREATE TABLE claims (
 3. **保留标识符**（引擎注入，别声明同名变量）：`initiator` `instance` `now` `task` `prev_task` `subject` `wait` `child_completed` `child_failed` `child_total`。
 条件位还能读 `prev_task`（上一站）、`node("code")`（任意节点事实）、`instance.*`。逐位点的可用词汇见 `docs/manual/05-expression.md`。
 
+## 纯自动流程：调一下拿结果（同步调用 + 响应契约）
+
+「算个额度、判个风险、校个库存」这类**没有人工节点**的流程，应用最自然的用法是函数调用——
+发起后当场拿结果。做法两步：
+
+**① 定义里声明响应契约**（顶层 `response`，每个结束节点可带 `outcome`/`response_code`）：
+
+```json
+{
+  "code": "credit_check", "invocation": "sync",
+  "response": {
+    "mappings": {"approved": "amount <= limit", "reason": "amount > limit ? '超额' : '正常'"},
+    "data_schema": {"type": "object", "properties": {"approved": {"type": "boolean"}}}
+  },
+  "nodes": [
+    {"code": "start", "kind": "start"},
+    {"code": "ok",  "kind": "end", "outcome": "success", "response_code": "PASS"},
+    {"code": "no",  "kind": "end", "outcome": "failure", "response_code": "FAIL", "response_message": "超额"}
+  ],
+  "flows": [
+    {"source": "start", "target": "ok",  "condition": "amount <= limit"},
+    {"source": "start", "target": "no",  "is_default": true}
+  ]
+}
+```
+
+**② 同步发起**（Python / REST 二选一）：
+
+```python
+view = engine.runtime.start_process_result("credit_check", start_user=user_id,
+                                           variables={"amount": 1200, "limit": 5000}, sync=True)
+view.state            # "completed"——纯自动流程当次跑完
+view.result.outcome   # "success" | "failure"（业务结果，不是引擎故障）
+view.result.code      # "PASS" / "FAIL"（结束节点上的 response_code）
+view.result.data      # {"approved": true, "reason": "正常"}（mappings 求值结果）
+```
+
+```
+POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": {...}, "sync": true}
+→ 200 {"instance_id": "...", "state": "completed", "result": {...}}   跑完了
+→ 202 {..., "state": "running", "result": null}                      还在跑，稍后 GET /v2/instances/{id}/result
+```
+
+三条边界（都实测过）：
+
+- **含人工任务 / 等待节点的流程拿不到同步结果**：同步请求会如实返回 `running` + `result: null`
+  （HTTP 202），不会等。要「承诺可同步」就把顶层写成 `"invocation": "sync"`——含人工节点直接
+  发布期 ERROR，比上线后才发现拿不到结果强。
+- **`"invocation": "async"` 的流程拒绝同步请求**（`InvocationNotSupportedError` / HTTP 422）：
+  给审批类长流程用，防止调用方误以为能当场拿结果。
+- **mappings 是 CEL 表达式**，只能引用已声明变量（发布期检查）和 `now`/`initiator`/`instance.*`/
+  `node("code")`/`prev_task`；写错是 ERROR 不是警告。`task.*` 在这里不可用。
+  业务失败（`outcome: "failure"`）时实例状态仍是 `completed`——它是流程语义，不是故障，
+  不要按 `failed` 去告警。
+
 ## 任务动作：别自己写状态机
 
 服务端已算好每个任务此刻能做什么：`task.available_actions`（complete / reject / transfer / assist / add_countersigner / consult / unclaim）。UI 按这个列表渲染按钮，不要自己从 state 推断。
@@ -386,5 +441,6 @@ issues = validate_definition(spec, create_registry(),
 
 - `docs/manual/`：03 定义 / 05 表达式 / 06 任务 / 07 实例 / 08 异步消息 / 09 观察审计 / 11 部署
 - `docs/API.md`：四服务全 API 参考
+- `docs/product/kernel-v2/sync-invocation-design.md`：同步调用 + 响应契约的完整语义（校验规则、事件载荷、MCP/CLI 对应面）
 - `docs/integration.md`：部署、运维、日志接入
 - `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）、`todo_center/`（待办中心单文件参考实现，见上方契约）

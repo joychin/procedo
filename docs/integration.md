@@ -207,6 +207,10 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   consult/complete_consult/add_countersigner/withdraw`；已办查询 `POST /v2/tasks/
   history/search`（待办面 state 词表仅 `ready|null`——任务终态行即删入历史表）；
   实例详情 `GET /v2/instances/{id}`（2026-10-24 对打修复批补齐）。
+  同步调用（2026-12-30）：`POST /v2/instances` 带 `"sync": true`——纯自动流程当次
+  返回 200 与结果信封（定义顶层 `response` 声明返回什么），含人工任务/等待返回 202
+  （`result: null`，用 `GET /v2/instances/{id}/result` 轮询）；定义声明
+  `invocation: async` 时同步请求 422。
   运维面（2026-12-28 收尾）：`POST /v2/definitions/validate` 只校验不发布
   （设计时 + 部署期 L3/L4，返回 `{ok, issues}`）；deploy 响应带 `warnings`；
   `POST /v2/incidents/{id}/resolve` 处置故障单（五动作）；`claim/unclaim`

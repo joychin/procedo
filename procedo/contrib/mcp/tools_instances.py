@@ -66,25 +66,46 @@ def instance_tools(engine: ProcessEngine) -> list[ToolSpec]:
         if reuse not in ("reject", "return_existing", "allow_duplicate"):
             raise McpToolError(f"reuse 不合法：{reuse!r}（参数错误非不存在）")
         actor = require_actor(args)
-        return {
-            "instance_id": runtime.start_process(
-                code,
-                start_user=text_or_none(args, "start_user") or actor,
-                variables=dict_or_none(args, "variables"),
-                business_key=text_or_none(args, "business_key"),
-                major=int_or_none(args, "major"),
-                revision=int_or_none(args, "revision"),
-                idempotency_key=text_or_none(args, "idempotency_key"),
-                reuse=cast("Literal['reject', 'return_existing', 'allow_duplicate']", reuse),
-            )
-        }
+        sync = args.get("sync")
+        if sync is not None and not isinstance(sync, bool):
+            raise McpToolError("sync 须为布尔（true=同步调用：命令内跑完即返回结果信封）")
+        if not sync:
+            return {
+                "instance_id": runtime.start_process(
+                    code,
+                    start_user=text_or_none(args, "start_user") or actor,
+                    variables=dict_or_none(args, "variables"),
+                    business_key=text_or_none(args, "business_key"),
+                    major=int_or_none(args, "major"),
+                    revision=int_or_none(args, "revision"),
+                    idempotency_key=text_or_none(args, "idempotency_key"),
+                    reuse=cast("Literal['reject', 'return_existing', 'allow_duplicate']", reuse),
+                )
+            }
+        # 同步调用：启动命令跑到静止即返回——state=completed 带 result；仍在跑
+        # result=null（按 instance_id 用 query_instance 轮询）
+        result = runtime.start_process_result(
+            code,
+            start_user=text_or_none(args, "start_user") or actor,
+            variables=dict_or_none(args, "variables"),
+            business_key=text_or_none(args, "business_key"),
+            major=int_or_none(args, "major"),
+            revision=int_or_none(args, "revision"),
+            idempotency_key=text_or_none(args, "idempotency_key"),
+            reuse=cast("Literal['reject', 'return_existing', 'allow_duplicate']", reuse),
+            sync=True,
+        )
+        return result.model_dump(mode="json")
 
     def query_instance(args: dict[str, Any]) -> Any:
         instance_id = text(args, "instance_id", required=True)
         instance = runtime.get_instance(instance_id)
+        # 流程响应结果信封（completed 恒有；未完成为 null）
+        envelope = runtime.instance_result(instance_id).result
         return {
             "instance": instance.model_dump(mode="json"),
             "variables": runtime.variables_of(instance_id),
+            "result": envelope.model_dump(mode="json") if envelope is not None else None,
         }
 
     def signal_instance(args: dict[str, Any]) -> Any:
@@ -113,7 +134,12 @@ def instance_tools(engine: ProcessEngine) -> list[ToolSpec]:
     return [
         ToolSpec(
             name="start_instance",
-            description="发起流程实例（定义快照；幂等三策略）",
+            description=(
+                "发起流程实例（定义快照；幂等三策略）。sync=true 同步调用：纯自动流程"
+                "在启动命令内跑完即返回 {instance_id, state, result}（流程响应契约的"
+                "结果信封）；含人工任务/等待则 state=running、result=null，按 "
+                "query_instance 轮询。定义声明 invocation=async 时同步请求报参数错。"
+            ),
             input_schema={
                 "type": "object",
                 "properties": {
@@ -125,6 +151,7 @@ def instance_tools(engine: ProcessEngine) -> list[ToolSpec]:
                     "major": {"type": "integer"},
                     "revision": {"type": "integer"},
                     "idempotency_key": {"type": "string"},
+                    "sync": {"type": "boolean"},
                     "reuse": {
                         "type": "string",
                         "enum": ["reject", "return_existing", "allow_duplicate"],
@@ -136,7 +163,7 @@ def instance_tools(engine: ProcessEngine) -> list[ToolSpec]:
         ),
         ToolSpec(
             name="query_instance",
-            description="实例概要 + 变量值全集（只读）",
+            description="实例概要 + 变量值全集 + 结果信封 result（只读；未完成为 null）",
             input_schema={
                 "type": "object",
                 "properties": {"instance_id": {"type": "string"}},

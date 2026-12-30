@@ -62,6 +62,7 @@ CASES: list[McpCase] = [
     _c("start_instance", "revision", "1", code="task_flow", actor="u"),
     _c("start_instance", "idempotency_key", {"a": 1}, code="task_flow", actor="u"),
     _c("start_instance", "reuse", 123, code="task_flow", actor="u"),
+    _c("start_instance", "sync", "yes", code="task_flow", actor="u"),  # 同步调用批
     _c("query_instance", "instance_id", {"a": 1}),
     _c("signal_instance", "instance_id", {"a": 1}, name="m"),
     _c("signal_instance", "name", {"a": 1}, instance_id="{wid}"),

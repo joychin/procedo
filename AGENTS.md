@@ -1452,3 +1452,34 @@ Simple 索引传播滞后数分钟，JSON API 先行）跑通 deploy→办理→
 抓到旧运行）；PyPI 页实测＝0.3.2、围栏外相对链接残留 0、GitHub 绝对链接 25 条、页内锚点保留。
 **环境知识点修正**：PyPI 的 JSON API 与 /simple/ 索引各自独立缓存、先后不定（0.3.1 时 JSON 先行、
 0.3.2 时 simple 先行）——自动化等发布应轮询 /simple/（安装走它）再验 JSON。
+
+**同步调用 + 流程响应契约批（2026-12-30，飞书 aPaaS 对拍第一项；用户裁定「这个要做」；设计=
+docs/product/kernel-v2/sync-invocation-design.md；范围变更已记《本期建设边界》backlog 附录）**：
+对拍飞书 aPaaS「流程」手册后的落地——「AI 生成应用」最自然的调用方式是「调一下拿结果」，此前发起
+只返回实例 ID。① **定义层**：顶层 `invocation`（auto 缺省/sync/async——sync 是承诺：含 user_task/
+wait 设计期 ERROR、子流程可同步性部署期核验；async 拒绝同步请求；auto 存量零影响）+ `response`
+（`mappings` 字段→CEL 结束时刻按实例上下文求值、`data_schema` 可选、默认 code/message 字面量）；
+结束节点 `outcome`（success/failure 业务结果）/`response_code`/`response_message`。② **结果信封**
+`FlowResult{outcome, code, message, data}` 落 `wf_process_instance.result`（迁移 0010）：EndBehavior
+先求值再 complete_instance，后者对未写入的 completed（管理员强制完成）按流程级默认补算——
+**completed 恒有 result**，cancelled/terminated 为 NULL；`process_completed` 载荷带 result。③ **同步
+不等待不开线程**：启动命令同步跑到静止，`start_process_result` 同一事务读回 `InstanceResult
+{instance_id, state, result}`（`start_process` 公开签名不变、内部成薄壳）；async 声明的同步请求在
+建实例之前抛 `InvocationNotSupportedError`（422）。④ **业务失败与引擎 failed 分开**：outcome=
+failure 只进信封、实例恒 completed（业务被拒不触发告警）。⑤ **校验**：新位点 `response` 进全位点单轨
+（`response.formula.invalid`/`variable.unknown`/`task_unavailable`；node()/prev_task 位点放开）；
+`invocation.sync.blocking_node` ERROR、`invocation.sync.subprocess` WARNING；部署期
+`check_sync_subprocesses`（住 validator_response.py，validator_deploy 调用）——子流程 async/含阻塞
+节点 ERROR 拦发布、未发布 WARNING；坏 data_schema ERROR。⑥ **版本判定 R5/R6**：改只接异步、删响应
+输出字段/收紧响应 schema＝破坏（major）；semantic_diff 列出 invocation/response 变化。⑦ **三面**：
+REST `body.sync=true`（跑完 200 / 仍在跑 202，缺省形状不变）+ `GET /v2/instances/{id}/result`；
+MCP `start_instance` 增 `sync`、`query_instance` 增 `result`（工具数冻结 21 不变）；CLI `instance start
+--sync`（仍在跑退出码 2）/`instance result`。⑧ **设计器**：流程设置新增「调用方式」「响应契约」两节
+（折叠节/JSON 映射框抽 SectionKit 共用）；结束节点新增「响应」分组且 **end 不再单例**（调色板
+「结束(成功)」「结束(失败)」两预设，一个终点不留由 structure.end.missing 兜底）。⑨ 公开面 +4
+（FlowResponse/FlowResult/InstanceResult/InvocationNotSupportedError，API_VERSION 1.1→1.2）；README
+符号数 98→102；守卫同步（REST 路由快照 +1、错误映射表 +1、目录位点快照、MCP/REST 入参守卫矩阵各 +1、
+Alembic 元数据对比）。**发现未动**：`CallActivitySpec.is_synchronous` 引擎零消费（设计器可勾、运行期
+恒等待子实例结算）——与本批正交，记 backlog。测试：semantics/test_flow_result.py 10 例 +
+test_rest_sync_invoke.py 4 例 + test_sync_invoke_projections.py 5 例。**1772 全绿（randomized 3 例
+另跑全绿），五道门全过。**

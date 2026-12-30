@@ -141,14 +141,21 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
         if instance.state in UNSETTLED_INSTANCE_STATES:
             instance.state = end_status
             instance.finished_at = self.config.now()
+            if end_status == InstanceState.COMPLETED.value:
+                # completed 实例恒有结果信封：结束节点已带 outcome/code 写入，
+                # 管理员强制完成（未经结束节点）按流程级默认求值
+                from procedo.engine.flow_result import ensure_instance_result
+
+                ensure_instance_result(self, session, instance)
             session.flush()
             if end_status == InstanceState.COMPLETED.value:
                 # 仅 completed 在此发事件：cancelled/
                 # terminated 由调用方独占（带 actor/reason/cascade 溯源）——
-                # 此前终止路径双发假 cancelled（状态与事件序列矛盾）
+                # 此前终止路径双发假 cancelled（状态与事件序列矛盾）。
+                # 载荷带结果信封：订阅方不必反查实例即可拿到流程响应
                 self.record_event(
                     DomainEvent.PROCESS_COMPLETED,
-                    {"end_status": end_status},
+                    {"end_status": end_status, "result": dict(instance.result or {})},
                     instance.id,
                 )
             from procedo.engine.subprocess_support import resume_parent_if_waiting

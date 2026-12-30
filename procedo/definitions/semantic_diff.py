@@ -128,4 +128,54 @@ def semantic_diff(base: ProcessDefinition, target: ProcessDefinition) -> list[di
             detail = f"修改流程变量 {name}：{', '.join(fields)}"
             changes.append({"type": "variable", "action": "changed", "key": name, "detail": detail})
 
+    # —— 调用方式与响应契约（同步调用批）——
+    if base.invocation != target.invocation:
+        detail = f"调用方式：{base.invocation} → {target.invocation}"
+        changes.append({"type": "meta", "action": "changed", "key": "invocation", "detail": detail})
+    base_map = dict(base.response.mappings) if base.response is not None else {}
+    target_map = dict(target.response.mappings) if target.response is not None else {}
+    for name in sorted(target_map.keys() - base_map.keys()):
+        changes.append(
+            {
+                "type": "response",
+                "action": "added",
+                "key": name,
+                "detail": f"新增响应输出字段 {name}",
+            }
+        )
+    for name in sorted(base_map.keys() - target_map.keys()):
+        changes.append(
+            {
+                "type": "response",
+                "action": "removed",
+                "key": name,
+                "detail": f"删除响应输出字段 {name}",
+            }
+        )
+    for name in sorted(base_map.keys() & target_map.keys()):
+        if base_map[name] != target_map[name]:
+            changes.append(
+                {
+                    "type": "response",
+                    "action": "changed",
+                    "key": name,
+                    "detail": f"修改响应输出字段 {name} 表达式",
+                }
+            )
+    base_code = (
+        (base.response.code, base.response.message) if base.response is not None else ("", "")
+    )
+    target_code = (
+        (target.response.code, target.response.message) if target.response is not None else ("", "")
+    )
+    if base_code != target_code:
+        changes.append(
+            {
+                "type": "response",
+                "action": "changed",
+                "key": "code",
+                "detail": "修改流程级默认响应码/描述",
+            }
+        )
+
     return changes

@@ -21,8 +21,10 @@ from procedo.runtime.registry import NodeRegistry
 __all__ = [
     "DeadlineStrategy",
     "DefinitionStatus",
+    "FlowResponse",
     "InstanceDeadline",
     "InvalidDefinitionData",
+    "Invocation",
     "NodePosition",
     "ProcessDefinition",
     "ProcessVariable",
@@ -31,6 +33,11 @@ __all__ = [
     "load_definition",
     "load_definition_file",
 ]
+
+# 调用方式声明：auto＝既能同步也能异步（同步请求下流程在启动命令内跑完即
+# 返回结果，否则 202 交调用方轮询）；sync＝承诺可同步（设计期拦人工任务/等待，
+# 子流程可同步性部署期核验）；async＝只接异步（同步请求 422）。
+Invocation = Literal["auto", "sync", "async"]
 
 
 class DefinitionStatus(StrEnum):
@@ -107,6 +114,29 @@ class StartMessageDecl(BaseModel):
     business_key: str = ""
 
 
+class FlowResponse(BaseModel):
+    """流程响应契约：流程结束时返回给调用方的结果（同步调用 / 结果查询 / 事件）。
+
+    结果信封 ``FlowResult{outcome, code, message, data}`` 在结束节点求值落库
+    （``wf_process_instance.result``）：
+
+    - ``mappings``：输出数据 ``data``——字段名 → CEL 值表达式，求值于实例上下文
+      （变量 + initiator/instance/now + node()/prev_task 判断面词汇）；裸标识符
+      缺键得 None（数据缺失≠求值错，同子流程映射），其余表达式求值错＝技术故障；
+    - ``data_schema``：``data`` 的 JSON Schema（2020-12，可选）——有值时结果不合格即
+      技术故障（图纸自己产出了不合约的输出），与 input 契约三边界同口径；
+    - ``code`` / ``message``：流程级默认响应码与描述（**字面量**；动态值放 data）；
+      结束节点可逐个覆盖（``EndSpec.response_code/response_message``）。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    mappings: dict[str, str] = Field(default_factory=dict)
+    data_schema: dict[str, Any] | None = None
+    code: str = ""
+    message: str = ""
+
+
 class InvalidDefinitionData(DefinitionError):
     """定义数据不是合法的 JSON 对象。"""
 
@@ -131,6 +161,11 @@ class ProcessDefinition(BaseModel):
     deadline: InstanceDeadline | None = None
     # 消息启动声明——启动订阅=定义派生（published 即生效）
     start_on_message: list[StartMessageDecl] = Field(default_factory=list)
+    # 调用方式声明（auto/sync/async，见 Invocation）；缺省 auto＝同步请求下
+    # 启动命令内跑完即返回结果，否则 202 交调用方轮询——存量流程零影响
+    invocation: Invocation = "auto"
+    # 流程响应契约（可选）：结束时求值 mappings → FlowResult 落实例 result 列
+    response: FlowResponse | None = None
     # SerializeAsAny：节点按实例类型（Spec 子类）序列化，否则子类字段会在 dump 时丢失
     nodes: list[SerializeAsAny[FlowNode]] = Field(default_factory=list)
     flows: list[SequenceFlow] = Field(default_factory=list)

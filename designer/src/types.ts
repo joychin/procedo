@@ -34,6 +34,17 @@ export type StartMessageDecl = {
   business_key?: string
 }
 
+/** 流程响应契约:结束时返回给调用方的结果(mappings 结束时刻按流程变量求值) */
+export type FlowResponse = {
+  /** 输出数据:字段名 → CEL 值表达式 */
+  mappings?: Record<string, string>
+  /** 输出数据的 JSON Schema(可选;不合格=技术故障) */
+  data_schema?: Record<string, unknown> | null
+  /** 流程级默认响应码/描述(字面量;结束节点可覆盖;空=成功 0/success、失败 1/failure) */
+  code?: string
+  message?: string
+}
+
 export type Spec = {
   code: string
   name: string
@@ -48,6 +59,10 @@ export type Spec = {
   deadline?: { after_minutes: number; strategy: 'mark' | 'cancel' | 'terminate' } | null
   /** 消息启动声明(随定义发布生效) */
   start_on_message?: StartMessageDecl[]
+  /** 调用方式:auto(缺省,可同可异)/ sync(承诺可同步)/ async(只接异步) */
+  invocation?: 'auto' | 'sync' | 'async'
+  /** 流程响应契约(null=只有默认结果信封) */
+  response?: FlowResponse | null
   layout: Record<string, NodePosition>
 }
 

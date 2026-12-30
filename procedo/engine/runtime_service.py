@@ -6,13 +6,13 @@ import uuid
 from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 
 from procedo.engine.incident_service import IncidentMixin
 from procedo.engine.instance_lifecycle import InstanceLifecycleMixin, _load, _to_info
+from procedo.engine.instance_result import InstanceResultMixin
 from procedo.engine.ops import CommandContext
 from procedo.engine.variable_actions import VariableActionsMixin
-from procedo.errors import DuplicateStartError, InstanceNotFoundError
+from procedo.errors import DuplicateStartError, InstanceNotFoundError, InvocationNotSupportedError
 from procedo.events.domain import DomainEvent
 from procedo.tasks.models import InstanceInfo
 
@@ -22,7 +22,9 @@ if TYPE_CHECKING:
 __all__ = ["RuntimeService"]
 
 
-class RuntimeService(InstanceLifecycleMixin, IncidentMixin, VariableActionsMixin):
+class RuntimeService(
+    InstanceLifecycleMixin, IncidentMixin, VariableActionsMixin, InstanceResultMixin
+):
     """实例运行时服务。"""
 
     def __init__(self, engine: ProcessEngine) -> None:
@@ -55,39 +57,17 @@ class RuntimeService(InstanceLifecycleMixin, IncidentMixin, VariableActionsMixin
                 allow_duplicate（明示放弃幂等）。key 与 definition_code 联合唯一，
                 并发撞车由唯一索引兜底后按策略收口。
         """
-
-        def _command(ctx: CommandContext) -> str:
-            return self._start(
-                ctx,
-                code,
-                start_user,
-                variables,
-                business_key,
-                None,
-                None,
-                major,
-                revision,
-                idempotency_key,
-                reuse,
-                simulated=simulated,
-            )
-
-        try:
-            return self._engine.execute(_command)
-        except IntegrityError as exc:
-            # 并发同 key 撞联合唯一索引：败者事务已回滚，新事务重查后按策略收口
-            if idempotency_key is None or reuse == "allow_duplicate":
-                raise
-            existing = self._engine.execute(
-                lambda ctx: self._existing_instance(ctx, code, idempotency_key)
-            )
-            if existing is None:
-                raise
-            if reuse == "reject":
-                raise DuplicateStartError(
-                    f"启动幂等键冲突（并发）：{code}#{idempotency_key} 已有实例 {existing}"
-                ) from exc
-            return existing
+        return self.start_process_result(
+            code,
+            start_user=start_user,
+            variables=variables,
+            business_key=business_key,
+            major=major,
+            revision=revision,
+            idempotency_key=idempotency_key,
+            reuse=reuse,
+            simulated=simulated,
+        ).instance_id
 
     def _existing_instance(self, ctx: CommandContext, code: str, key: str) -> str | None:
         """按 (definition_code, idempotency_key) 查已有实例。"""
@@ -116,19 +96,11 @@ class RuntimeService(InstanceLifecycleMixin, IncidentMixin, VariableActionsMixin
         simulated: bool = False,
         spec: dict[str, Any] | None = None,
         instance_id: str | None = None,
+        sync_requested: bool = False,
     ) -> str:
         import json
 
         from procedo.persistence.orm import ProcessInstanceRow as _Row
-
-        if idempotency_key is not None and reuse != "allow_duplicate":
-            existing = self._existing_instance(ctx, code, idempotency_key)
-            if existing is not None:
-                if reuse == "reject":
-                    raise DuplicateStartError(
-                        f"启动幂等键冲突：{code}#{idempotency_key} 已有实例 {existing}"
-                    )
-                return existing
 
         if spec is not None:
             # 草稿直通：不落定义表，版本列记草稿占位 (0, 0)——
@@ -140,6 +112,21 @@ class RuntimeService(InstanceLifecycleMixin, IncidentMixin, VariableActionsMixin
         else:
             snapshot = self._engine.repository.get_definition_json(code, major, revision)
             definition = self._engine.repository.get_definition(code, major, revision)
+        if sync_requested and definition.invocation == "async":
+            # 调用方式与流程声明冲突：建实例之前拒绝（不会「先起一个再拒绝」）
+            raise InvocationNotSupportedError(
+                f"流程 {code} 声明只接异步调用（invocation=async）——"
+                "去掉 sync 请求改为异步发起，或把定义的 invocation 改为 auto/sync"
+            )
+        if idempotency_key is not None and reuse != "allow_duplicate":
+            existing = self._existing_instance(ctx, code, idempotency_key)
+            if existing is not None:
+                if reuse == "reject":
+                    raise DuplicateStartError(
+                        f"启动幂等键冲突：{code}#{idempotency_key} 已有实例 {existing}"
+                    )
+                return existing
+
         # 写入口共用闸：保留词拒收 + input 契约边界①；子流程/消息启动同经此发起
         from procedo.definitions.contract import check_variable_write
 

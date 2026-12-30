@@ -148,11 +148,46 @@ def _rule_topology(base: ProcessDefinition, target: ProcessDefinition) -> list[s
     return violations
 
 
+def _rule_invocation(base: ProcessDefinition, target: ProcessDefinition) -> list[str]:
+    """R5：调用方式破坏＝从可同步（auto/sync）改成 async——既有同步调用方开始收到 422。
+    反向（async→auto/sync、auto→sync）只是放宽或加承诺，不破坏调用方。"""
+    if base.invocation != "async" and target.invocation == "async":
+        return [f"调用方式改为只接异步：{base.invocation} → async（既有同步调用将被拒）"]
+    return []
+
+
+def _rule_response_contract(base: ProcessDefinition, target: ProcessDefinition) -> list[str]:
+    """R6：响应契约破坏＝输出字段被删（调用方读 data.<字段> 会缺键）、输出 schema 收紧
+    （required 扩大 / 既有字段类型变化）、契约整体移除。加字段、放宽不算。"""
+    base_map = dict(base.response.mappings) if base.response is not None else {}
+    target_map = dict(target.response.mappings) if target.response is not None else {}
+    violations: list[str] = []
+    removed = sorted(base_map.keys() - target_map.keys())
+    if removed:
+        violations.append(f"响应输出字段被删除：{removed}")
+    base_schema = (base.response.data_schema if base.response is not None else None) or {}
+    target_schema = (target.response.data_schema if target.response is not None else None) or {}
+    added_required = sorted(
+        set(target_schema.get("required") or []) - set(base_schema.get("required") or [])
+    )
+    if added_required:
+        violations.append(f"响应 schema required 扩大：{added_required}")
+    base_props = base_schema.get("properties") or {}
+    target_props = target_schema.get("properties") or {}
+    for name in sorted(base_props.keys() & target_props.keys()):
+        old_type, new_type = base_props[name].get("type"), target_props[name].get("type")
+        if old_type != new_type:
+            violations.append(f"响应字段 {name} 类型变化：{old_type} → {new_type}")
+    return violations
+
+
 BREAKING_RULES: dict[str, BreakingRule] = {
     "R1_input_contract": _rule_input_contract,
     "R2_searchable_index": _rule_searchable_index,
     "R3_node_identity": _rule_node_identity,
     "R4_topology": _rule_topology,
+    "R5_invocation": _rule_invocation,
+    "R6_response_contract": _rule_response_contract,
 }
 
 

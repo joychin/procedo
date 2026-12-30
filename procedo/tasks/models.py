@@ -74,6 +74,33 @@ class InstanceInfo(BaseModel):
     simulated: bool = False  # 模拟实例标记（查询面默认隔离）
 
 
+class FlowResult(BaseModel):
+    """流程响应结果信封（流程响应契约）：实例 result 列的形状。
+
+    ``outcome`` 是业务成败（流程状态恒为 completed——与引擎级 failed 分开，
+    业务被拒不触发运维告警）；``code``/``message`` 是给调用方/人看的响应码与
+    描述（流程级默认 success→"0"/"success"、failure→"1"/"failure"，结束节点可
+    覆盖）；``data`` 是响应契约 ``mappings`` 求值出的输出数据（按 ``schema`` 校验）。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: str = "success"
+    code: str = "0"
+    message: str = "success"
+    data: dict[str, Any] = {}
+
+
+class InstanceResult(BaseModel):
+    """发起/查询实例的同步调用视图：状态 + 结果信封（未完成时 result 为 None）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    instance_id: str
+    state: str
+    result: FlowResult | None = None
+
+
 class EventInfo(BaseModel):
     """一条领域事件（outbox）。"""
 

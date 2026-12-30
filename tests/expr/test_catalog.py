@@ -34,7 +34,10 @@ def test_catalog_reserved_identifiers_and_positions():
     assert positions_of("subject") == frozenset({"mapping_input"})
     assert positions_of("child_total") == frozenset({"completion"})
     assert positions_of("task") == frozenset({"reassign", "exit"})
-    assert positions_of("prev_task") == frozenset({"condition", "subjects", "wait_correlation"})
+    # prev_task / node() 在响应映射位可用（结束时刻按实例上下文求值，同步调用批）
+    assert positions_of("prev_task") == frozenset(
+        {"condition", "subjects", "wait_correlation", "response"}
+    )
     assert positions_of("wait") == frozenset({"condition"})  # 仅等待节点出边条件（§7.2）
     assert positions_of("initiator") == positions_of("now")
     assert positions_of("instance") == positions_of("now")  # 全位点全局词
@@ -47,7 +50,7 @@ def test_engine_function_catalog():
 
     entry = engine_functions()["node"]
     assert entry.params == ("string",) and entry.returns == "map"
-    assert entry.positions == frozenset({"condition", "subjects", "wait_correlation"})
+    assert entry.positions == frozenset({"condition", "subjects", "wait_correlation", "response"})
 
 
 def test_catalog_entries_carry_chinese_labels():

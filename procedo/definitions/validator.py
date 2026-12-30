@@ -4,8 +4,8 @@
 存在 ERROR 级问题时禁止发布（``assert_valid``）。入参不是 ProcessDefinition 时抛
 ``InvalidDefinitionData`` 指路（详见 ``validate_definition``）。
 规则实现拆至 validator_rules.py（结构类）、validator_conditions.py（条件/语义类）、
-validator_references.py（变量引用细查）与 validator_graph.py（图级 lint），
-入口函数与 issue 类型不变。
+validator_references.py（变量引用细查）、validator_graph.py（图级 lint）与
+validator_response.py（调用方式声明 × 流程响应契约），入口函数与 issue 类型不变。
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from procedo.definitions.validator_conditions import (
 from procedo.definitions.validator_deadlines import check_deadlines
 from procedo.definitions.validator_graph import check_graph_lints
 from procedo.definitions.validator_references import check_variable_references
+from procedo.definitions.validator_response import check_response_contract
 from procedo.definitions.validator_rules import (
     check_advance_policy,
     check_branch_rules,
@@ -127,6 +128,7 @@ def validate_definition(
     check_condition_legality(definition, error, warning)
     check_variable_references(definition, error, warning, expression_functions=expression_functions)
     check_start_on_message(definition, error, warning, expression_functions=expression_functions)
+    check_response_contract(definition, error, warning)
 
     return issues
 

@@ -13,7 +13,8 @@ candidates（候选槽 candidate_users·candidate_groups——目录按
 subjects 登记、查询前经 lookup_kind 归一，两槽共享取人词汇）/
 reassign（超时改派/升级）/ exit（会签出口）/ mapping_input·mapping_output（子流程映射，
 后者亦承载等待节点 output 映射——同款子上下文语义）/
-wait_correlation（等待节点关联键，实例上下文求值）。
+wait_correlation（等待节点关联键，实例上下文求值）/ response（流程响应
+mappings——结束时刻按实例上下文求值，2026-12-30 同步调用批）。
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ ALL_POSITIONS = frozenset(
         "mapping_output",
         "wait_correlation",
         "completion",
+        "response",
     }
 )
 
@@ -97,7 +99,7 @@ IDENTIFIER_CATALOG: tuple[IdentifierEntry, ...] = (
         name="prev_task",
         type="map",
         label="上一站",
-        positions=frozenset({"condition", "subjects", "wait_correlation"}),
+        positions=frozenset({"condition", "subjects", "wait_correlation", "response"}),
         note="最近一条已完成任务（含会签最后一票/加签/改派后的办理人）；"
         "查无＝条件不满足/贡献空（预检温和）",
     ),
@@ -155,7 +157,7 @@ ENGINE_FUNCTION_CATALOG: tuple[FunctionEntry, ...] = (
         params=("string",),
         returns="map",
         label="点名查节点事实",
-        positions=frozenset({"condition", "subjects", "wait_correlation"}),
+        positions=frozenset({"condition", "subjects", "wait_correlation", "response"}),
         note='node("code")：runs/skipped/最近轮 assignee·outcome·comment·'
         "finished_at·used_time/最近轮票数；查无＝固定形状（人物 null、计数 0）",
     ),

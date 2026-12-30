@@ -128,7 +128,7 @@
 | kind | 一句话 | 专有字段（公共字段见 2.1） |
 |---|---|---|
 | start | 起点，一个图一个 | 无 |
-| end | 终点，令牌到这里消失；全消失则实例完成 | 无 |
+| end | 终点，令牌到这里消失；全消失则实例完成 | 【2026-12-30 同步调用批】outcome（业务结果 success/failure，进结果信封——实例状态恒 completed，与引擎级 failed 分开）；response_code/response_message（覆盖流程级默认响应码/描述，字面量；空＝成功 0/success、失败 1/failure）。多个终点各自表达不同业务出口（设计器 end 自此不再单例） |
 | user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；originator_to_manager（发起人在名单里时席位交给其上级——**换人**不是跳过：名单原位顶替、上级真办这一票；上级查无或已在名单＝席位撤销，全空走无参与者兜底；与 auto_pass_originator 设计期互斥；需目录 manager_of，取不到＝技术故障、不静默放行成自批；只动指派名单，候选槽不走【2026-12-26】）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；**priority**（任务优先级 0–100，缺省 50，越小越低——待办中心排序/筛选维度【第三十二轮】）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
 | service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2） |
 | call_activity | 子流程：调起另一个流程定义当一个节点用 | process_code；binding【v2.3 第十一批】（latest 缺省=运行期解析最新版，目标未发布 deploy 仅 WARNING；deployment=部署时必须已发布，ERROR——Zeebe bindingType 同义；**两值都不锁运行期版本【第二十轮明示，审计 D6-a】**：进入节点时恒解析最新 published，父流程长跑期间子定义发新 major 会静默切版——长跑锁定场景需宿主自管版本引用）；**多实例子流程**（subjects 取人表达式＝每人一子实例，parent_index 记迭代序；input_mappings 按子求值注入 `subject`；completion 公式注入 child_total/completed/failed 只做提前收工；output collect＝index 对齐聚合 null 占位，空集合＝立即完成——**0 子短路在 completion 求值之前**：公式无从判定，不能挡完成【第二十五轮】）｜is_synchronous（同步等它跑完/异步不管）；input_mappings/output_mappings（变量进出映射） |
@@ -197,6 +197,8 @@ node_registry.register("http_request", HttpRequestSpec, HttpRequestBehavior,
 | variables | list[ProcessVariable] | [] | 变量声明。**现状：仅供设计器变量选择器与 dry-run 取样，不约束运行时传参**（见 3.2 的 v2 改造） |
 | deadline | {after_minutes, strategy} / null | null | 【v2.2 新增】实例级时限：整单最大存活时间，strategy=mark/cancel/terminate（见第 7 章）。对齐 Temporal Workflow Execution Timeout（原生实例级超时）；BPMN 系引擎需以子流程边界定时事件建模，procedo 取声明式字段 |
 | start_on_message | list[{name, correlation_key?, input_mappings?, start_user?, business_key?}] | [] | 【v2 新增】消息启动声明：发布该名消息即发起实例（见 7.1）。启动订阅＝定义派生——published 即生效、retire 即失效，不落订阅表 |
+| invocation | "auto" / "sync" / "async" | "auto" | 【2026-12-30 同步调用批】调用方式声明（设计=sync-invocation-design.md，参考飞书 aPaaS「同步/异步调用方式」）：auto＝既能同步也能异步（同步请求下启动命令内跑完即返回结果，否则 202）；sync＝承诺可同步（含 user_task/wait 设计期 ERROR，子流程可同步性部署期核验）；async＝只接异步（同步请求 `InvocationNotSupportedError`，REST 422）。检查在启动事务内、建实例之前 |
+| response | {mappings, data_schema?, code?, message?} / null | null | 【2026-12-30】流程响应契约：mappings＝输出数据 data（字段名 → CEL 值表达式，结束时刻按实例上下文求值，node()/prev_task 可用；裸标识符缺键得 None，其余求值错＝技术故障）；data_schema＝data 的 JSON Schema（可选，不合格＝技术故障）；code/message＝流程级默认响应码/描述（字面量，结束节点可覆盖） |
 | layout | dict[code→{x,y}] | {} | 画布坐标，纯展示数据，引擎不消费，semantic diff 忽略 |
 
 `ProcessVariable`：`{name, type: string|number|boolean|list, label, sample}` ✓。
@@ -267,7 +269,7 @@ node_registry.register("http_request", HttpRequestSpec, HttpRequestBehavior,
 
 | 表/对象 | 字段（现状 ✓，【v2】为改造） | 说明 |
 |---|---|---|
-| wf_process_instance 流程实例 | id；definition_code；definition_version【v2→major+revision】；**definition_snapshot**（发起时图纸全文抄本，不可变——快照原则的实现）；business_key（业务单号，仅查询用）；state（running；【v2】扩 paused/terminated）；start_user；variables（JSON）；parent_id/parent_token_id（作为子流程时的父指针）；deadline_at【v2.2】（实例时限到期时刻，图纸顶层 deadline 按自然分钟折算后物化——WorkCalendar 已删，见 §9）；simulated【v2.3 第十二批 A10】（模拟实例标记：试跑不建任务/传阅/Job、事件不投 outbox、查询面默认隔离）；version（乐观锁）；started_at/finished_at/updated_at | 一次流程运转的全部持久状态 |
+| wf_process_instance 流程实例 | id；definition_code；definition_version【v2→major+revision】；**definition_snapshot**（发起时图纸全文抄本，不可变——快照原则的实现）；business_key（业务单号，仅查询用）；state（running；【v2】扩 paused/terminated）；start_user；variables（JSON）；parent_id/parent_token_id（作为子流程时的父指针）；deadline_at【v2.2】（实例时限到期时刻，图纸顶层 deadline 按自然分钟折算后物化——WorkCalendar 已删，见 §9）；simulated【v2.3 第十二批 A10】（模拟实例标记：试跑不建任务/传阅/Job、事件不投 outbox、查询面默认隔离）；result【2026-12-30 同步调用批】（结果信封 FlowResult{outcome, code, message, data}：结束节点求值落库，completed 恒有值，cancelled/terminated 为 NULL）；version（乐观锁）；started_at/finished_at/updated_at | 一次流程运转的全部持久状态 |
 | wf_token 令牌 | id；instance_id；token_no（实例内自增）；activity_code（当前在哪个节点）；source_activity_code（从哪来）；state（unfinished/finished）；item_count/approve_count/disapprove_count（会签 应办/同意/驳回计数）；approval_exit（会签出口判定结果）；reject_flag（驳回产生的令牌）；manual_participants（人工调整的参与人）；created_at/finished_at | 「走到哪了」的记号；会签计数在此不在任务上 |
 | wf_task 人工任务（活表） | id；instance_id；token_id；activity_code；name；assignee；task_type（approval/assist/consult）；state（ready——终态行即删入历史）；context_payload（审批卡片数据，AI 预审共用）；root_task_id（加签/委派链，指回原任务）；【v2】priority/due_at；created_at | 还没办完的人工任务 |
 | wf_task_history 已办（只插入不改） | 同上 + task_id；outcome（agree/reject/transfer/auto_pass/withdrawn/assist/assist_cancel【v2.3：协办交还与随主任务收口】/cancelled/simulated 预留）；comment；acted_by；**idempotency_key**（完成幂等）；**actor_context**（身份快照 JSON 袋，完成事务内定格，见 5.6）【v2.1】；cause_token_id（驳回复活的关联）；cost_seconds（耗时）；created_at | 审计的唯一真相，append-only |
@@ -521,8 +523,8 @@ register("approvers_of", fn, params=["one_user"], returns="mixed")
 
 ### 6.3 破坏性判定：机制、默认规则、输出、时机
 
-- **机制**：每条规则＝semantic_diff 的检查器（注册式，同节点注册表哲学）；默认四条，宿主可加严/放宽；deploy 可 `force_major`/`allow_minor` 覆盖（**必须带 reason**，进事件）。
-- **默认规则**（与已发布最高版本比对）：R1 input 契约破坏＝required 扩大或既有字段类型变化（含收窄、enum 缩小）；R2 索引契约破坏＝searchable 集合变化；R3 节点身份破坏＝已发布节点 code 被删或同 code 节点 kind 改变；R4 拓扑语义破坏＝任一节点入边集合变化。
+- **机制**：每条规则＝semantic_diff 的检查器（注册式，同节点注册表哲学）；默认六条，宿主可加严/放宽；deploy 可 `force_major`/`allow_minor` 覆盖（**必须带 reason**，进事件）。
+- **默认规则**（与已发布最高版本比对）：R1 input 契约破坏＝required 扩大或既有字段类型变化（含收窄、enum 缩小）；R2 索引契约破坏＝searchable 集合变化；R3 节点身份破坏＝已发布节点 code 被删或同 code 节点 kind 改变；R4 拓扑语义破坏＝任一节点入边集合变化；**R5 调用方式破坏【2026-12-30 同步调用批】**＝从可同步（auto/sync）改成 async（既有同步调用方开始收 422）；**R6 响应契约破坏【2026-12-30】**＝响应输出字段被删 / 响应 schema required 扩大或既有字段类型变化（加字段、放宽不算）。semantic_diff 同步列出 invocation 与 response.mappings/code/message 的变化。
 - **输出（可解释硬要求）**：`VersionVerdict{next_major, next_revision, breaking, triggered_rules:[{rule,detail}], content_hash, identical_to?, override?}` → 进 deploy API 响应、事件载荷、日志；AI 可先跑 verdict 预演（只判定不落库）。
 - **时机**：deploy 事务内、写库前判定；内容哈希与某已发布版本相同 → **幂等去重**（不产生新版本、返回既有版本号、**不发事件**）；并发撞车由 (code,major,revision) 唯一索引兜底重试。
 
@@ -603,8 +605,8 @@ CRUD：新增与更新＝同一操作 `deploy`——**纯数据写入（INSERT �
 
 | 类别 | 例子 | 处理 |
 |---|---|---|
-| 业务失败 | 审批驳回；output 不符合 input 契约（拒绝提交） | 驳回走 reject_target；契约不合格当场拒收——都不产生故障单 |
-| 技术故障 | action 抛异常、CEL 求值错、外部 worker 重试耗尽、**声明式钩子未注册/执行异常【2026-10-13】**、**推进深度超限（深直通链递归栈溢出，命令边界归一）【2026-10-13】** | 先自动重试（5.2）；耗尽 → 死信 + 故障单（state=open）。人工处置：`resolve_incident(incident_id, action, actor)`，五动作 resume/cancel/retry/skip/fail 均已实装；孤儿故障单（首节点失败、实例未落库）只能用 resume/retry 关闭（skip/cancel/fail 返回 409）。根因没修好，故障单会再冒出来（允许复发，成文） |
+| 业务失败 | 审批驳回；output 不符合 input 契约（拒绝提交）；**流程响应的 outcome=failure【2026-12-30】**（结束节点声明的业务结果只进结果信封，实例状态恒 completed——业务被拒不触发运维告警；引擎级 `failed` 留给技术故障语义） | 驳回走 reject_target；契约不合格当场拒收——都不产生故障单 |
+| 技术故障 | action 抛异常、CEL 求值错、**响应映射求值错 / 输出不合 response.data_schema【2026-12-30】**、外部 worker 重试耗尽、**声明式钩子未注册/执行异常【2026-10-13】**、**推进深度超限（深直通链递归栈溢出，命令边界归一）【2026-10-13】** | 先自动重试（5.2）；耗尽 → 死信 + 故障单（state=open）。人工处置：`resolve_incident(incident_id, action, actor)`，五动作 resume/cancel/retry/skip/fail 均已实装；孤儿故障单（首节点失败、实例未落库）只能用 resume/retry 关闭（skip/cancel/fail 返回 409）。根因没修好，故障单会再冒出来（允许复发，成文） |
 
 ## Part B：接口层（怎么跟内核打交道）
 
@@ -663,7 +665,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 | 组 | 方法 | 现状 |
 |---|---|---|
 | 定义 | `deploy / validate / dry_run / semantic_diff / verdict(预演) / get_definition / list_definitions / retire / purge / definition_drift` | ✓ 全部（P0-4/P1-6；get_definition 参数为 code/major/revision） |
-| 实例 | `start_process(code, variables, start_user, business_key?, major?, revision?, idempotency_key?, reuse?)`；`pause / resume / terminate / get_instance`；`update_variables(instance_id, updates, *, actor, reason?)` / `variables_of(instance_id)` / `variable_history(instance_id, *, name?, limit, offset?)`【变量 I/O 批，2026-10-08】；**`simulate`【v2.3 第十二批 A10】（整图试跑→SimulationReport：条件边真求值、service_task 恒 stub、wait 冻结为卡点、事件不投 outbox、报告复用路由审计）** | ✓ 全部（幂等三策略 P0-5；pause/resume/terminate P1-3；分页为 offset 式非游标） |
+| 实例 | `start_process(code, variables, start_user, business_key?, major?, revision?, idempotency_key?, reuse?)`；`pause / resume / terminate / get_instance`；`update_variables(instance_id, updates, *, actor, reason?)` / `variables_of(instance_id)` / `variable_history(instance_id, *, name?, limit, offset?)`【变量 I/O 批，2026-10-08】；**`start_process_result(code, *, …, sync=False) → InstanceResult{instance_id, state, result}` / `instance_result(instance_id)`【2026-12-30 同步调用批】**（同步调用不等待不开线程：启动命令跑到静止，终态带结果信封、仍在跑 result=None；`sync=True` 对 `invocation=async` 的定义抛 InvocationNotSupportedError）；**`simulate`【v2.3 第十二批 A10】（整图试跑→SimulationReport：条件边真求值、service_task 恒 stub、wait 冻结为卡点、事件不投 outbox、报告复用路由审计）** | ✓ 全部（幂等三策略 P0-5；pause/resume/terminate P1-3；分页为 offset 式非游标） |
 | 任务 | `get_task / list_tasks / claim / unclaim / complete / reject / transfer / assist / complete_assist / add_countersigner / consult / complete_consult`（v2.3 A8）/ `withdraw`（撤回，含下游进展闸门）/ `list_cc_tasks / mark_cc_read`；`anticipate(task_id, outcome) → {node_exit, instance_complete}` | ✓ 全部（anticipate 只读预判，P1；清单补齐于 2026-10-13 收尾批——§5.1 早已实现而本表漏记） |
 | 系统 | `signal / publish_message`【v2】；`activate_jobs / complete_job / fail_job`【v2】；`list_incidents / resolve_incident / move_token` | ✓ 全部（消息 P1-1；worker 租约 P1-2；resolve 五动作 P1-4） |
 
@@ -686,6 +688,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 - tasks 过滤维度：state × assignee × candidate × flow_code × instance_id × priority × due_before（后两项依赖 wf_task 的 priority/due_at 列；【第三十二轮】已在 `list_tasks` 与 REST/MCP/CLI 全面开放，priority 语义＝精确值，due_before＝`due_at <= 给定时点`）。
 - 已办查询与实例详情【2026-10-24 取人对打修复批】：`POST /v2/tasks/history/search`（filter: instance_id/assignee——任务终态行从待办表删除入 wf_task_history，tasks/search 的 state 词表收窄为 `ready|null`，`completed/cancelled` 曾是恒空死档）；`GET /v2/instances/{id}`（详情，对齐 §11 get_instance，对打实证详情 404 只能靠 search 拼凑）。
 - 动作：`POST /v2/tasks/{id}/{claim|unclaim|complete|reject|transfer|assist|complete_assist|consult|complete_consult|add_countersigner|withdraw}`（后四动作【2026-10-24 取人对打修复批】补齐三面同构——spec §11 动作全集此前 REST 面欠账，对打实证 fin1 需 consult 无路）；`POST /v2/instances/{id}/{pause|resume|cancel|terminate|signal}`；`POST /v2/messages/publish`；`POST /v2/jobs/activate`（长轮询：request_timeout 参数）；`POST /v2/jobs/{id}/{complete|fail}`；`POST /v2/definitions/deploy`；`POST /v2/definitions/{code}/retire`；`GET /v2/definitions/{code}?major=&revision=`（purge 仅 CLI，不出 REST）。
+- **同步调用 + 结果查询【2026-12-30 同步调用批，设计=sync-invocation-design.md】**：`POST /v2/instances` 缺省形状不变（200 `{instance_id}`）；`body.sync=true` 请求同步——流程在启动命令内跑完 200 返回 `InstanceResult{instance_id, state, result}`（结果信封 outcome/code/message/data），仍在跑（含人工任务/等待的 auto 流程）202 返回同形（`result: null`）；定义 `invocation=async` 时 422 `InvocationNotSupportedError`；`GET /v2/instances/{id}/result` 结果查询（不存在 404）。`process_completed` 事件载荷带 `result`。
 - 只读预判【v2.2】：`POST /v2/tasks/{id}/anticipate`（body 携带假想 outcome，返回 `{node_exit, instance_complete}`，不落库不改状态）。
 - 变量读写【变量 I/O 批登记，随 /v2 批实施】：`GET /v2/instances/{id}/variables`（值全集）；`PATCH /v2/instances/{id}/variables`（body 为 `{name: value}` 合并写，校验三门槛：白名单/类型/非终态，语义见 docs/product/kernel-v2/variable-io-api.md）；`GET /v2/instances/{id}/variables/history`（游标分页，可按 name 过滤）。写需 scope `instances:variables`（engine-v1 02-权限模型）。
 - 错误体统一 `{"error": {code, message, details}}`。
@@ -702,6 +705,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 【收尾批，2026-10-13】增 **resume_instance**（拍板④：pause 无 resume 不对称——AI 暂停后需人走 REST/CLI 兜底；恢复暂停是低风险对称动作，内核 resume_process 已就绪）。
 
 > **定位（2026-12-28 运维面收尾；同日修复后复查修订）**：MCP 冻结在 **21** 工具，不再扩——补 `cancel_instance` / `terminate_instance`（用户拍板：与 REST 三面同构优先于工具数冻结；此前 AI 经 MCP 起的实例走错只能换 REST/Python 收尾）。冻结面的其余表述不变，不再扩——AI 集成者走 Python 门面（`skills/procedo-integration`），MCP 只服务运行时操作者。MCP 与 REST 共享同一服务层（`procedo.api`）但不合并：协议不同（stdio JSON-RPC vs HTTP/ASGI）、进程模型不同（独立进程 vs 可挂 ASGI）、依赖权重互不传染；各自的外部契约快照互不相干。工具描述同步补边界：`resolve_incident` 的 skip 手术范围与孤儿故障单只能 resume/retry 关闭；`publish_message` 的关联键求值失败（含载荷缺键）是 publish 技术故障；`deploy` 建议先 `validate_spec` 看 WARNING。**【第三十二轮·三面同构】cancel_instance/terminate_instance**：入参 instance_id/actor（必填）/reason；语义与 REST `POST /v2/instances/{id}/cancel|terminate` 相同（级联撤令牌与未结算子实例、terminate 联动关闭 open 故障单），返回 `{instance_id, state}`（state 读回）。
+**【2026-12-30 同步调用批】三面同构（工具数仍冻结 21）**：`start_instance` 增入参 `sync`（true＝同步调用，返回 `{instance_id, state, result}`；非布尔报参数错）；`query_instance` 返回增 `result`（结果信封，未完成为 null）。
 **【第二十七轮】校验口径兑现**：`validate_spec` 改走 `pre_deploy_issues`（设计时 + L3/L4），deploy 响应附 `warnings`；`reject_task` 支持 `variables`；`resolve_incident` 直调也校验五动作词表；`list_my_tasks` 的 `completed/cancelled` 死档收窄并指路 REST 已办查询。
 
 ## Part C：实施层（怎么开工）
@@ -713,7 +717,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 | 表 | 变更 |
 |---|---|
 | wf_process_definition | version:int → (major, revision)；加 breaking 标记列；补 published_by / published_at / content_hash（6.6） |
-| wf_process_instance | state 扩 paused/terminated；加 idempotency_key（有值时与 definition_code 联合唯一）；加 deadline_at（实例时限物化时刻，7 章）【v2.2】 |
+| wf_process_instance | state 扩 paused/terminated；加 idempotency_key（有值时与 definition_code 联合唯一）；加 deadline_at（实例时限物化时刻，7 章）【v2.2】；加 result（JSON，结果信封 FlowResult，迁移 0010）【2026-12-30】 |
 | wf_task | 加 priority / due_at |
 | wf_task_history | 加 actor_context（身份快照 JSON 袋，上限 4KB，完成事务内写入，默认 {}，见 5.6）【v2.1】 |
 | wf_job | 加 worker_id / lease_until / next_retry_at |
@@ -1193,3 +1197,28 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
 
 回归：`tests/semantics/test_terminal_closeout.py`（7 例）+ `test_withdraw_rebuild.py`
 （3 例），全部先红后绿；1712 全绿五道门全过；随机套件 10 种子 ×120 迭代全绿。
+
+### 第三十四轮（2026-12-30，同步调用 + 流程响应契约——飞书 aPaaS 对拍第一项落地）
+
+起因：对拍飞书 aPaaS「流程」手册后，用户裁定「同步调用 + 流程响应契约」要做（对「AI 生成应用」
+调用体验提升最大：调一下拿结果，不必轮询/订阅再拼）。设计=sync-invocation-design.md。
+
+1. **定义层**：顶层 `invocation`（auto/sync/async）+ `response`（mappings 字段→CEL、data_schema、
+   默认 code/message）；结束节点 `outcome`/`response_code`/`response_message`。
+2. **结果信封** `FlowResult{outcome, code, message, data}` 落 `wf_process_instance.result`（迁移 0010）；
+   结束节点求值写入，`complete_instance` 对未写入的 completed（管理员强制完成）按流程级默认补算——
+   **completed 实例恒有 result**；cancelled/terminated 为 NULL。`process_completed` 载荷带 result。
+3. **同步调用不等待不开线程**：启动命令同步跑到静止，`start_process_result` 同一事务内读回
+   `{instance_id, state, result}`；`async` 声明的同步请求在建实例之前拒绝。
+4. **业务失败与引擎 failed 分开**：`outcome=failure` 只进信封，实例恒 completed（业务被拒不触发告警）。
+5. **校验**：sync 声明含 user_task/wait 设计期 ERROR；子流程可同步性部署期核验（async/含阻塞节点 ERROR
+   拦发布、未发布 WARNING）；响应映射走全位点单轨 CEL 检查（新位点 `response`，node()/prev_task 可用、
+   task.* 不可用）；坏 data_schema ERROR。
+6. **三面**：REST `sync:true`（200/202/422）+ `GET /v2/instances/{id}/result`；MCP `start_instance`
+   增 `sync`、`query_instance` 增 `result`（工具数冻结 21 不变）；CLI `instance start --sync`/`instance result`；
+   设计器「调用方式」「响应契约」两节 + 结束节点响应分组（end 不再单例，调色板成功/失败两预设）。
+7. 公开面 +4 符号（FlowResponse/FlowResult/InstanceResult/InvocationNotSupportedError），API_VERSION 1.1→1.2。
+
+发现未动：`CallActivitySpec.is_synchronous` 引擎零消费（设计器可勾、运行期恒等待）——与本批正交，记 backlog。
+回归：`tests/semantics/test_flow_result.py`（9）+ `tests/test_rest_sync_invoke.py`（4）+
+`tests/test_sync_invoke_projections.py`（5）；守卫同步（公开面快照/REST 路由快照/错误映射表/目录位点/Alembic 元数据）。

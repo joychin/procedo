@@ -56,17 +56,23 @@ def test_node_kinds_form_groups_cover_fields(client: TestClient) -> None:
 
 
 def test_node_kinds_singleton_metadata(client: TestClient) -> None:
-    """单例标记下发：start/end 置 singleton，其余 kind 不带。
+    """单例标记下发：仅 start 置 singleton，其余 kind（含 end）不带。
 
     设计器据此置灰添加入口与拦最后一枚删除（start 是校验硬约束
-    structure.start.count；end 是产品口径的默认一枚——引擎本身允许 ≥1 终点）。
+    structure.start.count）。**end 不再单例**（2026-12-30 同步调用批）：结束节点
+    承载业务结果（outcome/响应码），「通过/驳回各一个终点」是常见画法；一个终点
+    都不留由 structure.end.missing 校验兜底。调色板给成功/失败两预设。
     回归来源：两个 start 互相锁死无法删除的设计器缺陷（2026-10-15）。
     """
     kinds = {item["kind"]: item for item in client.get("/api/node-kinds").json()}
     assert kinds["start"]["ui"].get("singleton") is True
-    assert kinds["end"]["ui"].get("singleton") is True
-    for kind in ("branch", "user_task", "service_task", "cc_task", "wait", "call_activity"):
+    for kind in ("end", "branch", "user_task", "service_task", "cc_task", "wait", "call_activity"):
         assert "singleton" not in kinds[kind]["ui"], f"{kind} 不应被标为单例"
+    assert [p["defaults"].get("outcome") for p in kinds["end"]["ui"]["palette"]] == [
+        "success",
+        "failure",
+    ]
+    assert "outcome" in kinds["end"]["ui"]["form_groups"][1]["fields"]
 
 
 def test_node_kinds_designer_metadata_for_wait_and_call(client: TestClient) -> None:

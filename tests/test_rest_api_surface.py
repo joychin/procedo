@@ -25,6 +25,8 @@ EXPECTED: set[str] = {
     "POST /v2/instances",
     "POST /v2/instances/search",
     "GET /v2/instances/{instance_id}",
+    # 结果查询（流程响应契约：同步调用批 2026-12-30；completed 恒有 result 信封）
+    "GET /v2/instances/{instance_id}/result",
     "POST /v2/instances/{instance_id}/pause",
     "POST /v2/instances/{instance_id}/resume",
     "POST /v2/instances/{instance_id}/cancel",

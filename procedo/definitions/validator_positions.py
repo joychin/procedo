@@ -52,6 +52,7 @@ RULE_PREFIX = {
     "mapping_output": "expression",
     "wait_correlation": "wait.correlation",
     "completion": "call_mi.completion",  # MI 完成公式（三计数注入，catalog@completion）
+    "response": "response",  # 流程响应 mappings（结束时刻实例上下文求值）
 }
 
 _RULE_PREFIX = RULE_PREFIX  # 历史名（validator_conditions 内部按旧名引用）
@@ -164,3 +165,9 @@ def iter_expression_positions(definition: ProcessDefinition) -> Iterator[tuple[s
                     expression,
                     node.code,
                 )
+    # 流程响应契约：mappings 在结束时刻按实例上下文求值（变量 + initiator/
+    # instance/now + node()/prev_task）——未声明变量同样设计期 ERROR
+    response = getattr(definition, "response", None)
+    if response is not None:
+        for target, expression in (response.mappings or {}).items():
+            yield "response", f"response.mappings.{target}", expression, ""

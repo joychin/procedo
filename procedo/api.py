@@ -27,6 +27,7 @@ from procedo.definitions.builtin import RouteMode
 # 信号）等不在门面，宿主只能捕基类再解析消息文本；REST 插件自己靠类名字符串表绕）。
 from procedo.definitions.contract import InputContractError
 from procedo.definitions.definition import (
+    FlowResponse,
     InvalidDefinitionData,
     ProcessDefinition,
     ProcessVariable,
@@ -83,6 +84,7 @@ from procedo.errors import (
     DuplicateStartError,
     InstanceNotFoundError,
     InstanceStateError,
+    InvocationNotSupportedError,
     NotFoundError,
     ProcedoError,
     TaskNotAvailableError,
@@ -138,7 +140,9 @@ from procedo.tasks.action_steps import (
 from procedo.tasks.models import (
     AnticipateResult,
     EventInfo,
+    FlowResult,
     InstanceInfo,
+    InstanceResult,
     RouteDecisionInfo,
     TaskCompleteResult,
     TaskHistoryInfo,
@@ -146,7 +150,7 @@ from procedo.tasks.models import (
     TokenInfo,
 )
 
-API_VERSION: Final = "1.1"
+API_VERSION: Final = "1.2"
 
 __all__ = [
     "API_VERSION",
@@ -169,6 +173,8 @@ __all__ = [
     "ExpressionFunctions",
     "FlowBuilder",
     "FlowNode",
+    "FlowResponse",
+    "FlowResult",
     "FormulaError",
     "FunctionEntry",
     "FunctionSignature",
@@ -178,10 +184,12 @@ __all__ = [
     "InputContractError",
     "InstanceInfo",
     "InstanceNotFoundError",
+    "InstanceResult",
     "InstanceState",
     "InstanceStateError",
     "InvalidDefinition",
     "InvalidDefinitionData",
+    "InvocationNotSupportedError",
     "IssueLevel",
     "JobClaim",
     "JobService",

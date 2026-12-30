@@ -48,6 +48,9 @@ const FIELD_LABELS: Record<string, string> = {
   recipients: '接收人',
   message: '等待消息',
   correlation_key: '关联键(CEL)',
+  outcome: '业务结果',
+  response_code: '响应码',
+  response_message: '响应描述',
 }
 
 const ENUM_LABELS: Record<string, string> = {
@@ -68,6 +71,8 @@ const ENUM_LABELS: Record<string, string> = {
   mark: '仅打标继续跑',
   cancel: '作废实例',
   terminate: '终止实例',
+  success: '成功',
+  failure: '失败(业务)',
 }
 
 /** 按字段语境区分的枚举标签(如 multi_instance.mode 的 parallel 是「并签」而非「并行」) */

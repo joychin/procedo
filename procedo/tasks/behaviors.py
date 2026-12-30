@@ -92,6 +92,19 @@ class EndBehavior(NodeBehavior):
         command_ctx = getattr(ctx.kernel, "command_ctx", None)
         actor = getattr(command_ctx, "write_actor", None) or "system"
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
+        # 结果信封先于收尾求值：本节点的 outcome/code/message 进 FlowResult
+        # （complete_instance 对已有 result 不再覆盖；求值错＝技术故障，整笔回滚）
+        from procedo.engine.flow_result import resolve_flow_result
+
+        ctx.instance.result = resolve_flow_result(
+            ctx.session,
+            ctx.instance,
+            definition,
+            config=ctx.kernel.config,
+            outcome=getattr(self.spec, "outcome", None) or "success",
+            code=getattr(self.spec, "response_code", None) or "",
+            message=getattr(self.spec, "response_message", None) or "",
+        )
         ctx.kernel.cancel_racing_arms(ctx.session, ctx.instance, definition, ctx.node.code)
         ctx.kernel.cancel_inflight_tokens(
             ctx.session,

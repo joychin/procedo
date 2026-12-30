@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 from procedo.definitions.builtin import KIND_CALL_ACTIVITY, KIND_CC_TASK, KIND_SERVICE_TASK
 from procedo.definitions.builtin import KIND_USER_TASK as _KIND_USER_TASK
 from procedo.definitions.validator import IssueLevel, ValidateIssue
+from procedo.definitions.validator_response import check_sync_subprocesses
 from procedo.expr.cel import (
     FormulaError,
     _parse,  # cel.py 行数红线，字面量提取住本模块
@@ -119,6 +120,8 @@ def check_deploy_references(
             )
     if subject_exists is not None:
         _check_subject_literals(definition, subject_exists, issue)
+    if getattr(definition, "invocation", "auto") == "sync":
+        check_sync_subprocesses(definition, session, issue)
     for entry in issues:  # 可见优于静默：WARNING 也留痕
         logger.warning("deploy 校验：%s", entry)
     return issues

@@ -18,7 +18,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from procedo.definitions.builtin import KIND_BRANCH, RouteMode
-from procedo.definitions.definition import DefinitionStatus, ProcessDefinition, ProcessVariable
+from procedo.definitions.definition import (
+    DefinitionStatus,
+    FlowResponse,
+    Invocation,
+    ProcessDefinition,
+    ProcessVariable,
+)
 from procedo.definitions.flow import SequenceFlow
 from procedo.definitions.node import FlowNode, MultiInstance
 
@@ -169,6 +175,8 @@ class FlowBuilder:
         revision: int = 1,
         status: DefinitionStatus = DefinitionStatus.PUBLISHED,
         variables: list[ProcessVariable] | None = None,
+        invocation: Invocation = "auto",
+        response: FlowResponse | None = None,
     ) -> ProcessDefinition:
         nodes: list[FlowNode] = []
         for raw in self._nodes:
@@ -183,6 +191,8 @@ class FlowBuilder:
             nodes=nodes,
             flows=list(self._flows),
             variables=variables or [],
+            invocation=invocation,
+            response=response,
         )
 
     def _add_node(self, code: str, kind: str, name: str, fields: dict[str, Any]) -> FlowBuilder:

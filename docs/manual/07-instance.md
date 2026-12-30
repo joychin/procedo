@@ -1,7 +1,7 @@
 # 07 管理实例
 
 本章讲实例层面的管理面：生命周期动作（暂停 / 恢复 / 终止 / 取消）、变量读写、
-故障处理（错误二分与故障单五动作）、管理员手术，以及发布前的模拟试跑。
+同步调用与流程响应、故障处理（错误二分与故障单五动作）、管理员手术，以及发布前的模拟试跑。
 
 ## 实例生命周期
 
@@ -158,6 +158,51 @@ report.final_state      # 'completed' —— 走大额臂还是默认边，直�
 **未部署的草稿**（`spec=` 传定义对象），
 设计器与 CI 都用这条路做「证据先于发布」。
 
+## 同步调用与流程响应
+
+有些流程没有人工节点——算个额度、判个风险。应用对它的期待是「调一下，拿结果」。
+两步做到：
+
+**第一步：在定义里写清楚「结束时返回什么」**（顶层 `response`；结束节点带 `outcome`）：
+
+```json
+"invocation": "sync",
+"response": {
+  "mappings": {"approved": "amount <= limit", "fee": "amount * 0.01"},
+  "data_schema": {"type": "object", "properties": {"approved": {"type": "boolean"}}}
+}
+```
+
+- `mappings`：左边是返回字段名，右边是 CEL 表达式，**流程结束那一刻**按当时的变量求值；
+  能用 `now` / `initiator` / `instance.*` / `node("code")` / `prev_task`，不能用 `task.*`。
+- `data_schema`（可选）：返回数据的 JSON Schema，不合格算技术故障（图纸自己产出了错的输出）。
+- 结束节点：`"outcome": "failure"` 表示业务上没通过；`response_code` / `response_message`
+  是给调用方看的响应码和描述（不写就用默认：成功 `0`/`success`、失败 `1`/`failure`）。
+
+**第二步：同步发起，当场读结果**：
+
+```python
+view = engine.runtime.start_process_result("credit_check", start_user="u_1",
+                                           variables={"amount": 120, "limit": 500}, sync=True)
+view.state                     # completed
+view.result.outcome            # success / failure（业务结果）
+view.result.code               # 响应码
+view.result.data               # {"approved": true, "fee": 1.2}
+```
+
+REST 对应：`POST /v2/instances` 带 `"sync": true`；跑完返回 200 与上面的结果，
+没跑完返回 202（`result` 为 `null`），之后用 `GET /v2/instances/{id}/result` 查。
+
+要记住的三件事：
+
+- **同步调用不等待。** 引擎发起时一口气跑到跑不动为止：没有人工节点的流程当次就完；
+  有审批、等待节点的流程会如实返回「还在跑」，不会卡住调用方等人审批。
+- **`outcome: "failure"` 时实例状态仍是 `completed`。** 业务上被拒是流程的正常结局，
+  不是系统故障（`failed` 留给技术故障）——别拿它去触发运维告警。
+- **声明 `"invocation": "sync"` 是一个承诺。** 带人工节点或等待节点的流程这样写，
+  发布时直接报错；声明 `"async"` 的流程则拒绝同步调用（`InvocationNotSupportedError`，
+  REST 422）。不写（`auto`）两者都行：能跑完就给结果，跑不完就返回「在跑」。
+
 ## 实例查询
 
 ```python
@@ -176,6 +221,8 @@ engine.history.trace_instance(iid)                     # 轨迹页（见第 9 �
 - 变量外部写入三门槛：键白名单、类型对位、状态门槛；每次写入有血缘。
 - 错误二分：业务失败不出故障单；技术故障＝挂起 + 故障单，五动作处置
   （retry 要重办、skip 是跳节点）。
+- 同步调用：定义写 `response`（返回什么）+ 结束节点写 `outcome`，
+  `start_process_result(..., sync=True)` 当场拿结果；不等待，含人工节点只会返回「在跑」。
 - `simulate` 隔离试跑：条件真求值、系统节点恒桩，发布前的廉价保险。
 
 下一章讲异步协作：消息、等待节点与子流程。

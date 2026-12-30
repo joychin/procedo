@@ -1,12 +1,13 @@
-"""REST /v2 instances 面：发起/搜索/动作/实例级 signal/变量（含补缺发起端点）。"""
+"""REST /v2 instances 面：发起（含同步调用）/搜索/动作/实例级 signal/变量/结果查询。"""
 
 from __future__ import annotations
 
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
-from procedo.api import InstanceInfo, NotFoundError, ProcessEngine
+from procedo.api import InstanceInfo, InstanceResult, NotFoundError, ProcessEngine
 from procedo.contrib.rest._common import (
     RestConflictError,
     RestRequestError,
@@ -46,8 +47,24 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
     runtime = engine.runtime
     history = engine.history
 
-    @app.post("/v2/instances", response_model=InstanceCreated)
-    def start_instance(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    @app.post(
+        "/v2/instances",
+        response_model=InstanceCreated,
+        responses={
+            202: {
+                "model": InstanceResult,
+                "description": "sync=true 且流程未在启动命令内跑完（含人工任务/等待）："
+                "返回 instance_id/state（result=null），按 result 端点轮询",
+            }
+        },
+        description=(
+            "发起实例。缺省异步：200 返回 `{instance_id}`。body.sync=true 请求同步调用："
+            "流程在启动命令内跑完则 200 返回 InstanceResult（带 result 信封），"
+            "否则 202 返回 InstanceResult（state=running，result=null）；"
+            "定义声明 invocation=async 时同步请求 422。"
+        ),
+    )
+    def start_instance(request: Request, body: dict[str, Any]) -> Any:
         code = str_or_none(body.get("code"), "code")
         if not code:
             raise RestRequestError("body.code 必填（流程定义编码）")
@@ -56,17 +73,45 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
             raise RestRequestError(
                 f"variables 须为对象（{{name: value}}），收到 {type(variables).__name__}"
             )
-        instance_id = runtime.start_process(
+        start_user = str_or_none(body.get("start_user"), "start_user") or actor_of(request, body)
+        major = int_or_none(body.get("major"), "major")
+        revision = int_or_none(body.get("revision"), "revision")
+        idempotency_key = str_or_none(body.get("idempotency_key"), "idempotency_key")
+        reuse = reuse_of(body.get("reuse"))
+        business_key = str_or_none(body.get("business_key"), "business_key")
+        if not bool_or(body.get("sync"), "body.sync", False):
+            instance_id = runtime.start_process(
+                code,
+                start_user=start_user,
+                variables=variables,
+                business_key=business_key,
+                major=major,
+                revision=revision,
+                idempotency_key=idempotency_key,
+                reuse=reuse,
+            )
+            return {"instance_id": instance_id}
+        # 同步调用：不等待、不开线程——启动命令同步跑到静止，终态即带结果
+        # 返回 200；仍在跑（auto 流程含人工任务/等待）202 交调用方轮询 result 端点
+        result = runtime.start_process_result(
             code,
-            start_user=str_or_none(body.get("start_user"), "start_user") or actor_of(request, body),
+            start_user=start_user,
             variables=variables,
-            business_key=str_or_none(body.get("business_key"), "business_key"),
-            major=int_or_none(body.get("major"), "major"),
-            revision=int_or_none(body.get("revision"), "revision"),
-            idempotency_key=str_or_none(body.get("idempotency_key"), "idempotency_key"),
-            reuse=reuse_of(body.get("reuse")),
+            business_key=business_key,
+            major=major,
+            revision=revision,
+            idempotency_key=idempotency_key,
+            reuse=reuse,
+            sync=True,
         )
-        return {"instance_id": instance_id}
+        return JSONResponse(
+            status_code=200 if result.result is not None else 202, content=dump(result)
+        )
+
+    @app.get("/v2/instances/{instance_id}/result", response_model=InstanceResult)
+    def instance_result(instance_id: str) -> Any:
+        """结果查询：状态 + 结果信封（completed 恒有 result；未完成为 null）。"""
+        return dump(runtime.instance_result(instance_id))
 
     @app.post("/v2/instances/search", response_model=CursorPage[InstanceInfo])
     def instances_search(body: dict[str, Any]) -> dict[str, Any]:

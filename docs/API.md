@@ -41,6 +41,7 @@ engine.close()
 | 方法 | 说明 |
 |---|---|
 | `start_process(code, *, start_user, variables=None, business_key=None, major=None, revision=None, idempotency_key=None, reuse="reject") -> str` | 发起（定义快照；幂等三策略 reject/return_existing/allow_duplicate，撞 key 按 reuse 定行为） |
+| `start_process_result(code, *, …同 start_process…, sync=False) -> InstanceResult{instance_id, state, result}` / `instance_result(instance_id)` | **同步调用 + 流程响应契约**（2026-12-30）：发起并返回状态与结果信封 `FlowResult{outcome, code, message, data}`。**不等待不开线程**——启动命令同步跑到静止：纯自动流程当次即 `completed` 带 `result`；含人工任务/等待则 `running` 且 `result=None`（调用方按 instance_id 轮询）。`sync=True` 对声明 `invocation="async"` 的定义抛 `InvocationNotSupportedError`（建实例之前）。信封：定义顶层 `response.mappings`（字段→CEL，结束时刻按实例上下文求值，`node()`/`prev_task` 可用）+ 结束节点 `outcome`（业务成败；实例状态恒 completed）/`response_code`/`response_message`；completed 实例恒有 result，`process_completed` 事件载荷带 `result`。设计=kernel-v2/sync-invocation-design.md |
 | `pause_process(instance_id, actor, reason="")` / `resume_process(...)` | 暂停（timer 冻结）/恢复 |
 | `terminate_process(instance_id, actor, reason="")` / `cancel_process(...)` | 终止 / 取消（撤销未完令牌与待办，终态事件区分） |
 | `get_instance(instance_id) -> InstanceInfo` | 实例概要 |
@@ -146,6 +147,10 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   搜索 filter 与消息/任务动作入参做形状守卫（坏输入 422，不再裸 500 或静默降级）；
   reject 支持 `variables`；孤儿故障单 `skip` 返回 409 并指路 resume/retry。
   独立进程 `uvicorn procedo.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
+  【2026-12-30 同步调用批】`POST /v2/instances` 缺省形状不变（`{instance_id}`）；
+  `body.sync=true` 请求同步：命令内跑完 200 返回 `InstanceResult`，仍在跑 202
+  （`result: null`），定义 `invocation=async` 时 422 `InvocationNotSupportedError`；
+  `GET /v2/instances/{id}/result` 结果查询（不存在 404）。
   挂载。快照守卫 `tests/test_rest_api_surface.py`。
 - **MCP**（`procedo/contrib/mcp`）：spec §13 的 21 工具（validate_spec / dry_run /
   deploy / definition_drift / list_definitions / start_instance / query_instance /
@@ -153,7 +158,9 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   claim_task / complete_task / reject_task / anticipate_task / pause_instance /
   resume_instance / cancel_instance / terminate_instance / list_incidents /
   resolve_incident）。stdio：`python -m procedo.contrib.mcp.server`。快照守卫
-  `tests/test_mcp_tool_surface.py`。错误通道：业务/参数错误一律
+  `tests/test_mcp_tool_surface.py`。【2026-12-30 同步调用批】`start_instance` 增入参
+  `sync`（true＝同步调用，返回 `{instance_id, state, result}`）；`query_instance`
+  返回增 `result`（结果信封，未完成为 null）——工具数冻结 21 不变。错误通道：业务/参数错误一律
   `CallToolResult(isError=True)`＋统一 `{"error":{code,message,details}}` JSON 体；
   写工具 `actor` 必填（裸 id，无缺省）；三个查询工具带 limit/offset 分页
   （返回 `{items,total,offset,limit}`）。【2026-12-28 契约面批】`validate_spec` 与

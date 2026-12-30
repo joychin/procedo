@@ -79,6 +79,7 @@ CASES: list[Case] = [
     _c("routes_instances.py", "POST", "/v2/instances", "body.major", "1", code="task_flow"),
     _c("routes_instances.py", "POST", "/v2/instances", "body.revision", "1", code="task_flow"),
     _c("routes_instances.py", "POST", "/v2/instances", "body.reuse", 123, code="task_flow"),
+    _c("routes_instances.py", "POST", "/v2/instances", "body.sync", "yes", code="task_flow"),
     _c("routes_instances.py", "POST", "/v2/instances", "body.variables", [1], code="task_flow"),
     _c("routes_instances.py", "POST", "/v2/instances", "body.actor", {"a": 1}, code="task_flow"),
     _c(

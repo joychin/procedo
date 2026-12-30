@@ -82,7 +82,19 @@ class StartSpec(FlowNode):
 
 
 class EndSpec(FlowNode):
+    """结束节点：进入即完成实例。
+
+    业务结果三元组进结果信封 ``FlowResult``（落实例 result 列）：``outcome``
+    是**业务**成败（流程照常落 completed——与引擎级 failed 状态分开：业务
+    被拒不该触发运维告警）；``response_code``/``response_message`` 覆盖流程级
+    默认响应码/描述（字面量；空＝用默认：success→"0"/"success"、
+    failure→"1"/"failure"）。多个结束节点各自表达不同业务出口。
+    """
+
     kind: Literal["end"] = KIND_END
+    outcome: Literal["success", "failure"] = "success"
+    response_code: str = ""
+    response_message: str = ""
 
 
 class BranchSpec(FlowNode):

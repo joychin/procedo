@@ -93,6 +93,8 @@ definition = load_definition(json_dict_or_text, create_registry())   # 内存态
 | `input` | JSON Schema 对象 | 可选 | 无契约 | 输入契约，三边界把关（见下文） |
 | `deadline` | 对象 | 可选 | 无时限 | 实例级时限（子字段见下表） |
 | `start_on_message` | 列表 | 可选 | `[]` | 消息启动声明（子字段见下表；第 8 章细讲） |
+| `invocation` | str | 可选 | `auto` | 调用方式：`auto` 可同可异 / `sync` 承诺可同步（含人工任务或等待节点＝ERROR）/ `async` 只接异步（同步调用被拒）。见第 7 章「同步调用与流程响应」 |
+| `response` | 对象 | 可选 | 无 | 流程响应契约——流程结束返回什么（子字段见下表） |
 | `nodes` | 节点列表 | 校验必填非空 | `[]` | 必须恰好一个 start（`structure.start.count`）且至少一个 end（`structure.end.missing`） |
 | `flows` | 连线列表 | 可选 | `[]` | 连线（见下文「连线与路由」） |
 | `variables` | 列表 | 可选 | `[]` | 流程变量声明（见下文「变量声明」） |
@@ -116,6 +118,17 @@ definition = load_definition(json_dict_or_text, create_registry())   # 内存态
 | `input_mappings` | 映射 | 可选 | `{}` | 载荷 → 启动变量（右侧表达式在 `payload.*` 上下文求值） |
 | `start_user` | str | 可选 | `""` | 发起人表达式；缺省合成 `message:{name}` |
 | `business_key` | str | 可选 | `""` | 业务键表达式 → 实例 business_key |
+
+**流程响应契约（`response`）**
+
+| 字段 | 类型 | 必填 | 默认 | 含义 |
+|---|---|---|---|---|
+| `mappings` | 映射 | 可选 | `{}` | 返回数据：字段名 → CEL 表达式，**流程结束那一刻**按当时的变量求值（可用 `now`/`initiator`/`instance.*`/`node("code")`/`prev_task`，不可用 `task.*`）；裸变量名缺键得 `null`，其余表达式求值失败＝技术故障 |
+| `data_schema` | JSON Schema 对象 | 可选 | 无 | 返回数据的契约；不合格＝技术故障 |
+| `code` / `message` | str | 可选 | `""` | 流程级默认响应码/描述（字面量；空＝成功 `0`/`success`、失败 `1`/`failure`） |
+
+结果形状：`{"outcome": "success"|"failure", "code": …, "message": …, "data": {…}}`，
+completed 实例恒有（取消/终止为 `null`）；`process_completed` 事件载荷也带 `result`。
 
 **流程变量声明（`variables` 的每一项）**
 
@@ -148,7 +161,14 @@ definition = load_definition(json_dict_or_text, create_registry())   # 内存态
 { "code": "start", "name": "发起", "kind": "start" }
 ```
 
-没有专有字段。结构规则（都是**校验必填**级）：恰好一个 start（`structure.start.count`）、
+```json
+{ "code": "end", "name": "结束", "kind": "end", "outcome": "failure", "response_code": "REJECTED" }
+```
+
+`end` 有三个可选字段：`outcome`（业务结果 `success`/`failure`，缺省 success——**实例状态恒为
+completed**，业务被拒不是系统故障）、`response_code` / `response_message`（覆盖流程级默认响应码/
+描述）。多个结束节点可以各表示一种结局（「通过」「驳回」各一个终点）。
+结构规则（都是**校验必填**级）：恰好一个 start（`structure.start.count`）、
 start 不允许有入边、至少一个 end（`structure.end.missing`）、end 不允许有出边。
 **到达 end 即完成实例**——end 缺省 `any`：首支到达即完成，其余在途令牌（汇聚到 end
 的竞速臂，以及走向另一个结束节点、分流后未汇聚的分支）一并收尾取消
@@ -393,6 +413,10 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `user_task.originator_policy_conflict` | ERROR | 同时声明 `auto_pass_originator` 与 `originator_to_manager`（发起人那一席是跳过还是换人只能选一） |
 | `user_task.originator_to_manager_without_org` | WARNING | 声明了 `originator_to_manager` 但组织目录未配置（运行期取不到上级＝技术故障） |
 | `node.field.unknown` | WARNING | 节点声明外字段（拼错的键被扩展袋静默收下——就地改名，或放 `properties`） |
+| `invocation.sync.blocking_node` | ERROR | 声明 `invocation: sync` 却含人工任务/等待节点（同步拿不到结果） |
+| `invocation.sync.subprocess_async` / `subprocess_blocking` | ERROR（部署期） | sync 流程调用的子流程声明 async / 含人工任务或等待 |
+| `response.formula.invalid` / `response.variable.unknown` / `response.task_unavailable` | ERROR | 响应映射表达式语法错 / 引用未声明变量 / 用了该位点不可用的保留词 |
+| `response.schema.invalid` | ERROR | `response.data_schema` 不是合法 JSON Schema |
 | `user_task.deadlines.too_many` | ERROR | 超时动作超过 8 条 |
 | `user_task.deadline.reassign_to_missing` / `escalate_to_missing` | ERROR | reassign/escalate 动作没带目标 |
 | `wait.mode.required` | ERROR | 等待节点既没 message 也没 timeout |

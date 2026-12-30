@@ -1,10 +1,12 @@
-/** 流程设置(空选态):流程名称 / 变量声明 / 入参契约 / 实例时限 / 消息启动。
- *  从 RightPanel 拆出(该文件超 500 行);三块新配置都是 ProcessDefinition 一等字段,
- *  PUT 草稿直接落库,后端零改动。 */
+/** 流程设置(空选态):流程名称 / 变量声明 / 入参契约 / 实例时限 / 消息启动 / 调用方式与响应契约。
+ *  从 RightPanel 拆出(该文件超 500 行);这些配置都是 ProcessDefinition 一等字段,
+ *  PUT 草稿直接落库,后端零改动。折叠节与 JSON 映射框在 SectionKit(响应契约节共用)。 */
 
 import { useState } from 'react'
 import type { ProcessVariable, Spec, StartMessageDecl } from '../types'
 import { useStore } from '../store'
+import { InvocationResponseSection } from './InvocationResponseSection'
+import { Collapsible, JsonMappingField } from './SectionKit'
 
 export function ProcessSettings({ spec }: { spec: Spec }) {
   const openDryRun = useStore((s) => s.openDryRun)
@@ -16,6 +18,7 @@ export function ProcessSettings({ spec }: { spec: Spec }) {
       <InputContractSection spec={spec} />
       <InstanceDeadlineSection spec={spec} />
       <StartOnMessageSection spec={spec} />
+      <InvocationResponseSection spec={spec} />
       <button className="btn btn-block" onClick={openDryRun}>▶ 试运行(按样例值预演路由)</button>
       <div className="panel-note">
         点击画布中的节点或连线编辑其属性;流程级配置随 Spec 保存,与 Spec JSON Tab 同源。
@@ -173,27 +176,6 @@ function VariableSampleInput({ value, onChange }: {
       placeholder="样例值"
       onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
     />
-  )
-}
-
-/* ── 折叠节(共用外壳) ─────────────────────────────────────── */
-
-function Collapsible({ title, hint, defaultOpen = false, children }: {
-  title: string
-  hint?: string
-  defaultOpen?: boolean
-  children: React.ReactNode
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  return (
-    <div className="ps-section">
-      <button type="button" className="ps-section-head" onClick={() => setOpen(!open)}>
-        <span className={`chevron ${open ? 'open' : ''}`}>▸</span>
-        <span>{title}</span>
-        {hint && <span className="opt">{hint}</span>}
-      </button>
-      {open && <div className="ps-section-body">{children}</div>}
-    </div>
   )
 }
 
@@ -382,37 +364,5 @@ function StartOnMessageSection({ spec }: { spec: Spec }) {
       ))}
       <button className="add-group" onClick={addDecl}>＋ 添加消息启动声明</button>
     </Collapsible>
-  )
-}
-
-function JsonMappingField({ label, value, onChange }: {
-  label: string
-  value: Record<string, string>
-  onChange: (next: Record<string, string>) => void
-}) {
-  const [text, setText] = useState(() => JSON.stringify(value ?? {}, null, 2))
-  const [bad, setBad] = useState(false)
-  return (
-    <div className="field">
-      <div className="field-label"><span>{label}</span></div>
-      <textarea
-        className={`json-area ${bad ? 'bad' : ''}`}
-        rows={3}
-        spellCheck={false}
-        value={text}
-        onChange={(e) => {
-          const t = e.target.value
-          setText(t)
-          try {
-            const parsed = JSON.parse(t || '{}')
-            onChange(parsed)
-            setBad(false)
-          } catch {
-            setBad(true)
-          }
-        }}
-      />
-      {bad && <div className="json-bad">JSON 格式有误,修正后自动生效</div>}
-    </div>
   )
 }
