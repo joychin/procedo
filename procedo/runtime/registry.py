@@ -64,6 +64,11 @@ class NodeRegistry:
             ui = self._kinds[kind].ui or {}
         from procedo.runtime.behavior import NodeBehavior
 
+        if behavior is not None and not issubclass(spec, behavior.spec_cls):
+            raise ValueError(
+                f"节点类型 {kind!r} 注册的 spec {spec.__name__} 与行为 "
+                f"{behavior.__name__}.spec_cls={behavior.spec_cls.__name__} 不配对"
+            )
         if (
             behavior is not None
             and getattr(behavior, "performs_external_work", False)

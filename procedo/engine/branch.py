@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from procedo.definitions.builtin import BranchSpec, RouteMode
-from procedo.engine.context import RuntimeNodeContext
 from procedo.runtime.behavior import NodeBehavior, NodeContext
 
 if TYPE_CHECKING:
@@ -26,14 +25,13 @@ class BranchBehavior(NodeBehavior):
     """条件分支行为：仅覆写分支侧（get_outgoing）；进入即完成（基类默认）。"""
 
     replay_safe = True  # Deprecated 兼容属性（撤回 v3 起不参与撤回拦截）
+    spec_cls = BranchSpec
+    spec: BranchSpec
 
     def _spec(self) -> BranchSpec:
-        spec = self.spec
-        assert isinstance(spec, BranchSpec)
-        return spec
+        return self.spec
 
     def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
-        assert isinstance(ctx, RuntimeNodeContext)
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
         outgoing = definition.normal_outgoing(ctx.node.code)
         from procedo.engine.route_audit import RoutingAudit, persist_route_decision

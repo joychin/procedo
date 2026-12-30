@@ -18,9 +18,9 @@ if TYPE_CHECKING:
 
     from procedo.definitions.node import FlowNode
     from procedo.engine.config import EngineConfig
-    from procedo.engine.context import RuntimeNodeContext
     from procedo.engine.ops import CommandContext
     from procedo.persistence.orm import ProcessInstanceRow, TaskRow, TokenRow
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["TaskRecordsMixin"]
 
@@ -113,7 +113,7 @@ class TaskRecordsMixin:
             stmt = stmt.where(_TaskRow.assignee == assignee)
         return list(session.scalars(stmt))
 
-    def resolve_participants(self, ctx: RuntimeNodeContext, spec: UserTaskSpec) -> Any:
+    def resolve_participants(self, ctx: NodeContext, spec: UserTaskSpec) -> Any:
         """参与者解析入口：返回 ParticipantResolution（todo/skipped/candidates）。
 
         单轨 CEL：函数表自 EngineConfig.expression_functions 拍平；

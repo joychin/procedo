@@ -15,7 +15,6 @@ from procedo.definitions.builtin import (
     UserTaskSpec,
     WaitSpec,
 )
-from procedo.engine.context import RuntimeNodeContext
 from procedo.engine.kernel import EngineExecutionError
 from procedo.errors import UnknownHandler
 from procedo.runtime.behavior import (
@@ -65,13 +64,14 @@ class StartBehavior(NodeBehavior):
     """
 
     replay_safe = True  # Deprecated 兼容属性（撤回 v3 起不参与撤回拦截）
+    spec_cls = StartSpec
+    spec: StartSpec
 
     def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
         """发起人重报同意票撤回：按重报形态重入开始节点，重建「修改后重新提交」任务。"""
         return WithdrawRebuildPlan(reject_flag=True)
 
     def on_enter(self, ctx: NodeContext) -> None:
-        assert isinstance(ctx, RuntimeNodeContext)
         if ctx.token is not None and ctx.token.reject_flag:
             ctx.token.item_count = 1
             ctx.token_updated()
@@ -82,7 +82,6 @@ class StartBehavior(NodeBehavior):
             )
 
     def try_complete(self, ctx: NodeContext) -> bool:
-        assert isinstance(ctx, RuntimeNodeContext)
         if ctx.token is not None and ctx.token.reject_flag:
             open_tasks = ctx.kernel.tasks(ctx.session, ctx.instance.id, token_id=ctx.token.id)
             return not open_tasks
@@ -99,9 +98,10 @@ class EndBehavior(NodeBehavior):
     """
 
     replay_safe = True
+    spec_cls = EndSpec
+    spec: EndSpec
 
     def on_enter(self, ctx: NodeContext) -> None:
-        assert isinstance(ctx, RuntimeNodeContext)
         command_ctx = getattr(ctx.kernel, "command_ctx", None)
         actor = getattr(command_ctx, "write_actor", None) or "system"
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
@@ -133,11 +133,11 @@ class ServiceTaskBehavior(NodeBehavior):
     """系统节点：执行 HandlerRegistry 中注册的动作。"""
 
     performs_external_work = True  # 模拟试跑恒 stub
+    spec_cls = ServiceTaskSpec
+    spec: ServiceTaskSpec
 
     def on_enter(self, ctx: NodeContext) -> None:
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, ServiceTaskSpec)
         if ctx.instance.simulated:  # stub（行业共识：模拟绝不执行外部副作用）
             from procedo.engine.simulation_controls import simulation_stub_of
             from procedo.engine.simulation_fault import simulation_fault
@@ -180,12 +180,13 @@ class CallActivityBehavior(NodeBehavior):
     子实例已跑过＝对外事实（其内部动作不可撤销），外部补偿优先走 outbox。
     """
 
+    spec_cls = CallActivitySpec
+    spec: CallActivitySpec
+
     def on_enter(self, ctx: NodeContext) -> None:
         from procedo.engine.subprocess_support import start_sub_process
 
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, CallActivitySpec)
         if ctx.instance.simulated:  # 模拟故障注入：子流程「启动失败」，不建子实例
             from procedo.engine.simulation_fault import simulation_fault
 
@@ -199,9 +200,7 @@ class CallActivityBehavior(NodeBehavior):
     def try_complete(self, ctx: NodeContext) -> bool:
         from procedo.engine.subprocess_support import sub_process_finished
 
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, CallActivitySpec)
         return sub_process_finished(ctx, spec)
 
 
@@ -212,12 +211,12 @@ class CcTaskBehavior(NodeBehavior):
     """
 
     replay_safe = True
+    spec_cls = CcTaskSpec
+    spec: CcTaskSpec
 
     def on_enter(self, ctx: NodeContext) -> None:
         from procedo.engine.cc_support import create_cc_items
 
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, CcTaskSpec)
         if not ctx.instance.simulated:  # 模拟不建传阅件
             create_cc_items(ctx, spec)

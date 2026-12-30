@@ -48,3 +48,69 @@ def test_withdraw_reason_values_are_stable_strings() -> None:
     assert WithdrawReason.SOURCE_WITHDRAWN == "source_withdrawn"
     assert WithdrawReason.UPSTREAM_WITHDRAWN == "upstream_withdrawn"
     assert isinstance(WithdrawReason.SOURCE_WITHDRAWN, str)
+
+
+def test_context_variables_cannot_be_rebound() -> None:
+    import pytest as _pytest
+
+    ctx = InMemoryNodeContext(FlowNode(code="s", kind="start"), {"a": 1})
+    with _pytest.raises(AttributeError):
+        ctx.variables = {"b": 2}  # type: ignore[misc]
+    ctx.variables["a"] = 3  # 原地写合法
+    assert ctx.variables == {"a": 3}
+
+
+def test_memory_context_runtime_capabilities_raise_clearly() -> None:
+    import pytest as _pytest
+
+    ctx = InMemoryNodeContext(FlowNode(code="s", kind="start"))
+    with _pytest.raises(RuntimeError, match="session"):
+        _ = ctx.session
+    with _pytest.raises(RuntimeError, match="instance"):
+        _ = ctx.instance
+    with _pytest.raises(NotImplementedError):
+        _ = ctx.kernel
+    with _pytest.raises(NotImplementedError):
+        ctx.open_tasks()
+    with _pytest.raises(NotImplementedError):
+        ctx.token_updated()
+    with _pytest.raises(NotImplementedError):
+        ctx.complete_instance()
+    with _pytest.raises(NotImplementedError):
+        ctx.create_task(assignee="u1")
+
+
+def test_builtin_spec_cls_pairing_matches_registry() -> None:
+    registry = create_registry()
+    register_builtin_behaviors(registry)
+    for kind in registry.kinds():
+        behavior_cls = registry.behavior_cls(kind)
+        assert behavior_cls is not None
+        assert behavior_cls.spec_cls is registry.spec_cls(kind), kind
+
+
+def test_spec_mismatch_rejected_at_init_and_register() -> None:
+    from procedo.definitions.builtin import StartSpec, UserTaskSpec
+    from procedo.tasks.behaviors import UserTaskBehavior
+
+    UserTaskBehavior(UserTaskSpec(code="u"))
+    with pytest.raises(AssertionError, match="UserTaskSpec"):
+        UserTaskBehavior(StartSpec(code="s"))
+
+    registry = create_registry()
+    with pytest.raises(ValueError, match="不配对"):
+        registry.register("bad_pair", StartSpec, UserTaskBehavior)
+    assert "bad_pair" not in registry
+
+
+def test_third_party_behavior_without_spec_cls_stays_compatible() -> None:
+    class CustomSpec(FlowNode):
+        kind: str = "custom_pair_test"
+
+    class CustomBehavior(NodeBehavior):
+        pass
+
+    registry = create_registry()
+    registry.register("custom_pair_test", CustomSpec, CustomBehavior)
+    spec = registry.spec_cls("custom_pair_test")(code="c1")
+    assert isinstance(registry.behavior_cls("custom_pair_test")(spec).spec, CustomSpec)

@@ -22,12 +22,12 @@ from procedo.runtime.lifecycle import FAILED_INSTANCE_STATES, InstanceState
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import CallActivitySpec
-    from procedo.engine.context import RuntimeNodeContext
+    from procedo.runtime.behavior import NodeContext
 
 __all__ = ["mi_finish"]
 
 
-def mi_finish(ctx: RuntimeNodeContext, spec: CallActivitySpec, children: list[Any]) -> bool:
+def mi_finish(ctx: NodeContext, spec: CallActivitySpec, children: list[Any]) -> bool:
     """多实例汇聚：completion 判定 + collect 聚合（契约见模块 docstring）。"""
     from procedo.engine.subprocess_support import _mapping_values
 
@@ -65,7 +65,7 @@ def mi_finish(ctx: RuntimeNodeContext, spec: CallActivitySpec, children: list[An
 
 
 def _completion_hit(
-    ctx: RuntimeNodeContext,
+    ctx: NodeContext,
     spec: CallActivitySpec,
     formula: str,
     total: int,
@@ -101,7 +101,7 @@ def _completion_hit(
 
 
 def _collect_outputs(
-    ctx: RuntimeNodeContext, spec: CallActivitySpec, children: list[Any], total: int
+    ctx: NodeContext, spec: CallActivitySpec, children: list[Any], total: int
 ) -> None:
     """index 对齐聚合：completed 子的输出落 parent_index 位，未写保持 None。"""
     from procedo.engine.subprocess_support import _mapping_values
@@ -119,7 +119,7 @@ def _collect_outputs(
         ctx.variables[target] = values
 
 
-def _terminate_running_children(ctx: RuntimeNodeContext, children: list[Any]) -> None:
+def _terminate_running_children(ctx: NodeContext, children: list[Any]) -> None:
     """提前收工：终止剩余 running 子（**整树级联**，对齐 terminate_process 形态）。
 
     suspended/paused 子不终止（管理员域）。级联修复：修前直接置 child.state、不 BFS

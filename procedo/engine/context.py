@@ -34,13 +34,8 @@ class RuntimeNodeContext(NodeContext):
         node: FlowNode,
         token: TokenRow | None,
     ) -> None:
-        super().__init__(node)
-        # variables 直接引用实例行字典：原地写经 MutableDict 追踪持久化
-        self.variables = instance.variables
+        super().__init__(node, session=session, instance=instance, token=token)
         self._kernel = kernel
-        self.session = session
-        self.instance = instance
-        self.token = token
         self._logs: list[str] = []
         # on_fail 载体：仅故障单事务的 run_fail_hooks 置值——
         # 声明式 on_fail handler 签名统一 (ctx, params)，错误从这里取
@@ -48,6 +43,11 @@ class RuntimeNodeContext(NodeContext):
         self.failure: BaseException | None = None
 
     # —— NodeContext 协议 ——
+
+    @property
+    def variables(self) -> dict[str, Any]:
+        # 直接引用实例行字典：原地写经 MutableDict 追踪持久化
+        return self.instance.variables
 
     @property
     def kernel(self) -> Kernel:

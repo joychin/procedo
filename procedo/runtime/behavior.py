@@ -14,9 +14,11 @@
 kind 上承载的 CEL 字段不做语法/引用/位点检查，公式问题只在运行期暴露。
 自定义节点的表达式请在行为内自行求值并处理错误（EngineExecutionError 归因）。
 
-上下文：钩子统一接收 ``NodeContext``；引擎实际传入 ``RuntimeNodeContext``
-（含内核服务）。需要内核服务（建任务/完成实例等）的行为在钩子内以
-``assert isinstance(ctx, RuntimeNodeContext)`` 收窄类型（类型与运行时双保险）。
+上下文：钩子统一接收 ``NodeContext``。``session``/``instance``/``token``/``variables``
+``kernel``/``create_task`` 等运行期能力已在基类契约声明（``RuntimeNodeContext`` 提供真实实现，
+``InMemoryNodeContext`` 无会话/内核，访问即报错），内置行为与第三方行为都无需
+``isinstance(ctx, RuntimeNodeContext)`` 收窄。Spec 类型配对经 ``spec_cls`` 声明并在
+``__init__`` 与注册期双重校验。
 """
 
 from __future__ import annotations
@@ -24,12 +26,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from procedo.definitions.flow import SequenceFlow
+from procedo.definitions.node import FlowNode
 
 if TYPE_CHECKING:
-    from procedo.definitions.node import FlowNode
+    from sqlalchemy.orm import Session
+
+    from procedo.engine.kernel import Kernel
+    from procedo.persistence.orm import ProcessInstanceRow, TaskRow, TokenRow
 
 __all__ = [
     "InMemoryNodeContext",
@@ -65,20 +71,58 @@ class WithdrawRebuildPlan:
 
 
 class NodeContext:
-    """行为与钩子上下文基类：node / variables / info / emit。"""
+    """行为与钩子上下文基类。
 
-    node: FlowNode
-    variables: dict[str, Any]
+    契约：
+    - ``variables`` 返回实例变量字典引用，只准原地写（``update``/键赋值）；整体重绑定
+      ``ctx.variables = ...`` 会抛 ``AttributeError``（只读 property）；
+    - ``session``/``instance`` 在非引擎运行上下文访问时抛 ``RuntimeError``；``token``
+      允许为 ``None``（如 ``on_fail`` 看到回滚后的无令牌场景）；
+    - ``create_task``/``complete_instance``/``open_tasks``/``token_updated`` 为受控内核
+      原语声明：``RuntimeNodeContext`` 提供实现，内存上下文调用抛 ``NotImplementedError``。
+    """
 
-    def __init__(self, node: FlowNode, variables: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        node: FlowNode,
+        variables: Mapping[str, Any] | None = None,
+        *,
+        session: Session | None = None,
+        instance: ProcessInstanceRow | None = None,
+        token: TokenRow | None = None,
+    ) -> None:
         self.node = node
-        if variables is not None:
-            self.variables = variables  # 子类以 property 覆写时不传入
+        self._variables: dict[str, Any] = (
+            variables if isinstance(variables, dict) else dict(variables or {})
+        )
+        self._session = session
+        self._instance = instance
+        self.token: TokenRow | None = token
+        # 路由额外求值变量（如 wait 结果快照）：仅当次路由求值可见，不落实例变量
+        self.routing_extra: Mapping[str, Any] = {}
+        # 声明式 on_fail handler 的错误载体（仅故障单事务的 run_fail_hooks 填充）
+        self.failure: BaseException | None = None
 
     @property
-    def kernel(self) -> Any:
+    def variables(self) -> dict[str, Any]:
+        return self._variables
+
+    @property
+    def session(self) -> Session:
+        if self._session is None:
+            raise RuntimeError("当前上下文无运行会话（session 仅引擎运行上下文提供）")
+        return self._session
+
+    @property
+    def instance(self) -> ProcessInstanceRow:
+        if self._instance is None:
+            raise RuntimeError("当前上下文无流程实例（instance 仅引擎运行上下文提供）")
+        return self._instance
+
+    @property
+    def kernel(self) -> Kernel:
         """内核服务（仅引擎运行上下文提供；内存上下文访问即报错）。"""
-        raise NotImplementedError("内核服务仅 RuntimeNodeContext 提供")
+        raise NotImplementedError("内核服务仅引擎运行上下文提供")
 
     def info(self, message: str) -> None:  # pragma: no cover - 由子类实现
         """记录结构化日志（附节点编码）。"""
@@ -87,6 +131,28 @@ class NodeContext:
     def emit(self, event_name: str, payload: Mapping[str, Any]) -> None:  # pragma: no cover
         """发出领域事件（写入事件 outbox）。"""
         raise NotImplementedError
+
+    def create_task(
+        self,
+        *,
+        assignee: str,
+        name: str = "",
+        task_type: str = "approval",
+        context_payload: Mapping[str, Any] | None = None,
+        root_task_id: str | None = None,
+        emit_event: bool = True,
+        priority: int = 50,
+    ) -> TaskRow:
+        raise NotImplementedError("create_task 仅引擎运行上下文提供")
+
+    def complete_instance(self, end_status: str = "completed") -> None:
+        raise NotImplementedError("complete_instance 仅引擎运行上下文提供")
+
+    def open_tasks(self) -> list[TaskRow]:
+        raise NotImplementedError("open_tasks 仅引擎运行上下文提供")
+
+    def token_updated(self) -> None:
+        raise NotImplementedError("token_updated 仅引擎运行上下文提供")
 
 
 class NodeBehavior:
@@ -116,7 +182,15 @@ class NodeBehavior:
     # 消息命中是否推进本节点（True=推进；False=仅关联事实不推进，供纯订阅式关联）
     advances_on_message: bool = False
 
+    # 本行为消费的 Spec 类型契约：默认 FlowNode 不限制（第三方旧行为零负担）；
+    # __init__ 实例校验 + NodeRegistry.register 类级配对校验共用。
+    spec_cls: ClassVar[type[FlowNode]] = FlowNode
+
     def __init__(self, spec: FlowNode) -> None:
+        assert isinstance(spec, self.spec_cls), (
+            f"{type(self).__name__} 要求 spec 为 {self.spec_cls.__name__}，"
+            f"实际为 {type(spec).__name__}"
+        )
         self.spec = spec
 
     def on_enter(self, ctx: NodeContext) -> None:
@@ -172,31 +246,31 @@ class NodeBehavior:
         from procedo.expr.context import expression_functions_of
         from procedo.tasks.facts import attach_node
 
-        definition = ctx.kernel.definition_of(ctx.session, ctx.instance)  # type: ignore[attr-defined]
+        definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
         outgoing = definition.normal_outgoing(ctx.node.code)
         engine = getattr(ctx.kernel, "engine", None)
         audit = RoutingAudit()
         selected = select_outgoing(
             outgoing,
             evaluation_variables(
-                ctx.instance,  # type: ignore[attr-defined]
+                ctx.instance,
                 ctx.variables,
-                session=ctx.session,  # type: ignore[attr-defined]
+                session=ctx.session,
                 now=ctx.kernel.config.now(),
             ),
             mode="all_match",
             functions=attach_node(
                 expression_functions_of(getattr(engine, "config", None)),
-                ctx.session,  # type: ignore[attr-defined]
-                ctx.instance.id,  # type: ignore[attr-defined]
+                ctx.session,
+                ctx.instance.id,
                 node_calls=audit.node_calls,
             ),
             audit=audit,
         )
         persist_route_decision(
-            ctx.session,  # type: ignore[attr-defined]
-            ctx.instance.id,  # type: ignore[attr-defined]
-            ctx.token.id if ctx.token else None,  # type: ignore[attr-defined]
+            ctx.session,
+            ctx.instance.id,
+            ctx.token.id if ctx.token else None,
             audit,
         )
         return selected

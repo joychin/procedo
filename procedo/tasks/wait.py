@@ -33,11 +33,11 @@ class WaitBehavior(NodeBehavior):
     # 等待解决事实（finish_wait 注入、get_outgoing 消费：result/message_name/message_id）
     resolution: dict[str, Any] | None = None
     advances_on_message = True  # 消息命中即推进（NodeBehavior 类级标志）
+    spec_cls = WaitSpec
+    spec: WaitSpec
 
     def on_enter(self, ctx: NodeContext) -> None:
-        assert isinstance(ctx, RuntimeNodeContext)
         spec = self.spec
-        assert isinstance(spec, WaitSpec)
         if ctx.instance.simulated:
             # 模拟：不订阅消息（消息面对试跑关闭），但到时 Job 照建并置
             # virtual——真实调度器不可见，由虚拟时钟按 run_at 兑现 elapsed
@@ -78,7 +78,6 @@ class WaitBehavior(NodeBehavior):
         from procedo.expr.context import expression_functions_of
         from procedo.tasks.facts import attach_node
 
-        assert isinstance(ctx, RuntimeNodeContext)
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
         outgoing = definition.normal_outgoing(ctx.node.code)
         engine = getattr(ctx.kernel, "engine", None)
@@ -110,7 +109,7 @@ class WaitBehavior(NodeBehavior):
 
     # —— 内部 ——
 
-    def _correlation_key(self, ctx: RuntimeNodeContext, spec: WaitSpec) -> str:
+    def _correlation_key(self, ctx: NodeContext, spec: WaitSpec) -> str:
         """实例上下文求值一次并快照（Zeebe 同语义）；非 string=技术故障。"""
         from procedo.engine.routing import evaluation_variables
 
@@ -135,7 +134,6 @@ class WaitBehavior(NodeBehavior):
 
     def _cleanup(self, ctx: NodeContext) -> None:
         """关本节点 open 订阅 + 删未触发的到时 Job（正常收尾/竞速败者共用）。"""
-        assert isinstance(ctx, RuntimeNodeContext)
         assert ctx.token is not None
         from sqlalchemy import delete
 
@@ -171,7 +169,7 @@ def select_jobs_of(instance_id: str) -> Any:
     )
 
 
-def schedule_wait_job(ctx: RuntimeNodeContext, spec: WaitSpec) -> None:
+def schedule_wait_job(ctx: NodeContext, spec: WaitSpec) -> None:
     """登记到时 Job（与任务超时同款形态；暂停冻结/恢复顺延走既有 tick 规则）。
 
     模拟实例置 ``virtual``（真实调度器不可见，虚拟时钟兑现）。
@@ -255,7 +253,7 @@ def finish_wait(
         raise
 
 
-def _functions_of(ctx: RuntimeNodeContext) -> Any:
+def _functions_of(ctx: NodeContext) -> Any:
     from procedo.expr.context import expression_functions_of
     from procedo.tasks.facts import attach_node
 
