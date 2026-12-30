@@ -67,7 +67,7 @@ amount > 1000.5        大小比较、== / !=、in 数值列表，都可以直�
 ```python
 from procedo.api import identifier_entries, engine_functions, port_function_entries
 
-for entry in identifier_entries():   # 11 个保留标识符
+for entry in identifier_entries():   # 13 个保留标识符
     print(entry.name, entry.label, entry.positions)
 list(engine_functions())             # 引擎注入函数：node
 # 宿主经 EngineConfig.expression_functions 注册的函数同样进目录——
@@ -88,7 +88,9 @@ port_function_entries(engine.config.expression_functions)
 | `task` | map | 同名两方言：改派位＝当前任务快照；会签出口位＝三计数（见第 6 章） | 改派 / 会签出口 |
 | `node("code")` | 函数 | 点名查任意节点事实：跑了几轮、最近谁办的、票数多少 | 条件 / 取人 / 等待关联键 / 响应映射 / 赋值 / 出错处置 |
 | `wait` | map | 等待节点的结果（`wait.result` ＝ matched / elapsed） | 等待节点出边条件 |
-| `subject` | 人 | 多实例子流程的第 k 个主体 | 子流程输入映射 |
+| `subject` | 人 | 多实例子流程按人展开的第 k 个主体 | 子流程输入映射 |
+| `item` | 任意 | 按数据展开时的「当前这一条」（一个对象或值） | 子流程输入映射 |
+| `index` | int | 按数据展开时的序号（从 0 起，与结果列表下标一致） | 子流程输入映射 |
 | `child_total` / `child_completed` / `child_failed` | int | 多实例子流程三计数 | 完成公式 |
 | `error` | map | 节点出错被接住那一刻的错误：`error.code`（handler 抛 `NodeError` 的码，其它异常取类名）/ `error.message` | 出错连线条件 / `error_mappings` |
 
@@ -281,7 +283,7 @@ engine = ProcessEngine(EngineConfig(expression_functions=VipVocabulary()))
 
 ## 本章小结
 
-- 一门语言 CEL、十一个保留标识符、一个 `node()` 函数——条件与取人共用同一套词汇。
+- 一门语言 CEL、十三个保留标识符、一个 `node()` 函数——条件与取人共用同一套词汇。
 - 整数与小数直接混算（`amount * 0.8`、`amount > 1000.5`）；整数相除仍是整数除法，除零与小数取余报错。
 - 找人四槽：单人 `assignee`、会签 `assignees`、候选 `candidate_users` / `candidate_groups`；
   候选池不指定办理人，等认领；组引用保留不展开、认领时现场判归属。

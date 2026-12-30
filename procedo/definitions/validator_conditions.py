@@ -77,8 +77,20 @@ def check_node_semantics(
             warning("cc_task.no_recipients", "传阅节点未配置接收人", node=node.code)
         mi = mi_config(node)
         if mi is not None:
-            if not mi.subjects:
-                error("call_mi.subjects_empty", "多实例子流程未配置 subjects", node=node.code)
+            by_subjects, by_items = bool(mi.subjects), bool(mi.items)
+            if not by_subjects and not by_items:
+                error(
+                    "call_mi.source_missing",
+                    "多实例子流程须配置展开来源：subjects（按人展开）或 items（按数据展开）"
+                    "至少一个",
+                    node=node.code,
+                )
+            if by_subjects and by_items:
+                error(
+                    "call_mi.source_conflict",
+                    "多实例子流程的 subjects（按人展开）与 items（按数据展开）只能配一个",
+                    node=node.code,
+                )
             if mi.output_mode == "merge":
                 error(
                     "call_mi.merge_forbidden",

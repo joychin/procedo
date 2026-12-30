@@ -183,7 +183,8 @@ class CallActivitySpec(FlowNode):
     kind: Literal["call_activity"] = KIND_CALL_ACTIVITY
     process_code: str = ""
     binding: Literal["latest", "deployment"] = "latest"  # deployment=部署时须已发布
-    multi_instance: CallInstanceConfig | None = None  # 多实例（每人一子实例，index 聚合）
+    # 多实例：按人（subjects）/ 按数据（items）展开，输出按 index 聚合
+    multi_instance: CallInstanceConfig | None = None
     is_synchronous: bool = True
     input_mappings: dict[str, str] = Field(default_factory=dict)
     output_mappings: dict[str, str] = Field(default_factory=dict)

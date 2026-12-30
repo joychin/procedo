@@ -60,6 +60,7 @@ const VAR_TYPE_LABELS: Record<ProcessVariable['type'], string> = {
   number: '数字',
   boolean: '是/否',
   list: '列表',
+  object: '对象',
 }
 
 function VariablesSection({ spec }: { spec: Spec }) {
@@ -123,7 +124,7 @@ function VariablesSection({ spec }: { spec: Spec }) {
   )
 }
 
-/** 样例值输入:按变量类型给对应控件(string 文本 / number 数字 / boolean 下拉 / list JSON) */
+/** 样例值输入:按变量类型给对应控件(string 文本 / number 数字 / boolean 下拉 / list·object JSON) */
 function VariableSampleInput({ value, onChange }: {
   value: ProcessVariable
   onChange: (sample: unknown) => void
@@ -152,16 +153,22 @@ function VariableSampleInput({ value, onChange }: {
       />
     )
   }
-  if (value.type === 'list') {
+  if (value.type === 'list' || value.type === 'object') {
+    // 列表收数组、对象收非数组对象；其余输入视为无效(样例置空)
+    const accept =
+      value.type === 'list'
+        ? (parsed: unknown) => Array.isArray(parsed)
+        : (parsed: unknown) => typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    const shown = value.sample != null && accept(value.sample) ? JSON.stringify(value.sample) : ''
     return (
       <input
         className="var-sample"
-        value={Array.isArray(value.sample) ? JSON.stringify(value.sample) : ''}
-        placeholder='样例值,如 ["a","b"]'
+        value={shown}
+        placeholder={value.type === 'list' ? '样例值,如 ["a","b"]' : '样例值,如 {"code":"a1"}'}
         onChange={(e) => {
           try {
             const parsed = JSON.parse(e.target.value)
-            onChange(Array.isArray(parsed) ? parsed : undefined)
+            onChange(accept(parsed) ? parsed : undefined)
           } catch {
             onChange(undefined)
           }
@@ -186,6 +193,7 @@ const VAR_TYPE_TO_JSON: Record<ProcessVariable['type'], string> = {
   number: 'number',
   boolean: 'boolean',
   list: 'array',
+  object: 'object',
 }
 
 function InputContractSection({ spec }: { spec: Spec }) {

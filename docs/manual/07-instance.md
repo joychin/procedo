@@ -45,7 +45,7 @@ engine.runtime.variable_history(iid, name="amount")     # 变量血缘
 
 1. **键白名单**：只能写「已声明的变量 ∪ input 契约字段 ∪ 实例里已有的键」——
    凭空造新键被拒绝；
-2. **保留标识符**：`initiator` / `task` / `now` / `instance` 等十一个保留词一律拒收。
+2. **保留标识符**：`initiator` / `task` / `now` / `instance` 等十三个保留词一律拒收。
    这条不只管 `update_variables`——发起变量、办理同意/驳回时携带的变量、等待
    节点的回调载荷，所有写变量的入口共用同一道闸（同名变量会遮蔽引擎注入值，
    实测能伪造会签计数、改写发起人取人）；

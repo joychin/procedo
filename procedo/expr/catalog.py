@@ -16,7 +16,9 @@ reassign（超时改派/升级）/ exit（会签出口）/ mapping_input·mappin
 wait_correlation（等待节点关联键，实例上下文求值）/ response（流程响应
 mappings——结束时刻按实例上下文求值）/ assign（变量赋值节点 mappings，
 进入时刻按实例上下文求值）/ error_condition·error_mapping（出错连线的条件与
-出错处置的 error_mappings——节点出错并被接住时求值，``error.*`` 仅此两位可用）。
+出错处置的 error_mappings——节点出错并被接住时求值，``error.*`` 仅此两位可用）/
+mi_items（按数据展开的 ``multi_instance.items``——父实例上下文求值，同输入映射
+但不注入按子标识符）。
 """
 
 from __future__ import annotations
@@ -50,6 +52,7 @@ ALL_POSITIONS = frozenset(
         "assign",
         "error_condition",
         "error_mapping",
+        "mi_items",
     }
 )
 
@@ -138,8 +141,23 @@ IDENTIFIER_CATALOG: tuple[IdentifierEntry, ...] = (
         type="subject",
         label="当前迭代主体",
         positions=frozenset({"mapping_input"}),
-        note="多实例子流程：fan-out 第 k 个 subject——输入映射按子求值时注入，"
-        "如 input_mappings={'dept': 'subject'}＝每子拿自己的切片",
+        note="多实例子流程按人展开（subjects）：第 k 个 subject——输入映射按子求值时注入，"
+        "如 input_mappings={'dept': 'subject'}＝每子拿自己的切片；按数据展开时不可用",
+    ),
+    IdentifierEntry(
+        name="item",
+        type="any",
+        label="当前这一条数据",
+        positions=frozenset({"mapping_input"}),
+        note="多实例子流程按数据展开（items）：第 k 条数据——输入映射按子求值时注入，"
+        "如 input_mappings={'asset': 'item'}；按人展开时不可用",
+    ),
+    IdentifierEntry(
+        name="index",
+        type="int",
+        label="当前序号",
+        positions=frozenset({"mapping_input"}),
+        note="按数据展开第 k 条的序号，从 0 起——与 collect 聚合结果列表的下标一致",
     ),
     IdentifierEntry(
         name="child_total",

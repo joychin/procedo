@@ -39,6 +39,33 @@ RESERVED_IDENTIFIERS = reserved_identifiers()
 # （快照注入位）；initiator/now 全位点。
 RESERVED_POSITIONS = {entry.name: entry.positions for entry in identifier_entries()}
 
+# 多实例子流程按子注入的标识符 → 提供它的展开来源（catalog 只登记到 mapping_input 位，
+# 「哪种展开来源才有值」在此补判：按人展开注入 subject，按数据展开注入 item / index）
+_MI_SOURCE_OF = {"subject": "subjects", "item": "items", "index": "items"}
+_MI_CHILD_WORDS = frozenset(_MI_SOURCE_OF)
+_MI_WITHOUT_SOURCE_RULE = {
+    "subject": "subject_without_mi",
+    "item": "item_without_items",
+    "index": "item_without_items",
+}
+_MI_WITHOUT_SOURCE = {
+    "subject": "subject 仅按人展开（multi_instance.subjects）的子流程输入映射可用"
+    "——普通子流程与按数据展开不注入；按数据展开请改用 item / index",
+    "item": "item 仅按数据展开（multi_instance.items）的子流程输入映射可用"
+    "——普通子流程与按人展开不注入；给 multi_instance 配 items 即可",
+    "index": "index 仅按数据展开（multi_instance.items）的子流程输入映射可用"
+    "——普通子流程与按人展开不注入；给 multi_instance 配 items 即可",
+}
+
+
+def _mi_source_of(definition: ProcessDefinition, node_code: str) -> str:
+    """该节点多实例的展开来源：``subjects`` / ``items`` / 空串（非多实例或两者都没配）。"""
+    node = definition.node(node_code)
+    mi = mi_config(node) if node is not None else None
+    if mi is None:
+        return ""
+    return "items" if mi.items else "subjects" if mi.subjects else ""
+
 
 def _mapping_targets(definition: ProcessDefinition) -> list[tuple[str, str]]:
     """全部映射目标位 ``(位置标签, 目标名)``：节点输入/输出映射、变量赋值节点的
@@ -157,26 +184,34 @@ def check_variable_references(
                 continue
             if name in RESERVED_IDENTIFIERS:
                 if vocabulary_kind in RESERVED_POSITIONS[name]:
-                    if name == "subject" and kind == "mapping_input":
-                        # subject 只在多实例子流程注入（每子一 subject）；
-                        # 非 MI 调用映射裸 subject 静默成 None、复合式直接故障
-                        # （目录按位放行掩盖了
-                        # 非 MI 形态的运行期坑）
-                        node = definition.node(_node_code)
-                        if node is not None and mi_config(node) is None:
-                            error(
-                                f"{rule}.subject_without_mi",
-                                "subject 仅多实例（multi_instance）子流程的输入映射可用"
-                                "——普通子流程不注入；按子主体展开请改用 multi_instance",
-                                flow=where,
-                            )
+                    if (
+                        kind == "mapping_input"
+                        and name in _MI_CHILD_WORDS
+                        and _mi_source_of(definition, _node_code) != _MI_SOURCE_OF[name]
+                    ):
+                        # subject / item / index 按子注入，且只在对应展开来源的多实例
+                        # 子流程输入映射里有值——其他形态引用裸词静默成 None、复合式
+                        # 直接故障（目录按位放行掩盖了运行期坑）
+                        error(
+                            f"{rule}.{_MI_WITHOUT_SOURCE_RULE[name]}",
+                            _MI_WITHOUT_SOURCE[name],
+                            flow=where,
+                        )
                     continue  # 该位点可用（task 窄位点方言 / prev_task 条件+取人位 / 全位点词）
-                error(
-                    f"{rule}.{name}_unavailable",
-                    f"公式引用 {name}.*：该标识符仅 {'/'.join(sorted(RESERVED_POSITIONS[name]))}"
-                    " 位提供",
-                    flow=where,
-                )
+                if kind == "mi_items" and name in _MI_CHILD_WORDS:
+                    error(
+                        f"{rule}.{name}_unavailable",
+                        f"公式引用 {name}：它是展开之后按子注入的标识符"
+                        "（输入映射里才有值），items 表达式在展开之前求值——这里只有整份数据",
+                        flow=where,
+                    )
+                else:
+                    allowed = "/".join(sorted(RESERVED_POSITIONS[name]))
+                    error(
+                        f"{rule}.{name}_unavailable",
+                        f"公式引用 {name}.*：该标识符仅 {allowed} 位提供",
+                        flow=where,
+                    )
                 continue
             unknown.add(name)
         if unknown:

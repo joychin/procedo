@@ -42,7 +42,9 @@ def _node_label(node: Any) -> str:
     label = _esc_label(node.name or node.code)
     multi = getattr(node, "multi_instance", None)
     if multi is not None:
-        label += f"（{multi.mode}多实例）"
+        # 会签配置有 mode；多实例子流程没有（按人/按数据展开的来源由 items 键区分）
+        mode = multi.get("mode") if isinstance(multi, dict) else getattr(multi, "mode", None)
+        label += f"（{mode}多实例）" if mode else "（多实例子流程）"
     if getattr(node, "candidate_groups", None) or getattr(node, "candidate_users", None):
         label += "（候选池）"
     return label

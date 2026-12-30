@@ -145,7 +145,7 @@ engine.messages.publish_message("order_created",
 的 `reason` 为 `parent_token_cancelled:<取消原因>`）；管理员强制完成父实例同理。
 多实例「提前收工」是例外：只终止 running 的子，暂停/挂起的子不动。
 
-### 多实例子流程：每人一个子实例
+### 多实例子流程：每人一个子实例（或每条数据一个）
 
 `multi_instance` 把一次调用展开成**多个子实例**——审批场景的「给每个部门
 各自走一遍检查」：
@@ -175,6 +175,26 @@ engine.messages.publish_message("order_created",
 的列表（第 1 个子实例的值落列表第 0 位，失败位补 null）——多实例下 `merge`
 式回传会互相覆盖，validator 直接拦（配了 merge + 多实例是设计错误）。
 
+**按数据展开（`items`）**：清单长度不固定、每一条都要走同一套步骤（可含审批/等待）时，
+把「一串数据」交给 `items`——每条数据开一个子流程，输入映射里用 `item`（当前这一条）和
+`index`（第几条，从 0 起，与结果列表下标一致）：
+
+```python
+.node(
+    "each_asset", kind="call_activity", name="逐项资产确认",
+    process_code="asset_confirm",
+    multi_instance={"items": ["assets"]},              # assets 有几项就开几个子流程
+    input_mappings={"asset": "item", "seq": "index"},  # 每子拿自己那一条 + 序号
+    output_mappings={"receipts": "asset.code"},        # 结果按条目顺序收回成列表
+)
+```
+
+子定义里就能用 `asset.keeper` 这种字段选择（`asset` 声明成 `type: "object"`）。
+数据不去重（两条一样的明细就是两项）；空数组＝节点立即完成；求值结果不是数组、条数超
+`EngineConfig.max_participants`、或子流程启动即出错之后 ＝技术故障（挂起 + 故障单，绝不截断）；
+某一条子流程中途出错其余照跑，汇聚时失败位保持 null。`items` 与 `subjects` 二选一，
+两种展开的按子词不能交叉用（按人只有 `subject`，按数据只有 `item`/`index`，发布期就拦）。
+
 ## 本章小结
 
 - 消息三路：`publish_message`（发布+缓冲）、`correlate_message`（同步签收不缓冲）、
@@ -182,7 +202,7 @@ engine.messages.publish_message("order_created",
 - wait 三模式：等消息 / 等时长 / 竞速；`wait.result` 只在直接出边可用；
   载荷可全量合并或显式映射进变量。
 - `start_on_message` 让上游消息直接发起实例，声明即生效。
-- 子流程 `call_activity` 经 input/output 映射传数据；多实例展开每人一子实例，
-  `completion` 三计数公式决定提前收工时机。
+- 子流程 `call_activity` 经 input/output 映射传数据；多实例展开每人一子实例（或按 `items`
+  每条数据一个），`completion` 三计数公式决定提前收工时机。
 
 下一章讲怎么「看」：事件消费、路由审计、轨迹与 Job。

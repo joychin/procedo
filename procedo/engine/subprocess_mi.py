@@ -1,22 +1,21 @@
-"""多实例子流程（Zeebe 契约）。
+"""多实例子流程的汇聚（Zeebe 契约）。
 
-共享件经延迟导入
-（``_mapping_values``/``_children_of``）防环。契约三件套：
-- fan-out：subjects 逐个解析＝每人一个子实例（``parent_index`` 记迭代序），
-  输入映射按子求值并注入保留标识符 ``subject``（catalog 位点 mapping_input）；
+展开在 :mod:`procedo.engine.subprocess_fanout`（按人 subjects / 按数据 items 二选一）；
+本模块只管收尾：
 - 汇聚：completion 公式（child_total/completed/child_failed 三计数）只做
   「提前收工」——命中即终止剩余 running 子（suspended 属管理员域不动），
   **不做失败机制**（Camunda 7 教训：提前完成丢失「谁反对」）；缺省 all＝全员结算；
 - 聚合：collect＝输出按 parent_index 对齐聚合 list（未写 null 占位——下标
-  稳定、完成序无关）；空 subjects＝零子立即完成（Zeebe skip 语义）。
+  稳定、完成序无关）；空集合＝零子立即完成（Zeebe skip 语义）。
+
+共享件经延迟导入（``_mapping_values``）防环。
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from procedo.engine.kernel import EngineExecutionError
-from procedo.errors import DefinitionNotPublishedError
+from procedo.engine.errors import EngineExecutionError
 from procedo.events.domain import DomainEvent
 from procedo.expr.cel import FormulaError, evaluate_formula_value
 from procedo.runtime.lifecycle import FAILED_INSTANCE_STATES, InstanceState
@@ -25,93 +24,7 @@ if TYPE_CHECKING:
     from procedo.definitions.builtin import CallActivitySpec
     from procedo.engine.context import RuntimeNodeContext
 
-__all__ = ["mi_finish", "start_mi_children"]
-
-
-def start_mi_children(
-    ctx: RuntimeNodeContext, spec: CallActivitySpec, row: Any, definition: Any
-) -> None:
-    """多实例 fan-out：每个 subject 一个子实例（parent_index 记迭代序）。"""
-    from procedo.engine.subprocess_support import _mapping_values
-
-    assert ctx.token is not None
-    subjects = _mi_subjects(ctx, spec)
-    for index, subject in enumerate(subjects):
-        values = _mapping_values(
-            "输入映射", spec.input_mappings or {}, ctx, ctx.instance, extra={"subject": subject}
-        )
-        _create_child(ctx, spec, row, definition, dict(values), parent_index=index)
-
-
-def _mi_subjects(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> list[str]:
-    """解析 subjects（取人语义：查无传播；求值错→技术故障；上限护栏同守）。"""
-    from procedo.expr.context import expression_functions_of
-    from procedo.participants.resolver import resolve_subjects
-    from procedo.tasks.facts import attach_node, instance_facts, with_prev_task
-
-    config = ctx.kernel.engine.config if ctx.kernel.engine else None
-    assert ctx.instance is not None
-    return resolve_subjects(
-        list(spec.multi_instance.subjects),  # type: ignore[union-attr]
-        with_prev_task(ctx.session, ctx.instance.id, ctx.variables or {}),
-        ctx.instance.start_user,
-        attach_node(expression_functions_of(config), ctx.session, ctx.instance.id),
-        label=spec.code,
-        instance=instance_facts(ctx.instance),
-        now=ctx.kernel.config.now(),
-    )
-
-
-def _create_child(
-    ctx: RuntimeNodeContext,
-    spec: CallActivitySpec,
-    row: Any,
-    definition: Any,
-    variables: dict[str, object],
-    *,
-    parent_index: int | None,
-) -> None:
-    """建一个 MI 子实例并激活（模拟传播同单子路径）。"""
-    import uuid as _uuid
-
-    from procedo.persistence.orm import ProcessInstanceRow
-
-    assert ctx.instance is not None and ctx.token is not None
-    child = ProcessInstanceRow(
-        id=_uuid.uuid4().hex,
-        definition_code=spec.process_code,
-        definition_major=row.major,
-        definition_revision=row.revision,
-        definition_snapshot=row.content,
-        state=InstanceState.RUNNING.value,
-        started_at=ctx.kernel.config.now(),  # 业务时刻单源
-        start_user=ctx.instance.start_user,
-        variables=dict(variables),
-        parent_id=ctx.instance.id,
-        parent_token_id=ctx.token.id,
-        simulated=ctx.instance.simulated,  # 模拟递归传播
-        parent_index=parent_index,  # index 对齐聚合的锚
-    )
-    ctx.session.add(child)
-    ctx.session.flush()
-    ctx.kernel.record_event(
-        DomainEvent.PROCESS_STARTED,
-        {"definition_code": spec.process_code, "parent_instance_id": ctx.instance.id},
-        child.id,
-    )
-    ctx.kernel.record_event(
-        DomainEvent.SUB_PROCESS_STARTED,
-        {
-            "sub_instance_id": child.id,
-            "child_definition_code": spec.process_code,  # 订阅方免反查
-            "parent_node": ctx.node.code,
-        },
-        ctx.instance.id,
-    )
-    start_node = definition.start_node()
-    if start_node is None:
-        raise DefinitionNotPublishedError(f"子流程 {spec.process_code} 缺少 start 节点")
-    ctx.kernel.activate(ctx.session, child, start_node)
+__all__ = ["mi_finish"]
 
 
 def mi_finish(ctx: RuntimeNodeContext, spec: CallActivitySpec, children: list[Any]) -> bool:

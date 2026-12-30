@@ -54,6 +54,7 @@ RULE_PREFIX = {
     "mapping_output": "expression",
     "wait_correlation": "wait.correlation",
     "completion": "call_mi.completion",  # MI 完成公式（三计数注入，catalog@completion）
+    "mi_items": "call_mi.items",  # MI 按数据展开的 items（父实例上下文，不注入按子标识符）
     "response": "response",  # 流程响应 mappings（结束时刻实例上下文求值）
     "assign": "assign",  # 变量赋值节点 mappings（进入时刻实例上下文求值）
     "error_condition": "error.condition",  # 出错连线条件（error.* 可用）
@@ -81,7 +82,8 @@ def iter_expression_positions(definition: ProcessDefinition) -> Iterator[tuple[s
     mapping_input·mapping_output（子流程映射值，后者在子上下文求值——父定义
     静态不可知其变量，跳过未声明变量检查）/ assign（变量赋值节点 mappings）/
     error_condition（出错连线条件，error.* 仅此位与 error_mapping 可用）/
-    error_mapping（出错处置映射）。task.* 在 reassign 与 exit 位可用。
+    error_mapping（出错处置映射）/ mi_items（按数据展开的 items——父实例上下文求值，
+    按子注入的 subject/item/index 在此位不可用）。task.* 在 reassign 与 exit 位可用。
     """
     for flow in definition.flows:
         # is not None 而非真值：空串条件要进位让 condition.empty 规则拦下
@@ -145,6 +147,15 @@ def iter_expression_positions(definition: ProcessDefinition) -> Iterator[tuple[s
                     yield (
                         "subjects",
                         f"{node.code}.multi_instance.subjects[{index}]",
+                        expression,
+                        node.code,
+                    )
+                # MI items＝按数据展开：父实例上下文求值（同输入映射），但不注入
+                # subject/item/index——按子标识符在 items 表达式里引用即错
+                for index, expression in enumerate(mi.items or []):
+                    yield (
+                        "mi_items",
+                        f"{node.code}.multi_instance.items[{index}]",
                         expression,
                         node.code,
                     )

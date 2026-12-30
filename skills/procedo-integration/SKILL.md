@@ -98,6 +98,7 @@ engine.repository.deploy(load_definition_file("flows/expense.json", create_regis
 | 「直属主管审批」（跟着发起人走） | `assignee: "manager_of(initiator)"`——要先装配组织目录（见「黄金路径」） |
 | 「超过 X 走这边，否则走那边」 | `branch` 节点 + 出边 `condition` + 一条 `is_default: true` 兜底 |
 | 「几个人一起签 / 都同意 / 过半 / 任一人」 | `assignees` 列表 + `multi_instance`，出口公式见第二步 |
+| 「清单每条都要单独走一遍（含审批/等待），每条单独追踪」 | `call_activity` + `multi_instance.items`，输入映射用 `item` / `index`（见「清单每条都要走一遍」节） |
 | 「驳回退回谁」 | 审批节点上的 `reject_target`（必须是已存在的节点） |
 | 「N 天没处理提醒 / 转给谁」 | `deadlines` 列表，`after_minutes` 从短到长（1 天＝1440） |
 | 「办完知会谁」 | `cc_task` + `recipients`（只通知，不占票） |
@@ -243,7 +244,7 @@ CREATE TABLE claims (
 
 1. **人名/组名字符串要包 CEL 引号**：`"'u_fin1'"`、`"'role:finance'"`（组引用放 `candidate_groups`）。裸名＝发布期 ERROR（`expression.variable.unknown`），错误消息会把可用保留词列给你。
 2. **函数调用不加引号**：`"manager_of(initiator)"`、`"users_with_role('finance')"`、`"users_in_org('d_eng')"`。可用函数=引擎注入 + `procedo.contrib.cel_vocabulary`（装配后才可静态核对）。
-3. **保留标识符**（引擎注入，别声明同名变量）：`initiator` `instance` `now` `task` `prev_task` `subject` `wait` `child_completed` `child_failed` `child_total` `error`（`error.code` / `error.message` 只在出错连线条件与 `error_mappings` 里有值）。
+3. **保留标识符**（引擎注入，别声明同名变量）：`initiator` `instance` `now` `task` `prev_task` `subject` `item` `index` `wait` `child_completed` `child_failed` `child_total` `error`（`error.code` / `error.message` 只在出错连线条件与 `error_mappings` 里有值；`subject` 按人展开、`item`/`index` 按数据展开，只在子流程输入映射里可用）。
 条件位还能读 `prev_task`（上一站）、`node("code")`（任意节点事实）、`instance.*`。逐位点的可用词汇见 `docs/manual/05-expression.md`。
 4. **整数和小数直接混算，不用转类型**：`"amount * 0.8"`、`"amount > 1000.5"`、`"minutes / 60.0"` 都成立（标准 CEL 要写 `double(amount)`，这里不用）。除零、小数取余是运行期报错；两边都是整数时 `/` 仍是整数除法（`minutes / 60` 得 1），要小数就把一侧写成小数。
 
@@ -381,6 +382,128 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
     },
     {
       "source": "calc",
+      "target": "end"
+    }
+  ]
+}
+```
+
+## 清单每条都要走一遍（按数据展开的子流程）
+
+「名下资产逐项交接」「订单行逐条审核」这类需求：清单长度不固定，但每一条都要走同一套
+步骤（可含审批/等待），每条还要单独追踪——用 `call_activity` 的 `multi_instance.items`，
+**不要**在一个节点里写循环，也**不要**给每条复制一个节点：
+
+- `items` 每项一个 CEL 表达式，须返回数组，多个表达式按书写顺序拼接；数据不去重。
+- 输入映射里用 `item`（当前这一条）和 `index`（第几条，从 0 起）；子流程的审批人可以写
+  `asset.keeper` 这种字段选择（子流程把 `asset` 声明成 `type: "object"`）。
+- 输出按条目顺序收回成列表（失败/未完成位是 null）；空数组＝节点直接跳过。
+- 某一条出错其余照跑；整体算不算失败由 `completion` 公式决定——`"child_failed > 0"`＝一有失败
+  就提前收工（终止其余）；缺省 `all` 等全部结算。
+- `items` 与按人展开的 `subjects` 二选一；按人只有 `subject`、按数据只有 `item` / `index`，
+  交叉用发布期就拦。
+
+子流程（`asset_confirm`，保管人确认自己名下的一项）：
+
+```json
+{
+  "code": "asset_confirm",
+  "name": "资产确认子流程",
+  "variables": [
+    {
+      "name": "asset",
+      "type": "object"
+    },
+    {
+      "name": "seq",
+      "type": "number"
+    }
+  ],
+  "nodes": [
+    {
+      "code": "start",
+      "name": "开始",
+      "kind": "start"
+    },
+    {
+      "code": "confirm",
+      "name": "保管人确认",
+      "kind": "user_task",
+      "assignee": "asset.keeper"
+    },
+    {
+      "code": "end",
+      "name": "结束",
+      "kind": "end"
+    }
+  ],
+  "flows": [
+    {
+      "source": "start",
+      "target": "confirm"
+    },
+    {
+      "source": "confirm",
+      "target": "end"
+    }
+  ]
+}
+```
+
+父流程（`assets` 有几项就开几个子流程，结果按条目顺序收回）：
+
+```json
+{
+  "code": "asset_handover",
+  "name": "离职资产交接",
+  "variables": [
+    {
+      "name": "assets",
+      "type": "list",
+      "label": "名下资产"
+    },
+    {
+      "name": "receipts",
+      "type": "list"
+    }
+  ],
+  "nodes": [
+    {
+      "code": "start",
+      "name": "开始",
+      "kind": "start"
+    },
+    {
+      "code": "each",
+      "name": "逐项资产确认",
+      "kind": "call_activity",
+      "process_code": "asset_confirm",
+      "multi_instance": {
+        "items": [
+          "assets"
+        ]
+      },
+      "input_mappings": {
+        "asset": "item",
+        "seq": "index"
+      },
+      "output_mappings": {
+        "receipts": "asset.code"
+      }
+    },
+    {
+      "code": "end",
+      "name": "结束",
+      "kind": "end"
+    }
+  ],
+  "flows": [
+    {
+      "source": "start",
+      "target": "each"
+    },
+    {
+      "source": "each",
       "target": "end"
     }
   ]

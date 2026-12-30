@@ -135,7 +135,7 @@ and say "use procedo for the approval flow" — the skill file takes it from the
 | Countersign | Parallel / serial; exit formulas (any vote, all votes, strict majority, any CEL boolean); the vote follows the person; one definition of a counted vote |
 | Timeouts | Multi-level deadlines per task with five actions (notify / reassign / escalate / auto_approve / auto_reject); instance-level time limits |
 | Wait | One `wait` node, three modes: wait for a message / wait for a duration / race (first arrival wins, the rest are cancelled) |
-| Sub-processes | Synchronous calls + multi-instance sub-processes (one child per person on a list, results aligned by index, early completion by formula) |
+| Sub-processes | Synchronous calls + multi-instance sub-processes (one child per person, or one per data item with `items`, results aligned by index, early completion by formula) |
 | Versioning | Immutable releases; automatic major/revision verdict + breaking-change list (four rule families: tightened input contract, deleted or retyped nodes, changed topology); idempotent re-deploy; in-flight instances are pinned to their deployment snapshot |
 | Expressions | CEL as the single syntax in every position (conditions / assignment / CC / countersign exits / timeout reassignment / mappings); integers and decimals mix freely; functions registered as needed |
 | Audit | 46 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
@@ -360,7 +360,7 @@ exports it as a Mermaid diagram (paste it into a README, a review, or any Markdo
 | `service_task` | Service task | Runs a host-registered handler for external actions; unregistered = runnable in simulation, incident in real runs; optional `on_error` (ignore and continue / take an error edge) |
 | `branch` | Conditional branch | Two routing modes: `first_match` / `all_match` |
 | `cc_task` | CC | Notification-only task; does not count as a vote |
-| `call_activity` | Sub-process | Version binding (latest / deployment) + multi-instance (one child per person on a list, aligned aggregation, early-completion formula); error handling covers start-up failures of the child |
+| `call_activity` | Sub-process | Version binding (latest / deployment) + multi-instance (one child per person, or one per data item via `items`, aligned aggregation, early-completion formula); error handling covers start-up failures of the child |
 | `wait` | Wait | Wait for a message (correlation key evaluated automatically) / wait for a duration / race; result vocabulary `wait.*` |
 | `assign` | Variable assignment | Writes variables on entry from "name → CEL expression" pairs; simple calculations need no Python |
 

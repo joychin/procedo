@@ -1539,3 +1539,24 @@ overload」＝技术故障；设计期不做类型推断，发布能过、跑到
 零变化（内部模块）；spec §4.3 + 附录第三十六轮；手册 05 新增小节；Skill 加第 4 条铁律、示例改
 `amount * 0.8`（`tests/test_skill_recipes.py` 实跑钉住）、保留标识符清单补漏 `error`。**默认套件 1906 全绿
 （randomized 3 例另跑全绿），五道门全过。**
+
+**多实例子流程按数据展开批（2026-12-30，飞书 aPaaS 对拍第四项收官；用户「继续」）**：`call_activity.multi_instance`
+加 `items`（CEL 表达式列表，每个须返回数组、按书写顺序拼接，与 `subjects` 二选一）——「清单长度不固定、
+每条都要走同一套步骤（可含审批/等待）、每条单独追踪」不再需要在服务节点里写 for 循环。输入映射按子求值时
+注入 `item`（当前这一条）与 `index`（序号，从 0 起、与 collect 下标一致），子流程审批人可写 `asset.keeper`；
+展开/汇聚/聚合（parent_index 记序、null 占位、completion 三计数）原样复用；数据不去重；空数组＝节点立即
+完成；条数上限复用 `max_participants`（拒绝不截断）；求值错/非数组＝技术故障（首节点整笔回滚，隔步挂起+
+故障单）。**词汇**：`item`/`index` 入 catalog（保留标识符 11→13，位点仅 mapping_input）；按人注入 `subject`、
+按数据注入 `item`/`index`，交叉引用设计期 ERROR（`expression.subject_without_mi` / `expression.item_without_items`）；
+items 表达式走新位点 `mi_items`（规则组 `call_mi.items.*`，引用按子注入词即错）；规则 `call_mi.subjects_empty`
+退役 → `call_mi.source_missing` / `call_mi.source_conflict`。**顺带三件**：① 变量声明类型补 `object`
+（「当前这一条」多为 JSON 对象；searchable 仍仅 string/number/boolean，设计器下拉/样例/默认值同步）；② **修
+既有缺陷**——展开原「建一个、激活一个」，子流程不含人工节点时首个完成的子会立刻唤醒父节点做汇聚判定、兄弟行
+还没建，父节点被判「全员结算」、聚合只剩第一条（按人/按数据都有；改「先建全部行、再逐个激活」，展开逻辑独立
+`engine/subprocess_fanout.py`，两模式各一条回归、红绿验证）；③ Mermaid 导出遇多实例子流程节点 AttributeError
+（标注只认会签 `mode`）。另：子流程映射结果统一归一原生 JSON 类型（`_mapping_values`，与赋值/出错处置/响应
+映射同口径）。测试：`tests/semantics/test_mi_items.py` 21 例（离职交接端到端/乱序确认/空数组/不去重/多表达式
+拼接/失败位 null/非数组与求值错两形态/上限/模拟/词汇与位点交叉校验/自动完成回归）+ `tests/suite/test_mi_items.py`
+（覆盖矩阵 `subprocess.mi_items`）+ Skill 新增「清单每条都要走一遍」节（父+子两示例零告警可发布、实跑钉住）+
+Mermaid 回归。公开面零变化；文档：spec §2.5/§4.2/C.4 + 附录第三十七轮、设计稿 multi-instance-call-design.md、
+手册 03/05/07/08、SKILL、README 双语。**默认套件 1935 全绿（randomized 3 例另跑全绿），五道门全过。**

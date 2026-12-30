@@ -91,7 +91,9 @@ def test_node_kinds_designer_metadata_for_wait_and_call(client: TestClient) -> N
     call_ui = kinds["call_activity"]["ui"]
     grouped_call = {f for g in call_ui["form_groups"] for f in g["fields"]}
     assert {"binding", "multi_instance"} <= grouped_call
-    assert call_ui["field_labels"]["multi_instance.subjects"].startswith("参与主体")
+    assert "参与主体" in call_ui["field_labels"]["multi_instance.subjects"]
+    # 按数据展开（items）与按人展开（subjects）二选一，标签都要下发（设计器表单靠它）
+    assert call_ui["field_labels"]["multi_instance.items"].startswith("按数据展开")
 
 
 WAIT_SPEC = {

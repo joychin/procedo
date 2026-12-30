@@ -113,6 +113,40 @@ def test_collect_null_placeholder_when_child_failed():
     assert sorted(v for v in who if v) == ["u_b", "u_c"]
 
 
+def test_automatically_completing_children_are_all_collected():
+    """回归（按数据展开批顺带修）：子流程不含人工节点（创建即跑完）时，结果必须收齐。
+
+    修前展开是「建一个、激活一个」——首个子实例同步跑完即唤醒父节点做汇聚判定，
+    此时兄弟行还没建，父节点被判成「全员结算」、聚合结果只剩第一条。本文件其余
+    用例的子流程都带人工节点，所以一直没暴露。
+    """
+    from procedo.definitions.definition import ProcessVariable
+
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("mi_auto_child").start().end().connect("start", "end").build()
+    )
+    engine.repository.deploy(
+        FlowBuilder("mi_auto_parent")
+        .start()
+        .call_activity(
+            "sub",
+            process_code="mi_auto_child",
+            multi_instance={"subjects": ["'u_a'", "'u_b'", "'u_c'"]},
+            input_mappings={"who": "subject"},
+            output_mappings={"who": "who"},
+        )
+        .end()
+        .connect("start", "sub")
+        .connect("sub", "end")
+        .build(variables=[ProcessVariable(name="who", type="list")])
+    )
+    instance_id = _start(engine, "mi_auto_parent")
+    assert engine.runtime.get_instance(instance_id).state == "completed"
+    assert engine.runtime.variables_of(instance_id)["who"] == ["u_a", "u_b", "u_c"]
+    engine.close()
+
+
 # —— subject 注入（每子拿自己的切片）——
 
 
@@ -219,7 +253,7 @@ def test_paused_child_blocks_parent():
 def test_validator_rejects_empty_subjects_and_merge():
     engine = ProcessEngine()
     _deploy_child(engine)
-    with pytest.raises(InvalidDefinition, match="subjects_empty"):
+    with pytest.raises(InvalidDefinition, match="source_missing"):
         engine.repository.deploy(
             FlowBuilder("bad1")
             .start()

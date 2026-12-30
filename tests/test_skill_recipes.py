@@ -186,6 +186,28 @@ def test_assign_and_on_error_example_runs_as_documented() -> None:
         engine.close()
 
 
+def test_items_example_runs_as_documented() -> None:
+    """Skill「清单每条都要走一遍」示例实跑：每条资产一个子流程、保管人确认、结果按序收回。"""
+    blocks = {block.get("code"): block for block in _json_blocks() if "nodes" in block}
+    engine = ProcessEngine()
+    try:
+        engine.repository.deploy(load_definition(blocks["asset_confirm"], create_registry()))
+        engine.repository.deploy(load_definition(blocks["asset_handover"], create_registry()))
+        assets = [{"code": "laptop", "keeper": "u_k1"}, {"code": "badge", "keeper": "u_k2"}]
+        instance_id = engine.runtime.start_process(
+            "asset_handover", start_user="u_leaver", variables={"assets": assets}
+        )
+        ready = engine.task.list_tasks(state="ready")
+        assert sorted(t.assignee for t in ready) == ["u_k1", "u_k2"]
+        for keeper in ("u_k1", "u_k2"):
+            (task,) = [t for t in ready if t.assignee == keeper]
+            engine.task.complete(task.id, actor=keeper)
+        assert engine.runtime.get_instance(instance_id).state == "completed"
+        assert engine.runtime.variables_of(instance_id)["receipts"] == ["laptop", "badge"]
+    finally:
+        engine.close()
+
+
 def test_scenario_written_in_skill_is_green(engine: ProcessEngine) -> None:
     engine.repository.deploy(load_definition(_definition(), create_registry()))
     report = run_scenario(engine, _CODE, _scenario_in_skill())

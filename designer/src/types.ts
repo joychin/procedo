@@ -22,7 +22,7 @@ export type SpecNode = Record<string, unknown> & {
 /** 流程变量声明（流程设置面板编辑；dry-run 取样 / 变量选择器 / 校验预警的数据源） */
 export type ProcessVariable = {
   name: string
-  type: 'string' | 'number' | 'boolean' | 'list'
+  type: 'string' | 'number' | 'boolean' | 'list' | 'object'
   label?: string
   sample?: unknown
 }

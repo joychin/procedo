@@ -154,7 +154,7 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
             {"title": "基础", "fields": ["name"]},
             {"title": "子流程", "fields": ["process_code", "binding", "is_synchronous"]},
             {
-                "title": "多实例(按主体展开)",
+                "title": "多实例(按主体或按数据展开)",
                 "fields": ["multi_instance"],
                 "collapsed": True,
             },
@@ -171,8 +171,12 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
             "error_mappings": (
                 "出错时写入父流程的变量(变量名 → CEL;可用 error.code / error.message)"
             ),
-            "multi_instance": "多实例子流程",
-            "multi_instance.subjects": "参与主体(每项一个 CEL 表达式=一个子实例)",
+            "multi_instance": "多实例子流程(subjects 按人展开 / items 按数据展开,二选一)",
+            "multi_instance.subjects": "按人展开:参与主体(每项一个 CEL 表达式=一个子实例)",
+            "multi_instance.items": (
+                "按数据展开:数据表达式(每项一个 CEL 表达式,须返回数组;每条数据开一个子流程;"
+                "输入映射里可用 item / index)"
+            ),
             "multi_instance.completion": (
                 "完成公式(child_total/completed/failed 三计数;缺省 all=全员结算)"
             ),

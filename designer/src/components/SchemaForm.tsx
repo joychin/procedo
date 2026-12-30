@@ -40,6 +40,7 @@ const FIELD_LABELS: Record<string, string> = {
   process_code: '子流程定义 code',
   binding: '绑定方式',
   subjects: '参与主体(每项一个 CEL 表达式)',
+  items: '按数据展开(每项一个 CEL 表达式,须返回数组)',
   completion: '完成公式',
   output_mode: '输出聚合方式',
   is_synchronous: '同步等待子流程',

@@ -181,7 +181,8 @@ export function sampleVariables(variables: ProcessVariable[] | undefined): Recor
       out[v.name] = v.sample
       continue
     }
-    out[v.name] = v.type === 'number' ? 0 : v.type === 'boolean' ? false : v.type === 'list' ? [] : ''
+    out[v.name] =
+      v.type === 'number' ? 0 : v.type === 'boolean' ? false : v.type === 'list' ? [] : v.type === 'object' ? {} : ''
   }
   return out
 }

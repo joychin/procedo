@@ -26,6 +26,8 @@ def test_catalog_reserved_identifiers_and_positions():
             "task",
             "wait",
             "subject",  # A9 多实例子流程（v2.3 第四批）
+            "item",  # 按数据展开（multi_instance.items）：当前这一条数据
+            "index",  # 按数据展开：当前序号
             "child_total",
             "child_completed",
             "child_failed",
@@ -33,6 +35,8 @@ def test_catalog_reserved_identifiers_and_positions():
         }
     )
     assert positions_of("subject") == frozenset({"mapping_input"})
+    # item / index 与 subject 同在子流程输入映射位（哪种展开来源才有值由 validator 补判）
+    assert positions_of("item") == positions_of("index") == positions_of("subject")
     assert positions_of("child_total") == frozenset({"completion"})
     assert positions_of("task") == frozenset({"reassign", "exit"})
     # error.* 只在出错连线条件与 error_mappings 两位可用（节点出错被接住时才注入）
@@ -75,6 +79,8 @@ def test_catalog_entries_carry_chinese_labels():
         "task": "当前任务快照",
         "wait": "等待结果",
         "subject": "当前迭代主体",  # A9 多实例子流程（v2.3 第四批）
+        "item": "当前这一条数据",
+        "index": "当前序号",
         "child_total": "子实例总数",
         "child_completed": "已完成子实例数",
         "child_failed": "失败子实例数",

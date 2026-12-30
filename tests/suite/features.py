@@ -28,6 +28,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
         "subprocess.child_reject",
         "subprocess.child_recover",
         "subprocess.version_snapshot",
+        "subprocess.mi_items",  # 按数据展开的多实例子流程（multi_instance.items）
     ),
     "route": (
         "route.first_match",

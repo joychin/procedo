@@ -138,3 +138,31 @@ def test_all_examples_render() -> None:
         assert text.startswith("flowchart TD"), path.name
         for node in spec.nodes:
             assert node.code in text, f"{path.name}: 节点 {node.code} 未渲染"
+
+
+def test_multi_instance_call_activity_label_does_not_crash() -> None:
+    """回归（按数据展开批顺带修）：带 multi_instance 的子流程节点导出不崩。
+
+    修前标注只认会签配置的 ``mode`` 字段——多实例子流程的配置没有 mode，
+    ``procedo graph <含 MI 子流程的模板>`` 直接 AttributeError。
+    """
+    spec = load_definition(
+        {
+            "code": "mi_graph",
+            "nodes": [
+                {"code": "s", "name": "开始", "kind": "start"},
+                {
+                    "code": "each",
+                    "name": "逐项确认",
+                    "kind": "call_activity",
+                    "process_code": "child",
+                    "multi_instance": {"items": ["assets"]},
+                },
+                {"code": "e", "name": "结束", "kind": "end"},
+            ],
+            "flows": [{"source": "s", "target": "each"}, {"source": "each", "target": "e"}],
+        },
+        create_registry(),
+    )
+    text = export_mermaid(spec)
+    assert "逐项确认（多实例子流程）" in text

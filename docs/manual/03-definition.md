@@ -135,7 +135,7 @@ completed 实例恒有（取消/终止为 `null`）；`process_completed` 事件
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 |---|---|---|---|---|
 | `name` | str | **装载必填** | — | 变量名（不可与保留标识符重名） |
-| `type` | str | 可选 | `"string"` | string / number / boolean / list |
+| `type` | str | 可选 | `"string"` | string / number / boolean / list / object（object＝JSON 对象，按数据展开的子流程接收「当前这一条」时常用） |
 | `label` | str | 可选 | `""` | 显示名 |
 | `sample` | 任意 | 可选 | 无 | 示例值（设计器试算的取样默认值，由前端装配；引擎侧不消费，与 type 的一致性无校验） |
 | `searchable` | bool | 可选 | `false` | 值同步进检索索引（**仅 string/number/boolean 可标**）；集合变化＝破坏性变更（R2） |
@@ -318,7 +318,8 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 |---|---|---|---|---|
-| `subjects` | 列表 | **校验必填**（静态空列表＝ERROR `call_mi.subjects_empty`） | `[]` | 取人表达式（CEL）——每人解析出一个子实例；输入映射按子求值时注入 `subject`。表达式**求值结果为空**＝节点立即完成（等价跳过） |
+| `subjects` | 列表 | 与 `items` **至少配一个**（都空＝ERROR `call_mi.source_missing`；同时配＝ERROR `call_mi.source_conflict`） | `[]` | **按人展开**：取人表达式（CEL）——每人解析出一个子实例；输入映射按子求值时注入 `subject`。表达式**求值结果为空**＝节点立即完成（等价跳过） |
+| `items` | 列表 | 同上 | `[]` | **按数据展开**：数据表达式（CEL，每个须返回数组，按书写顺序拼接）——每条数据开一个子流程；输入映射按子求值时注入 `item`（当前这一条）与 `index`（序号，从 0 起）。数据不去重；求值错/非数组/超 `max_participants` ＝技术故障 |
 | `completion` | str | 可选 | `"all"` | 完成公式：`"all"`＝全员结算；CEL 布尔公式＝提前收工（注入 `child_total` / `child_completed` / `child_failed` 三计数） |
 | `output_mode` | str | 可选 | `"collect"` | `collect`：输出按迭代序对齐聚合为列表（失败位补 null）；`merge`：逐子覆写——**仅限单子**，配了多实例 validator 直接拦 |
 

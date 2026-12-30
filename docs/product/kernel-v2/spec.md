@@ -132,7 +132,7 @@
 | end | 终点，令牌到这里消失；全消失则实例完成 | 【2026-12-30 同步调用批】outcome（业务结果 success/failure，进结果信封——实例状态恒 completed，与引擎级 failed 分开）；response_code/response_message（覆盖流程级默认响应码/描述，字面量；空＝成功 0/success、失败 1/failure）。多个终点各自表达不同业务出口（设计器 end 自此不再单例） |
 | user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；originator_to_manager（发起人在名单里时席位交给其上级——**换人**不是跳过：名单原位顶替、上级真办这一票；上级查无或已在名单＝席位撤销，全空走无参与者兜底；与 auto_pass_originator 设计期互斥；需目录 manager_of，取不到＝技术故障、不静默放行成自批；只动指派名单，候选槽不走【2026-12-26】）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；**priority**（任务优先级 0–100，缺省 50，越小越低——待办中心排序/筛选维度【第三十二轮】）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
 | service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2）；**on_error / error_mappings【2026-12-30 出错处理批】**（出错处置：fail 缺省＝挂起+故障单不变；continue＝出错段回滚后照常完结走普通出边；route＝走出错连线；error_mappings 在处置时刻求值写入变量，`error.*` 可用。详 5.2 与 assign-and-error-handling-design.md） |
-| call_activity | 子流程：调起另一个流程定义当一个节点用 | process_code；binding【v2.3 第十一批】（latest 缺省=运行期解析最新版，目标未发布 deploy 仅 WARNING；deployment=部署时必须已发布，ERROR——Zeebe bindingType 同义；**两值都不锁运行期版本【第二十轮明示，审计 D6-a】**：进入节点时恒解析最新 published，父流程长跑期间子定义发新 major 会静默切版——长跑锁定场景需宿主自管版本引用）；**多实例子流程**（subjects 取人表达式＝每人一子实例，parent_index 记迭代序；input_mappings 按子求值注入 `subject`；completion 公式注入 child_total/completed/failed 只做提前收工；output collect＝index 对齐聚合 null 占位，空集合＝立即完成——**0 子短路在 completion 求值之前**：公式无从判定，不能挡完成【第二十五轮】）｜is_synchronous（同步等它跑完/异步不管）；input_mappings/output_mappings（变量进出映射） |
+| call_activity | 子流程：调起另一个流程定义当一个节点用 | process_code；binding【v2.3 第十一批】（latest 缺省=运行期解析最新版，目标未发布 deploy 仅 WARNING；deployment=部署时必须已发布，ERROR——Zeebe bindingType 同义；**两值都不锁运行期版本【第二十轮明示，审计 D6-a】**：进入节点时恒解析最新 published，父流程长跑期间子定义发新 major 会静默切版——长跑锁定场景需宿主自管版本引用）；**多实例子流程**（两种展开来源二选一【2026-12-30 增 items】：subjects 取人表达式＝每人一子实例、输入映射注入 `subject`；items 数据表达式＝每条数据一子流程、输入映射注入 `item`/`index`；parent_index 记迭代序、输出按索引对齐聚合；completion 公式注入 child_total/completed/failed 只做提前收工；output collect＝index 对齐聚合 null 占位，空集合＝立即完成——**0 子短路在 completion 求值之前**：公式无从判定，不能挡完成【第二十五轮】）｜is_synchronous（同步等它跑完/异步不管）；input_mappings/output_mappings（变量进出映射） |
 | assign | 变量赋值【2026-12-30】：进入即按 mappings（变量名 → CEL 值表达式）求值写入实例变量、随即完成——简单计算不必写 Python | mappings（dict[str,str]；求值上下文＝实例变量 + initiator/instance/now + node()/prev_task；裸标识符缺键→None；写入口＝节点输出边界；写方 `node_assign` 进变量血缘；replay_safe：纯变量派生，撤回重走按当前变量重算） |
 | cc_task | 传阅：给人看一眼，不卡流程 | recipients（接收人列表，支持表达式）；advance_policy 恒 any |
 | branch | 条件分支锚点 | route_mode：first_match（命中一条即走）/all_match（命中的都走） |
@@ -339,6 +339,7 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 | 消息关联键 | 等待节点的 correlation_key | `"input.order_no"`（求值结果用于匹配） | 随等待节点 |
 | 消息启动位 | start_on_message[] 的 correlation_key / input_mappings 右侧 / start_user / business_key | `payload.order_no`（求值于**消息上下文** payload.*+now，见 7.1；correlation/start_user/business_key 须 string） | ✓（7.1） |
 | 子流程映射 | input_mappings/output_mappings 的右侧 | `input.amount * 1.0`（输入在父上下文、输出在子上下文求值；裸标识符缺键→None） | ✓ |
+| 按数据展开 | multi_instance.items（每项一个 CEL 表达式，须返回数组，按书写顺序拼接） | `["assets"]`、`["[assets[0], assets[1]]"]`（父实例上下文求值；按子注入的 subject/item/index 在此位不可用） | ✓（2026-12-30） |
 | 流程响应映射 | response.mappings 的右侧（结束时刻实例上下文求值） | `amount * 2`、`node("mgr").assignee` | ✓（2026-12-30） |
 | 变量赋值 | assign 节点 mappings 的右侧（进入时刻实例上下文求值） | `amount * 2`、`'T-' + initiator` | ✓（2026-12-30） |
 | 出错连线条件 | trigger=error 连线的 condition（节点出错被接住时求值） | `error.code == "GATEWAY_DOWN"` | ✓（2026-12-30） |
@@ -1147,6 +1148,7 @@ Subject：人字段＝**裸 id**（`u_zhang` / `bot1`，引擎不解析前缀）
 | instance | 实例全局事实 {id, started_at, business_key}（全位点注入；started_at 为 datetime 与 now 同口径，可直接做时长运算；dry-run/公式试算面注入占位形状；2026-10-09 落地） |
 | now | datetime（引擎统一时钟 naive UTC；一次装配钉一时刻，expression-dataface F1；**全引擎位点恒注入 `EngineConfig.now`【v2.3 第十五轮时钟统一】**——FakeClock 下条件求值、任务时限与路由审计同源；`expression_context` 缺省墙钟仅供无引擎装配面：dry-run 静态预检、web 公式试算） |
 | prev_task | 上一站已完成任务快照 {assignee, outcome, comment, finished_at, used_time}（条件+取人位；查无不注入，F2；used_time 为自然时长口径——暂停剔除待定） |
+| item / index | 按数据展开（multi_instance.items）的第 k 条数据 / 序号（**仅子流程输入映射位**：items 模式按子求值时注入；index 从 0 起、与 collect 聚合下标一致；subjects 模式注入 subject 同理；2026-12-30） |
 | error | 节点错误 {code, message}（**仅出错连线条件位与 error_mappings 位**：节点出错并被 on_error 接住时注入；code＝NodeError 的 code，其余取原始异常类名；2026-12-30 出错处理批） |
 | node("code") | 引擎注入函数 → 平铺 {assignee, outcome, comment, finished_at, used_time, runs, skipped, item_count, approve_count, disapprove_count}（runs=已结束轮数；票数取最近轮令牌三计数；查无＝固定形状：人物 null 计数 0，F2） |
 
@@ -1311,3 +1313,36 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
    原生就报错的写法；另含 cel-python 升级守卫（目标运算符全部在覆盖表内，改名即红灯）。
 5. 公开面零变化（内部模块，不进 `procedo.api`）；文档：手册 05、Skill（示例改用 `amount * 0.8`）。
    与场景断言层既有的「number 类型整数值比较自动 unify」口径一致。
+
+### 第三十七轮（2026-12-30，多实例子流程按数据展开——飞书 aPaaS 对拍第四项落地）
+
+起因：对拍飞书「列表循环」确认的唯一真缺口——现有多实例子流程只按「人」展开（subjects），不能对
+「订单行」「资产清单」这类数据逐条开子流程；这类需求此前只能在服务节点里写 for 循环，每条的处理
+过程在流程图上看不见、也放不了人工任务或等待。用户裁定「这个还是值得做的」（方案与口径记
+《本期建设边界》2026-12-30 增补二/五）。
+
+1. **不新增节点**：`CallInstanceConfig` 加 `items: list[str]`（CEL 表达式，每个须返回数组、按书写
+   顺序拼接），与 `subjects` 二选一（`call_mi.source_missing` / `call_mi.source_conflict` 设计期拦；
+   原 `call_mi.subjects_empty` 退役）。展开/汇聚/聚合机制原样复用：`parent_index` 记序、collect 索引
+   对齐、空数组＝节点立即完成。
+2. **词汇**：输入映射位注入 `item`（当前这一条）与 `index`（序号，从 0 起，与 collect 下标一致）——
+   只在这一个位置可用；两种展开来源的按子词互斥（按人注入 `subject`、按数据注入 `item`/`index`，
+   交叉引用＝设计期 ERROR `expression.subject_without_mi` / `expression.item_without_items`）；
+   `items` 表达式在父实例上下文求值（新位点 `mi_items`，同输入映射），引用不到按子注入词
+   （`call_mi.items.item_unavailable`）。
+3. **边界口径**（执行方定案）：并行展开；数据不去重；某条出错其余照跑（collect 该位 null 占位），
+   整体成败交给 completion 公式（`child_failed > 0` 即提前收工）；条数上限复用
+   `EngineConfig.max_participants`（拒绝而非截断）；求值错/非数组＝技术故障（挂起+故障单）。
+4. **顺带修两个既有缺陷**：① 展开是「建一个、激活一个」——子流程不含人工节点时首个子实例同步跑完
+   即唤醒父节点做汇聚判定，此时兄弟行还没建，父节点被判成「全员结算」、聚合只剩第一条（按人/
+   按数据都有；改「先建全部行、再逐个激活」，两条回归测试红绿验证）；② Mermaid 导出遇多实例子流程
+   节点直接 AttributeError（标注只认会签的 `mode`）。
+5. **变量类型补 `object`**：JSON 对象（按数据展开时「当前这一条」的常见形态），设计器下拉/样例/
+   默认值同步；`searchable` 仍仅 string/number/boolean。
+6. 拆分：展开逻辑独立 `engine/subprocess_fanout.py`（汇聚仍在 subprocess_mi.py，两文件守 300 行）；
+   子流程映射结果统一归一原生 JSON 类型（与赋值/出错处置/响应映射同口径）。
+7. 公开面零变化；文档：设计稿 multi-instance-call-design.md、手册 03/05/07/08、Skill 新增「清单每条
+   都要走一遍」节与示例（守卫测试实跑）、README。
+
+回归：`tests/semantics/test_mi_items.py` + `tests/suite/test_mi_items.py`（覆盖矩阵
+`subprocess.mi_items`）+ `test_multi_instance_call.py` 自动完成子流程回归 + Mermaid 回归。

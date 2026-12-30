@@ -56,9 +56,14 @@ def _mapping_values(
 
     裸标识符直传且键缺失 → None（数据缺失≠求值错：子实例被管理员修复直达
     终态等场景，对齐旧 ``.get`` 直传语义）；其余表达式（运算/函数/字段选择）严格。
-    extra＝额外注入标识符（多实例：当前迭代的 ``subject``）。
+    extra＝额外注入标识符（多实例：按人展开的当前 ``subject``，或按数据展开的
+    ``item`` / ``index``）。
+    结果归一为原生 JSON 类型，与赋值 / 出错处置 / 流程响应映射同一口径：celpy 的
+    IntType 等子类进实例变量字典后与落库读回的原生类型前后不一致，且
+    ``IntType(1) == None`` 这类比较会直接 TypeError。
     """
     config = ctx.kernel.engine.config if ctx.kernel.engine else None
+    from procedo.engine.mapping_values import _native
     from procedo.tasks.facts import instance_facts
 
     variables = expression_context(
@@ -75,8 +80,10 @@ def _mapping_values(
             values[target] = None
             continue
         try:
-            values[target] = evaluate_formula_value(
-                expression, variables, functions=expression_functions_of(config)
+            values[target] = _native(
+                evaluate_formula_value(
+                    expression, variables, functions=expression_functions_of(config)
+                )
             )
         except FormulaError as exc:
             raise EngineExecutionError(
@@ -88,9 +95,9 @@ def _mapping_values(
 def start_sub_process(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> None:
     """在同一事务内启动子流程实例（输入映射：子变量 ← 父上下文求值）。
 
-    多实例：subjects 逐个解析＝每人一个子实例（index 记 parent_index），
-    输入映射按子求值并注入 ``subject``；空集合＝零子实例（sub_process_finished
-    立即放行＝Zeebe skip 语义）。
+    多实例：按人（subjects）或按数据（items）展开，每个一项一个子实例（parent_index
+    记序），输入映射按子求值并注入 ``subject`` 或 ``item`` / ``index``；空集合＝
+    零子实例（sub_process_finished 立即放行＝Zeebe skip 语义）。
     """
     assert ctx.token is not None
     from procedo.persistence.orm import ProcessDefinitionRow, ProcessInstanceRow
@@ -109,7 +116,7 @@ def start_sub_process(ctx: RuntimeNodeContext, spec: CallActivitySpec) -> None:
     definition = load_definition(json.loads(row.content), ctx.kernel.registry)
     assert ctx.instance is not None
     if spec.multi_instance is not None:
-        from procedo.engine.subprocess_mi import start_mi_children
+        from procedo.engine.subprocess_fanout import start_mi_children
 
         start_mi_children(ctx, spec, row, definition)
         return

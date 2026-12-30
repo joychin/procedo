@@ -67,7 +67,8 @@ class ProcessVariable(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    type: Literal["string", "number", "boolean", "list"] = "string"
+    # object＝JSON 对象（按数据展开的子流程接收「当前这一条」时常用）
+    type: Literal["string", "number", "boolean", "list", "object"] = "string"
     label: str = ""
     # dry-run 取样默认值；类型与 type 一致（list 为任意 JSON 数组）
     sample: Any = None
