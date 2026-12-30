@@ -267,7 +267,7 @@ oracle 一律向引擎取真值，不信宿主自述。
 | C9 `evidence.three_faces` | 三面存在且与引擎一致（条数 + 关键字段） | 三个 history 面 |
 | C10 `frozen.empty_actions` | 冻结态实例的待办动作为空且不 500 | 引擎实例态 |
 | C11 `simulated.isolated` | 模拟实例任务不进列表 | `include_simulated=False` 语义 |
-| C12 `withdraw.own_only_and_gate` | 撤回他人已办被拒；下游有进展 → 409 并提示改用驳回（仅当 `allow_withdraw`）**——口径待改写，见 §12.6** | 引擎 withdraw 守卫 |
+| C12 `withdraw.own_only_and_one_vote` | 撤回他人已办 / 撤 reject / 冻结态 / 终态实例 → 4xx（409）；一票一撤（重复撤回被拒）；撤回追加 `outcome="withdrawn"` 行且**不改原票**；源节点重建（撤回人重新拿到待办）、下游未完令牌按重跑语义取消/重建（仅当 `allow_withdraw`） | 引擎 withdraw 守卫（`assert_vote_not_withdrawn`）+ 撤回前后 `get_task` / 令牌对比 + 历史行 |
 | C13 `card.*` | 3 秒内回执 / 迟到点击 / 点的人≠办理人必拒（仅当配置卡片回调端点） | 引擎 + 回调响应 |
 | C14 `surface.same_source` | 若宿主同时提供 HTML 面：页面中的 task id 集合 == JSON 面（弱判据，证伪「两套数据源」） | 两面 id 集合 |
 
@@ -456,13 +456,12 @@ sdist（见 §12 开放项 3）。
 5. **`assets fetch` 的镜像形态**：多数内网镜像是否提供 JSON API（`/pypi/<name>/<version>/json`）未
    实测；不支持则走 `pip download --no-deps --no-binary :all:` 回退（会触发构建后端取元数据，需网络
    与 hatchling）——批 3 实施时验证。
-6. **C12 判例口径与撤回重构 v3 冲突（批 2 前须拍板）**：本稿 C12 写「下游有进展 → 409 并提示改用
-   驳回」，而撤回重构 v3（`docs/product/kernel-v2/behavior-withdraw-redesign.md`，工作树 WIP）已
-   **废下游进展闸门**——撤回＝非直线路径、下游按重跑语义取消/重建、宿主负责「谁有权撤」与外部副作用
-   的幂等补偿；仅本人 `approval+agree` 可撤、一票一撤、不支持撤 reject（追加 `outcome="withdrawn"`
-   行不改原票）。批 1 的撤回面**已按 v3 语义实现**（`done_list.withdrawable` 只判行级事实：审批类 +
-   agree + 本人经办 + 该票未撤过；实例冻结/终态与下游后果交引擎答 409），C12 的「下游进展闸门」一句
-   须在批 2 落地前改写或删除。
+6. ~~C12 判例口径与撤回重构 v3 冲突~~ —— **已收口（2026-12-30 拍板 A）**：C12 删去「下游有进展 →
+   409 并提示改用驳回」，判据改为「仅本人 + 一票一撤 + 源节点重建 / 下游重跑」，ID 随之改为
+   `withdraw.own_only_and_one_vote`（原 `..._and_gate` 已名不副实）。理由：判例要能证伪**真实**机制，
+   闸门已不存在却写进判据只会逼出 waiver；下游白跑的代价由宿主幂等补偿承担（撤回重构 v3 已把「谁有权
+   撤、下游怎么办」划归宿主）。批 1 的撤回面即按此实现（`done_list.withdrawable` 只判行级事实：审批类
+   + agree + 本人经办 + 该票未撤过；实例冻结/终态与下游后果交引擎答 409）。
 
 ## 依据（外部）
 
