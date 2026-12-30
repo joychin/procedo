@@ -1,6 +1,8 @@
 # 周边工程交付设计（surrounding-delivery-design）
 
-> 状态：**设计稿；九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发），未实施**。
+> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1 已实施**
+> （2026-12-30，提交 5237cb3：hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 +
+> `ACTION_SPECS` 守卫）；批 2–5 未启动。
 > 制定 2026-12-30。前身＝[scaffolding-plan.md](scaffolding-plan.md)（批 1–3 已落地：业务蓝图 /
 > 待办中心参考实现 / Mermaid + designer 配方）——本稿把它从「AI 生成应用时的三样辅助」扩成
 > 「周边工程的交付形态 ＋ 可执行契约 ＋ 脚手架与升级口径」。
@@ -14,8 +16,8 @@
 
 | 失效 | 证据 | 对设计的要求 |
 |---|---|---|
-| 散文契约会漂 | `available_actions` 与咨询软挂起不一致（多智能体对打发现，已由 scaffolding-plan 批 1 修正）；`list_tasks(candidate=)` 默认含已被他人认领的任务，须显式 `assignee=""` 才是「仍在池内」（全仓 review 2026-12-28 T5，见 `examples/todo_center/todo_center.py:163` 注释） | 契约必须可执行 |
-| 参考实现自身也会漂 | 参考实现 `act` 把所有 `ProcedoError` 一律映射 409（`todo_center.py:199`），与 SKILL 错误表按类型分型不一致；六条契约测试不覆盖这一条 | 引擎面知识要有单一来源 |
+| 散文契约会漂 | `available_actions` 与咨询软挂起不一致（多智能体对打发现，已由 scaffolding-plan 批 1 修正）；`list_tasks(candidate=)` 默认含已被他人认领的任务，须显式 `assignee=""` 才是「仍在池内」（全仓 review 2026-12-28 T5；口径注释现居 `procedo/contrib/hostkit/todos.py` 的 `todo_list`——批 1 已把它从参考实现收进 hostkit） | 契约必须可执行 |
+| 参考实现自身也会漂 | 参考实现 `act` 把所有 `ProcedoError` 一律映射 409（原 `todo_center.py:199`），与 SKILL 错误表按类型分型不一致；六条契约测试不覆盖这一条（**批 1 已修**：`_http_errors` 单一映射表 + 统一错误体，新增 `test_error_body_is_unified` 判例） | 引擎面知识要有单一来源 |
 | 契约测试有盲区 | `tests/test_todo_center_example.py` 的契约 5 用「非办理人 + 伪造 actor」断言 403，实际被契约 6 的 403 覆盖；真正的伪造场景（**合法办理人**带 `body.actor=他人`）没测 | 判例要能证伪具体机制 |
 
 ### 1.2 两刀四象限
@@ -120,6 +122,12 @@ exclude = [
 consult / claim / unclaim / add_countersigner / complete_assist / complete_consult）——动作表新增动作
 而无标签 / 入参规格即红灯。`withdraw` 单列：它作用于已办历史行，不在动作表内
 （`procedo/tasks/actions.py` 的 `allowed_actions` 不含它；入口 `engine/task_rework.py:61`）。
+
+**已实施（批 1）**：落位 `procedo/contrib/hostkit/`，出参模型集中在 `models.py`（pydantic，宿主
+`model_dump(mode="json")` 直出，字段名与参考实现既有 JSON 形状对齐）；`guard.same_person` 供
+`todos` 复用（裸 id 与 `user:` 前缀互认）；`describe_actions` 对未知动作**报错**而非静默丢弃
+（`ACTION_SPECS` 与词表由守卫锁死，此处报错只为暴露宿主自造动作）；`evidence` 取全量
+（`limit=None`——证据面是审计用途，不做 200 条硬顶）。
 
 ### 3.3 错误映射单一来源
 
@@ -259,7 +267,7 @@ oracle 一律向引擎取真值，不信宿主自述。
 | C9 `evidence.three_faces` | 三面存在且与引擎一致（条数 + 关键字段） | 三个 history 面 |
 | C10 `frozen.empty_actions` | 冻结态实例的待办动作为空且不 500 | 引擎实例态 |
 | C11 `simulated.isolated` | 模拟实例任务不进列表 | `include_simulated=False` 语义 |
-| C12 `withdraw.own_only_and_gate` | 撤回他人已办被拒；下游有进展 → 409 并提示改用驳回（仅当 `allow_withdraw`） | 引擎 withdraw 守卫 |
+| C12 `withdraw.own_only_and_gate` | 撤回他人已办被拒；下游有进展 → 409 并提示改用驳回（仅当 `allow_withdraw`）**——口径待改写，见 §12.6** | 引擎 withdraw 守卫 |
 | C13 `card.*` | 3 秒内回执 / 迟到点击 / 点的人≠办理人必拒（仅当配置卡片回调端点） | 引擎 + 回调响应 |
 | C14 `surface.same_source` | 若宿主同时提供 HTML 面：页面中的 task id 集合 == JSON 面（弱判据，证伪「两套数据源」） | 两面 id 集合 |
 
@@ -290,6 +298,12 @@ oracle 一律向引擎取真值，不信宿主自述。
 2. **补「已办 + 撤回」面**（拍板 7）：`GET /api/done`（`done_list`）+
    `POST /api/done/{task_id}/withdraw`；`allow_withdraw=false` 时不暴露，判例 C12 标未覆盖。
 3. **补版本戳**：文件头 `# procedo-reference: todo_center@<version> sha256=<…>`。
+
+**批 1 实施结果（2026-12-30，5237cb3）**：三件全部落地——端点改调 hostkit、错误按类型分型并统一
+错误体（宿主自拦 `host.<status>` / 引擎错误类名，前端只认一种形状）；`GET /api/done` +
+`POST /api/done/{task_id}/withdraw`（`allow_withdraw=False` 时**不注册端点**、`withdraw_enabled=false`，
+页面不出按钮）；版本戳**只写版本**（`# procedo-reference: todo_center@0.4.0`，守卫测试钉住与包版本
+一致）——**sha256 不入文件头**（文件无法自含自身哈希），改由 scaffold 锁文件记（§6.2）。
 
 ### 5.3 取用与差异检测（不进 wheel 的连带后果）
 
@@ -387,7 +401,7 @@ sdist（见 §12 开放项 3）。
 
 | 批 | 内容 | DoD（可证伪） |
 |---|---|---|
-| 1 | hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫 | 现有 190 行契约测试**不改断言**全绿；REST 错误快照不变；各端点缩到几行 |
+| 1 ✅ 已落地（5237cb3） | hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫 | 达成：既有 9 例契约**断言未改**全绿（另加 4 例：已办/撤回面、撤回关闭、统一错误体、版本戳）；REST 错误映射与路由快照不变；各端点缩到几行 |
 | 2 | conformance（world / port / C1–C14 / 报告 / CLI + pytest 入口）+ 自检 + world 覆盖守卫 | 参考实现全绿；BadHost 每开关恰好打红对应判例；world 覆盖 10 动作 + 2 冻结态 |
 | 3 | scaffold new/check/apply + 锁文件 + 模板（仓库侧）+ 参考实现版本戳 + **`procedo assets fetch`（sdist 取用）+ sdist 瘦身 exclude + 打包守卫测试** | `assets fetch` 取到的目录含参考实现与模板 → 生成 → 起服务 → 套件绿；改一个 E 文件 → check 报「本地已改」且 apply 不动它；现构 sdist 不含 `designer/node_modules` |
 | 4 | 飞书卡片参考适配器 + 响应式 H5 + C13 | 模拟回调（正常 / 迟到 / 越权 / 双击）判例绿；3 秒预算实测留档 |
@@ -438,10 +452,17 @@ sdist（见 §12 开放项 3）。
 3. **designer 预构建产物**：sdist 现已**意外**含 `dist-lib`（2 文件）。是否把它**有意**纳入 sdist
    （瘦身只排除 `node_modules` / `dist` / `.vite` / `*.tsbuildinfo`，保留 `dist-lib`），让只读嵌入的
    宿主免 Node 工具链——未拍板。
-4. **索引登记**：`docs/product/README.md` 的「设计稿」清单尚未收录本稿。
+4. ~~索引登记~~ —— **已完成**（2026-12-30 已收录进 `docs/product/README.md` 的「设计稿」清单）。
 5. **`assets fetch` 的镜像形态**：多数内网镜像是否提供 JSON API（`/pypi/<name>/<version>/json`）未
    实测；不支持则走 `pip download --no-deps --no-binary :all:` 回退（会触发构建后端取元数据，需网络
    与 hatchling）——批 3 实施时验证。
+6. **C12 判例口径与撤回重构 v3 冲突（批 2 前须拍板）**：本稿 C12 写「下游有进展 → 409 并提示改用
+   驳回」，而撤回重构 v3（`docs/product/kernel-v2/behavior-withdraw-redesign.md`，工作树 WIP）已
+   **废下游进展闸门**——撤回＝非直线路径、下游按重跑语义取消/重建、宿主负责「谁有权撤」与外部副作用
+   的幂等补偿；仅本人 `approval+agree` 可撤、一票一撤、不支持撤 reject（追加 `outcome="withdrawn"`
+   行不改原票）。批 1 的撤回面**已按 v3 语义实现**（`done_list.withdrawable` 只判行级事实：审批类 +
+   agree + 本人经办 + 该票未撤过；实例冻结/终态与下游后果交引擎答 409），C12 的「下游进展闸门」一句
+   须在批 2 落地前改写或删除。
 
 ## 依据（外部）
 
