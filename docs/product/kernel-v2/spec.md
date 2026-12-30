@@ -1355,6 +1355,8 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
 
 实测缺陷：3 人并行会签 + `approve_exit="task.approve_count >= 2"`，两人同意通过后其中一人撤回——单席重建令牌 `item_count=1`，绝对门槛永远不可达，办结即挂起+故障单；两人先后撤回并入同一令牌 `item_count=2` 反而能过，坏不坏取决于撤回人数。用户拍板方案 A（继承计数基数，否决复活原令牌/整组重投/禁止撤回三案）：① `WithdrawRebuildPlan.inherit_counts`（并行会签行为声明，引擎只读数据零 kind 分支）+ `wf_token.count_base_token_id`（Alembic `0012_token_count_base`）；② 仅原令牌经同意侧完结时继承 `item_count`/`disapprove_count`/`approve_count-1`，只重开撤回人一席，其余人的票不重办；③ 并入继承令牌时分母不增、同意数递减；④ 未完结令牌同令牌减票、否决侧完结单席重建两口径不变；⑤ 行数红线：`IncidentRow` 自 orm.py 迁入 orm_v2（尾部再导出，导入面与共享元数据不变）。回归：`tests/semantics/test_withdraw_inherit_counts.py` 7 例（阈值可达/并签分母/全票回归/未完结减票/否决侧不继承/判断面排除撤票）；五道门全绿。
 
+追加两修（同日，随机风暴 seed=20261037 账本实证）：并签 `join_rebuilt_token` 的同意数递减前移到「本人已有在办待办即返回」早退之前（撤票与是否补建待办无关，早退跳递减会把已撤冻结票留在基数里＝幻影票）；继承令牌上的加签分母不再按「定义名单∪手动名单」重算（会把继承分母冲小、全票出口提前达成），改为原轮应办数＋全新席位（去重口径＝手动名单∪基数令牌全部已办人）。
+
 ### 第四十轮（2026-12-30，NodeBehavior 行为契约可执行化与撤回重建策略注册表——behavior.py 全量评审整改 S0–S5）
 
 针对 `behavior.py` 及全部内置子类的设计与继承契约评审（根因：契约声明的上下文/不变量与行为实际依赖的内核能力之间有缺口且只靠文档约束），用户拍板完整六片方案（撤回重建选 B 策略注册表、行为无状态＋显式载体），在隔离 worktree 分支 `refactor/behavior-contract` 落地：
