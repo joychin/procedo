@@ -1,0 +1,16 @@
+{
+  "name": "小额报销走通（经理审批 → 结果知会）",
+  "start_user": "u_zhang",
+  "variables": {
+    "amount": 800,
+    "reason": "团队午餐"
+  },
+  "steps": [
+    {
+      "node": "manager",
+      "by": "u_bob",
+      "action": "complete",
+      "comment": "同意"
+    }
+  ]
+}

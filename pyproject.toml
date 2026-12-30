@@ -78,6 +78,27 @@ build-backend = "hatchling.build"
 [project.scripts]
 procedo = "procedo.cli.app:app"
 
+[tool.hatch.build.targets.sdist]
+# 周边资产随 sdist 分发，但显式排除前端构建残留（嵌套 .gitignore 在 hatchling 下不生效）；
+# dist-lib 为只读嵌入预构建产物（2 文件约 668K），有意保留在 sdist（开放项 3 收口）。
+exclude = [
+  "designer/node_modules",
+  "designer/dist",
+  "designer/.vite",
+  "**/*.tsbuildinfo",
+  "**/__pycache__",
+  "**/*.pyc",
+  "dist",
+  "build",
+  "*.egg-info",
+  ".venv",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  "*.db",
+  "*.db-*",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["procedo"]
 

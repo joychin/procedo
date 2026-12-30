@@ -1,9 +1,9 @@
 # 周边工程交付设计（surrounding-delivery-design）
 
-> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–2 已实施**
+> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–3 已实施**
 > （批 1：hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫；
 > 批 2：conformance 套件 world/C1–C12+C14/CLI+pytest 双入口/BadHost 自检/world 覆盖守卫）；
-> 批 3–5 进行中。
+> 批 4–5 进行中。
 > 制定 2026-12-30。前身＝[scaffolding-plan.md](scaffolding-plan.md)（批 1–3 已落地：业务蓝图 /
 > 待办中心参考实现 / Mermaid + designer 配方）——本稿把它从「AI 生成应用时的三样辅助」扩成
 > 「周边工程的交付形态 ＋ 可执行契约 ＋ 脚手架与升级口径」。
@@ -413,7 +413,7 @@ sdist（见 §12 开放项 3）。
 |---|---|---|
 | 1 ✅ 已落地（5237cb3） | hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫 | 达成：既有 9 例契约**断言未改**全绿（另加 4 例：已办/撤回面、撤回关闭、统一错误体、版本戳）；REST 错误映射与路由快照不变；各端点缩到几行 |
 | 2 ✅（2026-12-30；C13 随批 4 补齐，本批落地其余 13 条） | conformance（world / port / C1–C12+C14 / 报告 / CLI + pytest 入口）+ 自检 + world 覆盖守卫 | 参考实现全绿（engine/host 两种 world.start + header 鉴权）；BadHost 7 开关精确 1 对 1 + everything_500 精确 {C8,C12}；world 覆盖 10 动作 + 2 冻结态；真 uvicorn HTTP 下 `conformance run` exit 0/1 与 `pytest --pyargs` 13 passed 实测通过 |
-| 3 | scaffold new/check/apply + 锁文件 + 模板（仓库侧）+ 参考实现版本戳 + **`procedo assets fetch`（sdist 取用）+ sdist 瘦身 exclude + 打包守卫测试** | `assets fetch` 取到的目录含参考实现与模板 → 生成 → 起服务 → 套件绿；改一个 E 文件 → check 报「本地已改」且 apply 不动它；现构 sdist 不含 `designer/node_modules` |
+| 3 ✅ 已落地（2026-12-30） | scaffold new/check/apply + 锁文件 + `python-fastapi` 模板 + `procedo assets fetch` + sdist 瘦身 exclude + 打包守卫 | 达成：sdist 从 ~15MB/3300+ 条目瘦到 **1.97MB / 685 条目**（0 node_modules/dist/.vite/tsbuildinfo，保留 dist-lib 与周边资产）；真实 sdist → CLI `assets fetch` → `scaffold new` → 真 uvicorn 起服务 → `conformance run` CLI exit 0（报告 ok=True）；模板 CI 测试 0.91s 全绿；四态表与 apply 三条护栏（仅快进 E、git 干净守卫、结束提示跑套件）全测；本地改 E 冲突不覆盖 |
 | 4 | 飞书卡片参考适配器 + 响应式 H5 + C13 | 模拟回调（正常 / 迟到 / 越权 / 双击）判例绿；3 秒预算实测留档 |
 | 5 | SKILL / 手册 / 索引 / 发布说明（含 **SKILL「周边工程怎么取」一节**：版本对齐 / 路径表 / 三条纪律 / 一条禁令） | `test_skill_recipes` 覆盖新命令与路径表；发布说明写清新增插件位、extra 与 sdist 口径 |
 
@@ -459,13 +459,15 @@ sdist（见 §12 开放项 3）。
 1. **拍板 8 挂起**：Node/跨栈 REST 版参考实现暂不处理。
 2. ~~模板是否进包~~ —— **已由拍板 9 收口**：模板**不进 wheel、随 sdist 分发**，`procedo assets fetch`
    取回；不再需要「模板随 wheel 换离线可用」的例外。
-3. **designer 预构建产物**：sdist 现已**意外**含 `dist-lib`（2 文件）。是否把它**有意**纳入 sdist
-   （瘦身只排除 `node_modules` / `dist` / `.vite` / `*.tsbuildinfo`，保留 `dist-lib`），让只读嵌入的
-   宿主免 Node 工具链——未拍板。
+3. ~~designer 预构建产物~~ —— **批 3 实施期自主拍板保留（2026-12-30）**：`dist-lib` 仅 2 文件约 668K，
+   有意保留在 sdist，让只读嵌入宿主免 Node 工具链直接可用；`tests/test_sdist_contents.py` 显式断言保留。
 4. ~~索引登记~~ —— **已完成**（2026-12-30 已收录进 `docs/product/README.md` 的「设计稿」清单）。
-5. **`assets fetch` 的镜像形态**：多数内网镜像是否提供 JSON API（`/pypi/<name>/<version>/json`）未
-   实测；不支持则走 `pip download --no-deps --no-binary :all:` 回退（会触发构建后端取元数据，需网络
-   与 hatchling）——批 3 实施时验证。
+5. ~~`assets fetch` 的镜像形态~~ —— **批 3 实施升级并实测**：实测发现 uv 创建的 venv **默认没有 pip
+   模块**（`No module named pip`），单纯回退 `pip download` 会在 uv 环境直接失败。改为**三级取包链**：
+   ① PyPI JSON API → ② **PEP 503 simple HTML 直链解析下载**（无需 pip、不触发 PEP 517 元数据构建，
+   内网 simple 镜像普遍支持）→ ③ `pip download --no-deps --no-binary :all:`（自动选 `python -m pip`
+   或 PATH 上的 `pip3`）。①②均用本地 HTTP 服务真请求实测；③因不依赖公网，用 mock `subprocess.run`
+   单测钉住命令参数与归档收集。公网 PyPI 未实测（仅本地模拟同源接口）。
 6. ~~C12 判例口径与撤回重构 v3 冲突~~ —— **已收口（2026-12-30 拍板 A）**：C12 删去「下游有进展 →
    409 并提示改用驳回」，判据改为「仅本人 + 一票一撤 + 源节点重建 / 下游重跑」，ID 随之改为
    `withdraw.own_only_and_one_vote`（原 `..._and_gate` 已名不副实）。理由：判例要能证伪**真实**机制，

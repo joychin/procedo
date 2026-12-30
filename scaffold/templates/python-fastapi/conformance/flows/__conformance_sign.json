@@ -1,0 +1,40 @@
+{
+  "code": "__conformance_sign",
+  "name": "conformance 并行会签",
+  "nodes": [
+    {
+      "code": "start",
+      "name": "开始",
+      "kind": "start"
+    },
+    {
+      "code": "sign",
+      "name": "会签",
+      "kind": "user_task",
+      "assignees": [
+        "'u_bob'",
+        "'u_ceo'"
+      ],
+      "multi_instance": {
+        "mode": "parallel",
+        "approve_exit": "task.approve_count * 2 > task.item_count"
+      },
+      "reject_target": "start"
+    },
+    {
+      "code": "end",
+      "name": "结束",
+      "kind": "end"
+    }
+  ],
+  "flows": [
+    {
+      "source": "start",
+      "target": "sign"
+    },
+    {
+      "source": "sign",
+      "target": "end"
+    }
+  ]
+}

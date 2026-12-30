@@ -1,0 +1,96 @@
+{
+  "code": "expense_claim",
+  "name": "费用报销（待办中心示例）",
+  "variables": [
+    {
+      "name": "amount",
+      "type": "number",
+      "label": "金额"
+    },
+    {
+      "name": "reject_reason",
+      "type": "string",
+      "label": "驳回理由"
+    }
+  ],
+  "input": {
+    "type": "object",
+    "properties": {
+      "amount": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "amount"
+    ]
+  },
+  "nodes": [
+    {
+      "code": "start",
+      "name": "提交报销",
+      "kind": "start"
+    },
+    {
+      "code": "manager",
+      "name": "经理审批",
+      "kind": "user_task",
+      "assignee": "manager_of(initiator)",
+      "reject_target": "start"
+    },
+    {
+      "code": "route",
+      "name": "金额分流",
+      "kind": "branch",
+      "route_mode": "first_match"
+    },
+    {
+      "code": "finance",
+      "name": "财务复核（候选池）",
+      "kind": "user_task",
+      "candidate_groups": [
+        "'role:finance'"
+      ]
+    },
+    {
+      "code": "notify",
+      "name": "结果知会",
+      "kind": "cc_task",
+      "recipients": [
+        "initiator"
+      ]
+    },
+    {
+      "code": "end",
+      "name": "结束",
+      "kind": "end"
+    }
+  ],
+  "flows": [
+    {
+      "source": "start",
+      "target": "manager"
+    },
+    {
+      "source": "manager",
+      "target": "route"
+    },
+    {
+      "source": "route",
+      "target": "finance",
+      "condition": "amount > 5000"
+    },
+    {
+      "source": "route",
+      "target": "notify",
+      "is_default": true
+    },
+    {
+      "source": "finance",
+      "target": "notify"
+    },
+    {
+      "source": "notify",
+      "target": "end"
+    }
+  ]
+}

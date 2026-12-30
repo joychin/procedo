@@ -35,9 +35,13 @@ for _name, _sub_app in (
 ):
     app.add_typer(_sub_app, name=_name)
 # 周边交付插件位命令组经动态加载挂载（保持 cli 不直接 import contrib 的纪律）
-for _pkg, _label in (("conformance", "conformance"),):
+for _pkg, _attr, _label in (
+    ("conformance", "app", "conformance"),
+    ("scaffold", "app", "scaffold"),
+    ("scaffold", "assets_app", "assets"),
+):
     _mod = importlib.import_module(f"procedo.contrib.{_pkg}.cli")
-    app.add_typer(_mod.app, name=_label)
+    app.add_typer(getattr(_mod, _attr), name=_label)
 
 app.command()(demo)
 app.command(name="demo-full")(demo_full)

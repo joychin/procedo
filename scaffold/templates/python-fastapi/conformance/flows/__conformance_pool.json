@@ -1,0 +1,34 @@
+{
+  "code": "__conformance_pool",
+  "name": "conformance 候选池",
+  "nodes": [
+    {
+      "code": "start",
+      "name": "开始",
+      "kind": "start"
+    },
+    {
+      "code": "pool",
+      "name": "财务池",
+      "kind": "user_task",
+      "candidate_groups": [
+        "'role:finance'"
+      ]
+    },
+    {
+      "code": "end",
+      "name": "结束",
+      "kind": "end"
+    }
+  ],
+  "flows": [
+    {
+      "source": "start",
+      "target": "pool"
+    },
+    {
+      "source": "pool",
+      "target": "end"
+    }
+  ]
+}

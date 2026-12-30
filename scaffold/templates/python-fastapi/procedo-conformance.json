@@ -1,0 +1,56 @@
+{
+  "app": {
+    "base_url": "http://127.0.0.1:8000",
+    "auth": {
+      "type": "query",
+      "name": "as"
+    },
+    "routes": {
+      "todos": [
+        "GET",
+        "/api/todos"
+      ],
+      "act": [
+        "POST",
+        "/api/todos/{task_id}/{action}"
+      ],
+      "evidence": [
+        "GET",
+        "/api/evidence/{instance_id}"
+      ],
+      "done": [
+        "GET",
+        "/api/done"
+      ],
+      "withdraw": [
+        "POST",
+        "/api/done/{task_id}/withdraw"
+      ],
+      "page": [
+        "GET",
+        "/"
+      ]
+    }
+  },
+  "engine": {
+    "mode": "db",
+    "db_file": "data/app.db"
+  },
+  "world": {
+    "start": "host",
+    "host_start": {
+      "route": [
+        "POST",
+        "/api/claims"
+      ],
+      "body": {
+        "amount": 8000,
+        "reason": "conformance"
+      },
+      "actor": "u_zhang"
+    }
+  },
+  "hidden_actions": [],
+  "allow_withdraw": true,
+  "waivers": {}
+}
