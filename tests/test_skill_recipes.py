@@ -351,3 +351,96 @@ def test_any_reject_exit_written_as_ordering_comparison_warns() -> None:
     sign["multi_instance"]["disapprove_exit"] = "task.disapprove_count > 0"
     assert "exit.bare_threshold" in _rules(spec, "warning")
     assert "exit.bare_threshold" not in _rules(_definition(), "warning")
+
+
+def test_surrounding_assets_section_is_complete_and_cli_real() -> None:
+    """SKILL「周边工程怎么取」节覆盖取件命令、5 个 sdist 路径、纪律禁令与跨 IM 清单；
+    且节内提到的 CLI 子命令用 CliRunner 实调 --help 全部存在（防写臆想命令）。"""
+    text = _SKILL.read_text(encoding="utf-8")
+    match = re.search(r"\n## 周边工程怎么取[^\n]*\n(.*?)(?=\n## )", text, flags=re.S)
+    assert match is not None
+    section = match.group(1)
+
+    for needle in (
+        "procedo assets fetch",
+        "procedo scaffold new",
+        "procedo scaffold check",
+        "procedo scaffold apply",
+        "procedo conformance run",
+        "procedo conformance selftest",
+        "procedo[conformance]",
+        "--pyargs procedo.contrib.conformance",
+        "scaffold.lock.json",
+    ):
+        assert needle in section, needle
+
+    for rel in (
+        "examples/todo_center/",
+        "examples/feishu_card/",
+        "scaffold/templates/",
+        "designer/",
+        "conformance/",
+    ):
+        assert f"`{rel}`" in section, rel
+        assert (_SKILL.parents[2] / rel).is_dir(), rel
+
+    assert "版本戳" in section and "拷进" in section and "三条纪律" in section
+    assert "--no-binary" in section and "pip install" in section
+    for kw in (
+        "unavailable",
+        "waivers",
+        "身份映射",
+        "may_act",
+        "已处理",
+        "3 秒",
+        "先回执",
+        "30 分钟",
+    ):
+        assert kw in section, kw
+
+    # 新节不新增带顶层 steps 或 purchase_request 的 json 块（保护上文单元素解构断言）
+    for raw in re.findall(r"```json\n(.*?)```", section, flags=re.S):
+        block = json.loads(raw)
+        assert "steps" not in block and block.get("code") != _CODE
+
+    runner = CliRunner()
+    for argv in (
+        ["assets", "fetch", "--help"],
+        ["scaffold", "new", "--help"],
+        ["scaffold", "check", "--help"],
+        ["scaffold", "apply", "--help"],
+        ["conformance", "run", "--help"],
+        ["conformance", "selftest", "--help"],
+    ):
+        res = runner.invoke(app, argv)
+        assert res.exit_code == 0, (argv, res.output)
+
+
+def test_surrounding_manual_and_release_notes_exist() -> None:
+    """手册第 13 章、根目录 CHANGELOG 与产品地图状态行同步收口。"""
+    root = _SKILL.parents[2]
+    manual = root / "docs/manual/13-surrounding-assets.md"
+    changelog = root / "CHANGELOG.md"
+    assert manual.is_file() and changelog.is_file()
+
+    mt = manual.read_text(encoding="utf-8")
+    for cid in (
+        "todo.filter_by_user",
+        "withdraw.own_only_and_one_vote",
+        "card.callback_safety",
+        "surface.same_source",
+    ):
+        assert cid in mt
+    assert "procedo[conformance]" in mt and "oracle" in mt
+
+    ct = changelog.read_text(encoding="utf-8")
+    for pkg in (
+        "procedo.contrib.hostkit",
+        "procedo.contrib.conformance",
+        "procedo.contrib.scaffold",
+    ):
+        assert pkg in ct
+    assert "procedo[conformance]" in ct
+
+    pr = (root / "docs/product/README.md").read_text(encoding="utf-8")
+    assert "批 1–5 全部实施完成" in pr

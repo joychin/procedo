@@ -1,9 +1,11 @@
 # 周边工程交付设计（surrounding-delivery-design）
 
-> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–3 已实施**
+> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–5 全部已实施（2026-12-30）**
 > （批 1：hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫；
-> 批 2：conformance 套件 world/C1–C12+C14/CLI+pytest 双入口/BadHost 自检/world 覆盖守卫）；
-> 批 4 已实施；批 5 进行中。
+> 批 2：conformance 套件 world / C1–C12+C14 / CLI+pytest 双入口 / BadHost 自检 / world 覆盖守卫；
+> 批 3：scaffold new/check/apply + 锁文件 + `assets fetch` 三级取包链 + sdist 瘦身与打包守卫；
+> 批 4：C13 `card.callback_safety` 与 BadHost 第 9 开关 + 飞书卡片适配器 + 移动 H5 + 3 秒预算实测；
+> 批 5：SKILL「周边工程怎么取」与跨 IM 清单 + 手册第 13 章 + 产品/手册索引 + 根目录 `CHANGELOG.md` 发布说明）。
 > 制定 2026-12-30。前身＝[scaffolding-plan.md](scaffolding-plan.md)（批 1–3 已落地：业务蓝图 /
 > 待办中心参考实现 / Mermaid + designer 配方）——本稿把它从「AI 生成应用时的三样辅助」扩成
 > 「周边工程的交付形态 ＋ 可执行契约 ＋ 脚手架与升级口径」。
@@ -435,10 +437,18 @@ sdist（见 §12 开放项 3）。
 | 2 ✅（2026-12-30；C13 随批 4 补齐，本批落地其余 13 条） | conformance（world / port / C1–C12+C14 / 报告 / CLI + pytest 入口）+ 自检 + world 覆盖守卫 | 参考实现全绿（engine/host 两种 world.start + header 鉴权）；BadHost 7 开关精确 1 对 1 + everything_500 精确 {C8,C12}；world 覆盖 10 动作 + 2 冻结态；真 uvicorn HTTP 下 `conformance run` exit 0/1 与 `pytest --pyargs` 13 passed 实测通过 |
 | 3 ✅ 已落地（2026-12-30） | scaffold new/check/apply + 锁文件 + `python-fastapi` 模板 + `procedo assets fetch` + sdist 瘦身 exclude + 打包守卫 | 达成：sdist 从 ~15MB/3300+ 条目瘦到 **1.97MB / 685 条目**（0 node_modules/dist/.vite/tsbuildinfo，保留 dist-lib 与周边资产）；真实 sdist → CLI `assets fetch` → `scaffold new` → 真 uvicorn 起服务 → `conformance run` CLI exit 0（报告 ok=True）；模板 CI 测试 0.91s 全绿；四态表与 apply 三条护栏（仅快进 E、git 干净守卫、结束提示跑套件）全测；本地改 E 冲突不覆盖 |
 | 4 ✅ 已落地（2026-12-30） | 飞书卡片参考适配器 + 响应式 H5 + C13（14 判例、BadHost 9 开关） | 达成：`tests/test_feishu_card.py` 8 例全绿（模拟回调正常/迟到/越权/双击由 C13 实测 + 飞书验签/open_id 映射/token 频控/先回执后更新/过期与复杂动作引导 H5）；feishu_card 应用在 engine/host 两种 world.start 下 14/14 零豁免通过；BadHost `card_no_authz` 精确只杀 C13；3 秒预算实测留档（complete p95 6.3ms、reject p95 3.0ms） |
-| 5 | SKILL / 手册 / 索引 / 发布说明（含 **SKILL「周边工程怎么取」一节**：版本对齐 / 路径表 / 三条纪律 / 一条禁令） | `test_skill_recipes` 覆盖新命令与路径表；发布说明写清新增插件位、extra 与 sdist 口径 |
+| 5 ✅ 已实施（2026-12-30） | SKILL / 手册 / 索引 / 发布说明（含 **SKILL「周边工程怎么取」一节**：版本对齐 / 路径表 / 三条纪律 / 一条禁令） | 达成：`tests/test_skill_recipes.py` 新增守卫覆盖新命令（用 CliRunner 实调 `--help` 证命令存在）、5 个 sdist 路径表项（且校验仓库真实存在）、三条纪律一条禁令与跨 IM 清单要点；`tests/test_sdist_contents.py` 扩展断言 sdist 含 `examples/feishu_card/` 全部文件、`docs/manual/13-surrounding-assets.md` 与 `CHANGELOG.md`；手册第 13 章与 `docs/product/README.md`、`docs/manual/README.md` 已更新 |
 
 依赖：批 1 → 批 2（套件要打宿主，宿主先变薄）；批 2 → 批 3（模板里的 conformance 配置）；
 批 2 → 批 4。
+
+### 批次提交索引（每批独立提交、五道门全绿；均用临时索引隔离并行会话「撤回重构 v3」未提交 WIP）
+
+- 批 1：`5237cb3`（hostkit 与 `_http_errors` 等主体）→ `8fbe5a8` / `71c99e4`（C12 拍板 A 判据对齐撤回重构 v3）
+- 批 2：`a7e6f89`（conformance 批 2，13 判例 + BadHost 7+1 开关；C13 后于批 4 补齐）
+- 批 3：`e6b7697`（scaffold / `assets fetch` / sdist 瘦身与端到端）
+- 批 4：`1b7a35f`（C13 + BadHost `card_no_authz` + 飞书卡片与移动 H5，判例总数 14、BadHost 9 开关）
+- 批 5：本提交（SKILL / 手册 13 / `CHANGELOG.md` / 索引 / 守卫测试与 selftest 文案收口）
 
 ## 9. 测试与验证总纲
 

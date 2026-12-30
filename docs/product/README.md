@@ -16,8 +16,10 @@
 - [scaffolding-plan.md](scaffolding-plan.md)：AI 集成脚手架三批（业务蓝图/待办中心/Mermaid+designer 配方）
 - [surrounding-delivery-design.md](surrounding-delivery-design.md)：核心引擎**周边工程的交付形态**
   （hostkit 无头助手 / 可执行契约 conformance / 参考实现 / 脚手架与锁文件 / 飞书卡片移动审批）——
-  九条拍板已定（2026-12-30）；**批 1 已实施**（hostkit + `_http_errors` 抽出 + 参考实现改薄 +
-  已办/撤回面），批 2–5 未启动；口径＝周边资产不进 wheel、**随 sdist 分发**（`procedo assets fetch`）
+  九条拍板已定（2026-12-30）；**批 1–5 全部实施完成（2026-12-30）**：hostkit（进包）+
+  conformance 14 判例（进包、`procedo[conformance]`、BadHost 9 开关自检）+ scaffold new/check/apply
+  与 `assets fetch` + 飞书卡片与移动 H5 参考实现 + SKILL/手册 13 章/CHANGELOG 收口；
+  口径＝周边工程资产不进 wheel、**随 sdist 分发**（`procedo assets fetch` 取回，版本戳与锁文件防漂移）
 - [designer-simulation-plan.md](designer-simulation-plan.md) / [designer-plugin-plan.md](designer-plugin-plan.md)：设计器定位与模拟补全（主体已落地；批 3 排练面已于 2026-10-18 移除，见计划文首注记）
 - [kernel-v2/](kernel-v2/)：各专题设计稿——表达式数据面（expression-dataface）、变量读写面
   （variable-io-api）、等待节点（wait-node）、多实例子流程（multi-instance-call-design）、

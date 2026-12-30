@@ -60,7 +60,7 @@ def run_cmd(
 
 @app.command(name="selftest")
 def selftest_cmd() -> None:
-    """BadHost 自检：8 个宿主坏味道开关全部被对应判例抓红（证明套件非橡皮图章）。"""
+    """BadHost 自检：9 个宿主坏味道开关全部被对应判例抓红（8 个精确 1 对 1 + C8/C12）。"""
     from procedo.contrib.conformance.badhost import run_badhost_selftest
 
     result = run_badhost_selftest()

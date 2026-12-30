@@ -1,6 +1,6 @@
 ---
 name: procedo-integration
-description: 帮开发者把审批需求变成能跑的流程——从一句话需求生成流程定义（JSON），把 procedo 引擎接进你正在开发或生成的 Python 应用，并验证每条路都走得通。当应用需要审批链、会签数票、条件路由、驳回重报、超时改派、传阅通知、审批留痕，或用户提到 procedo、流程引擎、BPM、审批流时使用。含需求到定义的生成步骤与实例、装配配方、CEL 取人与条件规则、场景回归、错误处理表、验收与收尾清单。
+description: 帮开发者把审批需求变成能跑的流程——从一句话需求生成流程定义（JSON），把 procedo 引擎接进你正在开发或生成的 Python 应用，并验证每条路都走得通。当应用需要审批链、会签数票、条件路由、驳回重报、超时改派、传阅通知、审批留痕，或用户提到 procedo、流程引擎、BPM、审批流时使用。含需求到定义的生成步骤与实例、装配配方、CEL 取人与条件规则、场景回归、错误处理表、验收与收尾清单。也覆盖周边工程获取与复用（待办中心、飞书卡片与移动审批 H5、流程图 designer、scaffold 脚手架、conformance 契约套件、procedo assets fetch）。
 ---
 
 # procedo 集成
@@ -531,6 +531,8 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
 
 ## 待办中心契约（有单文件参考实现可抄）
 
+> 周边工程（本参考实现、飞书卡片+移动 H5、designer、脚手架模板）不在 wheel 里：用 `procedo assets fetch` 取 sdist 再拷改，详见下方「[周边工程怎么取](#周边工程怎么取待办中心--飞书卡片与移动-h5--designer--脚手架)」。
+
 参考实现：`examples/todo_center/todo_center.py`——FastAPI + 内嵌页面的**单文件**应用，
 `uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑（经理审批→
 大额进财务候选池→知会，含发起/待办/办理/证据四个页面动作）。生成应用的待办中心照它
@@ -576,6 +578,74 @@ designer（React Flow 画布：流程图、实例令牌链、时间线、路由�
 三条边界须知（`register_designer_routes` docstring 同文）：设计器的**模拟实例写宿主库**，
 不想要就传一个内存引擎给它；CORS 与鉴权归宿主中间件；前端要自己 `npm run build:lib`
 或直接以 Vite 源码方式集成。
+
+
+## 周边工程怎么取（待办中心 / 飞书卡片与移动 H5 / designer / 脚手架）
+
+引擎本体和**无头周边助手**在 wheel 里（`pip install procedo`）；但**参考实现、脚手架模板、前端画布源码不进 wheel、随 sdist（源码包）分发**。分界原因：辅助工程大概率要被你定制修改，打进包收进 `site-packages` 就不好改了（完整拍板见 `docs/product/surrounding-delivery-design.md`，手册见 `docs/manual/13-surrounding-assets.md`）。
+
+### 版本对齐与取回（一条命令）
+
+`procedo assets fetch` 会自动按**你已安装的 `procedo` 版本**（`importlib.metadata.version("procedo")`）去 PyPI 或内网镜像下载对应 sdist 并解包（**只下载解包，绝不安装**；取包链三级回退：PyPI JSON API → PEP 503 simple HTML 直链 → `pip download --no-deps --no-binary :all:`）：
+
+```bash
+# 1. 取与当前引擎同版本的周边源码到 ./vendor/procedo-src（目录须不存在或为空）
+uv run procedo assets fetch --dest ./vendor/procedo-src
+#    离线锁版本 / 内网镜像：--version 0.4.0 --index-url https://<你的镜像>/simple
+
+# 2A. 直接用脚手架生成项目（推荐：自带锁文件，以后可 check / apply）
+uv run procedo scaffold new ./my-flow-app --from ./vendor/procedo-src --with todo-center
+#    需要卡片+移动 H5 参考：直接把 sdist 里的 examples/feishu_card/ 拷进你的项目（见下）
+#    --with designer 只在锁文件记 designer 来源并打印取法，不拷前端源码
+
+# 3. 引擎升级后：重取新 sdist → check 看差异 → apply 快进（先 dry-run）
+uv run procedo assets fetch --dest ./vendor/procedo-next --version 0.5.0
+uv run procedo scaffold check ./my-flow-app --from ./vendor/procedo-next
+uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-run
+```
+
+### 解包目录路径表（相对 sdist 根目录）
+
+| sdist 内路径 | 是什么 | 怎么用 |
+|---|---|---|
+| `examples/todo_center/` | Web 待办中心单文件参考实现（待办 / 已办 / 撤回 / 证据 / 发起，调 `hostkit`） | 拷进你的项目改页面与业务流，或 `scaffold new --with todo-center` 自动拷入 |
+| `examples/feishu_card/` | 飞书卡片参考适配器 + 响应式移动审批 H5（`card_render.py` 卡片/验签/频控、`adapter.py` outbox 推卡与回调裁决、`h5_pages.py` H5 页面、`feishu_card.py` FastAPI 应用） | 整个目录拷进你的项目；接真租户看目录内 `README.md`（注入 `encrypt_key` 与 `sender`） |
+| `scaffold/templates/` | 脚手架模板源（`python-fastapi`：`manifest.json` 标 E 引擎接线面 / H 宿主业务面） | 一般不手拷，走 `procedo scaffold new --from <解包目录>` |
+| `designer/` | 流程图可视化与实例审计设计器源码（另含免 Node 构建的 `dist-lib/` 预构建产物；sdist 已排除 `node_modules`/`dist`/`.vite`） | 拷 `designer/` 进仓库改造，或用 `dist-lib` 直接挂载；后端挂 `register_designer_routes`（见上一节） |
+| `conformance/` | 契约套件 world 测试夹具的仓库镜像（与 wheel 内 `procedo/contrib/conformance/world/` 逐字节一致） | 仅作查看对照；跑套件直接用包内 world，无需先取 sdist |
+
+### 三条纪律 + 一条禁令
+
+1. **拷进自己项目再改，不 import 解包目录**：参考实现和模板是「给你改的起点」，运行代码里不要 `import examples.*` 或依赖 `vendor/` 里的文件路径。
+2. **保留首行版本戳**：参考实现文件第一行形如 `# procedo-reference: todo_center@0.4.0` 或 `feishu_card@0.4.0`（只写版本；内容 sha256 由 `.procedo/scaffold.lock.json` 记）。删了版本戳，日后就不知道这份副本对应哪个上游版本。
+3. **改完跑契约套件验收**：改了接线面或抄了待办面之后，跑 `procedo conformance run`（见下）绿了才算接好。
+- ❌ **禁令**：不要执行 `pip install --no-binary :all: procedo`（或 `uv pip install --no-binary`）来「装周边资产」——`--no-binary` 只是把 sdist 现场构建成 wheel 再装进 `site-packages`，**装进去的仍是纯净 wheel，周边工程照样不在包里**。要周边资产就用 `procedo assets fetch`。
+
+### 脚手架与契约套件命令速查（均已实测）
+
+- `procedo scaffold new <目录> [--from <sdist解包目录>] [--template python-fastapi] [--with todo-center] [--with designer]`：不传 `--from` 时从 PyPI 自动取当前版本 sdist；会写 `.procedo/scaffold.lock.json`（`procedo` 记上游版本、`template` 记 `{name,version}`、`files` 表记 `owner: engine|host` 与 sha256、`project` 记项目名供占位重渲）。
+- `procedo scaffold check [目录] [--from <新sdist目录>] [--format text|json]`：四态 `unchanged`（未变）/ `upstream_changed`（上游变了）/ `local_modified`（本地已改）/ `conflict`（两边都变了）；不给 `--from` 时离线只查本地改动。
+- `procedo scaffold apply [目录] --from <新sdist目录> [--dry-run]`：**只快进 E 文件中「上游变了且本地未动」的项**；H 文件和冲突只给 diff 报告绝不覆盖。真跑要求项目已 git 初始化且工作区干净（`--dry-run` 不要求），跑完提示执行契约套件。
+- 契约套件先装额外依赖：`uv pip install "procedo[conformance]"`（或 `pip install "procedo[conformance]"`，含 pytest + httpx）。然后写 `procedo-conformance.json` 指向你的宿主：
+  - `app`：`base_url`、`auth`（四型 `query`/`header`/`bearer`/`login`，如 `{"type":"query","name":"as"}` 或 `{"type":"header","name":"X-Actor"}`）、`routes`（`todos`/`act`/`evidence` 默认已有路径，可按宿主改写；`done`/`withdraw`/`page`/`card` 按需补配——配了 `card` 才跑 C13，不配则 C13 需豁免）、`fields`（返回 JSON 字段映射：`items`/`task_id`/`actions`/`claimable`/`instance_id`）、`card`（`id_map` 把引擎 user id 映射成 IM open_id，`value_task_id_key`/`value_action_key`/`action` 对齐按钮 value）；
+  - `oracle`（也接受别名 `engine`）：`{"mode":"db","db_file":"..."}`（套件直连同一 SQLite 库核对引擎真值，**测试库专用**；另有 `python` 模式配 `factory="pkg.mod:fn"` 返回引擎，或 `rest` 模式走 REST `/v2` 面取真值）；
+  - 顶层 `hidden_actions`（宿主有意隐藏的已知动作列表，C3 剔除）与 `allow_withdraw`（默认 `true` 跑 C12；宿主不开撤回则设 `false` 并在 `waivers` 写理由豁免 C12）；
+  - `world`：`{"start":"engine"|"host"}`（`host` 档配 `host_start` 指向你的业务发起接口，默认 body `{"amount":8000,"reason":"conformance"}`）；
+  - `waivers`：`unavailable` **默认算失败**；只有 `waivers` 里为判例 id 写了非空理由才豁免——报告显示 `waived`（未覆盖数）但 `ok=True`。豁免是显式债务，写明理由并尽快补端点销账。
+- 执行入口二选一：`procedo conformance run -c procedo-conformance.json`（有失败或未豁免 unavailable 退出码 1；加 `--format json -o report.json` 出结构化报告）；或 CI 里 `PROCEDO_CONFORMANCE_CONFIG=... pytest --pyargs procedo.contrib.conformance`。
+- 套件自检：`procedo conformance selftest` 跑 BadHost（9 个坏味道开关：8 个精确打红对应单判例，`everything_500` 精确打红 C8 与 C12），证明判例不是永远绿的橡皮图章。14 条判例明细见 `docs/manual/13-surrounding-assets.md`。
+
+### 接第二家 IM（钉钉 / 企微…）的抄写清单（不做通用 IM 抽象层）
+
+照 `examples/feishu_card/` 抄一份新目录（例如 `my_im_card/`），按下面清单逐条落地，**平台差异留在适配器里，不提前抽抽象基类**：
+
+1. **身份映射**：IM 用户 id（如飞书 `open_id`）→ 引擎主体裸 id 必须查绑定表；未绑定默认拒办并引导登录绑定（参考实现里生产设 `allow_unmapped_passthrough=False`）。
+2. **越权必拒（`may_act`）**：按钮 value 里的 `actor` 不可信，主体只能取回调验签后的操作人，再用 `hostkit.may_act` 判是不是当前办理人/候选池成员（与 Web 端同一守卫）。
+3. **已处理回执**：办结/重复/迟到的回执分四类——`ok`（已处理）、`already_handled`（任务已不在可办态，先查 `get_task` 现况再答）、`forbidden`（越权）、`retry`（其他引擎错误），用 `hostkit.card_receipt` 统一映射，**迟到点击绝不抛 500**。
+4. **3 秒回执预算**：先执行本地引擎事务（实测 SQLite 单事务 p95 仅约 3–6ms），回调同步返回平台要求的 toast/更新回执；不要在回执前同步调用外部短信/邮件等慢接口。
+5. **先回执、后更新卡片**：卡片置灰/改文案放到响应发出之后（如 FastAPI `BackgroundTasks` 调 `defer`），失败不影响已发出的回执。
+6. **更新频控与有效期**：飞书硬约束是「更新卡片的 token 30 分钟内最多 2 次」和卡片交互有效期（参考默认 14 天）——超预算跳过更新记台账，超期或复杂动作（驳回理由、转办、协办等）统一回执引导到 H5 详情页（`/task/{task_id}`），H5 按钮按引擎 `available_actions` 渲染。
+7. **outbox 推卡幂等**：推卡消费 `task_created` 事件必须经 `OutboxConsumer` + `IdempotentSink`（事件 id 幂等）并按 `task_id` 去重；候选池任务（`assignee=""`）用 `pool_recipients` 展开收件人，且池卡按钮给 `claim`（认领）而不是直接 `complete`。
 
 ## 错误处理表
 

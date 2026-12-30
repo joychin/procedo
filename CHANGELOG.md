@@ -1,0 +1,46 @@
+# 变更日志（CHANGELOG）
+
+本文件记录对用户（宿主开发者与集成方）可见的能力与交付口径变化。完整提交史见 git log。
+
+## 0.4.0 — 核心引擎周边工程交付体系（2026-12-30）
+
+本批只加周边插件位与辅助资产，**流程引擎内核与 `procedo.api` 公开面符号未改动**（公开面快照守卫保持原样）。
+
+### 交付分层口径（最重要，先看这里）
+
+- **进 wheel（`pip install procedo` 即得）**：
+  - `procedo.contrib.hostkit`：无头宿主助手（待办/已办查询、动作标签 `ACTION_SPECS` 与 `describe_actions`、越权守卫 `may_act`、卡片回执 `card_receipt`、错误到 HTTP 映射、审计三面证据）。参考实现与 REST 共用 `_http_errors` 映射，REST 行为不变。
+  - `procedo.contrib.conformance`：**可执行宿主契约套件**（14 条判例 C1–C14，含 C13 卡片回调安全与 3 秒预算）。world 测试夹具随 wheel 分发，开箱可跑；CLI `procedo conformance run` 不依赖 pytest，CI 入口 `pytest --pyargs procedo.contrib.conformance`。
+  - `procedo.contrib.scaffold`：`procedo scaffold new/check/apply` 与 `procedo assets fetch` 命令代码。
+- **不进 wheel、随 sdist（源码包）分发**（用 `procedo assets fetch` 按当前已装引擎版本取回解包，拷进项目再改）：
+  - `examples/todo_center/`：Web 待办中心参考实现（已改薄为调 `hostkit`，新增已办列表与撤回面 `/api/done`、`/api/done/{id}/withdraw`，首行带 `# procedo-reference: todo_center@0.4.0` 版本戳）。
+  - `examples/feishu_card/`：**新增**飞书卡片参考适配器 + 响应式移动审批 H5（outbox 幂等推卡与池展开、验签、`open_id` 身份映射、先回执后更新卡片、30 分钟 token 2 次频控、卡片有效期与复杂动作引导 H5；四模块首行带版本戳）。不做通用 IM 抽象层，跨 IM 抄写清单写进 SKILL。
+  - `scaffold/templates/python-fastapi/`：脚手架项目模板（`manifest.json` 区分 E 引擎接线面与 H 宿主业务面）。
+  - `designer/`：设计器前端源码与预构建 `dist-lib/` 产物。`--with designer` 只记来源与取法，不自动拉取拷贝前端源码。
+- **sdist 瘦身**：排除 `designer/node_modules`、`designer/dist`、`designer/.vite`、`*.tsbuildinfo` 等（从约 15MB/3300+ 文件降到约 2MB/700 文件量级），但有意保留 `designer/dist-lib`（约 668KB）供免 Node 宿主直接使用。有打包守卫测试 `tests/test_sdist_contents.py` 钉住口径。
+
+### 新增命令与 extra
+
+- `procedo assets fetch --dest <目录> [--version V] [--index-url URL]`：只下载解包 sdist 绝不安装；三级取包链（PyPI JSON API → PEP 503 simple HTML 直链 → `pip download --no-deps --no-binary :all:`），适配 uv venv 默认无 pip 模块的环境。
+- `procedo scaffold new <目标目录> [--from 解包目录] [--with todo-center] [--with designer]`：生成带 `.procedo/scaffold.lock.json` 的项目骨架。
+- `procedo scaffold check [项目] [--from 新解包目录] [--format text|json]`：四态检查（未变/上游变/本地改/冲突）。
+- `procedo scaffold apply [项目] --from 新解包目录 [--dry-run]`：只快进「上游变了且本地未动」的 E 文件；要求 git 工作区干净（`--dry-run` 除外），H 文件与冲突绝不覆盖。
+- `procedo conformance run -c 配置.json` / `procedo conformance selftest`：跑契约判例 / BadHost 自检（9 个开关：8 个精确各杀 1 条，`everything_500` 杀 C8+C12）。
+- 新增 extra **`procedo[conformance]`**：`pytest>=8.0`、`httpx>=0.27`。
+- `unavailable` 口径：判例因未配置可选端点等不可用**默认算失败**；仅在配置 `waivers` 写非空理由后豁免（报告 `ok=True` 但列出 `waived` 未覆盖项）。
+
+### 文档与 SKILL
+
+- `skills/procedo-integration/SKILL.md`：新增「周边工程怎么取」章节（版本对齐、`procedo assets fetch` 与 `scaffold` 用法、解包路径表、三条纪律一条禁令、契约套件与豁免口径、跨 IM 抄写清单），并在 description 加入周边工程触发词。
+- `docs/manual/13-surrounding-assets.md`：新增内核手册第 13 章，逐字段说明配置、锁文件与未实测边界。
+
+### 撤回语义对齐说明（与并行重构 v3 对齐）
+
+C12 判例 ID 为 `withdraw.own_only_and_one_vote`：判据为「仅本人可撤自己的 `approval+agree` + 一票一撤 + 追加 `withdrawn` 行不改原票 + 源节点重建/下游重跑」，**不包含已废弃的「下游有进展则 409」闸门**。下游外部副作用幂等补偿归宿主（建议走 outbox 事件消费）。
+
+### 本批未实测项（使用前请自行在目标环境验证）
+
+- 公网 PyPI 真实 `procedo assets fetch`（本地 HTTP 模拟服务 + 单测覆盖三条链路，未连公网 PyPI）。
+- PostgreSQL 下套件引擎与宿主引擎同库并发写（已在 SQLite 文件库验证，未跑 PG URL 套件）。
+- 真实飞书租户的公网卡片收发与回调（沙箱无租户凭证；验签、卡片 JSON、裁决与回执链均已本地实测）。
+- Node / 跨栈非 Python 参考实现（拍板明确暂不处理）。

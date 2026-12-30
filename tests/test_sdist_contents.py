@@ -52,6 +52,13 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
     assert any("/designer/src/" in n for n in names), "sdist 缺少 designer/src 源码"
     prefixes = [
         "examples/todo_center/todo_center.py",
+        "examples/feishu_card/adapter.py",
+        "examples/feishu_card/card_render.py",
+        "examples/feishu_card/h5_pages.py",
+        "examples/feishu_card/feishu_card.py",
+        "examples/feishu_card/README.md",
+        "docs/manual/13-surrounding-assets.md",
+        "CHANGELOG.md",
         "scaffold/templates/python-fastapi/manifest.json",
         "scaffold/templates/python-fastapi/app/main.py",
         "designer/package.json",
