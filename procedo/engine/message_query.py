@@ -270,6 +270,7 @@ def resolve_payload_write(
     if not mappings:
         return dict(payload)
     from procedo.engine.kernel import EngineExecutionError
+    from procedo.engine.mapping_values import native_mapping_value
     from procedo.expr.cel import FormulaError, evaluate_formula_value
     from procedo.expr.context import expression_context, expression_functions_of
     from procedo.tasks.facts import instance_facts
@@ -288,7 +289,10 @@ def resolve_payload_write(
             write[target] = None  # 裸投影缺键：数据缺失≠求值错
             continue
         try:
-            write[target] = evaluate_formula_value(expression, context, functions=functions)
+            # 归一原生 JSON 类型（各映射位同口径）：BoolType 是 int 子类，直落库即 [1,0] 腐蚀与契约误拒
+            write[target] = native_mapping_value(
+                evaluate_formula_value(expression, context, functions=functions)
+            )
         except FormulaError as exc:
             raise EngineExecutionError(
                 f"wait {node_id} output_mappings.{target} 求值失败（{expression!r}）：{exc}"

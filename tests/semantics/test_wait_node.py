@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlalchemy import select
 
@@ -115,6 +117,42 @@ def test_wait_output_mappings_missing_key_yields_none():
     )
     engine.messages.publish_message("m1", payload={}, message_id="x3")
     assert engine.runtime.variables_of(instance_id) == {"doc": None}
+
+
+def test_wait_output_mappings_normalize_cel_types():
+    """回归 batch-review-2026-12-31 review F-P2-08：wait 映射写入归一原生 JSON 类型。
+
+    修前 celpy 求值结果（BoolType/ListType 等原生子类）直落实例变量——布尔 input
+    契约被 int 子类误拒（publish 整笔失败）、同命令内读值 json.dumps 写出
+    ``[1, 0]`` 静默腐蚀 JSON 列。与赋值/出错处置/子流程映射/流程响应同口径。
+    """
+    engine = ProcessEngine()
+    definition = _wait_flow(
+        message={"name": "m1"},
+        output_mappings={"flag": "payload.ok", "flags": "[true, false]", "label": "'ok'"},
+    ).model_copy(
+        update={
+            "input": {
+                "type": "object",
+                "properties": {
+                    "flag": {"type": "boolean"},
+                    "flags": {"type": "array", "items": {"type": "boolean"}},
+                    "label": {"type": "string"},
+                },
+            },
+        }
+    )
+    instance_id = _deploy_and_start(engine, definition)
+
+    # 修前 BoolType/BoolType 列表落 check_variable_write 被 boolean schema 误拒 → 整笔回滚
+    assert engine.messages.publish_message("m1", payload={"ok": True}, message_id="x4") is True
+    vars_ = engine.runtime.variables_of(instance_id)
+    assert vars_["flag"] is True
+    assert vars_["flags"] == [True, False]
+    assert all(type(x) is bool for x in vars_["flags"])  # 修前是 celpy BoolType（int 子类）
+    assert json.dumps(vars_["flags"]) == "[true, false]"  # 修前同命令内读值即 [1, 0]
+    assert vars_["label"] == "ok"
+    assert engine.task.list_tasks(instance_id=instance_id)[0].activity_code == "after"
 
 
 # —— ③ 缓冲反查：消息先到、订阅后建 ————
