@@ -1,0 +1,169 @@
+/* Procedo UI — .pui-* 基础组件层（权威规格：docs/product/ui-system-design.md §4）
+ * 全部规则限定在 .procedo-ui 作用域内，嵌入宿主时不污染外部样式。
+ */
+.procedo-ui {
+  font-family: var(--pui-font);
+  font-size: var(--pui-font-size);
+  line-height: 1.5;
+  color: var(--pui-ink);
+  -webkit-font-smoothing: antialiased;
+}
+.procedo-ui *, .procedo-ui *::before, .procedo-ui *::after { box-sizing: border-box; }
+.procedo-ui button, .procedo-ui input, .procedo-ui select, .procedo-ui textarea { font-family: inherit; font-size: inherit; color: inherit; }
+.procedo-ui button { cursor: pointer; }
+.procedo-ui ::selection { background: var(--pui-brand-soft-hover); }
+.procedo-ui .pui-mono { font-family: var(--pui-mono); font-size: 12px; }
+.procedo-ui .pui-num { font-variant-numeric: tabular-nums; }
+.procedo-ui .pui-muted { color: var(--pui-sub); }
+.procedo-ui .pui-faint { color: var(--pui-faint); }
+
+/* 页面与卡片容器（静态无投影） */
+.procedo-ui.pui-page, .procedo-ui .pui-page { background: var(--pui-bg); min-height: 100vh; }
+.procedo-ui .pui-card { background: var(--pui-white); border: 1px solid var(--pui-border); border-radius: var(--pui-r); }
+.procedo-ui .pui-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--pui-divider); font-weight: 600; }
+.procedo-ui .pui-card-bd { padding: 16px; }
+.procedo-ui .pui-empty { padding: 36px 16px; text-align: center; color: var(--pui-faint); font-size: 13px; }
+
+/* 线性图标 */
+.procedo-ui .pui-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; flex: none; }
+
+/* 按钮 */
+.procedo-ui .pui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: var(--pui-ctl-h); padding: 0 var(--pui-pad-x);
+  border-radius: var(--pui-r); border: 1px solid var(--pui-border-ctrl);
+  background: var(--pui-white); color: var(--pui-ink); font-size: 14px; font-weight: 400;
+  line-height: 1; white-space: nowrap; transition: background .15s, border-color .15s, color .15s;
+}
+.procedo-ui .pui-btn:hover { background: var(--pui-bg-hover); border-color: var(--pui-brand-line); }
+.procedo-ui .pui-btn:active { background: var(--pui-bg-active); }
+.procedo-ui .pui-btn:disabled { opacity: .45; cursor: not-allowed; background: var(--pui-bg-group); }
+.procedo-ui .pui-btn-primary { background: var(--pui-brand); border-color: var(--pui-brand); color: #fff; }
+.procedo-ui .pui-btn-primary:hover { background: var(--pui-brand-hover); border-color: var(--pui-brand-hover); color: #fff; }
+.procedo-ui .pui-btn-primary:active { background: var(--pui-brand-active); border-color: var(--pui-brand-active); }
+.procedo-ui .pui-btn-danger { background: var(--pui-err); border-color: var(--pui-err); color: #fff; }
+.procedo-ui .pui-btn-danger:hover { background: var(--pui-err-hover); border-color: var(--pui-err-hover); color: #fff; }
+.procedo-ui .pui-btn-outline-danger { color: var(--pui-err-text); border-color: #FBC5C4; background: #fff; }
+.procedo-ui .pui-btn-outline-danger:hover { background: var(--pui-err-bg); border-color: var(--pui-err); }
+.procedo-ui .pui-btn-sm { height: var(--pui-h-sm); padding: 0 12px; font-size: 13px; }
+.procedo-ui .pui-btn-text { border-color: transparent; background: transparent; color: var(--pui-brand); padding: 0 6px; height: 28px; }
+.procedo-ui .pui-btn-text:hover { background: var(--pui-brand-soft); border-color: transparent; }
+
+/* Tag：3px 方角小标签，禁胶囊 */
+.procedo-ui .pui-tag {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px;
+  border-radius: var(--pui-r-xs); font-size: 12px; line-height: 20px; white-space: nowrap;
+  background: var(--pui-bg-hover); color: var(--pui-sub);
+}
+.procedo-ui .pui-tag-blue { background: var(--pui-brand-soft); color: var(--pui-brand); }
+.procedo-ui .pui-tag-green { background: var(--pui-ok-bg); color: var(--pui-ok-text); }
+.procedo-ui .pui-tag-orange { background: var(--pui-warn-bg); color: var(--pui-warn-text); }
+.procedo-ui .pui-tag-red { background: var(--pui-err-bg); color: var(--pui-err-text); }
+.procedo-ui .pui-tag-gray { background: var(--pui-bg-hover); color: var(--pui-sub); }
+
+/* 输入控件五态 */
+.procedo-ui .pui-input, .procedo-ui .pui-select, .procedo-ui .pui-textarea {
+  width: 100%; height: var(--pui-ctl-h); padding: 0 12px;
+  border: 1px solid var(--pui-border-ctrl); border-radius: var(--pui-r);
+  background: var(--pui-white); color: var(--pui-ink); font-size: 14px; outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.procedo-ui .pui-textarea { height: auto; min-height: 72px; padding: 8px 12px; resize: vertical; line-height: 1.5; }
+.procedo-ui .pui-input::placeholder, .procedo-ui .pui-textarea::placeholder { color: var(--pui-faint); }
+.procedo-ui .pui-input:hover, .procedo-ui .pui-select:hover, .procedo-ui .pui-textarea:hover { border-color: var(--pui-brand-line); }
+.procedo-ui .pui-input:focus, .procedo-ui .pui-select:focus, .procedo-ui .pui-textarea:focus {
+  border-color: var(--pui-brand); box-shadow: 0 0 0 2px var(--pui-brand-focus);
+}
+.procedo-ui .pui-input:disabled, .procedo-ui .pui-select:disabled, .procedo-ui .pui-textarea:disabled {
+  background: var(--pui-bg); color: var(--pui-disabled); cursor: not-allowed;
+}
+.procedo-ui .pui-input.is-error, .procedo-ui .pui-select.is-error, .procedo-ui .pui-textarea.is-error,
+.procedo-ui .is-error .pui-input, .procedo-ui .is-error .pui-select, .procedo-ui .is-error .pui-textarea {
+  border-color: var(--pui-err);
+}
+.procedo-ui .pui-input.is-error:focus, .procedo-ui .pui-textarea.is-error:focus { box-shadow: 0 0 0 2px rgba(245, 74, 69, .14); }
+.procedo-ui .pui-select {
+  appearance: none; -webkit-appearance: none; padding-right: 32px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'><path d='M4 6l4 4 4-4' stroke='%23646a73' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat; background-position: right 10px center;
+}
+.procedo-ui .pui-input-affix { position: relative; }
+.procedo-ui .pui-input-affix .pui-input { padding-right: 52px; }
+.procedo-ui .pui-input-affix .pui-suffix { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--pui-faint); pointer-events: none; }
+
+/* 开关（仅编辑态 boolean） */
+.procedo-ui .pui-switch {
+  position: relative; width: 36px; height: 20px; padding: 0; border: none;
+  border-radius: 999px; background: #D0D3D6; transition: background .15s; flex: none;
+}
+.procedo-ui .pui-switch::after {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; transition: left .15s;
+}
+.procedo-ui .pui-switch.on { background: var(--pui-brand); }
+.procedo-ui .pui-switch.on::after { left: 18px; }
+
+/* 表单字段与 24 栅格 */
+.procedo-ui .pui-form-sec + .pui-form-sec { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--pui-divider); }
+.procedo-ui .pui-form-sec-t { font-size: 14px; font-weight: 600; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.procedo-ui .pui-form-sec-t::before { content: ""; width: 3px; height: 14px; background: var(--pui-brand); border-radius: 2px; }
+.procedo-ui .pui-form-grid { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); column-gap: 16px; row-gap: 14px; }
+.procedo-ui .pui-fitem { min-width: 0; }
+.procedo-ui .pui-lb { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 13px; color: var(--pui-ink); font-weight: 500; }
+.procedo-ui .pui-lb-l { display: inline-flex; align-items: center; }
+.procedo-ui .pui-req { color: var(--pui-err); margin-left: 3px; }
+.procedo-ui .pui-lb-key { font-family: var(--pui-mono); font-size: 11px; font-weight: 400; color: var(--pui-faint); }
+.procedo-ui .pui-field-err { font-size: 12px; color: var(--pui-err-text); margin-top: 5px; line-height: 1.4; }
+.procedo-ui .pui-help { font-size: 12px; color: var(--pui-faint); margin-top: 5px; line-height: 1.4; }
+.procedo-ui .pui-form-label-left .pui-fitem { display: flex; align-items: flex-start; gap: 12px; }
+.procedo-ui .pui-form-label-left .pui-lb { width: 96px; flex: none; margin-bottom: 0; height: 32px; justify-content: flex-start; }
+.procedo-ui .pui-form-label-left .pui-fctl { flex: 1; min-width: 0; }
+
+/* 明细子表 */
+.procedo-ui .pui-subtable { border: 1px solid var(--pui-border); border-radius: var(--pui-r); overflow: hidden; background: #fff; }
+.procedo-ui .pui-subtable-hd { display: flex; background: var(--pui-bg-group); border-bottom: 1px solid var(--pui-border); padding: 8px 12px; gap: 10px; font-size: 12.5px; color: var(--pui-sub); font-weight: 500; }
+.procedo-ui .pui-subtable-row { display: flex; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--pui-divider); align-items: center; }
+.procedo-ui .pui-subtable-row:last-child { border-bottom: none; }
+.procedo-ui .pui-subtable-ft { padding: 7px 12px; border-top: 1px dashed var(--pui-border); background: #fff; display: flex; justify-content: space-between; align-items: center; }
+.procedo-ui .pui-sub-idx { width: 32px; flex: none; color: var(--pui-faint); font-size: 12px; }
+
+/* 附件 chip */
+.procedo-ui .pui-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.procedo-ui .pui-file { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--pui-border); border-radius: var(--pui-r-sm); background: #fff; font-size: 12.5px; color: var(--pui-ink); }
+
+/* Tabs（下划线式） */
+.procedo-ui .pui-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--pui-divider); background: transparent; }
+.procedo-ui .pui-tab { height: 40px; display: inline-flex; align-items: center; border: none; background: transparent; font-size: 14px; color: var(--pui-sub); border-bottom: 2px solid transparent; padding: 0 2px; }
+.procedo-ui .pui-tab:hover { color: var(--pui-ink); }
+.procedo-ui .pui-tab.on { color: var(--pui-brand); border-bottom-color: var(--pui-brand); font-weight: 500; }
+
+/* 数据表 */
+.procedo-ui .pui-table-wrap { border: 1px solid var(--pui-border); border-radius: var(--pui-r); overflow: hidden; background: #fff; }
+.procedo-ui .pui-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.procedo-ui .pui-table th { text-align: left; font-weight: 500; color: var(--pui-sub); background: var(--pui-bg-group); padding: 10px 12px; border-bottom: 1px solid var(--pui-border); font-size: 12.5px; white-space: nowrap; }
+.procedo-ui .pui-table td { padding: 11px 12px; border-bottom: 1px solid var(--pui-divider); color: var(--pui-ink); vertical-align: middle; }
+.procedo-ui .pui-table tbody tr:last-child td { border-bottom: none; }
+.procedo-ui .pui-table tbody tr:hover td { background: var(--pui-bg-group); }
+
+/* 只读单据 label-value 灰底格 */
+.procedo-ui .pui-kv { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fff; border: 1px solid var(--pui-border); font-size: 13.5px; }
+.procedo-ui .pui-kv td { border: 1px solid var(--pui-divider); padding: 11px 14px; vertical-align: middle; word-break: break-word; }
+.procedo-ui .pui-kv td.pui-kv-lb { width: 120px; background: var(--pui-bg-group); color: var(--pui-sub); font-size: 13px; }
+.procedo-ui .pui-kv td.pui-kv-val { background: #fff; color: var(--pui-ink); }
+.procedo-ui .pui-kv .pui-num-val { text-align: right; font-family: var(--pui-mono); font-size: 13px; font-variant-numeric: tabular-nums; display: block; }
+.procedo-ui .pui-empty-val { color: var(--pui-faint); }
+
+/* 弹窗 Modal */
+.procedo-ui .pui-modal-mask { position: fixed; inset: 0; background: var(--pui-overlay); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.procedo-ui .pui-modal { width: 500px; max-width: 100%; max-height: calc(100vh - 48px); display: flex; flex-direction: column; background: #fff; border-radius: var(--pui-r-modal); box-shadow: var(--pui-shadow-modal); }
+.procedo-ui .pui-modal-hd { padding: 18px 24px 12px; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+.procedo-ui .pui-modal-bd { padding: 6px 24px 12px; overflow: auto; }
+.procedo-ui .pui-modal-ft { padding: 14px 24px 20px; display: flex; justify-content: flex-end; gap: 10px; }
+
+/* Alert 与 Toast */
+.procedo-ui .pui-alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--pui-r); font-size: 13px; margin-bottom: 14px; line-height: 1.5; }
+.procedo-ui .pui-alert-info { background: var(--pui-brand-soft); color: var(--pui-ink); }
+.procedo-ui .pui-alert-err { background: var(--pui-err-bg); color: var(--pui-ink); }
+.procedo-ui .pui-alert-err b { color: var(--pui-err-text); }
+.procedo-ui .pui-toast-wrap { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 1200; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.procedo-ui .pui-toast { background: rgba(31, 35, 41, .92); color: #fff; padding: 9px 16px; border-radius: var(--pui-r); font-size: 13px; box-shadow: var(--pui-shadow-float); }

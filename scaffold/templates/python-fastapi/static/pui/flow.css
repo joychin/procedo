@@ -1,0 +1,90 @@
+/* Procedo UI — 流程节点 / 连线 / Steps / 时间线样式
+ * 权威规格：docs/product/ui-system-design.md §5（kind 色板对齐 builtin_ui.py）
+ */
+.procedo-ui {
+  --pui-kind-start: #16A34A;
+  --pui-kind-end: #DC2626;
+  --pui-kind-wait: #0284C7;
+  --pui-kind-branch: #D97706;
+  --pui-kind-user_task: #2563EB;
+  --pui-kind-cc_task: #0D9488;
+  --pui-kind-service_task: #7C3AED;
+  --pui-kind-call_activity: #475569;
+  --pui-kind-assign: #0891B2;
+}
+
+/* 流程节点卡 */
+.procedo-ui .pui-node {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  background: #fff; border: 1px solid var(--pui-border); border-radius: var(--pui-r);
+  padding: 12px 14px; min-width: 176px; max-width: 240px;
+}
+.procedo-ui .pui-node-ic {
+  width: 36px; height: 36px; border-radius: var(--pui-r); flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--pui-bg-hover); color: var(--pui-sub); font-weight: 600; font-size: 14px;
+}
+.procedo-ui .pui-node-k-start .pui-node-ic { background: #E9F7EC; color: var(--pui-kind-start); }
+.procedo-ui .pui-node-k-end .pui-node-ic { background: #FEECEC; color: var(--pui-kind-end); }
+.procedo-ui .pui-node-k-wait .pui-node-ic { background: #E5F4FC; color: var(--pui-kind-wait); }
+.procedo-ui .pui-node-k-branch .pui-node-ic { background: #FDF3E1; color: var(--pui-kind-branch); }
+.procedo-ui .pui-node-k-user_task .pui-node-ic { background: #E8F0FE; color: var(--pui-kind-user_task); }
+.procedo-ui .pui-node-k-cc_task .pui-node-ic { background: #E3F5F2; color: var(--pui-kind-cc_task); }
+.procedo-ui .pui-node-k-service_task .pui-node-ic { background: #F1EBFD; color: var(--pui-kind-service_task); }
+.procedo-ui .pui-node-k-call_activity .pui-node-ic { background: #EEF0F3; color: var(--pui-kind-call_activity); }
+.procedo-ui .pui-node-k-assign .pui-node-ic { background: #E3F6FA; color: var(--pui-kind-assign); }
+.procedo-ui .pui-node-t { font-size: 14px; font-weight: 600; color: var(--pui-ink); }
+.procedo-ui .pui-node-s { font-size: 12px; color: var(--pui-faint); margin-top: 2px; }
+.procedo-ui .pui-node.is-selected { border-color: var(--pui-brand); box-shadow: 0 0 0 4px var(--pui-brand-soft); }
+.procedo-ui .pui-node.is-done { border-color: #B7E2B0; }
+.procedo-ui .pui-node.is-current { border-color: var(--pui-brand); background: #FCFDFF; }
+.procedo-ui .pui-node.is-pending { background: var(--pui-bg-group); color: var(--pui-faint); }
+.procedo-ui .pui-node.is-pending .pui-node-t { color: var(--pui-faint); font-weight: 400; }
+.procedo-ui .pui-corner-badge {
+  position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #fff; border: 2px solid #fff;
+}
+.procedo-ui .pui-corner-err { background: var(--pui-err); }
+.procedo-ui .pui-corner-warn { background: var(--pui-warn); }
+.procedo-ui .pui-corner-ok { background: var(--pui-ok); }
+.procedo-ui .pui-corner-mode { background: #D97706; }
+
+/* 横向 Steps：当前节点之后的连接线保持灰色 */
+.procedo-ui .pui-steps { display: flex; align-items: center; gap: 0; }
+.procedo-ui .pui-step { display: flex; align-items: center; flex: 1; min-width: 0; }
+.procedo-ui .pui-step:last-child { flex: none; }
+.procedo-ui .pui-step-dot {
+  width: 24px; height: 24px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; background: var(--pui-bg-hover); color: var(--pui-faint);
+  border: 1px solid var(--pui-border);
+}
+.procedo-ui .pui-step-label { margin: 0 10px; font-size: 13px; color: var(--pui-sub); white-space: nowrap; }
+.procedo-ui .pui-step-line { flex: 1; min-width: 20px; height: 2px; background: var(--pui-border); margin: 0 12px 0 0; border-radius: 1px; }
+.procedo-ui .pui-step.is-done .pui-step-dot { background: var(--pui-ok-bg); color: var(--pui-ok-text); border-color: transparent; }
+.procedo-ui .pui-step.is-done .pui-step-label { color: var(--pui-ink); }
+.procedo-ui .pui-step.is-done .pui-step-line { background: var(--pui-ok); }
+.procedo-ui .pui-step.is-current .pui-step-dot { background: var(--pui-brand); color: #fff; border-color: var(--pui-brand); box-shadow: 0 0 0 4px var(--pui-brand-soft); }
+.procedo-ui .pui-step.is-current .pui-step-label { color: var(--pui-brand); font-weight: 600; }
+
+/* 垂直时间线 */
+.procedo-ui .pui-tl { list-style: none; margin: 0; padding: 0; }
+.procedo-ui .pui-tl-item { position: relative; padding: 0 0 18px 22px; }
+.procedo-ui .pui-tl-item:last-child { padding-bottom: 0; }
+.procedo-ui .pui-tl-item::before {
+  content: ""; position: absolute; left: 4px; top: 6px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--pui-faint); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--pui-border);
+}
+.procedo-ui .pui-tl-item:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: 16px; bottom: 0; width: 1px; background: var(--pui-divider); }
+.procedo-ui .pui-tl-item.is-ok::before { background: var(--pui-ok); box-shadow: none; }
+.procedo-ui .pui-tl-item.is-err::before { background: var(--pui-err); box-shadow: none; }
+.procedo-ui .pui-tl-item.is-brand::before { background: var(--pui-brand); box-shadow: none; }
+.procedo-ui .pui-tl-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; font-weight: 500; }
+.procedo-ui .pui-tl-time { font-family: var(--pui-mono); font-size: 11.5px; color: var(--pui-faint); font-weight: 400; }
+.procedo-ui .pui-tl-bd { margin-top: 3px; font-size: 12.5px; color: var(--pui-sub); }
+
+/* 运行流程图图例 */
+.procedo-ui .pui-legend { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 12.5px; color: var(--pui-sub); }
+.procedo-ui .pui-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.procedo-ui .pui-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }

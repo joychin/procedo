@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 from typing import Any
 
 import yaml
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.staticfiles import StaticFiles
 
 from app.business import create_claim_record
 from app.procedo_engine import ROOT, create_engine
@@ -30,9 +32,54 @@ def _current_user(request: Request) -> str:
     return user
 
 
+def _flow_input() -> dict[str, Any]:
+    """从已部署的流程定义 JSON 读取语义契约 input（JSON Schema）。"""
+    flow_path = ROOT / "flows" / f"{FLOW_CODE}.json"
+    data = json.loads(flow_path.read_text(encoding="utf-8"))
+    return data.get("input") or {"type": "object", "properties": {}}
+
+
+def _check_form_layout(layout: dict[str, Any] | None) -> None:
+    """form_layout 归属主展示层：只能编排 input.properties 里已有的字段。"""
+    if layout is None:
+        return
+    if not isinstance(layout, dict):
+        raise HTTPException(422, "form_layout 须为 JSON 对象或 null")
+    if layout.get("labelPosition", "top") not in ("top", "left"):
+        raise HTTPException(422, "labelPosition 仅支持 top / left")
+    allowed = set((_flow_input().get("properties") or {}).keys())
+    used = set((layout.get("fields") or {}).keys())
+    for sec in layout.get("sections") or []:
+        used.update(sec.get("keys") or [])
+    extra = sorted(used - allowed)
+    if extra:
+        raise HTTPException(422, f"form_layout 引用了 input.properties 之外的字段：{extra}")
+
+
 def create_app(db_file: str | Path | None = None, *, allow_withdraw: bool = True) -> FastAPI:
     engine: ProcessEngine = create_engine(db_file)
     app = FastAPI(title="{{project_name}}")
+    form_layout_store: dict[str, dict[str, Any]] = {}  # 宿主展示层独立存储（不写入引擎定义表）
+
+    @app.get("/api/form-model")
+    def get_form_model() -> dict[str, Any]:
+        """合并下发语义契约 input + 展示编排 form_layout（未配置时返回 null 由前端自动降级）。"""
+        return {
+            "flow_code": FLOW_CODE,
+            "input": _flow_input(),
+            "form_layout": form_layout_store.get(FLOW_CODE),
+        }
+
+    @app.put("/api/form-layout")
+    def put_form_layout(body: dict[str, Any], request: Request) -> dict[str, Any]:
+        _current_user(request)
+        layout = body.get("form_layout")
+        _check_form_layout(layout)
+        if layout is None:
+            form_layout_store.pop(FLOW_CODE, None)
+        else:
+            form_layout_store[FLOW_CODE] = layout
+        return {"ok": True, "form_layout": layout}
 
     @app.post("/api/claims")
     def create_claim(body: dict[str, Any], request: Request) -> dict[str, Any]:
@@ -54,6 +101,7 @@ def create_app(db_file: str | Path | None = None, *, allow_withdraw: bool = True
 
     install_error_handlers(app)
     app.include_router(build_router(engine, _current_user, allow_withdraw=allow_withdraw))
+    app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     return app
 
 

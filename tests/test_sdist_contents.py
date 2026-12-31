@@ -58,6 +58,10 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
         "CHANGELOG.md",
         "scaffold/templates/python-fastapi/manifest.json",
         "scaffold/templates/python-fastapi/app/main.py",
+        "scaffold/templates/python-fastapi/static/pui/tokens.css",
+        "scaffold/templates/python-fastapi/static/pui/components.css",
+        "scaffold/templates/python-fastapi/static/pui/flow.css",
+        "scaffold/templates/python-fastapi/static/pui/form.js",
         "designer/package.json",
         "designer/dist-lib/procedo-designer.es.js",  # 开放项 3：有意保留预构建产物
         "conformance/org.yaml",

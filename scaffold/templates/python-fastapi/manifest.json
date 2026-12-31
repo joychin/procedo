@@ -1,9 +1,10 @@
 {
   "name": "python-fastapi",
-  "version": "1",
+  "version": "2",
   "owners": {
     "app/procedo_engine.py": "engine",
     "app/procedo_host.py": "engine",
+    "static/pui": "engine",
     "conformance": "engine",
     "tests/test_conformance.py": "engine",
     "procedo-conformance.json": "engine"

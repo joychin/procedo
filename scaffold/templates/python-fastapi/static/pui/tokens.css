@@ -1,0 +1,80 @@
+/* Procedo UI — 基础设计 Token
+ * 权威规格：docs/product/ui-system-design.md §3（2026-12-31 拍板主色 B：品牌深蓝 #1456F0）
+ * 用法：页面根节点挂 .procedo-ui；换色只需覆写 --pui-brand* 变量。
+ */
+:root,
+.procedo-ui {
+  /* 品牌主色（默认 B：品牌深蓝） */
+  --pui-brand: #1456F0;
+  --pui-brand-hover: #0F49D1;
+  --pui-brand-active: #0C3DA8;
+  --pui-brand-soft: #EBF1FE;
+  --pui-brand-soft-hover: #D7E4FD;
+  --pui-brand-line: #ABC3F8;
+  --pui-brand-focus: rgba(20, 86, 240, .16);
+
+  /* 中性文字（飞书官方色彩规范） */
+  --pui-ink: #1F2329;
+  --pui-text: #2B2F36;
+  --pui-sub: #646A73;
+  --pui-faint: #8F959E;
+  --pui-disabled: #BBBFC4;
+
+  /* 背景与描边 */
+  --pui-bg: #F5F6F7;
+  --pui-bg-group: #F8F9FA;
+  --pui-bg-hover: #F2F3F5;
+  --pui-bg-active: #EBEDF0;
+  --pui-white: #FFFFFF;
+  --pui-border-ctrl: #D0D3D6;
+  --pui-border: #DEE0E3;
+  --pui-divider: #EFF0F1;
+
+  /* 功能色 */
+  --pui-ok: #2EA121;
+  --pui-ok-text: #268A1B;
+  --pui-ok-bg: #E5F5E7;
+  --pui-warn: #FF8800;
+  --pui-warn-text: #C76100;
+  --pui-warn-bg: #FFF2E3;
+  --pui-warn-alert-bg: #FFF7E0;
+  --pui-err: #F54A45;
+  --pui-err-hover: #DF3D39;
+  --pui-err-text: #D83933;
+  --pui-err-bg: #FEECED;
+  --pui-overlay: rgba(22, 22, 26, .48);
+
+  /* 圆角（Semi Design token） */
+  --pui-r-xs: 3px;
+  --pui-r-sm: 4px;
+  --pui-r: 6px;
+  --pui-r-lg: 8px;
+  --pui-r-modal: 12px;
+
+  /* 尺寸 */
+  --pui-h-sm: 28px;
+  --pui-h-md: 32px;
+  --pui-h-lg: 40px;
+  --pui-ctl-h: var(--pui-h-md);
+  --pui-font-size: 14px;
+  --pui-pad-x: 16px;
+
+  /* 阴影：仅浮层使用，静态容器无阴影 */
+  --pui-shadow-float: 0 0 1px rgba(0, 0, 0, .16), 0 4px 16px rgba(0, 0, 0, .10);
+  --pui-shadow-modal: 0 8px 32px rgba(0, 0, 0, .12), 0 0 1px rgba(0, 0, 0, .08);
+
+  --pui-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --pui-mono: "SF Mono", Menlo, Consolas, "PingFang SC", monospace;
+}
+
+/* 可选备选色阶：挂 data-pui-brand="feishu" 即切回飞书蓝 A */
+.procedo-ui[data-pui-brand="feishu"],
+[data-pui-brand="feishu"] .procedo-ui {
+  --pui-brand: #3370FF;
+  --pui-brand-hover: #295EF0;
+  --pui-brand-active: #1F4ED1;
+  --pui-brand-soft: #EAF2FF;
+  --pui-brand-soft-hover: #D6E6FF;
+  --pui-brand-line: #A8C8FF;
+  --pui-brand-focus: rgba(51, 112, 255, .16);
+}
