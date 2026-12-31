@@ -128,7 +128,7 @@ def _resolve_vocabulary(
     org: Any, setup: Any | None, *, explicit: ExpressionFunctions | None
 ) -> tuple[ExpressionFunctions | None, str]:
     """词汇来源四级优先：显式 > setup 钩子 > PROCEDO_VOCABULARY > org 默认词汇。"""
-    from procedo.contrib.web.vocabulary import load_vocabulary
+    from procedo.contrib.vocabulary import load_vocabulary
 
     if explicit is not None:
         return load_vocabulary(org, explicit=explicit)

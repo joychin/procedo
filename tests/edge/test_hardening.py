@@ -449,7 +449,7 @@ def test_web_app_starts_and_stops_scheduler(tmp_path: Path, monkeypatch: pytest.
     """设计器的会话库缺省不跑调度（临时库里没有要推进的 Job），显式 PROCEDO_JOBS=on 才开。"""
     from fastapi.testclient import TestClient
 
-    from procedo.contrib.web.app import create_app
+    from examples.web.app import create_app
 
     monkeypatch.setenv("PROCEDO_JOBS", "on")
     app = create_app(db_file=tmp_path / "web.db")
@@ -462,7 +462,7 @@ def test_web_app_starts_and_stops_scheduler(tmp_path: Path, monkeypatch: pytest.
 def test_web_app_scheduler_off_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from fastapi.testclient import TestClient
 
-    from procedo.contrib.web.app import create_app
+    from examples.web.app import create_app
 
     monkeypatch.delenv("PROCEDO_JOBS", raising=False)
     app = create_app(db_file=tmp_path / "web_off.db")

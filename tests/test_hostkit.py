@@ -244,7 +244,7 @@ def test_evidence_unknown_instance_raises_not_found(engine: ProcessEngine) -> No
 
 
 def test_error_mapping_is_shared_with_rest() -> None:
-    from procedo.contrib.rest._common import status_of
+    from procedo.contrib._http_errors import status_of
 
     error = TaskNotAvailableError("先认领")
     assert hostkit.http_status_for(error) == status_of(error) == 409

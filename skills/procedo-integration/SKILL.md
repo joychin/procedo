@@ -581,7 +581,7 @@ designer（React Flow 画布：流程图、实例令牌链、时间线、路由�
 开发者改的，不是装的黑盒）。接法两步：
 
 1. 后端把设计器 API 面挂进你的 FastAPI：
-   `from procedo.contrib.web import register_designer_routes; register_designer_routes(app, engine)`
+   设计器后端为示例工程（不在 wheel）：先 `procedo assets fetch` 取 sdist 或拷 `examples/web/` 进宿主，再 `from <拷贝包>.app import register_designer_routes` 挂载
    （与你装配好的引擎同源——自定义函数/节点全跟着走）；
 2. 前端 `mountProcedoDesigner('#el', { apiBase: '/api', mode: 'readonly', definitionCode: 'expense_claim' })`
    （`designer/src/embed.tsx`；`readonly` 是缺省安全态）。

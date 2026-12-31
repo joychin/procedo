@@ -10,7 +10,7 @@ import typer
 
 from procedo.contrib.scaffold.apply import apply_project
 from procedo.contrib.scaffold.assets import fetch_sdist
-from procedo.contrib.scaffold.core import check_project, create_project
+from procedo.contrib.scaffold.core import REFERENCE_EXAMPLES, check_project, create_project
 
 app = typer.Typer(
     help="脚手架：生成、检查、按 E/H 归属快进（模板随 sdist 分发，不在 wheel）",
@@ -39,7 +39,11 @@ def new_cmd(
     ] = None,
     with_items: Annotated[
         list[str] | None,
-        typer.Option("--with", "-w", help="附带项：todo-center 或 designer（可重复传多个 --with）"),
+        typer.Option(
+            "--with",
+            "-w",
+            help="附带项：todo-center / designer / org-directory / rest / web / mcp（可重复）",
+        ),
     ] = None,
 ) -> None:
     """从模板生成项目骨架并写 .procedo/scaffold.lock.json。"""
@@ -47,9 +51,10 @@ def new_cmd(
     for entry in with_items or []:
         for part in entry.split(","):
             items.add(part.strip())
-    unknown = items - {"todo-center", "designer"}
+    allowed = {"todo-center", "designer", *REFERENCE_EXAMPLES}
+    unknown = items - allowed
     if unknown:
-        typer.echo(f"未知 --with 项：{sorted(unknown)}（可选 todo-center / designer）", err=True)
+        typer.echo(f"未知 --with 项：{sorted(unknown)}（可选 {sorted(allowed)}）", err=True)
         raise typer.Exit(code=2)
     lock = create_project(
         target,
@@ -57,6 +62,7 @@ def new_cmd(
         from_dir=from_dir,
         with_todo_center="todo-center" in items,
         with_designer="designer" in items,
+        with_examples=tuple(k for k in REFERENCE_EXAMPLES if k in items),
         index_url=DEFAULT_INDEX,
     )
     count = len(lock["files"])

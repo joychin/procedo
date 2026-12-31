@@ -17,7 +17,7 @@ uv run lint-imports                       # 分层契约门禁（内核禁止 im
 uv run python examples/ai_review_demo.py  # 自定义节点 demo
 
 # web API + 设计器前端（开发模式；详见 designer/README.md）
-PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app --port 8901   # 后端（定义事实源=JSON 目录；不连运行时库）
+PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn examples.web.app:app --port 8901   # 后端（定义事实源=JSON 目录；不连运行时库）
 cd designer && npm install && npm run dev   # 前端 http://localhost:5173，/api 代理到 8901
 ```
 
@@ -1689,3 +1689,21 @@ web 面文件草稿在 `procedo/contrib/web/drafts.py`（批 2 随 web 搬 examp
 `drafts_dir` > `<definitions_dir>/.drafts` > 文件库同级 `.drafts` > 内存库独立临时目录；文件存
 `{code,name,seq,spec,layout,updated_at}`，文件在即待发布、覆盖保留 seq、发布成功删文件（再存 seq=1）、
 失败保留草稿；`app.state.drafts` 供 `definition_routes` 与 `audit_routes` 共用，路由表与前端零改动。
+
+**批 2 传输面外移落地（2026-12-31，拍板 A 六批之批 2）**：
+① `procedo/contrib/rest` 整包 → `examples/rest/`、`procedo/contrib/web`（含文件草稿 `drafts.py`）
+整包 → `examples/web/`、`procedo/contrib/mcp/server.py` → `examples/mcp/server.py`；包内互相 import
+全改相对路径，只依赖 `procedo.api` 与 wheel 内插件公共件（`contrib.assembly` / `contrib._http_errors` /
+`contrib.mcp.catalog` / `contrib.vocabulary`）；四示例主文件首行版本戳 `# procedo-reference: <name>@0.4.0`。
+② 词汇插件 `contrib/web/vocabulary.py` → wheel `procedo/contrib/vocabulary.py`（`assembly.py` 留 wheel
+并改指新路径）；wheel `contrib/mcp/__init__.py` 不再导出 `build_server`/`create_engine`（21 工具契约核保留，
+`API_VERSION` 保持 `"2.0"` 不变）。`/designer-lib`、`/designer-demo` 随 `examples/web` 搬，自动探测仓库
+`designer/dist-lib`，拷到宿主无该目录时不挂载。pyproject sdist/wheel 与依赖声明本批不动（extras 留批 3）。
+③ 测试按 §八⑧ 分流：REST 10 文件 + web 6 文件整搬各示例 `tests/`（默认 `testpaths=["tests"]` 不收，
+须显式 `uv run pytest examples/org_directory/tests examples/rest/tests examples/web/tests examples/mcp/tests`）；
+`test_web_vocabulary` 拆 3 入主套件 `tests/test_vocabulary.py` + 8 入 web 示例；`test_web_plugin_exposure`
+拆 6 web 示例 + 1 rest 示例 + 4 入主套件 `tests/test_assembly.py`；MCP 错误面 5 入主套件
+`tests/test_mcp_catalog_errors.py` + 3 入 mcp 示例，入参矩阵 3 留主套件 + 1 server 通道用例入 mcp 示例。
+`test_plugin_compat.py` 移除 rest/web wheel 插件位；`test_real_server_smoke` 改 uvicorn 目标 `examples.rest.app:create_app`。
+④ `scaffold new --with` 新增 `org-directory` / `rest` / `web` / `mcp`（支持重复或逗号分隔），拷入宿主
+`reference/<dir>/`（排除 `tests/`），`lock["references"]` 记版本与 sha256，与 `todo-center` 旧 `lock["reference"]` 兼容并存。

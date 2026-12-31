@@ -27,6 +27,15 @@ from procedo.contrib.scaffold.versions import (
 
 TEMPLATE_NAME_DEFAULT = "python-fastapi"
 
+# scaffold new --with 可拷入 reference/<dir>/ 的示例实现（排除其 tests，避免与宿主测试同名收集）
+REFERENCE_EXAMPLES: dict[str, tuple[str, str]] = {
+    "org-directory": ("org_directory", "__init__.py"),
+    "rest": ("rest", "app.py"),
+    "web": ("web", "app.py"),
+    "mcp": ("mcp", "server.py"),
+}
+_REF_IGNORE = ("__pycache__", "*.pyc", "*.db*", "tests", ".drafts")
+
 
 def _pkg_version() -> str:
     try:
@@ -81,15 +90,25 @@ def _iter_template_files(template_dir: Path, manifest: dict[str, Any]) -> dict[s
     return out
 
 
-def _find_ref_source(from_dir: str | Path | None) -> Path | None:
+def _find_example_dir(name: str, marker: str, from_dir: str | Path | None) -> Path | None:
     bases = [Path(from_dir)] if from_dir is not None else [_repo_root(), Path.cwd()]
     for base in bases:
-        cand = base / "examples" / "todo_center"
-        if (cand / "todo_center.py").is_file():
+        cand = base / "examples" / name
+        if (cand / marker).is_file():
             return cand.resolve()
-        if base.name == "todo_center" and (base / "todo_center.py").is_file():
+        if base.name == name and (base / marker).is_file():
             return base.resolve()
     return None
+
+
+def _find_ref_source(from_dir: str | Path | None) -> Path | None:
+    return _find_example_dir("todo_center", "todo_center.py", from_dir)
+
+
+def _reference_version(path: Path) -> str:
+    stamp_text = path.read_text(encoding="utf-8").splitlines()[0]
+    m = re.search(r"procedo-reference:\s*\S+@([0-9][^\s]*)", stamp_text)
+    return m.group(1) if m else "unknown"
 
 
 def create_project(
@@ -100,6 +119,7 @@ def create_project(
     from_dir: str | Path | None = None,
     with_todo_center: bool = False,
     with_designer: bool = False,
+    with_examples: tuple[str, ...] = (),
     index_url: str = "https://pypi.org/simple",
 ) -> dict[str, Any]:
     """从模板生成宿主项目并写锁文件；返回写入的锁文件字典（含 ``_messages`` 提示）。"""
@@ -158,6 +178,35 @@ def create_project(
     }
     if reference_info is not None:
         lock["reference"] = reference_info
+    extra_refs: list[dict[str, Any]] = []
+    for key in with_examples:
+        if key not in REFERENCE_EXAMPLES:
+            raise ValueError(f"未知参考示例：{key}（可选 {sorted(REFERENCE_EXAMPLES)}）")
+        dname, main_file = REFERENCE_EXAMPLES[key]
+        src_dir = _find_example_dir(dname, main_file, from_dir)
+        if src_dir is None:
+            raise FileNotFoundError(
+                f"找不到 examples/{dname}（--from 请指向解包后的 sdist 根目录）"
+            )
+        dest_dir = target_path / "reference" / dname
+        shutil.copytree(src_dir, dest_dir, ignore=shutil.ignore_patterns(*_REF_IGNORE))
+        for f in sorted(dest_dir.rglob("*")):
+            if f.is_file():
+                rel = f.relative_to(target_path).as_posix()
+                files[rel] = {"owner": "host", "sha256": sha256_file(f)}
+        extra_refs.append(
+            {
+                "name": dname,
+                "version": _reference_version(dest_dir / main_file),
+                "sha256": sha256_file(dest_dir / main_file),
+                "path": f"reference/{dname}",
+            }
+        )
+        messages.append(
+            f"示例 {key} 已拷入 reference/{dname}（不含其 tests），归属 host 可自行改。"
+        )
+    if extra_refs:
+        lock["references"] = extra_refs
     if with_designer:
         lock["designer"] = {"source": "sdist", "version": designer_ver}
         src_hint = (
@@ -193,19 +242,29 @@ def _upstream_map(
     # upstream_added，apply 永远落在 unhandled，模板版本推进被永久卡死。
     if not any(rel.startswith("reference/") for rel in lock["files"]):
         return out, manifest
-    ref_src = _find_ref_source(from_dir)
-    if ref_src is not None:
+    ref_dirs = sorted(
+        {
+            rel.split("/")[1]
+            for rel in lock["files"]
+            if rel.startswith("reference/") and len(rel.split("/")) > 2
+        }
+    )
+    markers = {v[0]: v[1] for v in REFERENCE_EXAMPLES.values()}
+    markers["todo_center"] = "todo_center.py"
+    for dname in ref_dirs:
+        ref_src = _find_example_dir(dname, markers.get(dname, "__init__.py"), from_dir)
+        if ref_src is None:
+            continue
         for p in sorted(ref_src.rglob("*")):
             if not p.is_file():
                 continue
-            if (
-                "__pycache__" in p.parts
-                or fnmatch.fnmatch(p.name, "*.pyc")
-                or fnmatch.fnmatch(p.name, "*.db*")
-            ):
+            rel_parts = p.relative_to(ref_src).parts
+            if any(part in ("tests", "__pycache__", ".drafts") for part in rel_parts[:-1]):
+                continue
+            if any(fnmatch.fnmatch(p.name, pat) for pat in _REF_IGNORE):
                 continue
             sub = p.relative_to(ref_src).as_posix()
-            out[f"reference/todo_center/{sub}"] = p
+            out[f"reference/{dname}/{sub}"] = p
     return out, manifest
 
 

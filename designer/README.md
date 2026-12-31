@@ -28,7 +28,7 @@ React + TypeScript + React Flow 实现的 procedo 流程界面。定位(2026-10-
 
 ```bash
 # 1. 后端 API(仓库根目录;不连任何用户数据库——见下)
-PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app --port 8901
+PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn examples.web.app:app --port 8901
 
 # 2. 前端(本目录)
 npm install
@@ -45,7 +45,8 @@ npm run dev        # http://localhost:5173,/api 代理到 8901
 全跟引擎来,不需要再配任何东西:
 
 ```python
-from procedo.contrib.web.app import register_designer_routes
+# 设计器后端为示例工程（不在 wheel），拷入宿主后按实际包路径导入
+from examples.web.app import register_designer_routes
 register_designer_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
 ```
 
@@ -62,7 +63,7 @@ def handlers(engine): ...       # engine.register_handler(name, fn)
 
 ```bash
 PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
-  PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app
+  PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn examples.web.app:app
 ```
 
 词汇优先级:显式参数 > `setup.vocabulary` > `PROCEDO_VOCABULARY`(便捷子集,仅函数)

@@ -4,6 +4,12 @@
 
 ## 未发布
 
+- **内核瘦身批 2：传输面外移为示例工程（breaking，import 路径变更）**：
+  - `procedo.contrib.rest`、`procedo.contrib.web` 与 `procedo.contrib.mcp.server` 移出 wheel，分别迁至 `examples/rest/`、`examples/web/`、`examples/mcp/`（随 sdist 分发；内核找人/运行语义与 `procedo.api` 公开面不变，`API_VERSION` 保持 `"2.0"`）。
+  - 词汇装配插件移至 `procedo.contrib.vocabulary`（原 `procedo.contrib.web.vocabulary`）；`procedo.contrib.mcp` 不再导出 `build_server`/`create_engine`，改为从 `examples.mcp.server` 导入或直接起 `python -m examples.mcp.server`。
+  - 启动方式更新：REST `uvicorn examples.rest.app:app`，设计器后端 `uvicorn examples.web.app:app`，MCP stdio `python -m examples.mcp.server`（均需拷入宿主或从 sdist 根运行）。
+  - `procedo scaffold new --with` 新增 `org-directory`、`rest`、`web`、`mcp` 四个参考工程选项，自动拷入 `reference/<name>/`（不含其测试目录）并在锁文件 `references` 记录版本戳。
+
 - **内核减法批 1（破坏性变更，`procedo.api` 升 `2.0`）**：
   - 组织目录参考实现 `procedo/directory/` 整体外移至 `examples/org_directory/`（独立 `Base`、仅 6 张目录表，自带简化版 `open_directory`，随 sdist 不进 wheel）；公开面删除 `DirectoryStore`/`DirectoryError`，新增会话/存档点助手 `active_session_for`/`savepoint`（108→108 符号）。节点找人仍走 `EngineConfig.org` 端口（`CoreOrgDirectory`/`OrgDirectoryLike`）不受影响。
   - 设计器草稿移出内核：删除 `wf_designer_draft` 表、`DesignerDraftRow`、`engine/designer_drafts.py` 与 Alembic `0005_draft_layout`（链改为 `0004_drop_agent → 0006_event_order`）；web 面改为文件草稿（`<drafts_root>/<code>.json`，`spec` 与 `layout` 分字段，发布成功删文件、再存 `seq` 从 1 起）。

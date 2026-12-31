@@ -18,7 +18,6 @@ import pytest
 
 from procedo.api import FlowBuilder, ProcessEngine, ProcessVariable
 from procedo.contrib.mcp.catalog import McpToolError, dispatch
-from procedo.contrib.mcp.server import call_tool_result
 from procedo.definitions.definition import dump_definition
 
 MCP_DIR = Path(__file__).resolve().parents[1] / "procedo" / "contrib" / "mcp"
@@ -180,26 +179,6 @@ def test_bad_arg_shape_raises_mcp_tool_error(case: McpCase) -> None:
     args[case.field] = case.value
     with pytest.raises(McpToolError):
         dispatch(engine, case.tool, args)
-    engine.close()
-
-
-def test_unexpected_exception_goes_through_is_error_channel(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """非业务异常（修前以协议级错误穿出）走 isError=True 的统一错误体，不带内部细节。"""
-    import procedo.contrib.mcp.server as server_mod
-
-    engine, _ids = _engine()
-
-    def boom(engine_: ProcessEngine, name: str, arguments: Any) -> Any:
-        raise TypeError("cannot convert dictionary update sequence")
-
-    monkeypatch.setattr(server_mod, "dispatch", boom)
-    result = call_tool_result(engine, "publish_message", {})
-    assert getattr(result, "isError", False) is True
-    text = result.content[0].text  # type: ignore[union-attr,index]
-    assert '"InternalError"' in text
-    assert "TypeError" not in text and "cannot convert" not in text  # 内部细节不外泄
     engine.close()
 
 

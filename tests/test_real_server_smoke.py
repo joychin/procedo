@@ -36,7 +36,7 @@ def base_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     # 任务插行撞 NOT NULL）
     monkeypatch.setenv("PROCEDO_DB", str(tmp_path / "rest.db"))
     config = uvicorn.Config(
-        "procedo.contrib.rest.app:create_app",
+        "examples.rest.app:create_app",
         factory=True,
         host="127.0.0.1",
         port=port,

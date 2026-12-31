@@ -110,7 +110,7 @@ def test_cli_db_option_accepts_url(pg_clean: str) -> None:
 
 def test_web_app_accepts_pg_url(pg_clean: str) -> None:
     """create_app(db_file=<PG URL>)：web 装配通道建库成功。"""
-    from procedo.contrib.web.app import create_app
+    from examples.web.app import create_app
 
     app = create_app(db_file=pg_clean)
     try:
