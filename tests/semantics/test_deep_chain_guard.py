@@ -18,9 +18,19 @@ from __future__ import annotations
 import sys
 
 import pytest
+from sqlalchemy import select
 
 from procedo.api import FlowBuilder, ProcessEngine
 from procedo.engine.pipeline.kernel import EngineExecutionError
+from procedo.persistence.orm import TokenRow
+
+
+def _assert_all_tokens_finished(engine: ProcessEngine, iid: str, expected: int) -> None:
+    """库内令牌总数与完结数精确对齐（不依赖 history.events 默认分页上限）。"""
+    with engine.session_factory() as session:
+        tokens = session.scalars(select(TokenRow).where(TokenRow.instance_id == iid)).all()
+    assert len(tokens) == expected
+    assert all(t.state == "finished" for t in tokens)
 
 
 def _deep_chain(code: str, count: int):
@@ -52,6 +62,8 @@ def test_deep_chain_completes_under_tight_limit():
     finally:
         sys.setrecursionlimit(original)
     assert engine.runtime.get_instance(iid).state == "completed"
+    # start(s) + count 个 service_task + end(e) 全部进入且完结（防跳过节点直达 end 假绿）
+    _assert_all_tokens_finished(engine, iid, 300 + 2)
     assert engine.runtime.list_incidents() == []
 
 
@@ -61,6 +73,7 @@ def test_extremely_long_chain_completes():
     engine.repository.deploy(_deep_chain("deepok1k", 1000))
     iid = engine.runtime.start_process("deepok1k", start_user="u")
     assert engine.runtime.get_instance(iid).state == "completed"
+    _assert_all_tokens_finished(engine, iid, 1000 + 2)
 
 
 def test_recursion_error_fallback_normalized():

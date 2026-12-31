@@ -206,6 +206,7 @@ def route(
             source_token=token,
             definition=definition,
             flows=list(flows),
+            pos=0,
             entered=[],
         )
     )

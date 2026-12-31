@@ -10,7 +10,8 @@
 2. **命令级缓冲复原**——回滚区间内追加的事件不投 outbox、新触及的实例退出
    归因集合（否则故障单会挂到已回滚的实例上）、变量改前快照回到进入段之前
    （否则命令尾会把「撤销」记成一次反向改动）、handler 内嵌套命令失败留下
-   的延迟故障单作废（已处置的错误不该在提交后再冒出一张故障单）；
+   的延迟故障单作废（已处置的错误不该在提交后再冒出一张故障单）、路由工作栈
+   与处置出口表回到进入段之前（否则已回滚的推进会被外层泵继续弹出执行）；
 3. **处置**：``error_mappings`` 求值写入实例变量（``error.code`` /
    ``error.message`` 可用）；``continue`` 照常完结走普通出边（节点等于没做成，
    下游要知道出过错就靠 error_mappings 写的变量）；``route`` 在出错连线
@@ -80,6 +81,8 @@ def enter_with_error_handling(
         else {}
     )
     deferred_before = len(command_ctx.deferred_incidents) if command_ctx is not None else 0
+    work_start = len(kernel._route_work)
+    error_exits_before = dict(kernel.error_exits)
     attribution = (
         (
             command_ctx.write_source,
@@ -111,6 +114,8 @@ def enter_with_error_handling(
             history_before,
             deferred_before,
             attribution,
+            work_start,
+            error_exits_before,
         )
         try:
             kernel.error_exits[token.id] = _resolve_exit(
@@ -129,9 +134,16 @@ def _restore_command_state(
     history_before: dict[str, dict[str, Any]],
     deferred_before: int,
     attribution: tuple[str, str | None, str | None, bool] | None,
+    work_start: int,
+    error_exits_before: dict[str, ErrorExit],
 ) -> None:
     """回滚区间内动过的命令级缓冲复原（存档点只管行，不管这些 Python 态）。"""
     del kernel.events[events_start:]  # 对应行已回滚，事件不能先行
+    # 工作栈只截断本 savepoint 区间压入的尾部（work_start 之下可能有外层扇出余边项），
+    # 处置出口表整表复原（回滚区间内写入口已随令牌回滚作废）
+    del kernel._route_work[work_start:]
+    kernel.error_exits.clear()
+    kernel.error_exits.update(error_exits_before)
     if command_ctx is None:
         return
     command_ctx.instances_touched.intersection_update(touched_before)

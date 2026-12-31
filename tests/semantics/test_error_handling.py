@@ -587,3 +587,85 @@ def test_scenario_asserts_error_branch_with_injected_fault():
     report = run_scenario(engine, "scenario_err", scenario)
     assert report.ok, report
     assert report.stopped is False
+
+
+# —— 工作栈回滚复原（2026-12-31 第⑥批 Review 走查发现）——
+
+
+def test_rollback_discards_queued_route_work_on_route_exit():
+    """on_error 段内触发的推进入队后失败回滚：残留工作项不得幽灵激活，外层兄弟项不误删。
+
+    来源：2026-12-31 推进环迭代化（3a0c915）Review 实测对拍——递归版父提交只产生
+    err 待办，迭代版把已被 savepoint 回滚的普通出边目标 normal 一并激活。同时
+    pay 位于并行扇出前序臂（外层余边 sibling 工作项在栈底），钉住「按 mark 截断
+    而非清全栈」的边界。
+    """
+    from sqlalchemy import select
+
+    from procedo.definitions.builtin import RouteMode
+    from procedo.persistence.orm import TaskRow
+
+    engine = ProcessEngine()
+
+    def advance_then_fail(ctx, params) -> None:  # type: ignore[no-untyped-def]
+        ctx.complete_and_route()  # 推进压入工作栈（泵内未消费）后抛错
+        raise NodeError("BOOM", "fail after advance")
+
+    engine.register_handler("advance_then_fail", advance_then_fail)
+    engine.repository.deploy(
+        FlowBuilder("err_work_rollback")
+        .start("s")
+        .branch("fork", route_mode=RouteMode.ALL_MATCH)
+        .service_task("pay", action="advance_then_fail", on_error="route")
+        .user_task("normal", assignee="'u_normal'")
+        .user_task("err", assignee="'u_err'")
+        .user_task("sibling", assignee="'u_sibling'")
+        .end("e_normal")
+        .end("e_err")
+        .end("e_sibling")
+        .connect("s", "fork")
+        .connect("fork", "pay")
+        .connect("fork", "sibling")
+        .connect("pay", "normal")
+        .flow("pay", "err", on_error=True)
+        .connect("normal", "e_normal")
+        .connect("err", "e_err")
+        .connect("sibling", "e_sibling")
+        .build()
+    )
+    iid = engine.runtime.start_process("err_work_rollback", start_user="u1")
+
+    with engine.session_factory() as session:
+        rows = session.scalars(select(TaskRow)).all()
+    assert sorted((r.activity_code, r.state) for r in rows) == [
+        ("err", "ready"),
+        ("sibling", "ready"),
+    ]
+    entered = {
+        payload["activity_code"] for name, payload in _events(engine, iid) if name == "node_entered"
+    }
+    assert "normal" not in entered and {"pay", "err", "sibling"} <= entered
+
+
+def test_settle_route_work_unwinds_above_mark_on_error(monkeypatch):
+    """嵌套链根 settle 中途异常：只截断 mark 之上的残余项，不污染外层链工作项。
+
+    来源：2026-12-31 第⑥批 Review 走查——settle_route_work 泵内循环原先无异常
+    清理，若异常被中间层 savepoint 捕获恢复，mark 之上残余项会留给外层泵误消费。
+    """
+    from types import SimpleNamespace
+
+    from procedo.engine.pipeline import route_work
+
+    outer, inner = object(), object()
+    kernel = SimpleNamespace(_route_work=[outer, inner], _draining=True)
+
+    def fail_item(k, s, item):  # type: ignore[no-untyped-def]
+        k._route_work.append("leftover")
+        raise EngineExecutionError("boom inside settle")
+
+    monkeypatch.setattr(route_work, "_process_item", fail_item)
+    with pytest.raises(EngineExecutionError, match="boom inside settle"):
+        route_work.settle_route_work(kernel, None, mark=1)  # type: ignore[arg-type]
+    assert kernel._route_work == [outer]
+    assert kernel._draining is True  # 外层泵状态不被内层 settle 改写

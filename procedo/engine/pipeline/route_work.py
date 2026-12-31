@@ -14,10 +14,12 @@
 - ``on_enter`` 自动通过触发的整棵子树完结发生在兄弟停靠之前（递归版是停靠
   循环内的内联递归，LIFO 天然复现：停靠项处理中入队的子树项压在余边项之上）；
 - 竞速收尾（``cancel_racing_arms``）在该目标完结判定前、且在前序目标整棵
-  子树落定之后（完结段逐项出栈，余量先行入栈）；
+  子树落定之后（完结段余量先行入栈；最后一条出边先压完结批次占位再停靠，
+  使本边 ``on_enter`` 子树仍压在批次之上先落定）；
 - 嵌套链根（子流程/多实例子流程逐个 ``activate``、驳回复活、管理员手术）
   经 :func:`settle_route_work` 同步收束到 mark——本链跑完才返回，与递归版
-  「子链内联跑完」一致；mark 之下的项属外层链，不越界处理。
+  「子链内联跑完」一致；mark 之下的项属外层链，不越界处理（异常亦只截断
+  mark 之上项，不污染外层链）。游标 ``pos`` 取代切片复制，宽扇出无 O(N²) 拷贝。
 """
 
 from __future__ import annotations
@@ -46,8 +48,9 @@ class _ParkStep:
     instance: ProcessInstanceRow
     source_token: TokenRow
     definition: ProcessDefinition
-    flows: list[SequenceFlow]  # 尚未停靠的出边（头部＝下一边）
-    entered: list[tuple[FlowNode, TokenRow, bool]]  # 已停靠目标（同一路由的各步共享累积）
+    flows: list[SequenceFlow]  # 本路由出边全量（只读共享，游标 pos 定位避免切片拷贝）
+    pos: int  # 下一条待停靠出边的下标
+    entered: list[tuple[FlowNode, TokenRow, bool]]  # 已停靠目标（同一路由各步共享累积）
 
 
 @dataclass
@@ -56,7 +59,8 @@ class _CompleteBatch:
 
     instance: ProcessInstanceRow
     definition: ProcessDefinition
-    targets: list[tuple[FlowNode, TokenRow, bool]]  # 待完结（头部＝下一个）
+    targets: list[tuple[FlowNode, TokenRow, bool]]  # 待完结目标（游标 pos 指向队首）
+    pos: int = 0
 
 
 def drain_route_work(kernel: Kernel, session: Session) -> None:
@@ -89,8 +93,14 @@ def settle_route_work(kernel: Kernel, session: Session, *, mark: int) -> None:
         drain_route_work(kernel, session)
         return
     stack = kernel._route_work
-    while len(stack) > mark:
-        _process_item(kernel, session, stack.pop())
+    try:
+        while len(stack) > mark:
+            _process_item(kernel, session, stack.pop())
+    except BaseException:
+        # 异常被中间层 savepoint 捕获恢复时，栈不会经 drain_route_work 清空：
+        # 只截断本链（mark 之上）残余项，绝不波及 mark 之下的外层链工作项
+        del stack[mark:]
+        raise
 
 
 def _process_item(kernel: Kernel, session: Session, item: _ParkStep | _CompleteBatch) -> None:
@@ -98,10 +108,13 @@ def _process_item(kernel: Kernel, session: Session, item: _ParkStep | _CompleteB
     from procedo.engine.pipeline.kernel_flow import maybe_complete  # 防模块环
 
     if isinstance(item, _CompleteBatch):
-        node, token, racing = item.targets[0]
-        rest = item.targets[1:]
-        if rest:  # 余量先入栈：本目标的整棵子树（后压栈）先于兄弟落定
-            kernel._route_work.append(_CompleteBatch(item.instance, item.definition, rest))
+        if item.pos >= len(item.targets):
+            return  # 最后一条出边未停靠到目标（被 advance 门吸收/终态）且无已停靠余量
+        node, token, racing = item.targets[item.pos]
+        if item.pos + 1 < len(item.targets):  # 余量先入栈：本目标的整棵子树先于兄弟落定
+            kernel._route_work.append(
+                _CompleteBatch(item.instance, item.definition, item.targets, item.pos + 1)
+            )
         if racing:
             kernel.cancel_racing_arms(session, item.instance, item.definition, node.code)
         maybe_complete(kernel, session, item.instance, node, token)
@@ -113,18 +126,29 @@ def _process_item(kernel: Kernel, session: Session, item: _ParkStep | _CompleteB
                 _CompleteBatch(item.instance, item.definition, list(item.entered))
             )
         return
-    if len(item.flows) > 1:  # 余边先入栈：本边 on_enter 触发的子树完结先落定
+    flow = item.flows[item.pos]
+    if item.pos + 1 < len(item.flows):
+        # 余边先入栈：本边 on_enter 触发的子树完结先于兄弟停靠
         kernel._route_work.append(
             _ParkStep(
-                item.instance, item.source_token, item.definition, item.flows[1:], item.entered
+                item.instance,
+                item.source_token,
+                item.definition,
+                item.flows,
+                item.pos + 1,
+                item.entered,
             )
         )
-    target = kernel._take_flow(
-        session, item.instance, item.flows[0], item.source_token, item.definition
-    )
+        target = kernel._take_flow(session, item.instance, flow, item.source_token, item.definition)
+        if target is not None:
+            item.entered.append(target)
+        return
+    # 最后一条出边：完结批次先压栈占位（共享 final_targets 列表），再停靠本边。
+    # 本边 on_enter 自动通过入队的子树项压在批次之上先跑完，随后才对含本目标在内的
+    # 整批已停靠目标做竞速收尾＋完结判定（与递归版「停靠循环内联子树、再完结循环」同序）。
+    final_targets = list(item.entered)
+    kernel._route_work.append(_CompleteBatch(item.instance, item.definition, final_targets))
+    target = kernel._take_flow(session, item.instance, flow, item.source_token, item.definition)
     if target is not None:
         item.entered.append(target)
-    if len(item.flows) == 1 and item.entered:
-        kernel._route_work.append(
-            _CompleteBatch(item.instance, item.definition, list(item.entered))
-        )
+        final_targets.append(target)

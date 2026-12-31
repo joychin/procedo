@@ -179,7 +179,7 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
         # 归一技术故障，与其他引擎错误同管线（挂起+故障单；start 阶段整笔回滚时
         # 与「首节点失败」同语义）。兄弟 except 不互捕，需显式记录后再抛。
         converted = EngineExecutionError(
-            "流程推进深度超限（深直通链递归栈溢出），建议拆分子流程——"
+            "流程推进深度超限（子流程深嵌套或宿主行为递归栈溢出），建议拆分子流程——"
             "设计期 graph.flow.large 告警可提前提示"
         )
         _record_incidents(engine, ctx, converted)
