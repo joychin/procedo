@@ -12,7 +12,6 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
-import procedo.persistence.orm_v2  # noqa: F401  注册 v2 表
 from procedo.persistence.db import create_schema
 from procedo.persistence.orm import Base
 

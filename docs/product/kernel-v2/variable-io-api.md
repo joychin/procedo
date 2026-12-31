@@ -69,7 +69,7 @@ payload：`{instance_id, actor, as_agent, reason?, changes: [{name, old, new}]}`
   `_sync_variable_history`（顺序保证事件能进 outbox）。
 - 命令实现：`engine/variable_actions.py` mixin 并入 RuntimeService，仿 pause 四步套路；
   复用 `_load` / `CommandContext.touch` / `validate_input_contract` / `input_schema_of`。
-- 建表：`orm_v2.py` 新 Row 挂既有 Base，`create_all` 幂等补建（Alembic 基线前的常态）。
+- 建表：`persistence/tables/variables.py` 新 Row 挂 `tables/base.py` 的 Base（`orm.py` 统一再导出），`create_all` 幂等补建（Alembic 基线前的常态）。
 
 ## 7. 开放问题（不阻塞本批）
 

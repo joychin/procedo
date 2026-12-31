@@ -1720,3 +1720,10 @@ ImportError 类型）。`import procedo.api` + `ProcessEngine()` + 部署 + `job
 （含速览表五行与 `--with` 四项示例）、`designer-plugin-plan.md`、`kernel-v2/spec.md`（§15 模块布局与 §12/§13 落地注记）、
 `surrounding-delivery-design.md`（§1.2 改判）、`scaffold/templates/python-fastapi/README.md`（补 uvicorn 安装）。
 外部《本期建设边界》（`/Users/chenzhuo/dev_projects/procedo_compile/out/本期建设边界.md`）backlog 附录已追加。
+
+**批 4 ORM 拆表收口落地（2026-12-31，拍板 A 六批之批 4）**：
+15 个 Row 按域分片进 `persistence/tables/`（definitions / instances / tokens / tasks〔含 CcItem、IdentityLink〕/
+events / jobs / messages / variables / routing / incidents），`tables/base.py` 只放 `Base` 与 `_now` 不反向 import 表模块；
+`persistence/orm.py` 为唯一再出口（`__all__` 含 Base + 15 Row，`RouteDecisionRow` 一并收口）；`orm_v2.py` 删除，
+`migrations/env.py`、`0001_baseline.py`、engine 7 文件与 2 测试全部改走 `procedo.persistence.orm`（136 处原 `orm` 导入零改动）。
+`variable_index.py` 按 ⑬ 留原位。守卫：`tests/test_orm_tables_layout.py`（15 表 metadata 集合、Row 来源子模块、orm_v2 不存在、base 不引 tables）。

@@ -149,7 +149,7 @@ def append_withdrawal_row(
 
 def supersede_subscriptions_of_tokens(session: Session, token_ids: list[str]) -> list[str]:
     """把受影响令牌的未关闭/已定格订阅标记 superseded；保留行作为审计证据。"""
-    from procedo.persistence.orm_v2 import MessageSubscriptionRow
+    from procedo.persistence.orm import MessageSubscriptionRow
 
     if not token_ids:
         return []

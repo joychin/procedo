@@ -91,7 +91,7 @@ def persist_route_decision(
     audit: RoutingAudit,
 ) -> None:
     """落一行路由决策（与路由同事务；由 behavior/branch/incident 三入口调用）。"""
-    from procedo.persistence.orm_v2 import RouteDecisionRow
+    from procedo.persistence.orm import RouteDecisionRow
 
     session.add(
         RouteDecisionRow(

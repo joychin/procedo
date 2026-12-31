@@ -179,12 +179,10 @@ class TaskAdminMixin:
                 JobRow,
                 MessageSubscriptionRow,
                 ProcessInstanceRow,
+                RouteDecisionRow,
                 TaskHistoryRow,
                 TaskRow,
                 TokenRow,
-            )
-            from procedo.persistence.orm_v2 import (
-                RouteDecisionRow,
                 VariableHistoryRow,
                 VariableIndexRow,
             )

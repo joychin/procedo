@@ -89,7 +89,7 @@ def _routes(engine: ProcessEngine, tree: list[str]) -> list[dict[str, Any]]:
     def _read(ctx: Any) -> list[dict[str, Any]]:
         from sqlalchemy import select
 
-        from procedo.persistence.orm_v2 import RouteDecisionRow
+        from procedo.persistence.orm import RouteDecisionRow
 
         rows = ctx.session.scalars(
             select(RouteDecisionRow)

@@ -85,7 +85,7 @@ class HistoryService(HistoryTokenMixin, ArchiveMixin, TraceMixin):
 
     def route_decisions(self, instance_id: str) -> list[RouteDecisionInfo]:
         """路由决策审计：重放解释用，按时间正序。"""
-        from procedo.persistence.orm_v2 import RouteDecisionRow
+        from procedo.persistence.orm import RouteDecisionRow
 
         def _command(ctx: CommandContext) -> Any:
             stmt = (

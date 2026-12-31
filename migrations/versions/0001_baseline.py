@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from alembic import op
 
-import procedo.persistence.orm_v2  # noqa: F401  注册 v2 表（wf_message_* 等）
 from procedo.persistence.orm import Base
 
 revision = "0001_baseline"

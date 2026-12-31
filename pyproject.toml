@@ -165,7 +165,7 @@ ignore_imports = []
 # 内核重排（spec §15）只准动内部件。宿主与 AI 同样只准依赖 procedo.api。
 
 [tool.ruff.lint.per-file-ignores]
-"procedo/persistence/orm.py" = ["RUF012", "E402"]  # SQLAlchemy mapped_column 惯例 + 尾部再导出 v2 表（同 Base 元数据的刻意结构）
+"procedo/persistence/tables/instances.py" = ["RUF012"]  # SQLAlchemy __mapper_args__ mapped_column 惯例
 "procedo/cli/*.py" = ["B008"]              # typer Argument/Option 惯例
 
 [tool.ruff.lint]

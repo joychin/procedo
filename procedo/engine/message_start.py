@@ -25,8 +25,7 @@ from procedo.errors import ProcedoError
 from procedo.events.domain import DomainEvent
 from procedo.expr.cel import FormulaError, evaluate_formula_value
 from procedo.expr.context import expression_context, expression_functions_of
-from procedo.persistence.orm import ProcessDefinitionRow
-from procedo.persistence.orm_v2 import MessageSubscriptionRow
+from procedo.persistence.orm import MessageSubscriptionRow, ProcessDefinitionRow
 
 if TYPE_CHECKING:
     from procedo.definitions.definition import StartMessageDecl

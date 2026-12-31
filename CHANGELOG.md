@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- **内核瘦身批 4：ORM 布局收口（内部重构，`procedo.api` 不变）**：15 张运行时表的 Row 定义按域迁入 `procedo/persistence/tables/`（`base.py` 单独持共享 `Base`），`procedo.persistence.orm` 改为唯一显式再出口（含此前未再导出的 `RouteDecisionRow`）；删除 `procedo.persistence.orm_v2`，`persistence/variable_index.py` 留原位。表名与字段结构零变化。
+
 - **内核瘦身批 3：核心依赖 extras 化与传输文档改判**：
   - 核心依赖收敛为 7 项（pyyaml、pydantic、sqlalchemy、typer、rich、cel-python、jsonschema）；`fastapi`、`uvicorn`、`mcp`、`apscheduler`、`alembic` 移出核心依赖。新增 `[jobs]`（APScheduler 后台轮询，未装时 `jobs.start()` 给出明确安装提示）与 `[migrations]`（Alembic）两个 extra，`[conformance]` 补入 `fastapi`（去掉 uvicorn 与 mcp extra 设计，示例所需传输库由宿主自装）。嵌入式 `ProcessEngine`、CLI、`procedo tick`、`jobs.tick()` 在无这五个包时照常可用（有子进程守卫测试）。
   - 文档改判收口：README / 手册 / API / integration 全部指向新示例路径（`examples.rest.app:app`、`examples.web.app:app`、`examples.mcp.server`），kernel-v2 spec §15 与 `surrounding-delivery-design.md` 同步改判并记《本期建设边界》backlog 附录。

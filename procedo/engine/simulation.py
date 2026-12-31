@@ -116,7 +116,7 @@ def _route_decisions(ctx: Any, tree: list[str]) -> list[dict[str, Any]]:
     """路由轨迹（wf_route_decision 现查；模拟实例与真实实例同表同构，全树）。"""
     from sqlalchemy import select
 
-    from procedo.persistence.orm_v2 import RouteDecisionRow
+    from procedo.persistence.orm import RouteDecisionRow
 
     rows = ctx.session.scalars(
         select(RouteDecisionRow)

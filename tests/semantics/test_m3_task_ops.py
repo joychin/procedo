@@ -475,8 +475,7 @@ def test_remove_instance_sweeps_v2_tables_and_refuses_unsettled_children(engine:
     from sqlalchemy import select
 
     from procedo.errors import InstanceNotFoundError
-    from procedo.persistence.orm import ProcessInstanceRow
-    from procedo.persistence.orm_v2 import RouteDecisionRow, VariableHistoryRow
+    from procedo.persistence.orm import ProcessInstanceRow, RouteDecisionRow, VariableHistoryRow
 
     child = (
         FlowBuilder("p13_child")

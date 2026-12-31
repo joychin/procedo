@@ -58,7 +58,7 @@ v0.3.0 起产品由 flowork 改名 procedo（拉丁语「我推进」，process 
 | wf_event_outbox | 领域事件（消息/UI/MCP 统一消费入口，CloudEvents 信封） |
 | wf_job / wf_incident | 超时与外部执行任务（重试/死信/租约）/ 流程异常 |
 
-v2 扩展面（`procedo/persistence/orm_v2.py`）：
+v2 扩展面（表定义在 `procedo/persistence/tables/`，统一经 `procedo/persistence/orm.py` 再导出）：
 
 | 表 | 内容 |
 |---|---|
