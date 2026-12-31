@@ -1638,9 +1638,12 @@ SKILL/手册 13/两个 README/设计稿批 4（历史记录加移除横幅）/CH
 内核不受影响——从飞书 aPaaS 对拍借鉴的同步调用/出错处理/赋值节点/循环 items 是内核语义照常保留。
 **内核加固顺带批（同日）**：`NodeBehavior.__init__` 的 spec_cls 配对校验由 assert 改显式
 `TypeError`（`python -O` 剥 assert 后直接实例化路径不再静默失配；注册表类级校验本就显式）。
-review 挂账 ③（serial_suffix 策略 reject_flag 硬编码）核实后不成立——S5 纯数据化后
-`WithdrawRebuildPlan` 只剩 `{strategy, participants}`，暴露面已不存在；⑤（feishu h5_api
-深 import TaskHistoryRow）随飞书删除批自动消失。①②（unclaim 裸等值/换棒集合拼写敏感）
+review 挂账 ③（serial_suffix 策略 reject_flag 硬编码）原表述（plan 组合 reject_flag）不成立——
+S5 纯数据化后 `WithdrawRebuildPlan` 只剩 `{strategy, participants}`，暴露面已不存在，**不加运行时校验**
+（2026-12-31 用户拍板 A：内置串行行为对 `original_token.reject_flag=True` 的驳回重跑轮同样声明
+SERIAL_SUFFIX，加校验会误伤；且硬编码 `reject_flag=False` + `source_activity_code=None` 与
+`manual_roster`/`live_rebuilt_token` 的手动名单判据承重耦合，仅补策略 docstring 与设计稿 §4.3 注释收口）；
+⑤（feishu h5_api 深 import TaskHistoryRow）随飞书删除批自动消失。①②（unclaim 裸等值/换棒集合拼写敏感）
 用户已拍板**进 backlog、暂不修改运行代码**（2026-12-31）：统一 `person_key` 归一列入独立批次
 （含 `unclaim` 认领人核对、`user_task` 换棒 `handled_assignees` 过滤及 `serial_roster_of`
 回填/席位去重，衔接 spec §5.4 与 F-P2-06）；先补齐 API 层提示（`unclaim` docstring、`docs/API.md`、

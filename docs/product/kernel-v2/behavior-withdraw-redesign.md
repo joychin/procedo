@@ -130,6 +130,14 @@ def on_withdraw(self, ctx: NodeContext, reason: str) -> None:
 * `RebuildStrategy.RESUBMIT`（`ResubmitRebuildStrategy`）：`StartBehavior` 声明（取代原 `reject_flag=True`），重建发起人「修改后重新提交」任务并保留原令牌 `source_activity_code` 供再次驳回；若重建后节点立即完结未留待办，抛领域拒绝 `TaskNotAvailableError` 整笔回滚；
 * `RebuildStrategy.PARALLEL_INHERIT`（`ParallelInheritRebuildStrategy`）：`UserTaskBehavior` 对 `multi_instance.mode == "parallel"` 声明（取代原 `inherit_counts=True`），原令牌经同意侧完结时重建令牌继承原轮 `item_count`/`disapprove_count` 与 `approve_count-1`（记 `count_base_token_id`），只重开撤回人一席，绝对门槛出口因此可达；并入同源继承令牌时分母不增、同意数递减。
 
+`SERIAL_SUFFIX` 固定以 `reject_flag=False`、`source_activity_code=None` 激活新令牌（**不可改为继承源令牌标志**）：
+二者与 `manual_participants` 共同构成「手动名单撤回重建令牌」判据，`task_countersign_add` 的 `manual_roster`
+（加签分母按手动后缀而非定义名单重算）与 `live_rebuilt_token`（后续撤回能否并入重建令牌）均依赖它。
+源令牌 `reject_flag=True`（如驳回到串行节点后的重跑轮）被内置 `UserTaskBehavior` 声明本策略属**合法组合**，
+故不设「源令牌为驳回令牌即拒绝」的运行时校验。开始节点重报「修改后重新提交」须用 `RESUBMIT` 而非本策略；
+自定义行为误将 `start` 指到 `SERIAL_SUFFIX` 时，开始节点因 `reject_flag=False` 不留待办，`first_rebuilt_task`
+会抛 `TaskNotAvailableError` 整笔回滚（响亮失败，非静默变语义）。
+
 引擎 `task_rework._withdraw` 只执行：`strategy = kernel.config.withdraw_strategies.resolve(plan.strategy)` →
 （`strategy.cancels_source` 且源令牌未完时取消源令牌）→ `strategy.rebuild(...)`，源码不含任何策略名或布尔旗标分支。
 第三方扩展：把自定义策略对象注册进 `EngineConfig.withdraw_strategies`（支持自定义字符串策略名，`replace=True` 覆盖），

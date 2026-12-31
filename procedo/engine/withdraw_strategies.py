@@ -146,7 +146,19 @@ class DefaultRebuildStrategy:
 
 
 class SerialSuffixRebuildStrategy:
-    """串行后缀重建：取消未完源令牌，按后缀名单新建令牌换棒。"""
+    """串行后缀重建：取消未完源令牌，按后缀名单新建令牌换棒。
+
+    固定 ``reject_flag=False`` 与 ``source_activity_code=None`` 是刻意契约，不可改为继承源令牌：
+    二者与 ``manual_participants`` 共同构成「手动名单撤回重建令牌」判据，供
+    ``task_countersign_add.manual_roster``（加签分母按手动后缀而非定义重算）与
+    ``live_rebuilt_token``（后续撤回并入重建令牌）识别；若继承源令牌的 ``reject_flag=True``，
+    手动名单判据失效会导致加签重算分母、出口人数错算。
+
+    源令牌 ``original_token.reject_flag=True``（如驳回到串行节点后重跑）时内置
+    ``UserTaskBehavior`` 同样声明本策略，属合法组合——不得加「源令牌为驳回令牌即拒绝」校验。
+    开始节点重报须用 ``RESUBMIT`` 而非本策略；误用 ``SERIAL_SUFFIX`` 会因开始节点不留待办，
+    由 ``first_rebuilt_task`` 抛 ``TaskNotAvailableError`` 整笔回滚（响亮失败，非静默变语义）。
+    """
 
     cancels_source = True
 
