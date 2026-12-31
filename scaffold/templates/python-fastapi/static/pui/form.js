@@ -218,7 +218,7 @@
       var pending = null;
       function flushHalf() {
         if (!pending) return;
-        body += '<tr><td class="pui-kv-lb">' + esc(pending.l) + '</td><td class="pui-kv-val">' + pending.v + '</td><td class="pui-kv-lb"></td><td class="pui-kv-val"></td></tr>';
+        body += '<tr><td class="pui-kv-lb">' + esc(pending.l) + '</td><td class="pui-kv-val" colspan="3">' + pending.v + '</td></tr>';
         pending = null;
       }
       sec.keys.forEach(function (key) {

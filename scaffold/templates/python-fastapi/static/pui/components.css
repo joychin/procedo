@@ -11,6 +11,7 @@
 .procedo-ui *, .procedo-ui *::before, .procedo-ui *::after { box-sizing: border-box; }
 .procedo-ui button, .procedo-ui input, .procedo-ui select, .procedo-ui textarea { font-family: inherit; font-size: inherit; color: inherit; }
 .procedo-ui button { cursor: pointer; }
+.procedo-ui [hidden] { display: none !important; }
 .procedo-ui ::selection { background: var(--pui-brand-soft-hover); }
 .procedo-ui .pui-mono { font-family: var(--pui-mono); font-size: 12px; }
 .procedo-ui .pui-num { font-variant-numeric: tabular-nums; }
