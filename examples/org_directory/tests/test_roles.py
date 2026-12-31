@@ -10,18 +10,14 @@ from pathlib import Path
 
 import pytest
 
+from examples.org_directory import DirectoryError, DirectoryStore, open_directory
 from procedo import contrib
-from procedo.definitions.definition import load_definition
-from procedo.directory import DirectoryError, DirectoryStore
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
-from procedo.persistence.db import create_db_engine, file_url, session_factory
+from procedo.api import EngineConfig, ProcessEngine, load_definition
 
 
 @pytest.fixture
 def store(tmp_path: Path) -> DirectoryStore:
-    engine = create_db_engine(file_url(tmp_path / "roles.db"))
-    store = DirectoryStore(session_factory(engine))
+    store = open_directory(str(tmp_path / "roles.db"))
     store.create_org_unit("d_all", name="全公司")
     store.create_org_unit("d_east", name="华东", parent_code="d_all")
     store.create_org_unit("d_sh1", name="上海", parent_code="d_east")

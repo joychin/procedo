@@ -153,7 +153,7 @@ class OrgDirectory:
         """转上级：吃 user id 返回其 manager；吃 ``org:{code}`` 返回部门负责人。
 
         AI 代理 → 本实现**没有 agent 表**（静态目录只描述人），任何 agent id
-        返回 None；要 agent 问责链请用持久化目录（DirectoryStore，其
+        返回 None；要 agent 问责链请用持久化目录（如示例目录 DirectoryStore，其
         manager_of 走 owner）或宿主自实现。单跳不递归（丰富面口径）。
         主体一律裸 id：`agent:` 写法已零兼容删除。
         """

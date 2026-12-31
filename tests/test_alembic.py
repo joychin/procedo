@@ -12,7 +12,6 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
-import procedo.directory.orm
 import procedo.persistence.orm_v2  # noqa: F401  注册 v2 表
 from procedo.persistence.db import create_schema
 from procedo.persistence.orm import Base
@@ -35,6 +34,9 @@ def test_upgrade_head_creates_all_tables(tmp_path: Path):
     db = tmp_path / "fresh.db"
     command.upgrade(_cfg(db), "head")
     assert _tables(db) == set(Base.metadata.tables) | {"alembic_version"}
+    # 批1外移回归钉：目录表随示例、wf_designer_draft 表删除（拍板 ②A/④A）
+    assert "wf_designer_draft" not in Base.metadata.tables
+    assert not any(name.startswith("org_") for name in Base.metadata.tables)
 
 
 def test_create_all_database_stamps_head_cleanly(tmp_path: Path):

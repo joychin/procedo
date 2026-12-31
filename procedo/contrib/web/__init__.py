@@ -15,4 +15,4 @@ __all__ = ["create_app", "register_designer_routes"]
 
 # 兼容声明：依赖的门面契约版本；
 # tests/test_plugin_compat.py 断言 ≤ procedo.api.API_VERSION。
-REQUIRES_PROCEDO_API = "1"
+REQUIRES_PROCEDO_API = "2.0"

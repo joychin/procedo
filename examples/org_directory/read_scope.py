@@ -10,7 +10,7 @@ from contextlib import contextmanager
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from procedo.persistence.session_scope import active_session_for
+from procedo.api import active_session_for
 
 __all__ = ["read_session", "write_session"]
 
@@ -38,7 +38,7 @@ def write_session(factory: sessionmaker[Session]) -> Iterator[Session]:
     """
     shared = active_session_for(factory.kw.get("bind"))
     if shared is not None:
-        from procedo.persistence.savepoint import savepoint
+        from procedo.api import savepoint
 
         with savepoint(shared):
             yield shared

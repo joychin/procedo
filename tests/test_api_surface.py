@@ -23,8 +23,7 @@ EXPECTED_SURFACE = frozenset(
         "DefinitionError",
         "DefinitionNotPublishedError",
         "DefinitionRetiredError",
-        "DirectoryError",
-        "DirectoryStore",
+        "active_session_for",
         "DomainEvent",
         "DuplicateStartError",
         "EngineConfig",
@@ -119,6 +118,7 @@ EXPECTED_SURFACE = frozenset(
         "simulate_route",
         "utc_now",
         "validate_definition",
+        "savepoint",
     }
 )
 
@@ -136,9 +136,10 @@ def test_api_exports_resolve_to_real_objects() -> None:
         assert getattr(api, name, None) is not None, f"公开面符号失效：{name}"
 
 
-def test_directory_store_reachable_via_facade() -> None:
-    """收尾批 5 冒烟：DB 版目录经门面可达——构造、挂 EngineConfig.org、跑通候选认领。"""
-    from procedo.api import DirectoryStore, FlowBuilder, ProcessEngine
+def test_org_directory_example_and_session_tools_via_facade() -> None:
+    """批1外移后冒烟：示例 DB 目录可挂 EngineConfig.org；新扩的会话/存档点助手经门面可达。"""
+    from examples.org_directory import DirectoryStore
+    from procedo.api import FlowBuilder, ProcessEngine
 
     spec = (
         FlowBuilder("apismoke")
@@ -159,3 +160,20 @@ def test_directory_store_reachable_via_facade() -> None:
     assert task.assignee == ""
     engine.task.claim(task.id, "u_cand")  # 组/候选判定走 store
     assert engine.task.list_tasks(assignee="u_cand")[0].id == task.id
+
+
+def test_active_session_and_savepoint_work_in_command() -> None:
+    from procedo.api import ProcessEngine, active_session_for, savepoint
+
+    engine = ProcessEngine()
+
+    def _cmd(ctx: object) -> bool:
+        session = ctx.session
+        assert active_session_for(engine) is session
+        with savepoint(session):
+            pass
+        return True
+
+    assert engine.execute(_cmd) is True
+    assert active_session_for(engine) is None
+    engine.close()

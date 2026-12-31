@@ -30,6 +30,8 @@ FORM_EXCLUDE = ("code", "kind", "hooks", "properties")
 
 
 def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
+    drafts = app.state.drafts
+
     @app.get("/api/node-kinds")
     def node_kinds() -> list[dict[str, Any]]:
         """节点类型元数据：registry ui + Spec 的 JSON Schema（表单由此自动生成）。"""
@@ -48,7 +50,29 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.get("/api/definitions")
     def list_definitions() -> list[dict[str, Any]]:
-        return engine.repository.list_summaries()
+        """已发布定义摘要与文件草稿合并（draft_version 由草稿文件 seq 提供）。"""
+        items: dict[str, dict[str, Any]] = {}
+        for row in engine.repository.list_summaries():
+            items[row["code"]] = {
+                "code": row["code"],
+                "name": row["name"],
+                "draft_version": None,
+                "published_version": row.get("published_version"),
+                "updated_at": row.get("updated_at") or "",
+            }
+        for d in drafts.list_drafts():
+            code = str(d["code"])
+            prev = items.get(code)
+            items[code] = {
+                "code": code,
+                "name": str(d.get("name") or (prev["name"] if prev else "") or code),
+                "draft_version": int(d["seq"]),
+                "published_version": prev.get("published_version") if prev else None,
+                "updated_at": str(
+                    d.get("updated_at") or (prev.get("updated_at") if prev else "") or ""
+                ),
+            }
+        return [items[k] for k in sorted(items)]
 
     @app.get("/api/definitions/{code}")
     def get_definition(code: str, source: str = "auto") -> dict[str, Any]:
@@ -68,31 +92,26 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
                 "published_version": definition.major,
                 "spec": spec,
             }
-        latest = engine.repository.latest_row(code)
-        if latest is None:
-            raise HTTPException(status_code=404, detail=f"定义 {code} 不存在")
         published_version = _latest_published_version(engine, code)
-        if latest["status"] == "draft":
-            draft = engine.repository.designer_draft(code)
-            if draft is None:
-                # latest_row 与 designer_draft 是两次独立事务，中间
-                # 并发 publish 会把 draft 消费掉——回退取已发布内容（publish 竞态
-                # 窗口，修前 assert 炸 500）
-                draft = {"spec": engine.repository.get_definition_json(code), "layout": None}
-            # 布局分离：草稿存储层 layout 独立成列,响应时合回设计器期望的形状
+        draft = drafts.get(code)
+        if draft is not None:
+            # 布局分离：草稿文件 spec 与 layout 分字段存，响应时合回设计器期望的形状
             spec = {**draft["spec"], "layout": draft.get("layout") or {}}
             return {
                 "code": code,
-                "name": latest["name"],
-                "draft_version": latest["version"],
+                "name": draft.get("name") or code,
+                "draft_version": draft["seq"],
                 "published_version": published_version,
                 "spec": spec,
             }
         # 无草稿：返回已发布内容作为新草稿的基底
-        spec = engine.repository.get_definition_json(code)
+        try:
+            spec = engine.repository.get_definition_json(code)
+        except ProcedoError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         return {
             "code": code,
-            "name": latest["name"],
+            "name": spec.get("name", code),
             "draft_version": None,
             "published_version": published_version,
             "spec": spec,
@@ -100,17 +119,17 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
     @app.put("/api/definitions/{code}")
     def save_draft(code: str, body: dict[str, Any]) -> dict[str, Any]:
-        """保存草稿（最新版本已是草稿则就地覆盖，否则新建草稿版本）。"""
+        """保存草稿到文件存储（文件在则覆盖保留 seq，发布删文件后重存从 1 起）。"""
         body = {**body, "code": code}
         definition = parse_spec(engine, body)
-        version = engine.repository.update_draft(definition)
+        version = drafts.save(definition)
         return {"code": code, "version": version, "status": "draft"}
 
     @app.post("/api/definitions/{code}/publish")
     def publish(code: str) -> dict[str, Any]:
         """发布设计器草稿（deploy：校验＋版本判定＋落库＋事件；422＝校验不过）。"""
         try:
-            verdict = engine.repository.deploy_draft(code)
+            verdict = drafts.publish(code, engine)
         except InvalidDefinition as exc:
             raise HTTPException(
                 status_code=422,

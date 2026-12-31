@@ -27,7 +27,6 @@ ALLOWED_PROCEDO_MODULES = {
     "procedo.definitions.flow",
     "procedo.definitions.node",
     "procedo.definitions.validator",
-    "procedo.directory.store",
     "procedo.engine.config",
     "procedo.engine.engine",
     "procedo.errors",

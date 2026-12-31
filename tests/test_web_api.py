@@ -217,12 +217,12 @@ def test_publish_valid_definition(client: TestClient, spec02: dict) -> None:
     got = client.get("/api/definitions/countersign_branch").json()
     assert got["published_version"] == 1
     assert got["draft_version"] is None  # 草稿已随发布消费
-    # 再次编辑 → 新草稿版本 v2
+    # 文件草稿发布即删、seq 不跨发布延续（批1 拍板 ⑥B）：再次编辑从 1 起
     spec02["name"] = "第二稿"
     saved = client.put("/api/definitions/countersign_branch", json=spec02)
-    assert saved.json()["version"] == 2
+    assert saved.json()["version"] == 1
     got2 = client.get("/api/definitions/countersign_branch").json()
-    assert got2["draft_version"] == 2
+    assert got2["draft_version"] == 1
     assert got2["published_version"] == 1
 
 
@@ -418,34 +418,36 @@ def test_formula_preview_value_semantics_and_initiator_placeholder(client):
 
 
 def test_draft_layout_separated_from_content(client: TestClient, spec02: dict) -> None:
-    """layout 与语义内容分离存储：content 不含坐标；响应合回；发布仍携带（既有行为）。"""
+    """文件草稿 layout 与语义分离：spec 不含坐标；响应合回；发布携带且成功后删草稿文件。"""
     spec = {**spec02, "layout": {"a": {"x": 10, "y": 20}}}
     assert client.put("/api/definitions/demo", json=spec).status_code == 200
     engine = client.app.state.engine
-    draft = engine.repository.designer_draft("demo")
+    drafts = client.app.state.drafts
+    draft = drafts.get("demo")
+    assert draft is not None
     assert "layout" not in draft["spec"]
     assert draft["layout"] == {"a": {"x": 10, "y": 20}}
+    # 磁盘文件也是 spec/layout 分字段（替代原 C4 布局分离断言）
+    raw_file = json.loads((drafts.root / "demo.json").read_text(encoding="utf-8"))
+    assert "layout" not in raw_file["spec"]
+    assert raw_file["layout"] == {"a": {"x": 10, "y": 20}}
     # 设计器读回:响应侧合回 spec.layout(前端期望的形状)
     detail = client.get("/api/definitions/demo").json()
     assert detail["spec"]["layout"] == {"a": {"x": 10, "y": 20}}
-    # 发布:发布内容仍携带画布坐标(外部行为不变,分离只发生在草稿存储层)
+    # 发布:发布内容仍携带画布坐标，草稿文件被删除
     assert client.post("/api/definitions/demo/publish").status_code == 200
     assert engine.repository.get_definition_json("demo")["layout"] == {"a": {"x": 10, "y": 20}}
+    assert drafts.get("demo") is None
 
 
-def test_draft_layout_legacy_row_lazy_migration(client: TestClient, spec02: dict) -> None:
-    """旧格式行(layout 混在 content、layout 列 NULL)读取时惰性提取。"""
-    engine = client.app.state.engine
-    client.put("/api/definitions/demo", json=spec02)
-    from procedo.persistence.orm import DesignerDraftRow
-
-    with engine.session_factory() as session:
-        row = session.get(DesignerDraftRow, "demo")
-        assert row is not None
-        legacy = {**json.loads(row.content), "layout": {"a": {"x": 1, "y": 2}}}
-        row.content = json.dumps(legacy, ensure_ascii=False)
-        row.layout = None
-        session.commit()
-    draft = engine.repository.designer_draft("demo")
-    assert draft["layout"] == {"a": {"x": 1, "y": 2}}
-    assert "layout" not in draft["spec"]
+def test_draft_file_seq_and_failed_publish_retains_draft(client: TestClient, spec02: dict) -> None:
+    """批1文件草稿：同文件覆盖保留 seq；校验失败发布保留草稿，无草稿发布返回 404。"""
+    assert client.put("/api/definitions/demo", json=spec02).status_code == 200
+    assert client.put("/api/definitions/demo", json=spec02).json()["version"] == 1
+    assert client.post("/api/definitions/nope/publish").status_code == 404
+    # 校验失败（去掉 end 后出边断链等）由保存前的 parse_spec 或 deploy 校验拦截
+    bad = {**spec02, "code": "bad_draft", "flows": []}
+    client.put("/api/definitions/bad_draft", json=bad)
+    blocked = client.post("/api/definitions/bad_draft/publish")
+    assert blocked.status_code == 422
+    assert client.app.state.drafts.get("bad_draft") is not None

@@ -165,10 +165,11 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
 第 5 章用了 YAML 静态目录（`StaticOrgDirectory`），适合演示与固定组织。
 两种替代：
 
-**DB 版目录**（`DirectoryStore`）——目录数据落在引擎同一个库里，可编程增改：
+**DB 版目录**（参考实现 `DirectoryStore`，在 `examples/org_directory/`，拷入宿主工程后导入，不进 wheel）——目录数据落在引擎同一个库里，可编程增改：
 
 ```python
-from procedo.api import DirectoryStore, FlowBuilder, ProcessEngine
+from examples.org_directory import DirectoryStore
+from procedo.api import FlowBuilder, ProcessEngine
 
 engine = ProcessEngine()
 store = DirectoryStore(engine.session_factory)   # 与引擎共用同一会话工厂

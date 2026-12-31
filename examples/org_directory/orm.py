@@ -1,4 +1,4 @@
-"""目录持久化表：挂在引擎共享元数据上（create_schema 一并建表）。
+"""目录持久化表：示例自有 Base（仅 6 张目录表），建表由 DirectoryStore 自建或宿主托管。
 
 部门/用户/角色/授权/委托。Agent 身份表已删（引擎对 AI
 无治理职能——主体一律裸 id，身份与凭证归宿主目录）。
@@ -10,10 +10,13 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import JSON, DateTime, Index, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from procedo.clock import utc_now
-from procedo.persistence.orm import Base
+from procedo.api import utc_now
+
+
+class Base(DeclarativeBase):
+    """示例目录自带的元数据根——只含 6 张目录表，与内核表互不绑定。"""
 
 
 class OrgUnitRow(Base):

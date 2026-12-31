@@ -10,7 +10,7 @@
 - 删除或改名符号为破坏性变更，走 major 版本。
 
 API_VERSION：门面契约版本。增符号=minor（同步
-快照即可，当前 1.3）；删/改名=major。
+快照即可，当前 2.0）；删/改名=major。
 插件以 REQUIRES_PROCEDO_API 声明依赖的门面版本，兼容性测试按整数元组比较。
 历史注记：排练三符号（start_rehearsal 等）与 ScenarioStore 于 2026-10-16 加入、
 2026-10-18 文件化批移除，同处预发布窗口、从未对外发布，故该删除不升 major。
@@ -50,8 +50,6 @@ from procedo.definitions.validator import (
 from procedo.definitions.versioning import VersionVerdict
 
 # 目录持久化实现：DB 版目录此前仓内仅 tests 可达，宿主
-# 走门面无路——DirectoryStore(engine.session_factory) 构造后挂 EngineConfig.org。
-from procedo.directory import DirectoryError, DirectoryStore
 from procedo.engine.config import EngineConfig
 from procedo.engine.engine import ProcessEngine
 from procedo.engine.errors import (
@@ -124,6 +122,8 @@ from procedo.participants.org_directory import (
 # spi.ports 的同名四方法死协议已删除（与 OrgDirectoryLike 重复且零消费）
 # ——公开面不再有同名歧义。
 from procedo.participants.org_directory import OrgDirectory as StaticOrgDirectory
+from procedo.persistence.savepoint import savepoint
+from procedo.persistence.session_scope import active_session_for
 from procedo.runtime.behavior import (
     InMemoryNodeContext,
     NodeBehavior,
@@ -160,7 +160,7 @@ from procedo.tasks.models import (
     TokenInfo,
 )
 
-API_VERSION: Final = "1.4"
+API_VERSION: Final = "2.0"
 
 __all__ = [
     "API_VERSION",
@@ -172,8 +172,6 @@ __all__ = [
     "DefinitionError",
     "DefinitionNotPublishedError",
     "DefinitionRetiredError",
-    "DirectoryError",
-    "DirectoryStore",
     "DomainEvent",
     "DuplicateStartError",
     "EngineConfig",
@@ -250,6 +248,7 @@ __all__ = [
     "WithdrawReason",
     "WithdrawRebuildPlan",
     "WithdrawRebuildStrategy",
+    "active_session_for",
     "create_registry",
     "dispatch_task_action",
     "drive_simulation",
@@ -267,6 +266,7 @@ __all__ = [
     "port_function_entries",
     "reserved_identifiers",
     "run_scenario",
+    "savepoint",
     "semantic_diff",
     "simulate_route",
     "utc_now",

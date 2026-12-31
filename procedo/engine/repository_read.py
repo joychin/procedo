@@ -35,6 +35,85 @@ class RepositoryReadMixin:
         """比较基线由 RepositoryService 提供。"""
         raise NotImplementedError
 
+    def latest_row(self, code: str) -> dict[str, Any] | None:
+        """最新已发布版本行摘要（草稿外移后仅反映已发布定义）。"""
+
+        def _command(ctx: CommandContext) -> dict[str, Any] | None:
+            from sqlalchemy import select
+
+            from procedo.persistence.orm import ProcessDefinitionRow as _Row
+
+            row = ctx.session.scalars(
+                select(_Row)
+                .where(_Row.code == code)
+                .order_by(_Row.major.desc(), _Row.revision.desc())
+                .limit(1)
+            ).first()
+            if row is None:
+                return None
+            return {"version": row.major, "status": row.status, "name": row.name}
+
+        result: dict[str, Any] | None = self._engine.execute(_command)
+        return result
+
+    def published_versions(self, code: str) -> list[dict[str, Any]]:
+        """某 code 的全部已发布版本（新→旧）。"""
+
+        def _command(ctx: CommandContext) -> list[dict[str, Any]]:
+            from sqlalchemy import select
+
+            from procedo.persistence.orm import ProcessDefinitionRow as _Row
+
+            rows = ctx.session.scalars(
+                select(_Row)
+                .where(_Row.code == code, _Row.status == "published")
+                .order_by(_Row.major.desc(), _Row.revision.desc())
+            ).all()
+            return [
+                {
+                    "major": r.major,
+                    "revision": r.revision,
+                    "name": r.name,
+                    "breaking": r.breaking,
+                    "published_at": r.published_at.isoformat() if r.published_at else None,
+                    "published_by": r.published_by,
+                }
+                for r in rows
+            ]
+
+        result: list[dict[str, Any]] = self._engine.execute(_command)
+        return result
+
+    def list_summaries(self) -> list[dict[str, Any]]:
+        """已发布定义摘要列表（草稿侧 draft_version 由 web 文件草稿合并）。"""
+
+        def _command(ctx: CommandContext) -> list[dict[str, Any]]:
+            from sqlalchemy import select
+
+            from procedo.persistence.orm import ProcessDefinitionRow as _Row
+
+            summaries: dict[str, dict[str, Any]] = {}
+            rows = ctx.session.scalars(
+                select(_Row)
+                .where(_Row.status.in_(("published", "retired")))
+                .order_by(_Row.major.desc(), _Row.revision.desc())
+            ).all()
+            for r in rows:
+                if r.code not in summaries:
+                    summaries[r.code] = {
+                        "code": r.code,
+                        "name": r.name,
+                        "draft_version": None,
+                        "published_version": r.major if r.status == "published" else None,
+                        "updated_at": (r.published_at or r.created_at).isoformat(),
+                    }
+                elif summaries[r.code]["published_version"] is None and r.status == "published":
+                    summaries[r.code]["published_version"] = r.major
+            return sorted(summaries.values(), key=lambda item: item["code"])
+
+        result: list[dict[str, Any]] = self._engine.execute(_command)
+        return result
+
     def verdict(
         self, definition: ProcessDefinition, *, target_major: int | None = None
     ) -> VersionVerdict:

@@ -59,7 +59,11 @@ def register_audit_routes(app: Any, engine: Any) -> None:
             raise HTTPException(status_code=422, detail="controls 必须是对象")
         variables = raw_vars if isinstance(raw_vars, dict) else None
         if raw_spec is not None or (major is None and revision is None):
-            spec = raw_spec if isinstance(raw_spec, dict) else _saved_draft(engine, code)
+            spec = (
+                raw_spec
+                if isinstance(raw_spec, dict)
+                else _saved_draft(app.state.drafts, engine, code)
+            )
             definition = parse_spec(engine, spec)
             issues = engine.repository.validate(definition)
             errors = [i for i in issues if i.level == IssueLevel.ERROR]
@@ -105,9 +109,9 @@ def register_audit_routes(app: Any, engine: Any) -> None:
         return spec
 
 
-def _saved_draft(engine: Any, code: str) -> dict[str, Any]:
-    """取已保存草稿；无草稿且无已发布版本时报 404（有发布版则提示给 major）。"""
-    draft: dict[str, Any] | None = engine.repository.designer_draft(code)
+def _saved_draft(drafts: Any, engine: Any, code: str) -> dict[str, Any]:
+    """取已保存草稿（示例侧 DraftStore）；无草稿且无已发布版本时报 404。"""
+    draft: dict[str, Any] | None = drafts.get(code)
     if draft is not None:
         spec: dict[str, Any] = draft["spec"]
         return spec

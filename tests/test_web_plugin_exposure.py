@@ -282,15 +282,11 @@ def test_custom_node_kind_via_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 # —— 动作三：PROCEDO_SETUP 第四钩子 org（DB 版目录进独立进程，第三十二轮）——
 
 _ORG_HOOK_MODULE = """
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from procedo.api import DirectoryStore
+from examples.org_directory import open_directory
 
 
 def org(db_file):
-    bind = create_engine(f"sqlite:///{db_file}", future=True)
-    store = DirectoryStore(sessionmaker(bind=bind, expire_on_commit=False, future=True))
+    store = open_directory(db_file)
     store.create_user("u_db_hook")
     return store
 """
@@ -309,7 +305,7 @@ def test_setup_org_hook_builds_db_directory(
     monkeypatch.setenv("PROCEDO_SETUP", "host_setup_org_a")
     monkeypatch.delenv("PROCEDO_ORG", raising=False)
 
-    from procedo.api import DirectoryStore
+    from examples.org_directory import DirectoryStore
     from procedo.contrib.assembly import assemble_engine
 
     db_path = str(tmp_path / "app.db")

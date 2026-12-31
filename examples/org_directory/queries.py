@@ -15,11 +15,10 @@ from typing import Any, TypeVar, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from procedo.directory.common import DirectoryError, _like_prefix
-from procedo.directory.orm import OrgUnitRow, OrgUserRow
-from procedo.directory.read_scope import read_session
-from procedo.directory.roles import RoleDirectoryMixin
-from procedo.participants.org_directory import split_group
+from .common import DirectoryError, _like_prefix, split_group
+from .orm import OrgUnitRow, OrgUserRow
+from .read_scope import read_session
+from .roles import RoleDirectoryMixin
 
 _T = TypeVar("_T")
 

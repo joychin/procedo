@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from procedo.directory.store import DirectoryStore
+from examples.org_directory import DirectoryStore
 from procedo.participants.org_directory import Delegation, OrgDirectory
 from procedo.persistence.db import create_db_engine, file_url, session_factory
 from tests.suite.world_org_blueprint import (

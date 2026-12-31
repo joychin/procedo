@@ -17,7 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from procedo.api import DirectoryStore, EngineConfig, FlowBuilder, ProcessEngine
+from examples.org_directory import DirectoryStore
+from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
 from procedo.errors import ProcedoError
 
 

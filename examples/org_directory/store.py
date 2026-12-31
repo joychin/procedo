@@ -16,12 +16,12 @@ from sqlalchemy import select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from procedo.directory.audit import record_audit
-from procedo.directory.common import DirectoryError, _validate_code
-from procedo.directory.delegation import DelegationDirectoryMixin
-from procedo.directory.orm import OrgUnitRow, OrgUserRow
-from procedo.directory.queries import ReadDirectoryMixin
-from procedo.directory.read_scope import write_session
+from .audit import record_audit
+from .common import DirectoryError, _validate_code
+from .delegation import DelegationDirectoryMixin
+from .orm import OrgUnitRow, OrgUserRow
+from .queries import ReadDirectoryMixin
+from .read_scope import write_session
 
 __all__ = ["DirectoryError", "DirectoryStore", "OrgUnitInfo", "UserInfo"]
 

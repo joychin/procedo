@@ -21,7 +21,6 @@ from procedo.definitions.definition import (
 from procedo.definitions.validator import InvalidDefinition
 from procedo.definitions.versioning import VersionVerdict, compute_verdict, content_hash_of
 from procedo.engine.definition_lifecycle import DefinitionLifecycleMixin
-from procedo.engine.designer_drafts import DesignerDraftSupportMixin
 from procedo.engine.ops import CommandContext
 from procedo.engine.repository_read import RepositoryReadMixin
 from procedo.engine.repository_validation import RepositoryValidationMixin
@@ -41,7 +40,6 @@ def _new_id() -> str:
 
 
 class RepositoryService(
-    DesignerDraftSupportMixin,
     DefinitionLifecycleMixin,
     RepositoryValidationMixin,
     RepositoryReadMixin,

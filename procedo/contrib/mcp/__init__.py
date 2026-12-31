@@ -12,4 +12,4 @@ from procedo.contrib.mcp.server import build_server, create_engine
 __all__ = ["TOOL_NAMES", "ToolSpec", "build_server", "build_tools", "create_engine", "dispatch"]
 
 # 兼容声明：本插件依赖的门面契约版本；测试断言 ≤ procedo.api.API_VERSION。
-REQUIRES_PROCEDO_API = "1"
+REQUIRES_PROCEDO_API = "2.0"

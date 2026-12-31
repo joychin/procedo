@@ -34,6 +34,7 @@ from procedo.api import ExpressionFunctions, ProcedoError, ProcessEngine
 from procedo.contrib.web.audit_routes import register_audit_routes
 from procedo.contrib.web.definition_routes import FORM_EXCLUDE as FORM_EXCLUDE
 from procedo.contrib.web.definition_routes import register_definition_routes
+from procedo.contrib.web.drafts import DraftStore, resolve_drafts_dir
 from procedo.contrib.web.file_routes import register_file_routes, register_runtime_routes
 from procedo.contrib.web.meta_routes import register_meta_routes
 from procedo.contrib.web.preview_routes import register_preview_routes
@@ -54,6 +55,7 @@ def register_designer_routes(
     *,
     definitions_dir: str | Path | None = None,
     vocabulary_source: str | None = None,
+    drafts_dir: str | Path | None = None,
 ) -> None:
     """把设计器 /api 面挂进宿主 FastAPI（与 REST 的 register_rest_routes 对称）。
 
@@ -90,6 +92,9 @@ def register_designer_routes(
     app.state.vocabulary_functions = vocabulary_functions(port)
     session_db = str(engine.config.db_file or engine.config.db_url or "")
     app.state.db_url = session_db
+    if drafts_dir is not None or not hasattr(app.state, "drafts"):
+        dir_arg = str(definitions_dir) if definitions_dir else None
+        app.state.drafts = DraftStore(resolve_drafts_dir(dir_arg, drafts_dir, session_db))
 
     register_definition_routes(app, engine)
     register_preview_routes(app, engine)
@@ -117,6 +122,7 @@ def create_app(
     *,
     definitions_dir: str | Path | None = None,
     vocabulary: ExpressionFunctions | None = None,
+    drafts_dir: str | Path | None = None,
 ) -> FastAPI:
     """创建独立进程应用。
 
@@ -155,7 +161,11 @@ def create_app(
     app = FastAPI(title="procedo designer API", version=procedo.__version__)
     files_dir = definitions_dir or os.environ.get("PROCEDO_DEFINITIONS_DIR") or None
     register_designer_routes(
-        app, engine, definitions_dir=files_dir, vocabulary_source=vocabulary_source
+        app,
+        engine,
+        definitions_dir=files_dir,
+        vocabulary_source=vocabulary_source,
+        drafts_dir=drafts_dir,
     )
 
     # CORS 显式开：缺省不挂——开发流走 vite

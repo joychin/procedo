@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from examples.org_directory import DirectoryStore
 from procedo import contrib
-from procedo.directory.store import DirectoryStore
 from procedo.engine.config import EngineConfig
 from procedo.engine.engine import ProcessEngine
 from procedo.participants.org_directory import OrgDirectory

@@ -13,15 +13,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from procedo.clock import utc_now
-from procedo.directory import DirectoryAuditRow, DirectoryError, DirectoryStore
-from procedo.persistence.db import create_db_engine, file_url, session_factory
+from examples.org_directory import DirectoryAuditRow, DirectoryError, DirectoryStore, open_directory
+from procedo.api import utc_now
 
 
 @pytest.fixture
 def store(tmp_path: Path) -> DirectoryStore:
-    engine = create_db_engine(file_url(tmp_path / "delegation.db"))
-    store = DirectoryStore(session_factory(engine))
+    store = open_directory(str(tmp_path / "delegation.db"))
     store.create_org_unit("d_all", name="全公司")
     store.create_user("u_boss", name="领导", org_unit_code="d_all")
     store.create_user("u_sub", name="下属", org_unit_code="d_all")
@@ -81,9 +79,7 @@ def test_delegation_latest_wins(store: DirectoryStore):
 
 
 def test_resolver_replaces_delegated_assignee(store: DirectoryStore, tmp_path: Path):
-    from procedo.definitions.builder import FlowBuilder
-    from procedo.engine.config import EngineConfig
-    from procedo.engine.engine import ProcessEngine
+    from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
 
     store.create_delegation("u_boss", "u_sub")
     engine = ProcessEngine(EngineConfig(db_file=tmp_path / "wf.db", org=store))

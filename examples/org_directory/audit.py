@@ -10,7 +10,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from procedo.directory.orm import DirectoryAuditRow
+from .orm import DirectoryAuditRow
 
 __all__ = ["record_audit"]
 

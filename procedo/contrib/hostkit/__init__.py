@@ -49,4 +49,4 @@ __all__ = [
     "validate_hidden",
 ]
 
-REQUIRES_PROCEDO_API = "1"
+REQUIRES_PROCEDO_API = "2.0"

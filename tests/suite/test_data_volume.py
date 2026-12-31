@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from procedo.directory.store import DirectoryStore
+from examples.org_directory import DirectoryStore
 from procedo.engine.engine import ProcessEngine
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, reject_of, task_of

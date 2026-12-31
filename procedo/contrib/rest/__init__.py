@@ -12,4 +12,4 @@ from procedo.contrib.rest.app import create_app, create_engine, register_rest_ro
 __all__ = ["create_app", "create_engine", "register_rest_routes"]
 
 # 兼容声明：本插件依赖的门面契约版本；测试断言 ≤ procedo.api.API_VERSION。
-REQUIRES_PROCEDO_API = "1"
+REQUIRES_PROCEDO_API = "2.0"

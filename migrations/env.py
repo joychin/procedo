@@ -1,6 +1,6 @@
 """Alembic 环境（kernel-v2 spec §14 尾注）：基线与后续迁移。
 
-数据源＝共享元数据（persistence/orm + orm_v2 + directory/orm 全量注册）；
+数据源＝共享元数据（persistence/orm + orm_v2 全量注册；目录表已外移示例）；
 连接串解析优先级：alembic 配置显式指定（测试/CI 注入）> ``PROCEDO_DB``
 环境变量 > 缺省 ``procedo.db``——与 ``engine.config.resolve_db_url`` 同约定
 （``PROCEDO_DB`` 含 ``://`` 即完整数据库 URL，否则按 SQLite 文件路径）。
@@ -13,7 +13,6 @@ from logging.config import fileConfig
 
 from alembic import context
 
-import procedo.directory.orm
 import procedo.persistence.orm_v2  # noqa: F401  注册 v2 表（wf_message_* 等）
 from procedo.persistence.db import url_from_value
 from procedo.persistence.orm import Base

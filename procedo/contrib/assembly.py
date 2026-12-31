@@ -10,7 +10,8 @@
 
 - ``nodes(registry) -> None``：注册自定义节点类型（引擎构建**前**调用；
   ``registry.register(kind, spec, behavior, ui=...)``）；
-- ``org(db_file) -> CoreOrgDirectory | None``：组织目录——数据库版 ``DirectoryStore``
+- ``org(db_file) -> CoreOrgDirectory | None``：组织目录——数据库版目录
+  （可参考 ``examples/org_directory`` 示例）
   进独立进程的唯一钩子。在**词汇解析前**调用，故「DB 目录 +
   默认词汇」组合可用；返回 None＝不装。目录必须实现内核四方法
   （``is_member`` / ``delegation_of`` / ``snapshot`` / ``admins``），缺即装配错误。

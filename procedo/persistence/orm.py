@@ -267,9 +267,6 @@ class JobRow(Base):
 
 # v2 新表再导出（同 Base 元数据；独立模块控制本文件行数，建表入口不变）
 from procedo.persistence.orm_v2 import (
-    DesignerDraftRow as DesignerDraftRow,
-)
-from procedo.persistence.orm_v2 import (
     IncidentRow as IncidentRow,
 )
 from procedo.persistence.orm_v2 import (

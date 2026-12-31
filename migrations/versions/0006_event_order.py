@@ -5,7 +5,7 @@
 零行为变化纯索引。
 
 Revision ID: 0006_event_order
-Revises: 0005_draft_layout
+Revises: 0004_drop_agent
 Create Date: 2026-10-14
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0006_event_order"
-down_revision = "0005_draft_layout"
+down_revision = "0004_drop_agent"
 branch_labels = None
 depends_on = None
 

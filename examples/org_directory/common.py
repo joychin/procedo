@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from procedo.errors import ProcedoError
+from procedo.api import ProcedoError
 
 __all__ = ["DirectoryError"]
 
@@ -18,6 +18,14 @@ class DirectoryError(ProcedoError):
 def _validate_code(kind: str, code: str) -> None:
     if not _CODE_PATTERN.match(code):
         raise DirectoryError(f"{kind}标识 {code!r} 非法（限字母数字与 _ -，长度 1-64）")
+
+
+def split_group(group: str) -> tuple[str, str]:
+    """拆组引用：role:finance→("role","finance")；裸名视同 role。"""
+    if group.startswith(("role:", "org:")):
+        kind, _, name = group.partition(":")
+        return kind, name
+    return "role", group
 
 
 def _like_prefix(prefix: str) -> str:

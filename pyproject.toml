@@ -127,7 +127,6 @@ source_modules = [
     "procedo.persistence",
     "procedo.engine",
     "procedo.jobs",
-    "procedo.directory",
     "procedo.errors",
     "procedo.clock",
 ]
@@ -151,7 +150,6 @@ source_modules = [
     "procedo.persistence",
     "procedo.engine",
     "procedo.jobs",
-    "procedo.directory",
     "procedo.errors",
     "procedo.clock",
 ]

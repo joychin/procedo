@@ -1,4 +1,4 @@
-"""v2 新增表：设计器草稿/消息缓冲·订阅/变量索引。
+"""v2 新增表：消息缓冲·订阅/变量索引/故障单等（设计器草稿已改示例侧文件存储）。
 
 与 orm.py 共享同一 Base 元数据（orm.py 尾部再导出，建表入口不变）。
 """
@@ -8,30 +8,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Index, Integer, String, Text
+from sqlalchemy import JSON, DateTime, Float, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from procedo.persistence.orm import Base, _now
-
-
-class DesignerDraftRow(Base):
-    """设计器工作副本（编辑态在设计器本地——不进引擎定义生命周期表）。
-
-    seq＝每 code 单调递增的保存序号（设计器显示的 draft_version）；open＝是否
-    待发布（发布即消费，seq 保留以延续编号）。layout＝画布坐标（与语义内容
-    分离存储——content 不再混入展示坐标；旧行惰性迁移，见
-    designer_drafts.designer_draft）。
-    """
-
-    __tablename__ = "wf_designer_draft"
-
-    code: Mapped[str] = mapped_column(String(100), primary_key=True)
-    name: Mapped[str] = mapped_column(String(200), default="")
-    content: Mapped[str] = mapped_column(Text)
-    seq: Mapped[int] = mapped_column(Integer, default=1)
-    open: Mapped[bool] = mapped_column(Boolean, default=True)
-    layout: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
 class MessageBufferRow(Base):

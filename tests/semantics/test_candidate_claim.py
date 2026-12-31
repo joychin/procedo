@@ -205,10 +205,9 @@ def test_group_reference_stays_live_after_join(tmp_path: Path) -> None:
     这条钉住「引用保留、认领时展开」与「建任务时展开定格」的分野：后者在这条上
     必然失败（快照语义下 u_late 永远不是候选人）。持久化目录支持事后入组。
     """
-    from procedo.directory.store import DirectoryStore
-    from procedo.persistence.db import create_db_engine, file_url, session_factory
+    from examples.org_directory import open_directory
 
-    store = DirectoryStore(session_factory(create_db_engine(file_url(tmp_path / "org.db"))))
+    store = open_directory(str(tmp_path / "org.db"))
     store.create_org_unit("d_fin", name="财务部")
     store.create_user("u_early", org_unit_code="d_fin")
     store.create_user("u_late", org_unit_code="d_fin")

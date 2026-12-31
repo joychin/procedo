@@ -51,7 +51,7 @@ EXPECTED: dict[str, int] = {
     "UnknownHandler": 500,  # 运行期已归一 EngineExecutionError（挂起+故障单）；裸类逃逸＝技术故障
     "UnknownNodeKind": 422,
     # —— 500：服务侧技术故障 ——
-    "DirectoryError": 500,  # 目录装配/读取故障（YAML 坏、库连接问题）
+    # DirectoryError 已随目录示例外移出公开面（类名兜底映射仍在 _common.py 保留 500）
     "EngineExecutionError": 500,  # 节点执行期技术故障（hook/handler 异常）
     "NodeError": 500,  # 带码节点故障；未被 on_error 接住时同管线（挂起+故障单）
     "SimulationFaultError": 422,  # 模拟启动阶段撞上未处置的节点故障（改图纸或改注入）

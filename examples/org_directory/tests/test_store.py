@@ -11,14 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from procedo.directory import DirectoryError, DirectoryStore
-from procedo.persistence.db import create_db_engine, file_url, session_factory
+from examples.org_directory import DirectoryError, DirectoryStore, open_directory
 
 
 @pytest.fixture
 def store(tmp_path: Path) -> DirectoryStore:
-    engine = create_db_engine(file_url(tmp_path / "directory.db"))
-    return DirectoryStore(session_factory(engine))
+    return open_directory(str(tmp_path / "directory.db"))
 
 
 def seed(store: DirectoryStore) -> None:

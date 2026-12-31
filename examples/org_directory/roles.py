@@ -11,9 +11,9 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from procedo.directory.common import DirectoryError, _validate_code
-from procedo.directory.orm import OrgUnitRow, OrgUserRow, RoleAssignmentRow, RoleRow
-from procedo.directory.read_scope import read_session, write_session
+from .common import DirectoryError, _validate_code
+from .orm import OrgUnitRow, OrgUserRow, RoleAssignmentRow, RoleRow
+from .read_scope import read_session, write_session
 
 _MAX_DEPTH = 1000
 
@@ -42,7 +42,7 @@ class RoleDirectoryMixin:
         default_scope_org_unit: str | None = None,
         acted_by: str = "system",
     ) -> None:
-        from procedo.directory.audit import record_audit
+        from .audit import record_audit
 
         _validate_code("角色", code)
         with write_session(self._factory) as session:
@@ -70,7 +70,7 @@ class RoleDirectoryMixin:
         org_unit_code: str | None = None,
         acted_by: str = "system",
     ) -> None:
-        from procedo.directory.audit import record_audit
+        from .audit import record_audit
 
         with write_session(self._factory) as session:
             role = session.get(RoleRow, role_code)

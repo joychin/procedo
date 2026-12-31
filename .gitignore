@@ -46,3 +46,6 @@ docs_research/
 
 # import-linter 本地缓存
 .import_linter_cache/
+
+# 设计器示例侧文件草稿默认目录
+.drafts/

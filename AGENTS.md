@@ -1648,3 +1648,44 @@ SERIAL_SUFFIX，加校验会误伤；且硬编码 `reject_flag=False` + `source_
 （含 `unclaim` 认领人核对、`user_task` 换棒 `handled_assignees` 过滤及 `serial_roster_of`
 回填/席位去重，衔接 spec §5.4 与 F-P2-06）；先补齐 API 层提示（`unclaim` docstring、`docs/API.md`、
 手册 06）与 spec §5.4 挂账交叉引用，消除 API 文档层的隐性信息差。
+
+**专项挂账（2026-12-31，用户拍板「记下来，作为一个专项后续去做」）**：深直通链推进递归迭代化——
+`engine/kernel_flow.py` 推进环（`maybe_complete → finish_and_route → complete_token_and_route → route →
+maybe_complete`，约 7 帧/节点）使纯自动直通链约 200 节点即爆栈；现兜底（`ops.py` 捕获 `RecursionError` →
+`EngineExecutionError` 挂起+故障单）与设计期 `graph.flow.large` 告警**保持不动**。决定：排到 engine 拆包
+（2026-12-31 拍板项 7，尚未实施）落地之后**单独一批**，做法按显式工作栈迭代化、语义不变；不做加大栈线程与
+「单后继尾循环」半迭代。专项记录：`docs_research/内核深链递归迭代化-专项-2026-12-31.md`（含必须保住的顺序
+语义清单与验收口径）。
+
+**内核瘦身 / 能力外移拍板记录（2026-12-31，9 项已定、零代码改动）**：依赖 extras 化｜组织目录外移
+`examples/org_directory/`（公开面删 `DirectoryStore`/`DirectoryError`、加 `active_session_for`/`savepoint`，相对当前 108
+净不变、`API_VERSION` 升 major；端口 `EngineConfig.org` 留内核，节点找人不受影响）｜
+`contrib/rest`（含 `_responses`/`_common`）+ `contrib/web` + `contrib/mcp/server.py` 外移（wheel 保留 `mcp/catalog.py` 等
+零 SDK 契约核 + `_http_errors`/`hostkit`/`conformance`/`scaffold`/词汇插件）｜设计器草稿改示例侧文件（删 `wf_designer_draft`
+表与 `engine/designer_drafts.py` 六方法、迁移 0005 调整）｜四示例平铺 `examples/` 沿用 todo_center 机制｜模拟/场景留内核｜
+engine 按层拆 8 子包（pipeline/flow/services/records/commands/subprocess/withdraw/simulation）｜ORM 拆
+`persistence/tables/` 删 `orm_v2.py`｜深链递归迭代化另批（见上）。记录：`docs_research/内核瘦身外移-拍板记录-2026-12-31.md`
+（含连带引用点、已否决方案、12 条实施前待确认细节）；**实施顺序已拍板 A＝外移先行、拆包压后六批**
+（①内核减法：目录+草稿外移 → ②传输面外移+examples → ③extras+文档 → ④ORM 收口 → ⑤engine 拆包 → ⑥深链迭代化），尚未开工。
+**剩余 10 项已按推荐定案**（文档 §八）：测试归属（`tests/directory/*` 随示例、3 个内核语义测试改 import 示例）｜
+传输面测试按「是否依赖搬走模块」分流（REST 10 / web 8 / MCP 2 随示例，4 个混合文件按用例拆）｜
+`contrib/web/vocabulary.py` 零 fastapi 依赖 → 迁 wheel `contrib/vocabulary.py`、`assembly.py` 留 wheel ｜
+sdist 配置不改（`dist`/`build` 目录名会被 exclude）｜`/designer-lib`、`/designer-demo` 随 web 示例｜
+jsonschema 留核心（运行期 input 契约校验）｜`persistence/variable_index.py` 留原位｜
+批 5 不新增 import-linter `layers`（双向依赖排不出层序，单独立项）｜行数守卫已 `rglob` 无需改｜
+`task_rework.py` 归 `engine/withdraw/`。
+
+**批 1 内核减法落地（2026-12-31，拍板 A 六批之批 1）**：
+① 组织目录外移：`procedo/directory/` 整体迁至 `examples/org_directory/`（独立 `Base`、仅 6 张
+目录表；示例内部全相对 import、内核只经 `procedo.api` 并用 `tests/test_public_only.py` 守卫；
+自带简化装配 `open_directory` 与 README；`tests/directory/` 5 文件迁入 `examples/org_directory/tests/`，
+其余内核/suite 用例改 import 示例并保 `@covers` 覆盖审计）。② 公开面 `API_VERSION` 1.4→**2.0**：
+删 `DirectoryStore`/`DirectoryError`、增 `active_session_for`/`savepoint`（108→108），8 处
+`REQUIRES_PROCEDO_API` 同步 `"2.0"`，import-linter 与 REST 错误映射表去 `procedo.directory`。
+③ 草稿外移：删 `wf_designer_draft` 表（`DesignerDraftRow` 从 `orm_v2`/`orm` 摘除）、
+`engine/designer_drafts.py` 与 Alembic `0005_draft_layout`（0006 down_revision→`0004_drop_agent`）；
+`RepositoryReadMixin` 留 `latest_row`/`published_versions`/`list_summaries`（去草稿化）。
+web 面文件草稿在 `procedo/contrib/web/drafts.py`（批 2 随 web 搬 examples）：根目录优先级
+`drafts_dir` > `<definitions_dir>/.drafts` > 文件库同级 `.drafts` > 内存库独立临时目录；文件存
+`{code,name,seq,spec,layout,updated_at}`，文件在即待发布、覆盖保留 seq、发布成功删文件（再存 seq=1）、
+失败保留草稿；`app.state.drafts` 供 `definition_routes` 与 `audit_routes` 共用，路由表与前端零改动。

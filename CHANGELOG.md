@@ -4,6 +4,10 @@
 
 ## 未发布
 
+- **内核减法批 1（破坏性变更，`procedo.api` 升 `2.0`）**：
+  - 组织目录参考实现 `procedo/directory/` 整体外移至 `examples/org_directory/`（独立 `Base`、仅 6 张目录表，自带简化版 `open_directory`，随 sdist 不进 wheel）；公开面删除 `DirectoryStore`/`DirectoryError`，新增会话/存档点助手 `active_session_for`/`savepoint`（108→108 符号）。节点找人仍走 `EngineConfig.org` 端口（`CoreOrgDirectory`/`OrgDirectoryLike`）不受影响。
+  - 设计器草稿移出内核：删除 `wf_designer_draft` 表、`DesignerDraftRow`、`engine/designer_drafts.py` 与 Alembic `0005_draft_layout`（链改为 `0004_drop_agent → 0006_event_order`）；web 面改为文件草稿（`<drafts_root>/<code>.json`，`spec` 与 `layout` 分字段，发布成功删文件、再存 `seq` 从 1 起）。
+
 - **移除飞书卡片集成线（2026-12-31 拍板：内核打磨优先，IM 卡片适配不再随仓交付）**：
   删除 `examples/feishu_card/`（卡片适配器 + 移动 H5 参考实现）与 `hostkit.card_receipt`/`CardReceipt`
   回执面（随适配器移除后零消费）。conformance 契约套件同步收口：C13 `card.callback_safety`

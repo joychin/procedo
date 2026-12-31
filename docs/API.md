@@ -14,8 +14,8 @@ engine = ProcessEngine(EngineConfig(
     org=StaticOrgDirectory.from_yaml("org.yaml"),  # 参与者体系（可选；取人词汇数据源）
     history_level="full",                     # none / activity / audit / full（audit 当前同 full 全记）
 ))
-# DB 版目录（与引擎共用会话工厂，写操作留审计痕）：宿主经门面构造后挂 org——
-from procedo.api import DirectoryStore
+# DB 版目录：参考实现已外移至 examples/org_directory（不在 wheel 内，拷入宿主后使用）——
+from examples.org_directory import DirectoryStore
 store = DirectoryStore(engine.session_factory)
 engine.config.org = store
 engine.register_handler("my_action", handler) # ServiceTask 动作 / 声明式钩子
@@ -34,7 +34,7 @@ engine.close()
 | `list_definitions(*, code_prefix="", latest_only=True)` | 定义清单（默认每 code 只列最高发布版，含 retired 标记） |
 | `retire(code, actor="admin", reason="") -> int` / `purge(code, actor="admin", *, force=False) -> int` | 定义退役 / 物理清除（retire 后不可新发起，在途实例不受影响） |
 | `definition_drift(directory) -> dict` | 文件与库的漂移对账（配置即代码对齐） |
-| `update_draft(definition) -> int` / `designer_draft(code)` / `deploy_draft(code, *, published_by="designer")` / `consume_draft(code)` | 设计器草稿面（独立 `wf_designer_draft` 表，存/取/发布/清） |
+| `latest_row(code)` / `published_versions(code)` / `list_summaries()` | 已发布定义查询（草稿已外移至设计器/web 侧文件存储，不再入库） |
 
 ## RuntimeService（实例，`engine.runtime`）
 

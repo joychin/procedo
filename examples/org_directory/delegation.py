@@ -13,11 +13,12 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from procedo.clock import utc_now
-from procedo.directory.audit import record_audit
-from procedo.directory.common import DirectoryError
-from procedo.directory.orm import DelegationRow, OrgUserRow
-from procedo.directory.read_scope import read_session, write_session
+from procedo.api import utc_now
+
+from .audit import record_audit
+from .common import DirectoryError
+from .orm import DelegationRow, OrgUserRow
+from .read_scope import read_session, write_session
 
 
 @dataclass(frozen=True)
