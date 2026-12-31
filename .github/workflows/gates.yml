@@ -34,6 +34,14 @@ jobs:
       - name: Tests (default suite)
         run: uv run pytest
 
+      - name: Tests (example-project suites: org_directory / rest / web / mcp)
+        # 传输面外移 examples 后（批 2），这四套不在默认 testpaths 里——不接 CI 会静默腐烂
+        run: |
+          uv run pytest examples/org_directory/tests -q
+          uv run pytest examples/rest/tests -q
+          uv run pytest examples/web/tests -q
+          uv run pytest examples/mcp/tests -q
+
       - name: Tests (randomized, 30 iterations)
         run: uv run pytest -m randomized
 
