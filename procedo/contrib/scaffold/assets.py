@@ -6,6 +6,7 @@ import importlib.metadata
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,11 +15,14 @@ import tempfile
 import urllib.error
 import urllib.request
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
+
+from procedo.contrib.scaffold.sdist_unpack import fetch_verify_place
 
 __all__ = ["FetchResult", "fetch_sdist"]
 
@@ -49,30 +53,6 @@ def _select_sdist_url(payload: dict[str, Any]) -> str:
     raise ValueError("JSON 元数据中未找到 packagetype=sdist 的分发文件")
 
 
-def _safe_extract(archive: Path, tmp_dir: Path) -> Path:
-    """安全解包到 tmp_dir，返回 sdist 顶层源码目录（单层 wrapper 目录）。"""
-    tmp_dir.mkdir(parents=True, exist_ok=True)
-    if archive.name.endswith((".tar.gz", ".tgz", ".tar")):
-        with tarfile.open(archive, "r:*") as tf:
-            tf.extractall(tmp_dir, filter="data")
-    elif archive.name.endswith(".zip"):
-        with zipfile.ZipFile(archive) as zf:
-            for name in zf.namelist():
-                p = Path(name)
-                if p.is_absolute() or ".." in p.parts:
-                    raise ValueError(f"压缩包含非法路径：{name}")
-            zf.extractall(tmp_dir)
-    else:
-        raise ValueError(f"无法识别的 sdist 压缩格式：{archive.name}")
-
-    children = [p for p in tmp_dir.iterdir() if p.is_dir() and not p.name.startswith(".")]
-    if len(children) == 1 and (children[0] / "pyproject.toml").is_file():
-        return children[0]
-    if (tmp_dir / "pyproject.toml").is_file():
-        return tmp_dir
-    raise ValueError(f"解包结果不含预期 sdist 根目录（pyproject.toml 未找到）：{archive}")
-
-
 def _try_json_api(version: str, package: str, index_url: str, timeout: float) -> tuple[Path, str]:
     """JSON API 路径 → (下载的归档临时路径, 文件名)。失败抛异常交给上层回退。"""
     json_base = _json_base_from_index(index_url)
@@ -94,21 +74,33 @@ def _try_json_api(version: str, package: str, index_url: str, timeout: float) ->
     return out, filename
 
 
-class _SdistLinkParser(HTMLParser):
-    """极简 PEP 503 simple 页解析：收集指向 sdist 压缩包的 <a href>。"""
+def _expected_sdist_names(package: str, version: str) -> frozenset[str]:
+    norm_pkg = re.sub(r"[-_.]+", "_", package)  # PEP 625 下划线归一化包名
+    stems = {f"{package}-{version}", f"{norm_pkg}-{version}"}
+    return frozenset(s + ext for s in stems for ext in (".tar.gz", ".zip"))
 
-    def __init__(self, filename_prefix: str) -> None:
+
+class _SdistLinkParser(HTMLParser):
+    """极简 PEP 503 simple 页解析：只收精确目标版本文件名（排除 .post/.rc 前缀近似项）。"""
+
+    def __init__(self, expected: str | frozenset[str] | set[str]) -> None:
         super().__init__()
-        self.prefix = filename_prefix
+        if isinstance(expected, str):
+            self.expected_names: frozenset[str] = frozenset(
+                {f"{expected}.tar.gz", f"{expected}.zip"}
+            )
+        else:
+            self.expected_names = frozenset(expected)
         self.hrefs: list[str] = []
+        self.collected_hrefs = self.hrefs
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() != "a":
             return
         for k, v in attrs:
             if k == "href" and v:
-                fname = Path(urlparse(v).path).name
-                if fname.startswith(self.prefix) and fname.endswith((".tar.gz", ".zip")):
+                fname = unquote(Path(urlparse(v).path).name)
+                if fname in self.expected_names and v not in self.hrefs:
                     self.hrefs.append(v)
 
 
@@ -133,11 +125,14 @@ def _try_simple_index(
     simple_url = f"{index_url.rstrip('/')}/{package}/"
     with urllib.request.urlopen(simple_url, timeout=timeout) as resp:
         html_text = resp.read().decode("utf-8", errors="replace")
-    parser = _SdistLinkParser(f"{package}-{version}")
+    parser = _SdistLinkParser(_expected_sdist_names(package, version))
     parser.feed(html_text)
     if not parser.hrefs:
-        raise ValueError(f"simple 页未找到 {package}-{version} 的 sdist 链接：{simple_url}")
-    full_url = urljoin(simple_url, parser.hrefs[0])
+        raise ValueError(f"simple 页未找到精确版本 {package}-{version} 的 sdist 链接：{simple_url}")
+    ordered = sorted(
+        parser.hrefs, key=lambda u: (not u.split("?")[0].split("#")[0].endswith(".tar.gz"), u)
+    )
+    full_url = urljoin(simple_url, ordered[0])
     filename = Path(urlparse(full_url).path).name
     return _download_url(full_url, filename, timeout), filename
 
@@ -190,44 +185,58 @@ def fetch_sdist(
 ) -> FetchResult:
     """按已装（或指定）procedo 版本取 sdist 解包到 ``dest``；只解包不安装、不进 site-packages。
 
-    ``dest`` 已存在且非空时拒绝（防覆盖用户目录）。
+    三级回退（JSON API → PEP 503 simple 直链 → pip download）对「下载 + 解压 + 版本核验」整体生效；
+    ``dest`` 已存在且非空时拒绝（防覆盖用户目录），全部失败时不留下半成品目录。
     """
     ver = version or importlib.metadata.version(package)
     index = index_url or "https://pypi.org/simple"
     dest_path = Path(dest).resolve()
     if dest_path.exists() and (not dest_path.is_dir() or any(dest_path.iterdir())):
         raise FileExistsError(f"目标目录非空，拒绝覆盖：{dest_path}")
+    dest_existed_before = dest_path.exists()
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+
+    catchable = (
+        urllib.error.URLError,
+        TimeoutError,
+        ValueError,
+        OSError,
+        tarfile.TarError,
+        zipfile.BadZipFile,
+        RuntimeError,
+        subprocess.SubprocessError,
+    )
+    tiers: list[tuple[str, Callable[[], tuple[Path, str]], str]] = [
+        ("json_api", lambda: _try_json_api(ver, package, index, timeout), "JSON API 不可用"),
+        (
+            "simple_index",
+            lambda: _try_simple_index(ver, package, index, timeout),
+            "simple 页直链不可用/解包/版本核验失败",
+        ),
+        (
+            "pip_download",
+            lambda: _fallback_pip_download(ver, package, index, timeout),
+            "pip download 失败",
+        ),
+    ]
 
     notes: list[str] = []
-    archive: Path | None = None
-    method = "json_api"
-    filename = ""
-    try:
-        archive, filename = _try_json_api(ver, package, index, timeout)
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
-        notes.append(f"JSON API 不可用（{type(exc).__name__}），回退 PEP 503 simple 页直链")
-        method = "simple_index"
+    last_err = ""
+    for m_name, fetcher, fail_label in tiers:
         try:
-            archive, filename = _try_simple_index(ver, package, index, timeout)
-        except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc2:
-            notes.append(f"simple 页直链也不可用（{type(exc2).__name__}），回退 pip download")
-            method = "pip_download"
-            archive, filename = _fallback_pip_download(ver, package, index, timeout)
+            filename = fetch_verify_place(fetcher, ver=ver, dest_path=dest_path)
+        except catchable as exc:
+            last_err = f"{type(exc).__name__}: {exc}"
+            notes.append(f"{fail_label}（{last_err}），尝试下一级")
+            continue
+        return FetchResult(
+            dest=dest_path,
+            version=ver,
+            method=m_name,
+            archive_name=filename,
+            notes=notes,
+        )
 
-    assert archive is not None
-    try:
-        with tempfile.TemporaryDirectory(prefix="procedo_extract_") as tmp:
-            src_root = _safe_extract(archive, Path(tmp) / "unpacked")
-            if dest_path.exists():
-                dest_path.rmdir()  # 空目录才允许到这里
-            shutil.copytree(src_root, dest_path, dirs_exist_ok=False)
-    finally:
-        archive.unlink(missing_ok=True)
-
-    return FetchResult(
-        dest=dest_path,
-        version=ver,
-        method=method,
-        archive_name=filename,
-        notes=notes,
-    )
+    if dest_existed_before and not dest_path.exists():
+        dest_path.mkdir(parents=True, exist_ok=True)
+    raise RuntimeError(f"所有 sdist 获取途径均失败（{package}=={ver}）：{last_err}")
