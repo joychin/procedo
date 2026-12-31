@@ -94,7 +94,7 @@ def test_spec_mismatch_rejected_at_init_and_register() -> None:
     from procedo.tasks.behaviors import UserTaskBehavior
 
     UserTaskBehavior(UserTaskSpec(code="u"))
-    with pytest.raises(AssertionError, match="UserTaskSpec"):
+    with pytest.raises(TypeError, match="UserTaskSpec"):
         UserTaskBehavior(StartSpec(code="s"))
 
     registry = create_registry()
@@ -114,3 +114,28 @@ def test_third_party_behavior_without_spec_cls_stays_compatible() -> None:
     registry.register("custom_pair_test", CustomSpec, CustomBehavior)
     spec = registry.spec_cls("custom_pair_test")(code="c1")
     assert isinstance(registry.behavior_cls("custom_pair_test")(spec).spec, CustomSpec)
+
+
+def test_spec_cls_mismatch_raises_even_under_optimized_mode() -> None:
+    """2026-12-31 review P3 修复：spec_cls 配对校验用显式 raise，不依赖 assert。
+
+    ``python -O`` 会剥掉 assert——直接实例化行为（绕过注册表校验）时配对错误
+    必须仍以 ``TypeError`` 响亮失败，而不是静默带病运行。
+    """
+    from procedo.definitions.definition import FlowNode
+    from procedo.runtime.behavior import NodeBehavior
+
+    class _OtherSpec(FlowNode):
+        pass
+
+    class _StrictBehavior(NodeBehavior):
+        spec_cls = _OtherSpec
+
+    spec = FlowNode(code="mismatch", name="m", kind="user_task")
+    try:
+        _StrictBehavior(spec)
+    except TypeError as exc:
+        assert "_StrictBehavior 要求 spec 为 _OtherSpec" in str(exc)
+        assert "实际为 FlowNode" in str(exc)
+    else:
+        raise AssertionError("spec_cls 不配对的直接实例化必须抛 TypeError")

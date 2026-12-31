@@ -204,10 +204,12 @@ class NodeBehavior:
     spec_cls: ClassVar[type[FlowNode]] = FlowNode
 
     def __init__(self, spec: FlowNode) -> None:
-        assert isinstance(spec, self.spec_cls), (
-            f"{type(self).__name__} 要求 spec 为 {self.spec_cls.__name__}，"
-            f"实际为 {type(spec).__name__}"
-        )
+        # 显式 raise 而非 assert：python -O 会剥掉 assert，配对校验随之静默失效
+        if not isinstance(spec, self.spec_cls):
+            raise TypeError(
+                f"{type(self).__name__} 要求 spec 为 {self.spec_cls.__name__}，"
+                f"实际为 {type(spec).__name__}"
+            )
         self.spec = spec
 
     def on_enter(self, ctx: NodeContext) -> None:
