@@ -612,14 +612,14 @@ designer（React Flow 画布：流程图、实例令牌链、时间线、路由�
 ```bash
 # 1. 取与当前引擎同版本的周边源码到 ./vendor/procedo-src（目录须不存在或为空）
 uv run procedo assets fetch --dest ./vendor/procedo-src
-#    离线锁版本 / 内网镜像：--version 0.5.0 --index-url https://<你的镜像>/simple
+#    离线锁版本 / 内网镜像：--version 0.5.1 --index-url https://<你的镜像>/simple
 
 # 2A. 直接用脚手架生成项目（推荐：自带锁文件，以后可 check / apply）
 uv run procedo scaffold new ./my-flow-app --from ./vendor/procedo-src --with todo-center
 #    --with designer 只在锁文件记 designer 来源并打印取法，不拷前端源码
 
 # 3. 引擎升级后：重取新 sdist → check 看差异 → apply 快进（先 dry-run）
-uv run procedo assets fetch --dest ./vendor/procedo-next --version 0.5.0
+uv run procedo assets fetch --dest ./vendor/procedo-next --version 0.5.1
 uv run procedo scaffold check ./my-flow-app --from ./vendor/procedo-next
 uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-run
 ```
@@ -640,7 +640,7 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 ### 三条纪律 + 一条禁令
 
 1. **拷进自己项目再改，不 import 解包目录**：参考实现和模板是「给你改的起点」，运行代码里不要 `import examples.*` 或依赖 `vendor/` 里的文件路径。
-2. **保留首行版本戳**：参考实现文件第一行形如 `# procedo-reference: todo_center@0.5.0`（只写版本；内容 sha256 由 `.procedo/scaffold.lock.json` 记）。删了版本戳，日后就不知道这份副本对应哪个上游版本。
+2. **保留首行版本戳**：参考实现文件第一行形如 `# procedo-reference: todo_center@0.5.1`（只写版本；内容 sha256 由 `.procedo/scaffold.lock.json` 记）。删了版本戳，日后就不知道这份副本对应哪个上游版本。
 3. **改完跑契约套件验收**：改了接线面或抄了待办面之后，跑 `procedo conformance run`（见下）绿了才算接好。
 - ❌ **禁令**：不要执行 `pip install --no-binary :all: procedo`（或 `uv pip install --no-binary`）来「装周边资产」——`--no-binary` 只是把 sdist 现场构建成 wheel 再装进 `site-packages`，**装进去的仍是纯净 wheel，周边工程照样不在包里**。要周边资产就用 `procedo assets fetch`。
 

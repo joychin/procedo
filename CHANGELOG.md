@@ -2,6 +2,14 @@
 
 本文件记录对用户（宿主开发者与集成方）可见的能力与交付口径变化。完整提交史见 git log。
 
+## 0.5.1 — 深链推进迭代化与回滚工作栈修复（2026-12-31）
+
+纯补丁版本（bug 修复与内部健壮性提升，无升级动作要求）：`API_VERSION` 保持 `"2.0"`，`procedo.api` 公开面保持 **108** 符号不变，数据库迁移仍为单 head `0012_token_count_base`（库结构零变化）。
+
+- **深直通链推进环迭代化（根治深链爆栈）**：路由完结段由约 7 帧/节点的递归环改为显式工作栈（`engine/pipeline/route_work.py`）LIFO 迭代推进，`route` 只决策与入队；调用栈深度与链长无关。实测 300 节点直通链在收紧栈上限 600 下完整跑完、千节点直通链完整跑完（全令牌落库完结）。两段式先全部停靠再逐个完结（`all` 汇聚不进盲窗）、`on_enter` 子树先于兄弟、竞速收尾推迟、嵌套链根「本链同步跑完再返回」等顺序语义与递归版逐帧对齐。
+- **修复 `on_error` 回滚后的幽灵推进（正确性修复）**：修复上述工作栈迭代化在 Review 中发现的回归——`on_error="route"` / `"continue"` 进入段在存档点内触发推进后失败回滚时，Python 工作栈未随存档点截断，导致已回滚的普通出边分支被外层泵继续激活。现存档点恢复同步截断本区间新增工作项并复原处置出口表（不误删外层扇出兄弟项），嵌套链根异常亦只清理本链 mark 之上残余项。
+- **收尾一致性**：最后一条出边先压完结批次占位再停靠（`on_enter` 子树严格先于本批竞速收尾）；工作项改游标推进消除宽扇出 O(N²) 切片拷贝；`RecursionError` 兜底错误文案对齐「子流程深嵌套或宿主行为递归栈溢出」（保留「流程推进深度超限」前缀）；`AGENTS.md` 精简为现行工程说明，逐批历史归档至 `docs/agents-history.md`。
+
 ## 0.5.0 — 内核瘦身与能力外移（2026-12-31）
 
 **升级前必读（相对 0.4.0 的不兼容点）**：`procedo.api` 公开面契约升至 `API_VERSION = "2.0"`（仍 108 符号，但移除 `DirectoryStore`/`DirectoryError`）；组织目录参考实现、REST `/v2`、设计器后端、MCP stdio 壳全部移出 wheel 改为 `examples/` 参考工程；核心依赖从 12 项收敛到 7 项（`fastapi`/`uvicorn`/`mcp`/`apscheduler`/`alembic` 不再随默认安装带入，分别用 `procedo[jobs]`、`procedo[migrations]` 或自行安装）；飞书卡片参考线与 `procedo[conformance]` 的 `card` 配置段删除。数据库常规路径从 0.4.0（`0010_instance_result`）直接 `alembic upgrade head` 到 `0012_token_count_base` 即可；特殊 `stamped 0005` 库及退役表 `wf_designer_draft` 的处理见 `docs/integration.md`「库迁移」节。

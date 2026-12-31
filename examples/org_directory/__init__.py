@@ -1,4 +1,4 @@
-# procedo-reference: org_directory@0.5.0
+# procedo-reference: org_directory@0.5.1
 """可参考组织目录示例（不在 wheel 内）：部门树/角色/委托/审计 + OrgDirectory 查询面。
 
 两种接法：

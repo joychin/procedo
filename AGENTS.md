@@ -154,7 +154,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 
 ## 当前快照（2026-12-31）
 
-- 版本 `0.5.0`，PyPI 已发布（tag `v0.5.0` → `9a32d0a`）；`API_VERSION = "2.0"`，`procedo.api` 公开面 **108** 符号
+- 当前版本 `0.5.1`（patch：第⑥批深链推进迭代化 + 回滚工作栈修复；上一发布基线 `0.5.0` tag `v0.5.0` → `9a32d0a`）；
+  `API_VERSION = "2.0"`，`procedo.api` 公开面 **108** 符号
   （快照 `tests/test_api_surface.py`，死符号守卫 `tests/test_api_dead_symbols.py`）。
 - 内置节点 **9** 种（start / end / user_task / service_task / call_activity / cc_task / branch / assign / wait）；
   领域事件 `DomainEvent` **48** 成员；MCP **21** 工具（`contrib/mcp/catalog.py` 契约核）；保留标识符 **13** 个

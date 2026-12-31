@@ -32,13 +32,13 @@
 
 ```bash
 # 自动按当前已装的 procedo 版本取 sdist 并解包（只解包、不安装，不触发 PEP 517 构建）
-procedo assets fetch --dest ./vendor/procedo-0.5.0
+procedo assets fetch --dest ./vendor/procedo-0.5.1
 
 # 指定版本或内网 PyPI 镜像
-procedo assets fetch --dest ./vendor/proc-next --version 0.5.0 --index-url https://pypi.example.com/simple
+procedo assets fetch --dest ./vendor/proc-next --version 0.5.1 --index-url https://pypi.example.com/simple
 ```
 
-- 目标目录必须不存在或为空（防覆盖）；解包后剥掉单层顶层目录（`procedo-0.5.0/`），路径表直接对应 `--dest` 目录。
+- 目标目录必须不存在或为空（防覆盖）；解包后剥掉单层顶层目录（`procedo-0.5.1/`），路径表直接对应 `--dest` 目录。
 - **三级取包回退链**（只下载、绝不安装包到环境里）：
   1. PyPI JSON API（`.../pypi/<pkg>/<version>/json`）找 `.tar.gz` 下载；
   2. **PEP 503 simple HTML 页**解析 `<a href>` 直链下载——内网 simple 镜像大多不支持 JSON API 但都有 HTML 页，且 uv 创建的 venv 默认没有 `pip` 模块，这一级不需要 pip；
@@ -125,7 +125,7 @@ BadHost 自检结果：`no_user_filter`→C1、`trust_body_actor`→C5、`no_403
 ### 1. 生成项目 `new`
 
 ```bash
-procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.0 --with todo-center
+procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.1 --with todo-center
 # 不带 --from 时，内部自动调 assets fetch 从 PyPI 拉对应版本 sdist
 # 需要内网/离线已有解包目录时建议显式传 --from
 ```
@@ -160,9 +160,9 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.0 --with todo-cen
 ### 3. 升级检查与快进 `check` / `apply`
 
 ```bash
-procedo scaffold check ./expense-app --from ./vendor/procedo-0.5.0 --format text
-procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0 --dry-run   # 先预览
-procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             # 真快进
+procedo scaffold check ./expense-app --from ./vendor/procedo-0.5.1 --format text
+procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.1 --dry-run   # 先预览
+procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.1             # 真快进
 ```
 
 - `check` 以「锁文件 ∪ 上游文件清单」为并集：四态 `unchanged`（本地与锁一致且上游未变）/

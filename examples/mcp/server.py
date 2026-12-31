@@ -1,4 +1,4 @@
-# procedo-reference: mcp@0.5.0
+# procedo-reference: mcp@0.5.1
 """MCP 传输壳参考实现（示例侧，依赖 mcp SDK；工具契约核在 wheel procedo.contrib.mcp）。
 
 工具层（catalog.py）传输无关；本模块只做三件事——list_tools 回传目录、

@@ -360,7 +360,7 @@ SQLAlchemy 2（SQLite / PostgreSQL）+ Alembic
 （声明字段）和一个 `NodeBehavior` 子类（写进入/完成逻辑）注册进去即可，见
 [扩展手册](docs/manual/10-extend.md)。
 
-当前版本 0.5.0（pre-1.0，Beta 阶段）。内核语义和 `procedo.api` 公开面有快照测试保护，
+当前版本 0.5.1（pre-1.0，Beta 阶段）。内核语义和 `procedo.api` 公开面有快照测试保护，
 但 1.0 之前的次版本仍可能带不兼容调整。默认测试套件包含单元、语义、构造矩阵、并发竞态
 和黑盒测试；提交要求 pytest、`mypy --strict`、ruff 和 import 契约检查全绿。
 
