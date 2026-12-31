@@ -23,7 +23,12 @@ def verify_lark_signature(
     hmac_hex = hmac.new(
         f"{timestamp}{nonce}{encrypt_key}".encode(), raw_body, hashlib.sha256
     ).hexdigest()
-    return any(hmac.compare_digest(signature.lower(), cand) for cand in (sha_concat, hmac_hex))
+    # 字节化比较：真实 HTTP 栈允许头值含非 ASCII 字节（latin-1 解码），
+    # str 版 compare_digest 遇非 ASCII 直接 TypeError → 裸 500
+    return any(
+        hmac.compare_digest(signature.lower().encode(), cand.encode())
+        for cand in (sha_concat, hmac_hex)
+    )
 
 
 def sign_body(timestamp: str, nonce: str, encrypt_key: str, raw_body: bytes) -> str:

@@ -179,16 +179,6 @@ def create_app(
             },
         )
 
-    def _step(body: dict[str, Any], comment: str) -> dict[str, Any]:
-        return {
-            "comment": comment,
-            "variables": body.get("variables"),
-            "target": body.get("target"),
-            "to": body.get("to"),
-            "users": body.get("users"),
-            "opinion": body.get("opinion"),
-        }
-
     @app.get("/")
     def root_page() -> HTMLResponse:
         return HTMLResponse(MOBILE_INDEX_HTML)

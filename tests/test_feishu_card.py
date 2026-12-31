@@ -601,3 +601,91 @@ def test_f_p2_05_callback_pump_deferred_and_dedupe_persistence(tmp_path: Path) -
 
 def eng_clock_time() -> float:
     return time.time()
+
+
+def _encrypt_envelope(payload: dict[str, Any], key: str) -> bytes:
+    """测试侧加密器：按飞书官方方案构造 {"encrypt": ...} 信封（AES-256-CBC，PKCS7）。"""
+    import base64
+    import hashlib
+    import os
+
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    from cryptography.hazmat.primitives.padding import PKCS7
+
+    padder = PKCS7(128).padder()
+    padded = padder.update(json.dumps(payload).encode()) + padder.finalize()
+    k = hashlib.sha256(key.encode()).digest()
+    iv = os.urandom(16)
+    enc = Cipher(algorithms.AES(k), modes.CBC(iv)).encryptor()
+    token = base64.b64encode(iv + enc.update(padded) + enc.finalize()).decode()
+    return json.dumps({"encrypt": token}).encode()
+
+
+def test_review_non_ascii_signature_fails_closed_401(tmp_path: Path) -> None:
+    """回归 2026-12-31 review P2：非 ASCII 签名头/Token 走 401 原因码，不 TypeError 裸 500。
+
+    真实 HTTP 栈允许头值含非 ASCII 字节（latin-1 解码为 str）；修前 str 版
+    ``compare_digest`` 直接 TypeError 穿出 handle_callback → 500。
+    """
+    app = create_app(tmp_path / "sec_na", encrypt_key="k_nonascii_1", verification_token="real_vt")
+    adapter = app.state.card_adapter
+
+    # 签名头非 ASCII → bad_signature（修前 TypeError）
+    raw = json.dumps(_v2_body("ou_u_bob", "t_na", "complete", app_token="real_vt")).encode()
+    headers = _signed_headers("k_nonascii_1", raw) | {"X-Lark-Signature": "ü" * 64}
+    status, resp, defer = adapter.handle_callback(json.loads(raw), raw, headers)
+    assert status == 401 and resp["x_procedo"]["auth_error"] == "bad_signature"
+    assert defer is None
+
+    # body 内 VT 非 ASCII（解密后同路径）→ bad_verification_token（修前 TypeError）
+    raw2 = json.dumps(_v2_body("ou_u_bob", "t_na", "complete", app_token="vérification")).encode()
+    status2, resp2, _ = adapter.handle_callback(
+        json.loads(raw2), raw2, _signed_headers("k_nonascii_1", raw2)
+    )
+    assert status2 == 401 and resp2["x_procedo"]["auth_error"] == "bad_verification_token"
+
+
+def test_review_encrypted_envelope_decrypt_and_challenge(tmp_path: Path) -> None:
+    """回归 2026-12-31 review P2：加密信封（官方 AES 方案）验签→解密→办结全链。
+
+    配了 Encrypt Key 的真租户回调（含 URL 配置挑战）是 ``{"encrypt": ...}`` 信封；
+    修前适配器不解密，事件静默不可处理、URL 配置完不成。
+    """
+    key = "enc_key_env_1"
+    vt = "enc_app_vt"
+    app = create_app(tmp_path / "env", encrypt_key=key, verification_token=vt)
+    tc = TestClient(app)
+    adapter = app.state.card_adapter
+    tc.post("/api/claims?as=u_zhang", json={"amount": 900, "reason": "信封"})
+    card = adapter.sent_cards[-1]
+    tid = card["task_id"]
+
+    # ① 加密的 URL 配置挑战 → 解密后回 challenge（修前在明文层看不到 challenge 字段）
+    enc_challenge = _encrypt_envelope({"type": "url_verification", "challenge": "ch_enc_1"}, key)
+    rc = tc.post(
+        "/api/cards/callback", content=enc_challenge, headers=_signed_headers(key, enc_challenge)
+    )
+    assert rc.status_code == 200 and rc.json() == {"challenge": "ch_enc_1"}
+
+    # ② 加密的 v2 动作回调：验签（对密文原文）→ 解密 → VT 比对（解密后的 header.token）→ 办结
+    raw = _encrypt_envelope(
+        _v2_body("ou_u_bob", tid, "complete", msg_id=card["msg_id"], app_token=vt), key
+    )
+    r = tc.post("/api/cards/callback", content=raw, headers=_signed_headers(key, raw))
+    assert r.status_code == 200 and r.json()["x_procedo"]["receipt_kind"] == "ok"
+    assert app.state.engine.task.get_task(tid) is None
+
+    # ③ 签名合法但信封非 base64/AES 密文 → bad_envelope 401（不 5xx）
+    bad_env = json.dumps({"encrypt": "%%not-base64%%"}).encode()
+    r_bad = tc.post("/api/cards/callback", content=bad_env, headers=_signed_headers(key, bad_env))
+    assert r_bad.status_code == 401
+    assert r_bad.json()["x_procedo"]["auth_error"] == "bad_envelope"
+
+
+def test_review_h5_list_page_escapes_untrusted_fields(tmp_path: Path) -> None:
+    """回归 2026-12-31 review P3：H5 列表页插值走 esc()（详情页已有，列表页同口径）。"""
+    app = _make_app(tmp_path)
+    tc = TestClient(app)
+    html = tc.get("/m").text
+    assert "esc(item.name)" in html and "esc(item.activity_code)" in html
+    assert "esc(item.assignee || '候选池')" in html

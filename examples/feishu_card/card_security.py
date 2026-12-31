@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -65,23 +68,20 @@ def parse_callback_payload(body: dict[str, Any]) -> CallbackPayload:
     )
 
 
-def verify_callback_security(
+def verify_transport_security(
     raw_body: bytes,
     headers: dict[str, str],
     *,
     encrypt_key: str,
-    verification_token: str = "",
-    app_token: str = "",
     clock: Callable[[], float] | None = None,
     tolerance_seconds: float = 300.0,
     demo_mode: bool = False,
 ) -> str | None:
-    """校验签名、timestamp 新鲜度与 Verification Token；通过返回 ``None``，否则返回原因码。
+    """签名 + timestamp 新鲜度（对**原始请求体**做——飞书对加密信封密文原样签名）。
 
-    规则：
-    - 提供了 ``encrypt_key`` 就必须验签且校验 ``X-Lark-Request-Timestamp`` 在偏差窗口内；
-    - 未提供 ``encrypt_key`` 仅允许显式 ``demo_mode=True`` 放行；
-    - 提供了 ``verification_token`` 时（含 demo 模式）一律强制常量时间比对。
+    通过返回 ``None``，否则原因码：``bad_signature`` / ``bad_timestamp`` /
+    ``stale_timestamp`` / ``missing_encrypt_key``。提供了 ``encrypt_key`` 就必须验签；
+    未提供仅允许显式 ``demo_mode=True`` 放行。
     """
     lower = {str(k).lower(): str(v) for k, v in headers.items()}
     if encrypt_key:
@@ -100,10 +100,81 @@ def verify_callback_security(
             return "stale_timestamp"
     elif not demo_mode:
         return "missing_encrypt_key"
+    return None
 
-    if verification_token and not hmac.compare_digest(app_token, verification_token):
+
+def verify_app_token(app_token: str, verification_token: str) -> str | None:
+    """应用级 Verification Token 常量时间比对（字节化——非 ASCII 输入不再 TypeError 裸 500）。"""
+    if verification_token and not hmac.compare_digest(
+        app_token.encode(), verification_token.encode()
+    ):
         return "bad_verification_token"
     return None
+
+
+def verify_callback_security(
+    raw_body: bytes,
+    headers: dict[str, str],
+    *,
+    encrypt_key: str,
+    verification_token: str = "",
+    app_token: str = "",
+    clock: Callable[[], float] | None = None,
+    tolerance_seconds: float = 300.0,
+    demo_mode: bool = False,
+) -> str | None:
+    """组合版（transport + Verification Token），保留给整链调用的抄改者。
+
+    加密信封形态请分两段用：验签针对密文原文（``verify_transport_security``），
+    VT 比对针对解密后的 ``header.token``（``verify_app_token``）。
+    """
+    err = verify_transport_security(
+        raw_body,
+        headers,
+        encrypt_key=encrypt_key,
+        clock=clock,
+        tolerance_seconds=tolerance_seconds,
+        demo_mode=demo_mode,
+    )
+    if err is not None:
+        return err
+    return verify_app_token(app_token, verification_token)
+
+
+def decrypt_envelope(
+    body: dict[str, Any], encrypt_key: str
+) -> tuple[dict[str, Any] | None, str | None]:
+    """飞书加密信封解密（官方事件订阅加密方案）：``{"encrypt": <base64>}`` → 明文 dict。
+
+    AES-256-CBC：key = sha256(encrypt_key)（32 字节），密文前 16 字节为 IV，
+    PKCS7 去填充，明文为 UTF-8 JSON。依赖宿主安装 ``cryptography``；缺依赖与
+    解密失败统一返回原因码（``missing_crypto_dependency`` / ``bad_envelope``），
+    调用方回 401 不 5xx。body 无 ``encrypt`` 键时返回 ``(None, "bad_envelope")``
+    （调用方只在确认密文形态后才走到这里）。
+    """
+    envelope = body.get("encrypt")
+    if not isinstance(envelope, str) or not envelope:
+        return None, "bad_envelope"
+    try:
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    except ImportError:
+        return None, "missing_crypto_dependency"
+    try:
+        data = base64.b64decode(envelope)
+        key = hashlib.sha256(encrypt_key.encode()).digest()
+        if len(data) < 32 or len(data) % 16 != 0:
+            return None, "bad_envelope"
+        decryptor = Cipher(algorithms.AES(key), modes.CBC(data[:16])).decryptor()
+        padded = decryptor.update(data[16:]) + decryptor.finalize()
+        pad = padded[-1]
+        if not 1 <= pad <= 16 or padded[-pad:] != bytes([pad]) * pad:
+            return None, "bad_envelope"
+        decrypted = json.loads(padded[:-pad].decode("utf-8"))
+    except Exception:  # 密文破损 / 填充非法 / 明文非 UTF-8 JSON——一律不外泄细节
+        return None, "bad_envelope"
+    if not isinstance(decrypted, dict):
+        return None, "bad_envelope"
+    return decrypted, None
 
 
 def build_updated_card(

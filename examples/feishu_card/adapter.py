@@ -10,17 +10,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from examples.feishu_card.card_render import (
-    CARD_LIGHT_ACTIONS,
-    TokenBudget,
-    build_todo_card,
-    verify_lark_signature,
-)
+from examples.feishu_card.card_render import CARD_LIGHT_ACTIONS, TokenBudget, build_todo_card
 from examples.feishu_card.card_security import (
     build_updated_card,
+    decrypt_envelope,
     is_challenge_request,
     parse_callback_payload,
-    verify_callback_security,
+    verify_app_token,
+    verify_transport_security,
 )
 from examples.feishu_card.card_store import DeliveryStore
 from procedo.api import (
@@ -162,23 +159,36 @@ class FeishuCardAdapter:
     def handle_callback(
         self, body: dict[str, Any], raw_body: bytes, headers: dict[str, str]
     ) -> tuple[int, dict[str, Any], Callable[[], None] | None]:
-        """回调裁决链；返回 (HTTP状态, 立即响应 JSON, 响应后再执行的卡片更新函数)。"""
+        """回调裁决链；返回 (HTTP状态, 立即响应 JSON, 响应后再执行的卡片更新函数)。
+
+        安全链顺序：明文 challenge 直通 → 签名+时间窗（对密文原文验，飞书原样
+        签名）→ ``{"encrypt": ...}`` AES 信封解密（验签通过后才动）→ 解密内层的
+        challenge（URL 配置挑战也走加密信封）→ 解析 + Verification Token 比对 →
+        业务裁决。任一环不过直接 401，不触碰引擎。
+        """
         if is_challenge_request(body):
             return 200, {"challenge": body.get("challenge")}, None
-        payload = parse_callback_payload(body)
-        sec_err = verify_callback_security(
+        sec_err = verify_transport_security(
             raw_body,
             headers,
             encrypt_key=self.encrypt_key,
-            verification_token=self.verification_token,
-            app_token=payload.app_token,
             clock=self.clock,
             tolerance_seconds=self.timestamp_tolerance_seconds,
             demo_mode=self.demo_mode,
         )
+        if sec_err is None and isinstance(body.get("encrypt"), str) and self.encrypt_key:
+            body, sec_err = decrypt_envelope(body, self.encrypt_key)
         if sec_err is not None:
-            resp = self._toast("forbidden", "回调鉴权失败", str(payload.value.get("task_id") or ""))
+            resp = self._toast("forbidden", "回调鉴权失败")
             resp["x_procedo"]["auth_error"] = sec_err
+            return 401, resp, None
+        if is_challenge_request(body):
+            return 200, {"challenge": body.get("challenge")}, None
+        payload = parse_callback_payload(body)
+        vt_err = verify_app_token(payload.app_token, self.verification_token)
+        if vt_err is not None:
+            resp = self._toast("forbidden", "回调鉴权失败", str(payload.value.get("task_id") or ""))
+            resp["x_procedo"]["auth_error"] = vt_err
             return 401, resp, None
 
         task_id = str(payload.value.get("task_id") or "")
@@ -222,16 +232,6 @@ class FeishuCardAdapter:
                 budget_key, payload.update_token, payload.msg_id, task_id, ok_text, action
             )
         return 200, resp, defer
-
-    def _check_sig(self, raw_body: bytes, headers: dict[str, str]) -> bool:
-        lower = {k.lower(): v for k, v in headers.items()}
-        return verify_lark_signature(
-            lower.get("x-lark-request-timestamp", ""),
-            lower.get("x-lark-request-nonce", ""),
-            self.encrypt_key,
-            raw_body,
-            lower.get("x-lark-signature", ""),
-        )
 
     def _make_card_updater(
         self,

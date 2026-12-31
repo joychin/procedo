@@ -38,6 +38,11 @@ uv run python -c "import uvicorn; from examples.feishu_card.feishu_card import c
    - `X-Lark-Request-Timestamp` 距当前时间超过 ±5 分钟（含缺头/非数字）→ 401 防重放；
    - 配置了 `verification_token` 时校验 v2 `header.token` / v1 `body.token`（常量时间比较）→ 不符 401；
    - 上述任一不通过直接返回 401，不触碰引擎。
+   - **加密信封解密**：配了 Encrypt Key 后，飞书推送的回调（含 URL 配置挑战）是
+     `{"encrypt": "<base64>"}` 信封而非明文 JSON。适配器先对密文原文验签（飞书原样签名），
+     再做 AES-256-CBC 解密（key = sha256(encrypt_key)，密文前 16 字节为 IV，PKCS7 去填充），
+     明文才是事件 JSON。解密依赖宿主安装 `cryptography`（`pip install cryptography`）；
+     未安装或缺信封返回原因码 `missing_crypto_dependency` / `bad_envelope` → 401，不 5xx。
 2. 回调协议解析（同时兼容 v2 与 v1）：
    - v2 `card.action.trigger`：`open_id` 取 `event.operator.open_id`，消息 id 取 `event.context.open_message_id`，
      单卡更新 token 取 `event.token`；v1 平铺回退 `open_id` / `open_message_id`（或 `message_id`）。
@@ -72,11 +77,13 @@ uv run python -c "import uvicorn; from examples.feishu_card.feishu_card import c
 ## 已实测与未实测边界
 
 - 已实测：outbox 推卡（直派 + 候选池展开 + 持久去重 + 部分失败补发 + 重启重放不重发）、v2 `schema="2.0"`
-  回调解析与 `defer` 实际更新对应消息、v1 平铺兼容与共享 Verification Token 不触发频控、challenge 验证、
+  回调解析与 `defer` 实际更新对应消息、v1 平铺兼容与共享 Verification Token 不触发频控、challenge 验证
+  （明文与加密信封两形态）、加密信封解密（本地按官方方案构造密文：验签→解密→办结全链，破损密文 401）、
   签名/时间窗/Verification Token 鉴权（正确过，错签/无签/错 Token/超时时间戳均 401）、默认拒绝未绑定直通、
   `ou_`→`u_` 身份映射、`may_act` 越权拒绝、迟到/并发双击幂等回执、过期与复杂动作引导 H5、claim 文案、
   先回执后更新与 token 频控、全套 14 判例零豁免（C13 为真实 v2 + 并发双击）。
-- 未实测：真实飞书租户公网收发卡片（沙箱无租户凭证，`sender=None` 时走本地台账记录卡片 JSON）；
+- 未实测：真实飞书租户公网收发卡片（沙箱无租户凭证，`sender=None` 时走本地台账记录卡片 JSON；
+  解密/验签按官方文档算法本地构造密文验证，真实租户的信封格式以官方为准）；
   浏览器实机点击 H5（H5 JS 参数渲染以 HTML/JS 结构与 JSON API 集成测试覆盖）。
 
 ## 跑契约套件

@@ -37,6 +37,7 @@ MOBILE_INDEX_HTML = f"""<!doctype html><html><head><meta charset="utf-8">
 const qs = new URLSearchParams(location.search);
 if (qs.get('as')) document.getElementById('as').value = qs.get('as');
 function who() {{ return document.getElementById('as').value; }}
+function esc(s) {{ return String(s).replace(/[&<>"']/g, c => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c])); }}
 async function loadList() {{
   const r = await fetch('/api/todos?as=' + encodeURIComponent(who()));
   const data = await r.json();
@@ -45,9 +46,9 @@ async function loadList() {{
   (data.items || []).forEach(item => {{
     const div = document.createElement('div');
     div.className = 'card';
-    div.innerHTML = '<div class="title">' + item.name + '</div><div class="meta">' +
-      item.activity_code + ' · 办理人 ' + (item.assignee || '候选池') + '</div>' +
-      '<button class="plain" onclick="location.href=\\'/task/' + item.task_id + '?as=' + encodeURIComponent(who()) + '\\'">打开详情与操作</button>';
+    div.innerHTML = '<div class="title">' + esc(item.name) + '</div><div class="meta">' +
+      esc(item.activity_code) + ' · 办理人 ' + esc(item.assignee || '候选池') + '</div>' +
+      '<button class="plain" onclick="location.href=\\'/task/' + encodeURIComponent(item.task_id) + '?as=' + encodeURIComponent(who()) + '\\'">打开详情与操作</button>';
     box.appendChild(div);
   }});
   if (!(data.items || []).length) box.innerHTML = '<div class="card meta">暂无待办</div>';

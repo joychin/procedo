@@ -1298,8 +1298,15 @@ dependencies = [
     { name = "uvicorn", extra = ["standard"] },
 ]
 
+[package.optional-dependencies]
+conformance = [
+    { name = "httpx" },
+    { name = "pytest" },
+]
+
 [package.dev-dependencies]
 dev = [
+    { name = "cryptography" },
     { name = "httpx" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -1317,18 +1324,22 @@ requires-dist = [
     { name = "apscheduler", specifier = ">=3.11.3" },
     { name = "cel-python", specifier = ">=0.5.0" },
     { name = "fastapi", specifier = ">=0.142.1" },
+    { name = "httpx", marker = "extra == 'conformance'", specifier = ">=0.27" },
     { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "mcp", specifier = ">=1.10.1,<2" },
     { name = "pydantic", specifier = ">=2.7" },
+    { name = "pytest", marker = "extra == 'conformance'", specifier = ">=8.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rich", specifier = ">=13.0" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "typer", specifier = ">=0.12" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
 ]
+provides-extras = ["conformance"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "cryptography", specifier = ">=42.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "import-linter", specifier = ">=2.15" },
     { name = "mypy", specifier = ">=1.10" },
