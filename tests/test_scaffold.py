@@ -218,7 +218,18 @@ def test_scaffold_new_lock_and_ownership(tmp_path: Path) -> None:
     assert lock["files"]["app/business.py"]["owner"] == "host"
     assert lock["files"]["conformance/flows/__conformance_simple.json"]["owner"] == "engine"
     assert lock["reference"]["version"] == "0.4.0"
-    assert lock["designer"]["version"] == lock["procedo"]
+    import tomllib
+
+    assert (
+        lock["designer"]["version"]
+        == json.loads((REPO_ROOT / "designer/package.json").read_text(encoding="utf-8"))["version"]
+    )
+    assert (
+        lock["source"]["version"]
+        == tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+            "version"
+        ]
+    )
     # designer 只记来源不拷文件
     assert not (target / "designer").exists()
     assert (target / "reference/todo_center/todo_center.py").is_file()

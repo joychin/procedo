@@ -1,4 +1,4 @@
-"""``apply`` 执行器：工作区干净守卫 + 仅快进「上游变了且本地未动」的 E 文件。"""
+"""``apply`` 执行器：git 干净守卫 + 仅快进 E 归属的修改/新增/删除；有未处理项不推进模板版本。"""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def apply_project(
     from_dir: str | Path,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """快进可快进的 E 文件；H 文件与冲突只报告不触碰。结束提示跑契约套件。"""
+    """快进 E 归属变更（含上游新增/删除）；H 文件与冲突只报告不碰。结束提示跑契约套件。"""
     proj = Path(project_dir).resolve()
     if not dry_run:
         _assert_clean_worktree(proj)
@@ -57,19 +57,38 @@ def apply_project(
         rel = row["path"]
         state = row["state"]
         owner = row["owner"]
-        if state == "upstream_changed" and owner == "engine":
+        if owner == "engine" and state in (
+            "upstream_changed",
+            "upstream_added",
+            "upstream_removed",
+        ):
             if dry_run:
                 would_fast_forward.append(rel)
             else:
-                up_bytes = render_content(up_files[rel].read_bytes(), pname)
-                (proj / rel).write_bytes(up_bytes)
-                lock["files"][rel]["sha256"] = sha256_bytes(up_bytes)
+                if state == "upstream_removed":
+                    local_p = proj / rel
+                    if local_p.is_file():
+                        local_p.unlink()
+                    lock["files"].pop(rel, None)
+                else:
+                    up_bytes = render_content(up_files[rel].read_bytes(), pname)
+                    target = proj / rel
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(up_bytes)
+                    lock["files"][rel] = {"owner": owner, "sha256": sha256_bytes(up_bytes)}
                 fast_forwarded.append(rel)
-        elif state == "conflict" or (state == "upstream_changed" and owner == "host"):
+        elif state == "unchanged" and rel not in lock["files"]:
+            # 本地已存在且内容与上游一致的未入锁文件：补入锁以便后续追踪
+            if not dry_run and row["sha256_local"] is not None:
+                lock["files"][rel] = {"owner": owner, "sha256": str(row["sha256_local"])}
+        elif state in ("conflict", "upstream_changed", "upstream_added", "upstream_removed"):
+            # H 归属的新增/删除/修改与一切冲突一律不碰，交宿主手工处理
             unhandled.append({"path": rel, "state": state, "owner": owner, "diff": row["diff"]})
 
+    version_advanced = not unhandled
     if not dry_run:
-        lock["template"]["version"] = str(manifest.get("version", lock["template"]["version"]))
+        if version_advanced:
+            lock["template"]["version"] = str(manifest.get("version", lock["template"]["version"]))
         write_lock(proj, lock)
 
     return {
@@ -78,5 +97,7 @@ def apply_project(
         "would_fast_forward": would_fast_forward,
         "local_modified_untouched": [r["path"] for r in rows if r["state"] == "local_modified"],
         "unhandled_conflicts": unhandled,
+        "template_version": str(lock["template"]["version"]),
+        "template_version_advanced": version_advanced,
         "next_step": "procedo conformance run -c procedo-conformance.json",
     }

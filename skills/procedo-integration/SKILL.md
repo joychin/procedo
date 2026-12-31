@@ -634,9 +634,9 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 
 ### 脚手架与契约套件命令速查（均已实测）
 
-- `procedo scaffold new <目录> [--from <sdist解包目录>] [--template python-fastapi] [--with todo-center] [--with designer]`：不传 `--from` 时从 PyPI 自动取当前版本 sdist；会写 `.procedo/scaffold.lock.json`（`procedo` 记上游版本、`template` 记 `{name,version}`、`files` 表记 `owner: engine|host` 与 sha256、`project` 记项目名供占位重渲）。
-- `procedo scaffold check [目录] [--from <新sdist目录>] [--format text|json]`：四态 `unchanged`（未变）/ `upstream_changed`（上游变了）/ `local_modified`（本地已改）/ `conflict`（两边都变了）；不给 `--from` 时离线只查本地改动。
-- `procedo scaffold apply [目录] --from <新sdist目录> [--dry-run]`：**只快进 E 文件中「上游变了且本地未动」的项**；H 文件和冲突只给 diff 报告绝不覆盖。真跑要求项目已 git 初始化且工作区干净（`--dry-run` 不要求），跑完提示执行契约套件。
+- `procedo scaffold new <目录> [--from <sdist解包目录>] [--template python-fastapi] [--with todo-center] [--with designer]`：不传 `--from` 时从 PyPI 自动取当前版本 sdist；会写 `.procedo/scaffold.lock.json`（`procedo` 记引擎包版本、`source.version` 读源 `pyproject.toml`、`designer.version` 读源 `designer/package.json`（缺失记 `unknown`）、`template` 记 `{name,version}`、`files` 表记 `owner: engine|host` 与 sha256、`project` 记项目名供占位重渲）。`assets fetch` 按完整文件名精确匹配目标版本并在每级回退中核验包内版本，损坏或版本不符自动进下一级。
+- `procedo scaffold check [目录] [--from <新sdist目录>] [--format text|json]`：四态 `unchanged`（未变）/ `upstream_changed`（上游变了）/ `local_modified`（本地已改）/ `conflict`（两边都变了，或本地改过但上游已删），另报上游增删两态 `upstream_added`（上游新增）与 `upstream_removed`（上游已删）；不给 `--from` 时离线只查本地改动（全标 `upstream_unknown=True`，绝不误报增删）。
+- `procedo scaffold apply [目录] --from <新sdist目录> [--dry-run]`：**只自动快进 E 文件中的 `upstream_changed` / `upstream_added` / `upstream_removed`（上游修改、上游新增、上游删且本地未改的项）**；H 文件（含 H 的新增/删除）和一切冲突只给 diff 报告绝不写盘增删改。**只有未处理清单为空时才推进锁内 `template.version`**（有未解决项时保留原版本号、仅更新已快进文件的哈希记录）。真跑要求项目已 git 初始化且工作区干净（`--dry-run` 不要求），跑完提示执行契约套件。
 - 契约套件先装额外依赖：`uv pip install "procedo[conformance]"`（或 `pip install "procedo[conformance]"`，含 pytest + httpx）。然后写 `procedo-conformance.json` 指向你的宿主：
   - `app`：`base_url`、`auth`（四型 `query`/`header`/`bearer`/`login`，如 `{"type":"query","name":"as"}` 或 `{"type":"header","name":"X-Actor"}`）、`routes`（`todos`/`act`/`evidence` 默认已有路径，可按宿主改写；`done`/`withdraw`/`page`/`card` 按需补配——配了 `card` 才跑 C13，不配则 C13 需豁免）、`fields`（返回 JSON 字段映射：`items`/`task_id`/`actions`/`claimable`/`instance_id`）、`card`（`id_map` 把引擎 user id 映射成 IM open_id，`value_task_id_key`/`value_action_key`/`action` 对齐按钮 value）；
   - `oracle`（也接受别名 `engine`）：`{"mode":"db","db_file":"..."}`（套件直连同一 SQLite 库核对引擎真值，**测试库专用**；另有 `python` 模式配 `factory="pkg.mod:fn"` 返回引擎，或 `rest` 模式走 REST `/v2` 面取真值）；

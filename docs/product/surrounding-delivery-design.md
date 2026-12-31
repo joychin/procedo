@@ -369,13 +369,20 @@ README.md  .env.example      H
 | 本地 vs 锁 | 上游 vs 锁 | 状态 | apply 行为 |
 |---|---|---|---|
 | 同 | 同 | 未变 | 跳过 |
-| 同 | 异 | 上游变了 | **快进**（唯一会被改的一类） |
+| 同 | 异 | 上游变了 | **快进**（E 才自动快进，H 只报告） |
 | 异 | 同 | 本地已改 | 只报告 |
 | 异 | 异 | 冲突 | 只报告 + 给 diff |
+| 本地无 / 锁无 | 上游有 | 上游新增 `upstream_added` | E **新建落盘并入锁**；H 只报告（本地已有同名同内容归 `unchanged` 补入锁；同名不同内容归 `conflict`） |
+| 锁有且本地未改 | 上游无（清单已知） | 上游已删 `upstream_removed` | E **删盘并出锁**；H 只报告；若本地改过归 `conflict` 绝不删 |
 
-三条护栏：① 只动「上游变了且本地未动」的 E 文件（双哈希判据）；② 工作区不干净就拒绝（版本控制
-即回滚手段），无版本控制用 `--dry-run` 看 diff 手工改；③ 结束打印「现在跑
-`procedo conformance run`」与未快进的冲突清单。
+护栏（2026-12-31 收紧）：① 只自动动 E 归属的安全同步项（`upstream_changed` / `upstream_added` /
+`upstream_removed`），H 文件与冲突永不自动改盘；离线（`--from` 缺省或子树不可读）一律
+`upstream_unknown=True`，不报增删态；② 工作区不干净就拒绝（版本控制即回滚手段），无版本控制用
+`--dry-run` 看 diff 手工改；③ **仅当未处理清单 `unhandled_conflicts` 为空时才把锁内
+`template.version` 推进为上游版本**（有未处理项时已快进文件哈希仍写锁，但模板版本不虚报）；
+④ 结束打印「现在跑 `procedo conformance run`」与未处理项清单（区分冲突与上游增删）。锁内
+`source.version` 读源 `pyproject.toml`、`designer.version` 读源 `designer/package.json`
+（缺失记 `unknown`），`assets fetch` 则按完整文件名精确匹配并在每级回退里核验包内版本。
 
 **不做**：三路合并、整应用生成、覆盖 H 文件。
 

@@ -40,6 +40,8 @@ procedo assets fetch --dest ./vendor/proc-next --version 0.5.0 --index-url https
   2. **PEP 503 simple HTML 页**解析 `<a href>` 直链下载——内网 simple 镜像大多不支持 JSON API 但都有 HTML 页，且 uv 创建的 venv 默认没有 `pip` 模块，这一级不需要 pip；
   3. `pip download --no-deps --no-binary :all:`（优先 `当前解释器 -m pip`，无则找 PATH 的 `pip3`）。
 - 解包安全：用 `tarfile.extractall(..., filter="data")` 防路径穿越。
+- **精确版本匹配与包内版本核验**：simple 页只匹配完整文件名 `<pkg>-<version>.tar.gz` / `.zip`（含 PEP 625 下划线包名变体），不会把 `0.4.0.post1` / `0.4.0rc1` 当成 `0.4.0`；解包后核对包内 `pyproject.toml` 的 `project.version`（缺失时回退 `PKG-INFO` 的 `Version`）等于请求版本。
+- **「下载 → 安全解压 → 版本核验」整体进入各级回退**：任一级出现 `tarfile.ReadError` / `zipfile.BadZipFile` / 版本不符都会清理该级临时归档并尝试下一级（直到 `pip download`），成功结果经同目录 staging 原子就位，全部失败也不留下半成品目录。
 
 **纪律与禁令**：
 
@@ -158,12 +160,24 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0 --dry-run   #
 procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             # 真快进
 ```
 
-- `check` 四态：`unchanged`（本地与锁一致且上游未变）/ `upstream_changed`（上游变了本地没动）/
-  `local_modified`（本地改了上游没变）/ `conflict`（上游与本地都改了）。不传 `--from` 为离线模式（只查本地相对锁的改动，标 `upstream_unknown`）。
-- `apply` 三条护栏（写死在代码里）：
-  1. **只快进 `owner == "engine"` 且状态为 `upstream_changed` 的文件**；`local_modified`、`conflict` 与全部 H 文件只报告并给 diff，绝不写盘覆盖；
+- `check` 以「锁文件 ∪ 上游文件清单」为并集：四态 `unchanged`（本地与锁一致且上游未变）/
+  `upstream_changed`（上游变了本地没动）/ `local_modified`（本地改了上游没变）/ `conflict`
+  （两边都改了，或本地已改但上游已删除）之外，另报两个上游增删态：`upstream_added`（上游有、
+  锁里没有；若本地已存在同名同内容则归 `unchanged` 待补入锁）与 `upstream_removed`（锁里有、
+  上游清单已知无此文件，且本地未改）。不传 `--from` 为离线模式：只查本地相对锁的改动，
+  一律标 `upstream_unknown=True`，绝不误报上游新增/删除（上游源缺 `examples/` 时 `reference/`
+  子树也按上游清单未知处理，不误判删除）。
+- `apply` 护栏（写死在代码里）：
+  1. **只快进 `owner == "engine"` 且状态为 `upstream_changed` / `upstream_added` /
+     `upstream_removed` 的 E 文件**（分别对应写新内容、新建并入锁、删文件并出锁）；
+     `local_modified`、`conflict` 与**全部 H 文件（含 H 的上游新增/删除）**只报告并给 diff，绝不写盘增删改；
   2. 真跑要求目录是 git 仓库且**工作区干净**（防与未提交修改混在一起；`--dry-run` 不查工作区干净）；
-  3. 执行结束提示跑 `procedo conformance run` 回归。
+  3. **锁内 `template.version` 仅在 `unhandled_conflicts` 为空时推进**：有未解决冲突或未处理的 H 增删改时，
+     仍写回已快进文件的哈希与增删记录，但模板版本号保持原值不虚报（CLI 会明确提示）；
+  4. 执行结束提示跑 `procedo conformance run` 回归。
+- 锁内版本字段来源：`procedo` 记当前引擎包版本，`source.version` 读源 `pyproject.toml` 的
+  `[project].version`（缺源文件时回退引擎包版本），`designer.version` 读源 `designer/package.json`
+  的 `version`（源缺该文件时如实记 `unknown` 并在提示中说明，不拿引擎版本冒充）。
 
 ## 五、飞书卡片 + 移动审批 H5 参考实现
 

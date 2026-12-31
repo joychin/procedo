@@ -76,7 +76,7 @@ def check_cmd(
     ] = None,
     fmt: Annotated[str, typer.Option("--format", help="text 或 json")] = "text",
 ) -> None:
-    """检查本地与上游差异：未变 / 上游变了 / 本地已改 / 冲突 四态。"""
+    """检查本地与上游差异：四态 + 上游新增 / 上游已删（离线只查本地改动）。"""
     rows = check_project(project, from_dir=from_dir)
     if fmt == "json":
         typer.echo(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -86,17 +86,21 @@ def check_cmd(
         "upstream_changed": "上游变了",
         "local_modified": "本地已改",
         "conflict": "冲突",
+        "upstream_added": "上游新增",
+        "upstream_removed": "上游已删",
     }
     counts: dict[str, int] = dict.fromkeys(labels, 0)
     for r in rows:
-        counts[r["state"]] += 1
-        tag = labels[r["state"]]
+        state = str(r["state"])
+        counts[state] = counts.get(state, 0) + 1
+        tag = labels.get(state, state)
         owner_tag = "E" if r["owner"] == "engine" else "H"
         extra = "（离线模式：上游未知）" if r["upstream_unknown"] else ""
         typer.echo(f"  [{owner_tag}] {tag}  {r['path']} {extra}")
     typer.echo(
         f"汇总：未变 {counts['unchanged']}，上游变了 {counts['upstream_changed']}，"
-        f"本地已改 {counts['local_modified']}，冲突 {counts['conflict']}"
+        f"本地已改 {counts['local_modified']}，冲突 {counts['conflict']}，"
+        f"上游新增 {counts['upstream_added']}，上游已删 {counts['upstream_removed']}"
     )
 
 
@@ -120,11 +124,21 @@ def apply_cmd(
     typer.echo(f"{prefix} E 文件 {len(applied)} 个：{applied}")
     for rel in result["local_modified_untouched"]:
         typer.echo(f"  [本地已改·未动] {rel}")
-    typer.echo(f"未快进冲突清单（{len(result['unhandled_conflicts'])} 个）：")
+    unhandled_labels = {
+        "conflict": "冲突",
+        "upstream_changed": "上游变了·未快进",
+        "upstream_added": "上游新增·未同步",
+        "upstream_removed": "上游已删·未删除",
+    }
+    typer.echo(f"未快进冲突/未处理清单（{len(result['unhandled_conflicts'])} 个）：")
     for item in result["unhandled_conflicts"]:
-        typer.echo(f"  [冲突] ({item['owner']}) {item['path']}")
+        tag = unhandled_labels.get(item["state"], item["state"])
+        typer.echo(f"  [{tag}] ({item['owner']}) {item['path']}")
         if item["diff"]:
             typer.echo(item["diff"])
+    if not result.get("template_version_advanced", True) and not result["dry_run"]:
+        tv = result["template_version"]
+        typer.echo(f"提示：仍有未处理项，锁内模板版本保持 {tv}（已快进文件哈希已更新）")
     typer.echo(f"结束提示：现在跑 {result['next_step']}")
 
 

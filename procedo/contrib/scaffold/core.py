@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import difflib
+import fnmatch
 import importlib.metadata
 import re
 import shutil
 from pathlib import Path
 from typing import Any
 
+from procedo.contrib.scaffold.diff_states import build_check_rows
 from procedo.contrib.scaffold.lock import (
     LOCK_REL,
     load_manifest,
@@ -18,6 +19,10 @@ from procedo.contrib.scaffold.lock import (
     sha256_bytes,
     sha256_file,
     write_lock,
+)
+from procedo.contrib.scaffold.versions import (
+    source_designer_version,
+    source_procedo_version,
 )
 
 TEMPLATE_NAME_DEFAULT = "python-fastapi"
@@ -106,6 +111,8 @@ def create_project(
     manifest = load_manifest(template_dir)
     pname = project_name or target_path.name
     ver = _pkg_version()
+    src_ver = source_procedo_version(template_dir, from_dir, ver)
+    designer_ver = source_designer_version(template_dir, from_dir)
 
     files: dict[str, dict[str, Any]] = {}
     for rel, src in _iter_template_files(template_dir, manifest).items():
@@ -146,19 +153,24 @@ def create_project(
         "procedo": ver,
         "project": pname,
         "template": {"name": manifest["name"], "version": str(manifest["version"])},
-        "source": {"kind": kind, "version": ver, "index": index_url},
+        "source": {"kind": kind, "version": src_ver, "index": index_url},
         "files": files,
     }
     if reference_info is not None:
         lock["reference"] = reference_info
     if with_designer:
-        lock["designer"] = {"source": "sdist", "version": ver}
+        lock["designer"] = {"source": "sdist", "version": designer_ver}
+        src_hint = (
+            "；未在源目录读到 designer/package.json，版本记为 unknown"
+            if designer_ver == "unknown"
+            else ""
+        )
         messages.append(
-            "designer 不主动拉取：版本已记入锁文件 designer.version="
-            f"{ver}。取源码执行：procedo assets fetch --dest ./procedo-src "
-            f"后拷 ./procedo-src/designer/，或 git clone --depth 1 --branch v{ver} "
+            f"designer 不主动拉取：版本已记入锁文件 designer.version={designer_ver}{src_hint}。"
+            "取源码执行：procedo assets fetch --dest ./procedo-src "
+            f"后拷 ./procedo-src/designer/，或 git clone --depth 1 --branch v{src_ver} "
             "https://github.com/joychin/procedo。"
-            "版本读 designer/package.json；只读嵌入需 npm install && npm run build:lib"
+            "版本读源 designer/package.json；只读嵌入需 npm install && npm run build:lib"
             "（或直接用 sdist 内预构建的 dist-lib）。"
         )
 
@@ -176,74 +188,37 @@ def _upstream_map(
     tdir = find_template_dir(from_dir, tname)
     manifest = load_manifest(tdir)
     out = dict(_iter_template_files(tdir, manifest))
-    for rel in list(lock["files"]):
-        if rel.startswith("reference/todo_center/"):
-            ref_src = _find_ref_source(from_dir)
-            if ref_src is not None:
-                sub = rel.removeprefix("reference/todo_center/")
-                cand = ref_src / sub
-                if cand.is_file():
-                    out[rel] = cand
+    ref_src = _find_ref_source(from_dir)
+    if ref_src is not None:
+        for p in sorted(ref_src.rglob("*")):
+            if not p.is_file():
+                continue
+            if (
+                "__pycache__" in p.parts
+                or fnmatch.fnmatch(p.name, "*.pyc")
+                or fnmatch.fnmatch(p.name, "*.db*")
+            ):
+                continue
+            sub = p.relative_to(ref_src).as_posix()
+            out[f"reference/todo_center/{sub}"] = p
     return out, manifest
-
-
-def _unified_diff(old_bytes: bytes, new_bytes: bytes, rel: str) -> str:
-    a = old_bytes.decode("utf-8", errors="replace").splitlines(keepends=True)
-    b = new_bytes.decode("utf-8", errors="replace").splitlines(keepends=True)
-    return "".join(difflib.unified_diff(a, b, fromfile=f"local/{rel}", tofile=f"upstream/{rel}"))
 
 
 def check_project(
     project_dir: str | Path, *, from_dir: str | Path | None = None
 ) -> list[dict[str, Any]]:
-    """四态检查（离线无 ``--from`` 时只区分本地是否改过，upstream_sha 记 None）。"""
+    """并集检查（锁 ∪ 上游）：支持 upstream_added/upstream_removed；离线标 upstream_unknown。"""
     proj = Path(project_dir).resolve()
     lock = read_lock(proj)
     pname = str(lock.get("project") or proj.name)
-    up_files, _ = _upstream_map(proj, from_dir)
-
-    rows: list[dict[str, Any]] = []
-    for rel, meta in sorted(lock["files"].items()):
-        local_path = proj / rel
-        local_sha = sha256_file(local_path)
-        lock_sha = str(meta["sha256"])
-        up_sha: str | None = None
-        up_bytes: bytes | None = None
-        if rel in up_files:
-            up_bytes = render_content(up_files[rel].read_bytes(), pname)
-            up_sha = sha256_bytes(up_bytes)
-
-        local_same = local_sha == lock_sha
-        up_known = up_sha is not None
-        up_same = (not up_known) or (up_sha == lock_sha)
-        if local_same and up_same:
-            state = "unchanged"
-        elif local_same and not up_same:
-            state = "upstream_changed"
-        elif (not local_same) and up_same:
-            state = "local_modified"
-        else:
-            state = "conflict"
-
-        diff = ""
-        if state in ("conflict", "local_modified") and local_path.is_file():
-            local_bytes = local_path.read_bytes()
-            base_bytes = up_bytes if up_bytes is not None else b""
-            diff = _unified_diff(local_bytes, base_bytes, rel) if base_bytes else ""
-        elif state == "upstream_changed" and up_bytes is not None and local_path.is_file():
-            diff = _unified_diff(local_path.read_bytes(), up_bytes, rel)
-
-        rows.append(
-            {
-                "path": rel,
-                "owner": str(meta.get("owner", "host")),
-                "state": state,
-                "local_missing": local_sha is None,
-                "upstream_unknown": not up_known,
-                "sha256_lock": lock_sha,
-                "sha256_local": local_sha,
-                "sha256_upstream": up_sha,
-                "diff": diff,
-            }
-        )
-    return rows
+    up_files, manifest = _upstream_map(proj, from_dir)
+    ref_src = _find_ref_source(from_dir) if from_dir is not None else None
+    return build_check_rows(
+        proj,
+        lock,
+        up_files,
+        manifest,
+        pname=pname,
+        from_dir=Path(from_dir).resolve() if from_dir is not None else None,
+        ref_src=ref_src,
+    )
