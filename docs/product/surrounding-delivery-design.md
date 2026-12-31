@@ -380,7 +380,10 @@ README.md  .env.example      H
 `upstream_unknown=True`，不报增删态；② 工作区不干净就拒绝（版本控制即回滚手段），无版本控制用
 `--dry-run` 看 diff 手工改；③ **仅当未处理清单 `unhandled_conflicts` 为空时才把锁内
 `template.version` 推进为上游版本**（有未处理项时已快进文件哈希仍写锁，但模板版本不虚报）；
-④ 结束打印「现在跑 `procedo conformance run`」与未处理项清单（区分冲突与上游增删）。锁内
+④ 结束打印「现在跑 `procedo conformance run`」与未处理项清单（区分冲突与上游增删）；⑤
+`reference/` 树仅对锁内已有 `reference/` 项（`--with todo-center`）的项目进入上游映射——
+未引入的项目不扫上游参考实现，避免把整套参考判成 H 归属上游新增、`unhandled` 永不空而
+`template.version` 永不推进（2026-12-31 review 修正）。锁内
 `source.version` 读源 `pyproject.toml`、`designer.version` 读源 `designer/package.json`
 （缺失记 `unknown`），`assets fetch` 则按完整文件名精确匹配并在每级回退里核验包内版本。
 

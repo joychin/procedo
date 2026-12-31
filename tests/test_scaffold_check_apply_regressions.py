@@ -1,4 +1,8 @@
-"""F-P2-03 回归：check/apply 覆盖上游新增/删除、有未处理项不推进模板版本、锁版本读真实源。"""
+"""F-P2-03 回归：check/apply 覆盖上游新增/删除、有未处理项不推进模板版本、锁版本读真实源。
+
+含 2026-12-31 review 走查修复（P1）：reference 全树扫描按锁内既有 reference 项门控——
+未引入 todo_center 的项目不再被上游参考实现卡住模板版本。
+"""
 
 from __future__ import annotations
 
@@ -281,3 +285,89 @@ def test_f_p2_03_cli_check_and_apply_handle_new_states(tmp_path: Path) -> None:
     r_apply = runner.invoke(scaffold_cli, ["apply", str(proj), "--from", str(up_v2)])
     assert r_apply.exit_code == 0, r_apply.stdout
     assert "模板版本保持 1" in r_apply.stdout
+
+
+def test_review_reference_scan_gated_by_lock_entries(tmp_path: Path) -> None:
+    """2026-12-31 review P1 回归：未引入 todo_center 的项目不被上游 reference 树卡死。
+
+    修前 ``_upstream_map`` 无条件扫描上游 ``examples/todo_center``，锁内无 reference 项的
+    项目把整套参考实现判成 host 归属 ``upstream_added`` → apply 恒 unhandled →
+    ``template.version`` 永不推进。上游仅推版本号、模板文件零变更时也必须能干净快进。
+    """
+    src_v1 = _write_source(
+        tmp_path / "s1",
+        version="0.4.0",
+        designer_ver=None,
+        manifest_ver="1",
+        files=_v1_files(),
+    )
+    proj = tmp_path / "plain_proj"
+    create_project(proj, from_dir=src_v1)
+    # 上游模板文件与 v1 全同（零变更、无增删），仅版本号推进，但带 reference 树
+    up = _write_source(
+        tmp_path / "up_ref",
+        version="0.5.0",
+        designer_ver="2.0.0",
+        manifest_ver="2",
+        files=_v1_files(),
+    )
+    ref_dir = up / "examples" / "todo_center"
+    ref_dir.mkdir(parents=True)
+    (ref_dir / "todo_center.py").write_text(
+        "# procedo-reference: todo_center@0.5.0\n# upstream reference\n", encoding="utf-8"
+    )
+
+    rows = {r["path"]: r for r in check_project(proj, from_dir=up)}
+    assert not any(p.startswith("reference/") for p in rows), sorted(rows)
+
+    _git_clean_init(proj)
+    res = apply_project(proj, from_dir=up, dry_run=False)
+    assert res["unhandled_conflicts"] == []
+    assert res["template_version_advanced"] is True
+    on_disk_lock = json.loads((proj / ".procedo/scaffold.lock.json").read_text(encoding="utf-8"))
+    assert on_disk_lock["template"]["version"] == "2"
+    assert not (proj / "reference").exists()
+
+
+def test_review_todo_center_project_keeps_reference_delta(tmp_path: Path) -> None:
+    """2026-12-31 review P1 回归：门控不误伤——已引入 todo_center 的项目仍对拍 reference 树。"""
+    src_v1 = _write_source(
+        tmp_path / "s1",
+        version="0.4.0",
+        designer_ver=None,
+        manifest_ver="1",
+        files=_v1_files(),
+    )
+    ref_v1 = src_v1 / "examples" / "todo_center"
+    ref_v1.mkdir(parents=True)
+    (ref_v1 / "todo_center.py").write_text(
+        "# procedo-reference: todo_center@0.4.0\n# ref v1\n", encoding="utf-8"
+    )
+    proj = tmp_path / "ref_proj"
+    create_project(proj, from_dir=src_v1, with_todo_center=True)
+
+    up_files = dict(_v1_files())
+    up_files["app/e_keep.py"] = "# engine v2 keep for {{project_name}}\n"
+    up = _write_source(
+        tmp_path / "up2",
+        version="0.5.0",
+        designer_ver="2.0.0",
+        manifest_ver="2",
+        files=up_files,
+    )
+    (up / "examples" / "todo_center").mkdir(parents=True)
+    (up / "examples" / "todo_center" / "todo_center.py").write_text(
+        "# procedo-reference: todo_center@0.5.0\n# ref v2 changed\n", encoding="utf-8"
+    )
+
+    rows = {r["path"]: r for r in check_project(proj, from_dir=up)}
+    assert rows["reference/todo_center/todo_center.py"]["state"] == "upstream_changed"
+
+    _git_clean_init(proj)
+    res = apply_project(proj, from_dir=up, dry_run=False)
+    # reference 归 host：上游改了也不碰；有未处理项不推进模板版本
+    assert "# ref v1" in (proj / "reference/todo_center/todo_center.py").read_text(encoding="utf-8")
+    assert res["template_version_advanced"] is False
+    assert any(
+        i["path"] == "reference/todo_center/todo_center.py" for i in res["unhandled_conflicts"]
+    )

@@ -188,6 +188,11 @@ def _upstream_map(
     tdir = find_template_dir(from_dir, tname)
     manifest = load_manifest(tdir)
     out = dict(_iter_template_files(tdir, manifest))
+    # reference 全树扫描只对已引入 todo_center 的项目开放（锁里有 reference 项）：
+    # 未引入的项目的锁内无 reference 项，全扫会把上游整套参考实现判成 host 归属的
+    # upstream_added，apply 永远落在 unhandled，模板版本推进被永久卡死。
+    if not any(rel.startswith("reference/") for rel in lock["files"]):
+        return out, manifest
     ref_src = _find_ref_source(from_dir)
     if ref_src is not None:
         for p in sorted(ref_src.rglob("*")):

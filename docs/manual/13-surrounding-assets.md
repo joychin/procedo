@@ -166,7 +166,9 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             #
   锁里没有；若本地已存在同名同内容则归 `unchanged` 待补入锁）与 `upstream_removed`（锁里有、
   上游清单已知无此文件，且本地未改）。不传 `--from` 为离线模式：只查本地相对锁的改动，
   一律标 `upstream_unknown=True`，绝不误报上游新增/删除（上游源缺 `examples/` 时 `reference/`
-  子树也按上游清单未知处理，不误判删除）。
+  子树也按上游清单未知处理，不误判删除）。`reference/` 树的增删对拍只对已引入 todo_center
+  的项目开放（锁内有 `reference/` 项）；未引入的项目不扫上游参考实现——上游无论怎么改
+  `examples/todo_center` 都不影响这类项目的检查结果与模板版本推进。
 - `apply` 护栏（写死在代码里）：
   1. **只快进 `owner == "engine"` 且状态为 `upstream_changed` / `upstream_added` /
      `upstream_removed` 的 E 文件**（分别对应写新内容、新建并入锁、删文件并出锁）；
