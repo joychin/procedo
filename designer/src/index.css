@@ -762,3 +762,80 @@
 .procedo-designer .scenario-table th{ color: #64748b; font-weight: 500; }
 .procedo-designer .scenario-table tr.bad td{ background: #fef2f2; }
 .procedo-designer .scenario-table code{ font-size: 11px; word-break: break-all; }
+
+/* ── PUI Token 映射（ui-system-design.md 批 4）── */
+/* 只映射 Token 与外观表现，不改 React 树；主色拍板 B 品牌深蓝 #1456F0（飞书/Semi 白底细线语言） */
+.procedo-designer {
+  --bg: #f5f6f7;
+  --panel: #ffffff;
+  --line: #dee0e3;
+  --ink: #1f2329;
+  --sub: #646a73;
+  --brand: #1456f0;
+  --brand-weak: #ebf1fe;
+  --ok: #2ea121;
+  --warn: #ff8800;
+  --err: #f54a45;
+  --radius: 6px;
+  --shadow: none;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.procedo-designer .btn {
+  height: 32px; border-radius: 6px; border-color: #d0d3d6; font-size: 13px;
+}
+.procedo-designer .btn:hover { background: #f2f3f5; border-color: #abc3f8; }
+.procedo-designer .btn-primary { background: #1456f0; border-color: #1456f0; }
+.procedo-designer .btn-primary:hover { background: #0f49d1; border-color: #0f49d1; }
+.procedo-designer .btn-primary:active { background: #0c3da8; border-color: #0c3da8; }
+.procedo-designer .btn-sm { height: 28px; padding: 0 12px; font-size: 12.5px; }
+.procedo-designer .btn-danger, .procedo-designer .btn-delete {
+  border-color: #fbc5c4; color: #d83933; border-radius: 6px;
+}
+.procedo-designer .btn-danger:hover, .procedo-designer .btn-delete:hover { background: #feeced; border-color: #f54a45; }
+.procedo-designer .icon-btn { border-radius: 6px; border-color: #d0d3d6; }
+.procedo-designer .icon-btn:hover:not(:disabled) { background: #f2f3f5; border-color: #abc3f8; }
+.procedo-designer .chip {
+  height: 22px; padding: 0 7px; border-radius: 3px; font-size: 12px;
+  background: #f2f3f5; color: #646a73;
+}
+.procedo-designer .chip-draft { background: #fff2e3; color: #c76100; }
+.procedo-designer .chip-pub { background: #e5f5e7; color: #268a1b; }
+.procedo-designer .field input[type='text'], .procedo-designer .field input[type='number'],
+.procedo-designer .field input:not([type]), .procedo-designer .field select {
+  height: 32px; border-radius: 6px; border-color: #d0d3d6; padding: 0 12px; font-size: 13px;
+}
+.procedo-designer .field input:hover, .procedo-designer .field select:hover { border-color: #abc3f8; }
+.procedo-designer .field input:focus, .procedo-designer .field select:focus, .procedo-designer .field textarea:focus {
+  border-color: var(--brand); box-shadow: 0 0 0 2px rgba(20, 86, 240, 0.16);
+}
+.procedo-designer .field input:disabled { background: #f5f6f7; color: #bbbfc4; }
+.procedo-designer .json-area, .procedo-designer .json-editor, .procedo-designer .tag-input,
+.procedo-designer .bool-btn { border-radius: 6px; border-color: #d0d3d6; }
+.procedo-designer .tag { border-radius: 3px; background: #ebf1fe; color: #1456f0; }
+.procedo-designer .logo-lg { background: #1456f0; border-radius: 8px; }
+.procedo-designer .empty-card, .procedo-designer .def-card, .procedo-designer .eb-card {
+  border-radius: 8px; box-shadow: none; border-color: #dee0e3;
+}
+.procedo-designer .def-card:hover { transform: none; box-shadow: none; border-color: #1456f0; }
+.procedo-designer .topbar { border-bottom-color: #dee0e3; }
+.procedo-designer .palette-item { border-radius: 6px; }
+.procedo-designer .palette-item:hover { background: #f2f3f5; border-color: transparent; }
+.procedo-designer .tabs button.on { color: var(--brand); border-bottom-color: var(--brand); font-weight: 500; }
+.procedo-designer .tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); }
+.procedo-designer .mode-tabs { background: #f2f3f5; border-radius: 6px; }
+.procedo-designer .mode-tabs button { border-radius: 4px; }
+.procedo-designer .mode-tabs button.on { color: var(--brand); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.procedo-designer .modal-mask { background: rgba(22, 22, 26, 0.48); }
+.procedo-designer .modal {
+  border-radius: 12px; border: 1px solid #eff0f1;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.procedo-designer .ctx-menu, .procedo-designer .connect-menu {
+  border-radius: 8px; border-color: #dee0e3;
+  box-shadow: 0 0 1px rgba(0, 0, 0, 0.16), 0 4px 16px rgba(0, 0, 0, 0.10);
+}
+.procedo-designer .ctx-item:hover:not(:disabled),
+.procedo-designer .connect-menu-item:hover { background: #ebf1fe; color: #1456f0; }
+.procedo-designer .fnode.selected {
+  border-color: #1456f0; box-shadow: 0 0 0 3px rgba(20, 86, 240, 0.16);
+}

@@ -1,6 +1,6 @@
 # Procedo 配套工程统一 UI 体系设计（ui-system-design）
 
-> 状态：**已批准实施**（2026-12-31 逐条拍板 5 项，进入四批代码落地）。  
+> 状态：**已实施完成**（2026-12-31 逐条拍板 5 项；四批全部落地：批 1 设计文档 `4812b84`、批 2 `static/pui` 基座 `1b50f72`、批 3 参考实现换肤 `33b46c1`、批 4 设计器 Token 映射收口）。  
 > 范围：周边工程（FastAPI 脚手架模板 `python-fastapi`、参考实现 `examples/todo_center`、流程设计器 `designer/`）的共享视觉 Token、`.pui-*` 纯 CSS 组件、表单渲染与流程画布/展示规范。  
 > 不碰内核语义：本设计**不修改** `procedo/` 内核执行、契约校验与公开面符号；表单语义直接复用引擎既有 `definition.input`（JSON Schema 2020-12）。  
 > 关联文档：[surrounding-delivery-design.md](surrounding-delivery-design.md)（E/H 归属、sdist 分发与锁文件规则权威）、[designer-plugin-plan.md](designer-plugin-plan.md)（设计器定位）。  
@@ -260,7 +260,8 @@ app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="stati
 - `PUIForm` 前端接口（原生 JS，全局 `window.PUIForm`）：
   - `PUIForm.mount(container, { input, form_layout, mode, value, errors })` → 渲染编辑表单或只读灰底格单据；
   - `PUIForm.readValues(container)` → 读取编辑态值对象（金额/数字转 number、布尔转 boolean、子表读为对象数组）；
-  - `PUIForm.applyErrors(container, errorMap)` → 按字段 key 设置/清除 `.is-error` 与行内红字。
+  - `PUIForm.applyErrors(container, errorMap)` → 按字段 key 设置/清除 `.is-error` 与行内红字；
+  - `PUIForm.validateRequired(container)` → 按 `input.required` 做前端必填提示并落行内红字（返回 `errorMap`，服务端契约校验仍是权威）。
   - 保留词、类型错误等业务拒收由服务端 `input` 校验权威判定，前端只做展示定位与基础提示，不替代服务端契约校验。
 
 ---
@@ -273,5 +274,5 @@ app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="stati
    - C14 同源判例（`surface.same_source`）：SPA 页面在 `GET /` 返回的 HTML 内联配置中显式引用 `"/api/todos"` 同一数据源端点（或 SSR 输出全量 task_id 集合），满足 C14 的「同源非两套数据」判据。
    - `conformance run` 全绿（exit 0）；`manifest.json` 变更后既有 scaffold `new/check/apply` 四态与 E 快进测试全绿（含新增 `static/pui` owner=E 断言）。
 3. **打包与分发守卫**：`tests/test_sdist_contents.py` 断言 `static/pui/` 四个文件在 sdist 内且在 wheel 外；`tests/test_pui_base.py` 断言参考实现 `static/pui/` 副本与模板逐字节一致，并校验 `form.js` 语法可解析（有 `node` 时跑 `node --check`）。
-4. **设计器守卫**：`tests/test_designer_css_scope.py` 全绿（新增规则全部以 `.procedo-designer` 开头）；`cd designer && npm run build`（或 `npm run build:lib`）通过；不改任何 `.tsx` 文件。
+4. **设计器守卫**：`tests/test_designer_css_scope.py` 全绿（新增规则全部以 `.procedo-designer` 开头）；`tests/test_designer_token_map.py` 断言主色 `#1456f0` 映射；`cd designer && npm run build && npm run build:lib` 通过（`dist-lib/procedo-designer.css` 是 sdist 必含预构建产物，改 `index.css` 后须跑 `build:lib` 刷新它）；不改任何 `.tsx` 文件（TSX 内联 `#2f6bff` 连线/品牌字面量属已声明保留边界）。
 5. **提交纪律**：四批各一提交（`docs:` / `feat:`），conventional commits；提交前核 `git status --short` 与暂存区，只 add 本批明确文件；如主工作区混入并行会话 WIP，用临时索引或独立 worktree 隔离验证与提交。

@@ -75,7 +75,6 @@ def test_real_http_cli_and_pytest_pyargs(tmp_path: Path) -> None:
                     "engine": {"mode": "db", "db_file": str(tmp_path / "procedo.db")},
                     "world": {"start": "engine"},
                     "allow_withdraw": True,
-                    "waivers": {"card.callback_safety": "参考实现未挂卡片适配器"},
                 }
             ),
             encoding="utf-8",
@@ -113,7 +112,8 @@ def test_real_http_cli_and_pytest_pyargs(tmp_path: Path) -> None:
             timeout=120,
         )
         assert py_run.returncode == 0, py_run.stdout + py_run.stderr
-        assert "14 passed" in py_run.stdout
+        # 来源：e7b3d65 移除卡片 C13 判例（14→13），本 needs_http 测试默认排除此前漏同步
+        assert "13 passed" in py_run.stdout
     finally:
         server.should_exit = True
         thread.join(10)
