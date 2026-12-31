@@ -161,9 +161,18 @@ def _declarations(ctx: CommandContext, name: str) -> list[tuple[str, StartMessag
 def _value_of(
     code: str, field: str, expression: str, context: dict[str, Any], functions: Any
 ) -> Any:
-    """消息上下文求值（任意值）；错＝技术故障。"""
+    """消息上下文求值（任意值）；错＝技术故障。
+
+    求值结果归一原生 JSON 类型（与 wait/消息 correlate 等映射位同口径）：
+    celpy 的 BoolType 是 int 子类，直落启动变量会被布尔 input 契约误拒、
+    JSON 列写出 [1, 0] 静默腐蚀。
+    """
+    from procedo.engine.flow.mapping_values import native_mapping_value
+
     try:
-        return evaluate_formula_value(expression, context, functions=functions)
+        return native_mapping_value(
+            evaluate_formula_value(expression, context, functions=functions)
+        )
     except FormulaError as exc:
         raise ProcedoError(
             f"start_on_message.{field} 求值失败（{code}，{expression!r}）：{exc}"

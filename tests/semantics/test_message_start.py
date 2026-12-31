@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlalchemy import select
 
@@ -82,6 +84,47 @@ def test_start_user_expression_overrides_default():
     engine.messages.publish_message("hook", "", {"operator": "u_bot"})
     rows = _instances(engine)
     assert len(rows) == 1 and rows[0].start_user == "u_bot"
+
+
+def test_input_mappings_normalize_cel_types():
+    """回归 2026-12-31 二轮 review P1：start_on_message.input_mappings 归一原生 JSON 类型。
+
+    与 wait/消息 correlate 映射位同族——修前 celpy 求值结果（BoolType/ListType 等
+    原生子类）直落启动变量：布尔 input 契约误拒（publish 整笔失败）、无契约时
+    JSON 列静默落库 [1, 0]。
+    """
+    engine = ProcessEngine()
+    definition = _flow().model_copy(
+        update={
+            "input": {
+                "type": "object",
+                "properties": {
+                    "flag": {"type": "boolean"},
+                    "flags": {"type": "array", "items": {"type": "boolean"}},
+                    "label": {"type": "string"},
+                },
+            },
+        }
+    )
+    _deploy(
+        engine,
+        definition,
+        StartMessageDecl(
+            name="typed_hit",
+            input_mappings={"flag": "payload.ok", "flags": "[true, false]", "label": "'ok'"},
+        ),
+    )
+
+    # 修前 BoolType 列表落 check_variable_write 被 boolean items 误拒 → publish 整笔失败
+    assert engine.messages.publish_message("typed_hit", "", {"ok": True}, message_id="m1") is True
+    rows = _instances(engine)
+    assert len(rows) == 1
+    vars_ = engine.runtime.variables_of(rows[0].id)
+    assert vars_["flag"] is True
+    assert vars_["flags"] == [True, False]
+    assert all(type(x) is bool for x in vars_["flags"])  # 修前是 celpy BoolType（int 子类）
+    assert json.dumps(vars_["flags"]) == "[true, false]"
+    assert vars_["label"] == "ok"
 
 
 # —— ② 不回溯缓冲：部署时刻起算 ————
