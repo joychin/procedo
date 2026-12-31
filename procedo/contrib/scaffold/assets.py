@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import importlib.metadata
 import importlib.util
 import json
@@ -198,6 +199,9 @@ def fetch_sdist(
 
     catchable = (
         urllib.error.URLError,
+        # IncompleteRead/BadStatusLine 等传输层异常不是 OSError/URLError 子类——
+        # 不收进来会让截断响应中止逐级回退而不是降级到下一层
+        http.client.HTTPException,
         TimeoutError,
         ValueError,
         OSError,

@@ -1,4 +1,8 @@
-"""F-P2-02 回归：assets fetch 精确文件名匹配、解压/版本核验入回退链（全离线本地服务/临时文件）。"""
+"""F-P2-02 回归：assets fetch 精确文件名匹配、解压/版本核验入回退链（全离线本地服务/临时文件）。
+
+含 2026-12-31 review 走查修复（P2）：传输层截断异常（http.client.IncompleteRead 等）
+纳入回退链捕获集——截断响应降级下一层而不是中止整链。
+"""
 
 from __future__ import annotations
 
@@ -218,3 +222,30 @@ def test_f_p2_02_bad_zip_falls_back_and_all_bad_raises_clean_runtime_error(
         fetch_sdist(dest, version="9.8.5")
     assert not dest.exists()  # 不留半成品目录
     assert all(not p.exists() for p in created)  # 各级临时归档全部清理
+
+
+def test_review_truncated_body_incomplete_read_falls_through_tiers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2026-12-31 review P2 回归：传输层截断异常入回退链，不中止逐级降级。
+
+    ``http.client.IncompleteRead``/``BadStatusLine`` 不是 OSError/URLError 子类——
+    修前不在 catchable 元组里，JSON 层下载中断会直接穿出 fetch_sdist，
+    simple 直链与 pip download 两级回退整链失效。
+    """
+    import http.client
+
+    def truncated(*a: object, **k: object) -> tuple[Path, str]:
+        raise http.client.IncompleteRead(b"procedo-9", 4096)
+
+    monkeypatch.setattr(assets, "_try_json_api", truncated)
+    monkeypatch.setattr(
+        assets,
+        "_try_simple_index",
+        lambda *a, **k: _tmp_archive(_tar_sdist("9.8.5"), "procedo-9.8.5.tar.gz"),
+    )
+    dest = tmp_path / "trunc"
+    res = fetch_sdist(dest, version="9.8.5")
+    assert res.method == "simple_index"
+    assert "IncompleteRead" in res.notes[0]
+    assert (dest / "pyproject.toml").is_file()
