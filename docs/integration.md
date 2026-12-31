@@ -88,6 +88,19 @@ PROCEDO_DB=/path/prod.db uv run alembic revision -m "..."  # 新增量迁移（a
 > 不要直接 `stamp head`：那会把版本标记跳到最新，0002–0008 的存在性守卫被整体
 > 跳过——早于 simulated/layout/activity_code 等列的旧库将永久缺列。
 
+**从 0.4.0 升级的库（stamped 0005）**：迁移 0005（designer_draft layout 列）在 0.5.0
+中删除（设计器草稿改为文件事实源、`wf_designer_draft` 表退役），迁移链不再包含该版本
+——stamped 0005 的库直接 `upgrade head` 会报 `Can't locate revision 0005`。恢复路径：
+
+```bash
+# 先删已废弃的草稿表（数据不再使用），再把版本标记回退到现链上的 0004
+PROCEDO_DB=/path/prod.db uv run python -c "import sqlalchemy as sa, os; \
+  e = sa.create_engine(os.environ['PROCEDO_DB']); \
+  c = e.connect(); c.execute(sa.text('DROP TABLE IF EXISTS wf_designer_draft')); c.commit()"
+PROCEDO_DB=/path/prod.db uv run alembic stamp 0004_drop_agent
+PROCEDO_DB=/path/prod.db uv run alembic upgrade head
+```
+
 连接串解析：alembic 配置显式指定（测试注入）> `PROCEDO_DB` > 缺省
 `procedo.db`；`PROCEDO_DB` 的值含 `://` 视为完整数据库 URL，否则按 SQLite
 文件路径（同一规则实现于 `persistence.db.url_from_value`，引擎 `db_file` /

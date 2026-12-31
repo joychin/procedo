@@ -1741,3 +1741,18 @@ commands(7，无 task_rework)/subprocess(3)/withdraw(4，含 ⑯ task_rework)/si
 REST 示例 `examples/rest/app.py` 按 B 处理：`jobs.start()` 抛含 `procedo[jobs]` 的 `ImportError` 时降级为 logger.warning + 不启轮询、HTTP 照常起（其它异常照抛）；
 内核 `scheduler.py` 严格 ImportError 不变。补测 `examples/rest/tests/test_rest_jobs_degrade.py`（2 例）。SKILL `procedo-integration` 补安装 extras 块、
 4 新示例表行、`--with` 六选项、jobs 依赖说明与 conformance extra 含 fastapi；`docs/integration.md` 删 `wf_designer_draft` 旧行、改 6 张 org 表外移说明与 `open_directory` 口径。
+
+**二轮 review 修复批（2026-12-31 午后，五路并行深读当日全部新码后收口；七提交）**：
+① P1 `start_on_message.input_mappings` 归一（`_value_of` 包 `native_mapping_value`——归一网络
+十个位点的最后一处残网，实证修前布尔契约误拒 publish/无契约静默落 [1,0]，红绿验证）。
+② P1 `static/pui/form.js` 的 `cfg.widget` 白名单（双副本同步；E 归属基座里唯一未转义插值，
+form-layout 存储端点可达——配套模板 `_check_form_layout` 词表 422 校验与子进程判例）。
+③ P3 assets 回退链补 `EOFError`（截断 gzip 从 gzip 层抛裸 EOFError，非 TarError/OSError 子类）。
+④ fix(conformance) CLI 两处 docstring 数字对齐（13 判例/8 开关——移除批声称同步却漏网的
+`--help` 文案）+ cryptography 死依赖删除（唯一消费者已随飞书批删除；uv.lock 用官方源重锁——
+顺带修复并行批带进的镜像 URL 全量重写）。
+⑤ 二轮 review 对并行批（内核瘦身五批+UI 基座）判定：搬移干净零泄漏（公开面 2.0 声明式
+major、零测试净删、lint 契约仍有约束力、extras 子进程阻断实证）；两条 P2 落地=examples
+四套件（307 例）接进 CI + integration.md 补 0005-stamped 库（PyPI 0.4.0 部署形态）恢复指引。
+flag 未动：todo_center instance-detail 未鉴权（同 evidence 先例）、designer_token_map 弱守卫、
+manual `--with` 清单未跟 a3e3447 泛化。**1781+307 全绿，五道门全过。**
