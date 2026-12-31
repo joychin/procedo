@@ -13,8 +13,8 @@ from sqlalchemy import select
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import TimeoutPolicy
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.events.domain import DomainEvent
 from procedo.persistence.orm import EventOutboxRow

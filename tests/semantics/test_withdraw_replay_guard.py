@@ -20,7 +20,7 @@ from procedo.api import (
     ProcessEngine,
     create_registry,
 )
-from procedo.engine.branch import BranchBehavior
+from procedo.engine.flow.branch import BranchBehavior
 from procedo.tasks.behaviors import (
     CallActivityBehavior,
     CcTaskBehavior,

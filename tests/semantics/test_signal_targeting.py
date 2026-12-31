@@ -9,7 +9,7 @@ instance_id 定向：signal 面只消费本实例的订阅。
 from __future__ import annotations
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 
 def _two_waiters() -> tuple[ProcessEngine, str, str]:

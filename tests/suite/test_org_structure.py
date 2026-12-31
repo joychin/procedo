@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from examples.org_directory import DirectoryError, DirectoryStore
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.participants.org_directory import OrgDirectory
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, expect_position

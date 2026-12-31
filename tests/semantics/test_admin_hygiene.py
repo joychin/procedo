@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.persistence.orm import IdentityLinkRow
 

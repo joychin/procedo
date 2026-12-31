@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from procedo.clock import utc_now
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.events.domain import DomainEvent
 from procedo.persistence.orm import (
     EventOutboxRow,

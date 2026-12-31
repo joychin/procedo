@@ -14,8 +14,8 @@ from procedo import contrib
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition, ProcessVariable
 from procedo.definitions.node import MultiInstance
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.participants.org_directory import OrgDirectory
 from procedo.spi.ports import ExpressionFunction, FunctionSignature

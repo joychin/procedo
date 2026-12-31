@@ -9,8 +9,8 @@ import pytest
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.node import TimeoutPolicy
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 
 
@@ -225,7 +225,7 @@ def test_timeout_not_due_yet_noop():
 def test_job_strategy_error_suspends_with_incident(engine: ProcessEngine):
     """策略执行持续失败（路由缺变量）→ 退避重试 → dead_letter。"""
     clock = FakeClock()
-    from procedo.engine.config import EngineConfig as _Cfg
+    from procedo.engine.pipeline.config import EngineConfig as _Cfg
 
     eng = ProcessEngine(_Cfg(now=clock))
     from procedo.definitions.builder import FlowBuilder
@@ -408,7 +408,7 @@ def test_output_mapping_missing_bare_ident_is_none(engine: ProcessEngine):
 
 def test_input_mapping_expression_error_suspends():
     """映射表达式求值错 → 技术故障（挂起+故障单，spec §8）。"""
-    from procedo.engine.kernel import EngineExecutionError
+    from procedo.engine.pipeline.kernel import EngineExecutionError
 
     child = (
         FlowBuilder("compliance_bad", "合规坏映射").start().end().connect("start", "end").build()

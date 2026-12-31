@@ -19,9 +19,9 @@ from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.validator import InvalidDefinition
 from procedo.definitions.validator_deploy import check_deploy_references
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.kernel import EngineExecutionError
 from procedo.errors import ProcedoError
 
 _HOOK = {"handler": "stamp", "params": {"mark": 1}}

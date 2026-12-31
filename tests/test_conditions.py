@@ -88,7 +88,7 @@ def test_exit_formula_compound_and_business_variable():
 
 def test_exit_formula_error_is_technical_fault():
     """出口公式求值错 → EngineExecutionError（挂起+故障单，错误二分一致）。"""
-    from procedo.engine.kernel import EngineExecutionError
+    from procedo.engine.pipeline.kernel import EngineExecutionError
     from procedo.tasks.countersign import exit_reached
 
     with pytest.raises(EngineExecutionError, match="会签出口公式求值失败"):

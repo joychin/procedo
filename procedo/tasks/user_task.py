@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from procedo.definitions.builtin import UserTaskSpec
-from procedo.engine.kernel import NoParticipantError
+from procedo.engine.pipeline.kernel import NoParticipantError
 from procedo.expr.context import expression_functions_of
 from procedo.runtime.behavior import (
     NodeBehavior,

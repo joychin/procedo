@@ -17,7 +17,7 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError, TaskNotAvailableError
 from tests.suite.invariants import (
     TERMINAL_INSTANCE_STATES,

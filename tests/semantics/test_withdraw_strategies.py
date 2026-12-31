@@ -26,8 +26,8 @@ from procedo.api import (
     create_registry,
 )
 from procedo.definitions.builtin import StartSpec, UserTaskSpec
-from procedo.engine.task_rework import TaskReworkMixin
-from procedo.engine.withdraw_strategies import (
+from procedo.engine.withdraw.task_rework import TaskReworkMixin
+from procedo.engine.withdraw.withdraw_strategies import (
     RebuildRequest,
     RebuildResult,
     create_withdraw_rebuild_registry,
@@ -37,8 +37,8 @@ from procedo.tasks.behaviors import StartBehavior
 from procedo.tasks.user_task import UserTaskBehavior
 
 if TYPE_CHECKING:
-    from procedo.engine.kernel import Kernel
-    from procedo.engine.ops import CommandContext
+    from procedo.engine.pipeline.kernel import Kernel
+    from procedo.engine.pipeline.ops import CommandContext
 
 # 来源：behavior.py 契约评审整改批次 S5——错误机制：新增重建形态被迫在引擎写 if/else
 

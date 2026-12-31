@@ -3,7 +3,7 @@ all 等齐 → 比例会签 → 管理员兜底 → 打款完结。"""
 
 from __future__ import annotations
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import (
     complete_of,

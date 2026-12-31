@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.events.domain import DomainEvent
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import complete_of, expect_position

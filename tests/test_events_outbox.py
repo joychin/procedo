@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 
 from procedo.clock import utc_now
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.events.consumer import IdempotentSink, OutboxConsumer
 from procedo.persistence.orm import EventOutboxRow
 
@@ -107,7 +107,7 @@ def test_purge_delivered_respects_retention(engine: ProcessEngine):
 def test_activity_level_whitelist_keeps_incidents():
     """分级白名单（事件 review C2）：activity 档保 process_/node_/incident_，
     故障告警不再被静默吞掉；task_*/message_* 只在 audit/full 档。"""
-    from procedo.engine.config import EngineConfig, should_record_event
+    from procedo.engine.pipeline.config import EngineConfig, should_record_event
 
     activity = EngineConfig(history_level="activity")
     assert should_record_event(activity, "incident_raised")  # 修前该档吞故障告警

@@ -17,8 +17,8 @@ from sqlalchemy import select
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import TimeoutPolicy
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.job_service import JobStateError
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.services.job_service import JobStateError
 from procedo.errors import ProcedoError, TaskNotAvailableError
 from procedo.persistence.orm import JobRow
 

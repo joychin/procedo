@@ -18,8 +18,8 @@ import pytest
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition
 from procedo.definitions.node import TaskDeadline
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 
 SHAPES = ["memory", "file", "twin-shared", "twin-double-tick"]
 

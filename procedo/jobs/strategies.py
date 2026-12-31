@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from procedo.engine.kernel import EngineExecutionError
-from procedo.engine.ops import CommandContext
+from procedo.engine.pipeline.kernel import EngineExecutionError
+from procedo.engine.pipeline.ops import CommandContext
 from procedo.errors import TaskNotAvailableError
 from procedo.events.domain import DomainEvent
 from procedo.persistence.orm import JobRow, ProcessInstanceRow, TaskRow
@@ -21,7 +21,7 @@ from procedo.runtime.lifecycle import (
 )
 
 if TYPE_CHECKING:
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.engine import ProcessEngine
 
 __all__ = ["DeadlineStrategiesMixin"]
 
@@ -178,7 +178,7 @@ class DeadlineStrategiesMixin:
         if strategy == "mark":
             instance.deadline_marked = True
             return
-        from procedo.engine.terminate_cascade import cascade_terminate
+        from procedo.engine.flow.terminate_cascade import cascade_terminate
 
         end_status = "cancelled" if strategy == "cancel" else "terminated"
         cascaded = cascade_terminate(

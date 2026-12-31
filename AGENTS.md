@@ -1727,3 +1727,11 @@ events / jobs / messages / variables / routing / incidents），`tables/base.py`
 `persistence/orm.py` 为唯一再出口（`__all__` 含 Base + 15 Row，`RouteDecisionRow` 一并收口）；`orm_v2.py` 删除，
 `migrations/env.py`、`0001_baseline.py`、engine 7 文件与 2 测试全部改走 `procedo.persistence.orm`（136 处原 `orm` 导入零改动）。
 `variable_index.py` 按 ⑬ 留原位。守卫：`tests/test_orm_tables_layout.py`（15 表 metadata 集合、Row 来源子模块、orm_v2 不存在、base 不引 tables）。
+
+**批 5 engine 按层拆 8 子包落地（2026-12-31，拍板 A 六批之批 5）**：
+`procedo/engine/` 72 个非 `__init__` 模块 git mv 入 8 子包：pipeline(10)/flow(14)/services(19)/records(3，改名 tasks/tokens/children)/
+commands(7，无 task_rework)/subprocess(3)/withdraw(4，含 ⑯ task_rework)/simulation(12，含 scenario 与 sim_isolation)。
+`engine/__init__.py` 保持纯 docstring；`tasks/`、`jobs/` 顶层目录不动；不留旧深路径 shim（包外 211 个 py 文件引用与 monkeypatch 字符串统一改新路径，
+5 处 `from procedo.engine import X` 改指对应子包）。⑭ 不新增 import-linter layers 契约；两条 forbidden 契约 KEPT；
+依赖图快照核对（正向模块映射）边集合零增减。修正 `test_lifecycle.py` kind 分支守卫 `engine_dir.glob` → `rglob` 避免拆子包漏扫。
+守卫新增 `tests/test_engine_subpackages_layout.py`（顶层只有 `__init__.py` + 8 子包）。注意 `__name__` logger 名随路径变化（手册 integration 表已同步）。

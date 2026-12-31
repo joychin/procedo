@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 
 REPO = Path(__file__).parent.parent.parent
 

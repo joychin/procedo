@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.features import covers, covers_node
 from tests.suite.invariants import assert_no_dangling
 from tests.suite.sequence_audit import route_of, route_rows

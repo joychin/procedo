@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from procedo.errors import ProcedoError, TaskNotAvailableError
 
 if TYPE_CHECKING:
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.engine import ProcessEngine
     from procedo.tasks.models import TaskInfo
 
 __all__ = ["KNOWN_TASK_ACTIONS", "dispatch_task_action", "find_pending_task"]

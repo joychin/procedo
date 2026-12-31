@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 
 def active_nodes(engine: ProcessEngine, instance_id: str) -> set[str]:

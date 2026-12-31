@@ -20,8 +20,8 @@ from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition, ProcessVariable
 from procedo.definitions.node import TaskDeadline
 from procedo.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.events.domain import DomainEvent
 from procedo.participants.org_directory import OrgDirectory
 from tests.suite.world_flows_time import FakeClock

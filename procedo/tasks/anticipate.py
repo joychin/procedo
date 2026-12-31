@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from procedo.engine.ops import CommandContext
+from procedo.engine.pipeline.ops import CommandContext
 from procedo.errors import TaskNotAvailableError
 from procedo.tasks.models import AnticipateResult
 
 if TYPE_CHECKING:
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.engine import ProcessEngine
 
 __all__ = ["AnticipateMixin"]
 
@@ -42,7 +42,7 @@ class AnticipateMixin:
 
     def _anticipate(self, ctx: CommandContext, task_id: str, outcome: str) -> AnticipateResult:
         from procedo.definitions.builtin import CallActivitySpec, EndSpec, UserTaskSpec, WaitSpec
-        from procedo.engine.routing import evaluation_variables, select_outgoing
+        from procedo.engine.flow.routing import evaluation_variables, select_outgoing
         from procedo.persistence.orm import TaskRow as _TaskRow
         from procedo.persistence.orm import TokenRow as _TokenRow
         from procedo.tasks.countersign import exit_reached
@@ -62,7 +62,7 @@ class AnticipateMixin:
         variables = evaluation_variables(
             instance, instance.variables, session=ctx.session, now=ctx.engine.config.now()
         )
-        from procedo.engine.routing import outgoing_functions
+        from procedo.engine.flow.routing import outgoing_functions
 
         functions = outgoing_functions(kernel, ctx.session, instance.id)
 

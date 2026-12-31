@@ -14,7 +14,7 @@ import os
 
 import pytest
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.invariants import TERMINAL_INSTANCE_STATES, assert_full_ledger
 from tests.suite.storm import drain, run_storm
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from procedo.engine.config import EngineConfig, resolve_db_url
+from procedo.engine.pipeline.config import EngineConfig, resolve_db_url
 from procedo.persistence.db import url_from_value
 
 

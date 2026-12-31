@@ -10,8 +10,8 @@ from typer.testing import CliRunner
 from procedo.cli.app import app
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 
 runner = CliRunner()
 

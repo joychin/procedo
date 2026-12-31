@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.demo_kit import (
     archived,
     expect_error,

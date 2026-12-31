@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.pilot.conftest import activities_of, complete_of, reject_of
 from tests.suite.features import covers
 

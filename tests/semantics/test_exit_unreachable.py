@@ -16,8 +16,8 @@ from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition, ProcessVariable
 from procedo.definitions.node import MultiInstance
 from procedo.definitions.validator import IssueLevel, validate_definition
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.kernel import EngineExecutionError
 from procedo.runtime.registry import create_registry
 
 

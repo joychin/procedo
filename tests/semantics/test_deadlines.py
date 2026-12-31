@@ -14,8 +14,8 @@ from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable, dump_definition, load_definition
 from procedo.definitions.node import TaskDeadline, TimeoutPolicy, effective_deadlines
 from procedo.definitions.semantic_diff import semantic_diff
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.events.domain import DomainEvent
 from procedo.participants.org_directory import OrgDirectory
 from procedo.persistence.orm import EventOutboxRow, IncidentRow, TaskRow
@@ -389,7 +389,7 @@ def test_instance_deadline_cancel_emits_terminal_event():
 def test_reassign_expression_with_task_context():
     """改派表达式 fire 时求值（spec §4.2/C.4）：manager_of(task.assignee) 用当前办理人。"""
     from procedo import contrib
-    from procedo.engine.config import EngineConfig
+    from procedo.engine.pipeline.config import EngineConfig
     from procedo.participants.org_directory import OrgDirectory
 
     org = OrgDirectory.from_dict({"users": {"u_clerk": {"manager": "u_boss"}, "u_boss": {}}})

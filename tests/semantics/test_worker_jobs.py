@@ -13,8 +13,8 @@ from sqlalchemy import select
 
 from procedo.clock import utc_now
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.job_service import JobStateError
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.services.job_service import JobStateError
 from procedo.persistence.orm import IncidentRow, JobRow
 
 

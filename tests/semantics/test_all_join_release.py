@@ -14,8 +14,8 @@ import pytest
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.builtin import RouteMode
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.kernel import DeadLoopError
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.kernel import DeadLoopError
 
 
 @pytest.fixture

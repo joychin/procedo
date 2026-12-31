@@ -16,7 +16,7 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.validator import InvalidDefinition
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 
 def _deploy_child(engine: ProcessEngine, code: str = "mi_child") -> None:

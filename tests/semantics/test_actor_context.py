@@ -9,8 +9,8 @@ from __future__ import annotations
 import pytest
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.participants.org_directory import OrgDirectory
 
 

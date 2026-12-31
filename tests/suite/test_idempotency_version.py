@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import DuplicateStartError, ProcedoError
 from tests.suite.features import covers
 from tests.suite.walkthrough import task_of

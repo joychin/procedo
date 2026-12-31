@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
-from procedo.engine.withdraw_support import first_rebuilt_task
+from procedo.engine.withdraw.withdraw_support import first_rebuilt_task
 from procedo.errors import TaskNotAvailableError
 
 

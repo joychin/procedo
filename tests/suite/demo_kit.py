@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from procedo import contrib
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from tests.suite.conftest import deploy_world, register_world_actions
 from tests.suite.walkthrough import active_nodes, expect_position, ready_pairs

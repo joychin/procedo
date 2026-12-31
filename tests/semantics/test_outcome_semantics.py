@@ -21,7 +21,7 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.persistence.orm import ProcessInstanceRow
 from procedo.tasks.facts import node_facts, prev_task_snapshot
 

@@ -19,7 +19,7 @@ from procedo.definitions.validator import (
     IssueLevel,
     validate_definition,
 )
-from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.pipeline.kernel import EngineExecutionError
 from procedo.errors import ProcedoError
 
 

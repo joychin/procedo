@@ -12,7 +12,7 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.invariants import assert_full_ledger
 from tests.suite.sequence_audit import route_rows
 from tests.suite.walkthrough import complete_of

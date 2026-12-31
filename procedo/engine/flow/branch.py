@@ -1,0 +1,35 @@
+"""分支行为：条件路由（纯路由锚点，无副作用）。
+
+- FIRST_MATCH 命中即走：按出边顺序取第一条条件为真的边；全不中走默认边；再无则 RouteError。
+- ALL_MATCH 命中的都走：无条件边全部激活 + 条件为真者激活；皆空走默认边
+  （行业原生语义：命中几条走几条）。
+
+汇聚语义不在本类：由 kernel 推进门按目标节点 ``advance_policy``（any/all）决定
+（对齐 ALL/ANY 推进策略与汇聚时取消兄弟的行业惯例）。
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from procedo.definitions.builtin import BranchSpec, RouteMode
+from procedo.runtime.behavior import NodeBehavior, NodeContext
+
+if TYPE_CHECKING:
+    from procedo.definitions.flow import SequenceFlow
+
+__all__ = ["BranchBehavior"]
+
+
+class BranchBehavior(NodeBehavior):
+    """条件分支行为：仅覆写分支侧（get_outgoing）；进入即完成（基类默认）。"""
+
+    replay_safe = True  # Deprecated 兼容属性（撤回 v3 起不参与撤回拦截）
+    spec_cls = BranchSpec
+    spec: BranchSpec
+
+    def get_outgoing(self, ctx: NodeContext) -> list[SequenceFlow]:
+        from procedo.engine.flow.routing import Mode, route_outgoing
+
+        mode: Mode = "first_match" if self.spec.route_mode == RouteMode.FIRST_MATCH else "all_match"
+        return route_outgoing(ctx, mode=mode)

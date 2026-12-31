@@ -10,8 +10,8 @@ import inspect
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.wait_node import WaitTimeout
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.kernel import Kernel
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.kernel import Kernel
 from procedo.tasks.wait import WaitBehavior, finish_wait
 
 _MARK_HOOK = {"on_exit": {"handler": "mark_exit", "params": {}}}
@@ -123,6 +123,6 @@ def test_behavior_statelessness_and_route_signature() -> None:
     assert "outgoing" in params and "extra_variables" in params
     assert "resolution" not in WaitBehavior.__dict__
     assert "get_outgoing" not in WaitBehavior.__dict__
-    from procedo.engine import error_handling
+    from procedo.engine.pipeline import error_handling
 
     assert not hasattr(error_handling, "ErrorExitBehavior")

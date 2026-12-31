@@ -23,15 +23,15 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select, update
 
-from procedo.engine.kernel import EngineExecutionError
-from procedo.engine.ops import CommandContext
+from procedo.engine.pipeline.kernel import EngineExecutionError
+from procedo.engine.pipeline.ops import CommandContext
 from procedo.errors import ProcedoError
 from procedo.events.domain import DomainEvent
 from procedo.jobs.strategies import DeadlineStrategiesMixin
 from procedo.persistence.orm import JobRow, ProcessInstanceRow
 
 if TYPE_CHECKING:
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.engine import ProcessEngine
 
 __all__ = ["JobScheduler"]
 

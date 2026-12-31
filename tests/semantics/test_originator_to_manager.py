@@ -18,7 +18,7 @@ import pytest
 
 from procedo.api import EngineConfig, FlowBuilder, ProcessEngine
 from procedo.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
-from procedo.engine.kernel import EngineExecutionError, NoParticipantError
+from procedo.engine.pipeline.kernel import EngineExecutionError, NoParticipantError
 from procedo.participants.org_directory import OrgDirectory
 
 ORG_DATA = {

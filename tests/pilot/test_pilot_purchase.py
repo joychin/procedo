@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.pilot.conftest import activities_of, complete_of, reject_of
 from tests.suite.features import covers
 
@@ -125,7 +125,7 @@ def test_purchase_timeout_auto_approve():
     """采购主管节点超时自动通过（模拟时钟，确定性）。"""
     from procedo.definitions.builder import FlowBuilder
     from procedo.definitions.node import TimeoutPolicy
-    from procedo.engine.config import EngineConfig
+    from procedo.engine.pipeline.config import EngineConfig
     from procedo.participants.org_directory import OrgDirectory
     from tests.pilot.conftest import PILOT_DIR
 

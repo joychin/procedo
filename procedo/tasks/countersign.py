@@ -50,7 +50,7 @@ def exit_reached(
     if not expr:
         done = approve_count if side == "approve" else disapprove_count
         return done >= item_count
-    from procedo.engine.kernel import EngineExecutionError
+    from procedo.engine.pipeline.kernel import EngineExecutionError
 
     context = expression_context(
         variables or {},

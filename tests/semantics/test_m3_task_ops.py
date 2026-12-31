@@ -7,7 +7,7 @@ import pytest
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import InstanceNotFoundError, TaskNotAvailableError
 
 
@@ -320,7 +320,7 @@ def test_claim_events_emitted(engine: ProcessEngine):
 def test_cc_recipients_cel_initiator_and_function(engine: ProcessEngine):
     """传阅位 CEL（spec §4.2 位点统一）：initiator 标识符与取人函数混排。"""
     from procedo import contrib
-    from procedo.engine.config import EngineConfig
+    from procedo.engine.pipeline.config import EngineConfig
     from procedo.participants.org_directory import OrgDirectory
 
     org = OrgDirectory.from_dict(
@@ -353,7 +353,7 @@ def test_cc_recipients_cel_initiator_and_function(engine: ProcessEngine):
 
 def test_cc_recipients_formula_error_is_technical_fault():
     """传阅公式求值错 → 挂起 + 故障单（错误二分，spec §8）。"""
-    from procedo.engine.kernel import EngineExecutionError
+    from procedo.engine.pipeline.kernel import EngineExecutionError
 
     flow = (
         FlowBuilder("cc_bad")

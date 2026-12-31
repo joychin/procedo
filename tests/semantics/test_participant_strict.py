@@ -20,9 +20,9 @@ from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition
 from procedo.definitions.node import MultiInstance, TaskDeadline
 from procedo.definitions.validator import IssueLevel, validate_definition
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.kernel import ParticipantCountMismatchError, ParticipantLimitError
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.kernel import ParticipantCountMismatchError, ParticipantLimitError
 from procedo.participants.org_directory import OrgDirectory
 from procedo.runtime.registry import create_registry
 

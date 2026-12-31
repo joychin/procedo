@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from procedo.definitions.contract import InputContractError
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.persistence.variable_index import instances_by_variable
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, expect_position

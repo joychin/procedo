@@ -409,7 +409,7 @@ def test_task_created_payload_carries_notification_facts():
     「你有新待办」须再回查任务与实例各一次。现补 name/due_at/definition_code/
     business_key/start_user，主路径与克隆路径同形。
     """
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.engine import ProcessEngine
 
     local = ProcessEngine()
     local.repository.deploy(

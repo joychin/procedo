@@ -10,7 +10,7 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 VOTE_GATE = 'node("voting").approve_count * 100 >= node("voting").item_count * 60'
 

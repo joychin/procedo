@@ -29,7 +29,7 @@ from procedo.api import (
 )
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.validator import IssueLevel, validate_definition
-from procedo.engine.kernel import (
+from procedo.engine.pipeline.kernel import (
     EngineExecutionError,
     NoParticipantError,
     ParticipantLimitError,

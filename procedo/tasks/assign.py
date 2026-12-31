@@ -27,8 +27,8 @@ class AssignBehavior(NodeBehavior):
         if not spec.mappings:
             return
         from procedo.definitions.contract import check_variable_write, input_schema_of
-        from procedo.engine.command_tail import variable_write_source
-        from procedo.engine.mapping_values import WRITE_SOURCE_ASSIGN, evaluate_mappings
+        from procedo.engine.flow.mapping_values import WRITE_SOURCE_ASSIGN, evaluate_mappings
+        from procedo.engine.pipeline.command_tail import variable_write_source
         from procedo.expr.context import expression_context, expression_functions_of
         from procedo.tasks.facts import attach_node, instance_facts, prev_task_snapshot
 

@@ -14,7 +14,7 @@ from sqlalchemy import select
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.wait_node import WaitMessage
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.persistence.orm import TaskHistoryRow
 

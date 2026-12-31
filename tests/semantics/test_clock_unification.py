@@ -13,8 +13,8 @@ from datetime import datetime, timedelta
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import MultiInstance, TaskDeadline
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 
 # 假钟起点 2026-01-01T00:00Z，阈值 +1h（墙钟 2026-10 早已越过——判例的判别力所在）
 GATE = "2026-01-01T01:00:00Z"

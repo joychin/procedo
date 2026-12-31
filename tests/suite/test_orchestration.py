@@ -7,7 +7,7 @@ import pytest
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import TaskNotAvailableError
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of, expect_position, reject_of, task_of

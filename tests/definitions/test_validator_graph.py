@@ -56,8 +56,8 @@ def test_closed_subgraph_without_exit_warns(registry):
 
 def test_deploy_allows_graph_lint_warnings(tmp_path):
     """带无出口子图的定义仍可发布（WARNING 不拦）——lint 是质量告警非正确性拦截。"""
-    from procedo.engine.config import EngineConfig
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.config import EngineConfig
+    from procedo.engine.pipeline.engine import ProcessEngine
 
     engine = ProcessEngine(EngineConfig(db_file=tmp_path / "lint.db"))
     try:

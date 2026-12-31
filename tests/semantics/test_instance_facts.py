@@ -12,7 +12,7 @@ from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.dry_run import simulate_route
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 
 @pytest.fixture

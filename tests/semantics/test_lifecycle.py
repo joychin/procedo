@@ -8,7 +8,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import load_definition_file
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import TaskNotAvailableError
 from tests.conftest import EXAMPLES_DIR
 
@@ -180,7 +180,7 @@ def test_optimistic_lock_retry(engine: ProcessEngine, monkeypatch: pytest.Monkey
     def flaky_factory():
         return original()
 
-    import procedo.engine.ops as ops
+    import procedo.engine.pipeline.ops as ops
 
     real_run_once = ops._run_once
 
@@ -218,7 +218,7 @@ def test_engine_core_has_no_kind_branches():
         r"""|\bcase\s+["'](?:""" + kinds + r""")["']"""  # case 分支字面量
     )
     offenders = []
-    for path in engine_dir.glob("*.py"):
+    for path in engine_dir.rglob("*.py"):
         for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if pattern.search(line) and "test" not in path.name:
                 offenders.append(f"{path.name}:{line_no}: {line.strip()}")

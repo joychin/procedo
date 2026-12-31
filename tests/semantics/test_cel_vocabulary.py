@@ -14,8 +14,8 @@ from procedo import contrib
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition, ProcessVariable
 from procedo.definitions.validator import IssueLevel, validate_definition
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.participants.org_directory import OrgDirectory
 
@@ -80,7 +80,7 @@ def test_formula_unknown_function_without_registry_raises_incident():
     故障单由独立事务记录（open，带 instance_id 归因）——启动期引擎既有语义。
     在途节点的公式失败则挂起实例（错误二分主路径，见 incident_service）。
     """
-    from procedo.engine.kernel import EngineExecutionError
+    from procedo.engine.pipeline.kernel import EngineExecutionError
     from procedo.errors import InstanceNotFoundError
 
     bare = ProcessEngine(EngineConfig(org=ORG))  # 未配 expression_functions

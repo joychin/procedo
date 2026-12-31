@@ -11,7 +11,7 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import InstanceNotFoundError
 from tests.suite.features import covers
 from tests.suite.walkthrough import complete_of

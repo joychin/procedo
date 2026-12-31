@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from procedo.engine.ops import CommandContext
+from procedo.engine.pipeline.ops import CommandContext
 from procedo.errors import TaskNotAvailableError
 from procedo.events.domain import DomainEvent
 from procedo.persistence.orm import TaskHistoryRow, TaskRow
@@ -21,7 +21,7 @@ from procedo.tasks.models import TaskCompleteResult
 from procedo.tasks.vote import vote_criteria
 
 if TYPE_CHECKING:
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.engine import ProcessEngine
     from procedo.persistence.orm import ProcessInstanceRow
 
 __all__ = ["RejectMixin"]
@@ -86,8 +86,8 @@ class RejectMixin:
         variables: dict[str, Any] | None,
     ) -> TaskCompleteResult:
         from procedo.definitions.builtin import UserTaskSpec
-        from procedo.engine.errors import EngineExecutionError
-        from procedo.engine.kernel import RejectTargetMissing
+        from procedo.engine.pipeline.errors import EngineExecutionError
+        from procedo.engine.pipeline.kernel import RejectTargetMissing
         from procedo.persistence.orm import TokenRow as _TokenRow
 
         task = ctx.session.get(TaskRow, task_id)
@@ -160,12 +160,12 @@ class RejectMixin:
                 now=self._engine.config.now(),  # 与办理侧出口同一时钟
             )
         except EngineExecutionError as error:
-            from procedo.engine.errors import attribute_node_error
+            from procedo.engine.pipeline.errors import attribute_node_error
 
             attribute_node_error(error, node.code)
             raise
         if not exit_hit:
-            from procedo.engine.context import RuntimeNodeContext
+            from procedo.engine.pipeline.context import RuntimeNodeContext
 
             node_ctx = RuntimeNodeContext(kernel, ctx.session, instance, node, token)
             kernel.behavior_of(node).on_task_completed(node_ctx, task.id, "reject")
@@ -181,8 +181,8 @@ class RejectMixin:
         # 声明式 on_exit 补齐：修前驳回路径
         # 静默跳过宿主钩子。行为侧 on_exit 的剩余待办撤销已由下方 node_rejected
         # 归档等价实现，此处只补声明式（加行为钩子会双归档）
-        from procedo.engine.context import RuntimeNodeContext
-        from procedo.engine.declared_hooks import run_declared_hook
+        from procedo.engine.flow.declared_hooks import run_declared_hook
+        from procedo.engine.pipeline.context import RuntimeNodeContext
 
         try:  # 归因入帧：与 wait 路由同族——
             # 声明式 on_exit 失败（未注册/handler 异常）修前无节点定位、on_fail 不触发
@@ -191,7 +191,7 @@ class RejectMixin:
                 node.hooks.on_exit,
             )
         except EngineExecutionError as error:
-            from procedo.engine.errors import attribute_node_error
+            from procedo.engine.pipeline.errors import attribute_node_error
 
             attribute_node_error(error, node.code)
             raise

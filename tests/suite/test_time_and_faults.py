@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import complete_of, expect_position

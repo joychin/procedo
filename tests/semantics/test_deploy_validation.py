@@ -18,8 +18,8 @@ import pytest
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.validator import InvalidDefinition, IssueLevel, validate_definition
 from procedo.definitions.validator_deploy import check_deploy_references, string_literals
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 
 
 def _call_flow(code: str, target: str, binding: str | None = None):

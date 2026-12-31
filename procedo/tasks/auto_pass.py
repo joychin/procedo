@@ -16,7 +16,7 @@ from procedo.events.domain import DomainEvent
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from procedo.engine.kernel import Kernel
+    from procedo.engine.pipeline.kernel import Kernel
     from procedo.persistence.orm import TaskRow
 
 __all__ = ["archive_auto_pass"]

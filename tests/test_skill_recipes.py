@@ -20,7 +20,7 @@ from typer.testing import CliRunner
 
 from procedo.api import ProcessEngine, create_registry, load_definition, validate_definition
 from procedo.cli.app import app
-from procedo.engine.scenario import run_scenario
+from procedo.engine.simulation.scenario import run_scenario
 from procedo.errors import ProcedoError
 
 _SKILL = Path(__file__).resolve().parent.parent / "skills" / "procedo-integration" / "SKILL.md"

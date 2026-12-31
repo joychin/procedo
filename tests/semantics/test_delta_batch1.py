@@ -14,8 +14,8 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import MultiInstance
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import TaskNotAvailableError
 from procedo.participants.org_directory import Delegation, OrgDirectory
 from procedo.persistence.orm import TaskRow
@@ -169,7 +169,7 @@ def test_user_task_over_limit_suspends_with_incident():
     instance_id = engine.runtime.start_process("lim", start_user="u_s")
     task_a = engine.task.list_tasks(instance_id=instance_id)[0]
 
-    from procedo.engine.kernel import ParticipantLimitError
+    from procedo.engine.pipeline.kernel import ParticipantLimitError
 
     with pytest.raises(ParticipantLimitError):
         engine.task.complete(task_a.id, actor="u_a")
@@ -196,7 +196,7 @@ def test_cc_recipients_over_limit_raises():
     instance_id = engine.runtime.start_process("limcc", start_user="u_s")
     task_a = engine.task.list_tasks(instance_id=instance_id)[0]
 
-    from procedo.engine.kernel import ParticipantLimitError
+    from procedo.engine.pipeline.kernel import ParticipantLimitError
 
     with pytest.raises(ParticipantLimitError):
         engine.task.complete(task_a.id, actor="u_a")

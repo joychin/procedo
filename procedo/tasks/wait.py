@@ -12,15 +12,15 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from procedo.definitions.wait_node import WaitSpec
-from procedo.engine.context import RuntimeNodeContext
-from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.pipeline.context import RuntimeNodeContext
+from procedo.engine.pipeline.kernel import EngineExecutionError
 from procedo.expr.cel import FormulaError, evaluate_formula_value
 from procedo.runtime.behavior import NodeBehavior, NodeContext
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from procedo.engine.kernel import Kernel
+    from procedo.engine.pipeline.kernel import Kernel
     from procedo.persistence.orm import ProcessInstanceRow, TokenRow
 
 __all__ = ["WaitBehavior", "finish_wait", "schedule_wait_job"]
@@ -43,7 +43,7 @@ class WaitBehavior(NodeBehavior):
             return
         if spec.message is not None:
             assert ctx.token is not None
-            from procedo.engine.message_flow import subscribe_open
+            from procedo.engine.services.message_flow import subscribe_open
 
             command_ctx = ctx.kernel.command_ctx
             assert command_ctx is not None, "等待节点订阅须在命令事务内登记"
@@ -72,7 +72,7 @@ class WaitBehavior(NodeBehavior):
 
     def _correlation_key(self, ctx: NodeContext, spec: WaitSpec) -> str:
         """实例上下文求值一次并快照（Zeebe 同语义）；非 string=技术故障。"""
-        from procedo.engine.routing import evaluation_variables
+        from procedo.engine.flow.routing import evaluation_variables
 
         expression = spec.message.correlation_key if spec.message else None
         if not expression:
@@ -189,7 +189,7 @@ def finish_wait(
             }
         )
     except EngineExecutionError as error:
-        from procedo.engine.errors import attribute_node_error
+        from procedo.engine.pipeline.errors import attribute_node_error
 
         attribute_node_error(error, node.code)
         raise

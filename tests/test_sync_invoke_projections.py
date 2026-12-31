@@ -16,7 +16,7 @@ from procedo.cli.app import app
 from procedo.contrib.mcp.catalog import McpToolError, dispatch
 from procedo.definitions.builder import FlowBuilder as Builder
 from procedo.definitions.definition import ProcessDefinition, dump_definition
-from procedo.engine.config import EngineConfig
+from procedo.engine.pipeline.config import EngineConfig
 
 runner = CliRunner()
 

@@ -14,7 +14,7 @@ from sqlalchemy import select
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import InstanceDeadline, ProcessVariable
 from procedo.definitions.node import MultiInstance, TaskDeadline
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.persistence.orm import JobRow, TaskHistoryRow, TaskRow
 
@@ -263,7 +263,7 @@ def test_clock_carried_jobs_stay_virtual(engine: ProcessEngine):
 
 def test_clock_parse_rejects_junk():
     """时钟步骤校验：负数/未知形状报 ProcedoError。"""
-    from procedo.engine.simulation_controls import parse_controls
+    from procedo.engine.simulation.simulation_controls import parse_controls
 
     with pytest.raises(ProcedoError, match="advance_minutes"):
         parse_controls({"clock": [{"advance_minutes": -5}]})
@@ -292,8 +292,8 @@ def test_clock_consult_deferral_does_not_spin():
         .connect("m", "end")
         .build()
     )
-    from procedo.engine.simulation_runner import drive_simulation
-    from procedo.engine.simulation_start import start_simulation
+    from procedo.engine.simulation.simulation_runner import drive_simulation
+    from procedo.engine.simulation.simulation_start import start_simulation
 
     iid, controls = start_simulation(
         engine,
@@ -358,7 +358,7 @@ def _simulate_bounded(engine: ProcessEngine, timeout_s: float) -> dict:
 
 def test_virtual_strategy_failure_traced_without_selflock(tmp_path):
     """文件库：策略失败 → simulate 限时返回、Job 落 done+last_error（不再忙等）。"""
-    from procedo.engine.config import EngineConfig
+    from procedo.engine.pipeline.config import EngineConfig
 
     engine = ProcessEngine(EngineConfig(db_file=tmp_path / "vfail.db"))
     _deploy_failing_reassign(engine)
@@ -440,7 +440,7 @@ def test_scenario_clock_steps_feed_engine_clock():
     """场景 clock 步同样接引擎时钟：步后新建的时限与已办时刻都是虚拟的。"""
     from datetime import timedelta
 
-    from procedo.engine.scenario import run_scenario
+    from procedo.engine.simulation.scenario import run_scenario
 
     engine, fixed = _frozen_engine()
     engine.repository.deploy(

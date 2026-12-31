@@ -15,8 +15,8 @@ from typing import Any
 import pytest
 
 from procedo import contrib
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.invariants import assert_full_ledger
 from tests.suite.random_gen import STARTER, Generated, Step, generate
 from tests.suite.sequence_audit import route_rows

@@ -22,7 +22,7 @@ from pathlib import Path
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.validator import IssueLevel
 from procedo.definitions.validator_deploy import check_deploy_references
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -142,5 +142,5 @@ def test_worker_dead_letter_warns_with_module_logger_name(caplog):
         outcome = engine.worker_jobs.fail_job(job_id, worker_id="w-1", error="彻底失败", retries=0)
 
     assert outcome == "dead_letter"
-    records = [r for r in caplog.records if r.name == "procedo.engine.job_service"]
+    records = [r for r in caplog.records if r.name == "procedo.engine.services.job_service"]
     assert any("dead-letter" in r.getMessage() for r in records)

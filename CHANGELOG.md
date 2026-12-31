@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- **内核瘦身批 5：engine 按层拆 8 子包（内部布局重构，`procedo.api` 与对外门面不变）**：`procedo/engine/` 顶层 72 个业务模块按层迁入 `pipeline/`、`flow/`、`services/`、`records/`、`commands/`、`subprocess/`、`withdraw/`、`simulation/`（`records` 下 `task_records`/`token_records`/`token_children` 分别更名 `tasks.py`/`tokens.py`/`children.py`；`task_rework.py` 按 ⑯ 归 `withdraw/`）。包外深路径引用与测试 monkeypatch 字符串同步更新，无兼容 shim。核内核 `__name__` logger 名随模块路径变化（如 `procedo.engine.ops` → `procedo.engine.pipeline.ops`），按 logger 过滤日志的用户需同步。
+
 - **内核瘦身批 4：ORM 布局收口（内部重构，`procedo.api` 不变）**：15 张运行时表的 Row 定义按域迁入 `procedo/persistence/tables/`（`base.py` 单独持共享 `Base`），`procedo.persistence.orm` 改为唯一显式再出口（含此前未再导出的 `RouteDecisionRow`）；删除 `procedo.persistence.orm_v2`，`persistence/variable_index.py` 留原位。表名与字段结构零变化。
 
 - **内核瘦身批 3：核心依赖 extras 化与传输文档改判**：

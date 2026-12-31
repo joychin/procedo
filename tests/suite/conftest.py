@@ -12,8 +12,8 @@ import pytest
 
 from examples.org_directory import DirectoryStore
 from procedo import contrib
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.participants.org_directory import OrgDirectory
 from tests.suite.world_catalog import STATIC_WORLD_CODES, STORE_WORLD_CODES, build_definition
 from tests.suite.world_flows_time import FakeClock

@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.persistence.orm import VariableIndexRow
 from procedo.persistence.variable_index import instances_by_variable
 

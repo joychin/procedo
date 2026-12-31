@@ -15,7 +15,7 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 
 @pytest.fixture

@@ -14,7 +14,7 @@ import sys
 import pytest
 
 from procedo.api import FlowBuilder, ProcessEngine
-from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.pipeline.kernel import EngineExecutionError
 
 
 def _deep_chain(code: str, count: int):

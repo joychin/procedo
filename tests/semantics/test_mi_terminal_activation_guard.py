@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import TaskNotAvailableError
 from procedo.persistence.orm import ProcessInstanceRow, TokenRow
 

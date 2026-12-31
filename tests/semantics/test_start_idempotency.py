@@ -12,9 +12,9 @@ import pytest
 from sqlalchemy import func, select
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.ops import LockConflictError
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.ops import LockConflictError
 from procedo.errors import DuplicateStartError
 from procedo.persistence.orm import ProcessInstanceRow
 

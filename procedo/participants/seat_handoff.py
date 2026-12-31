@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.pipeline.kernel import EngineExecutionError
 
 if TYPE_CHECKING:
     from procedo.definitions.builtin import UserTaskSpec

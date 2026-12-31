@@ -48,33 +48,36 @@ from procedo.definitions.validator import (
 # 公开方法的返回模型（宿主标注返回类型不再需要深路径 import——
 # 投影纪律声明深路径不稳定）。
 from procedo.definitions.versioning import VersionVerdict
+from procedo.engine.commands.variable_actions import VariableChangeInfo
 
 # 目录持久化实现：DB 版目录此前仓内仅 tests 可达，宿主
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.errors import (
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.errors import (
     EngineExecutionError,
     NodeError,
     NoParticipantError,
     ParticipantCountMismatchError,
     ParticipantLimitError,
 )
-from procedo.engine.history_service import HistoryService, Page
-from procedo.engine.history_trace import TraceEntry
-from procedo.engine.job_service import JobClaim, JobService, JobStateError
-from procedo.engine.message_service import MessageService
-from procedo.engine.ops import LockConflictError
-from procedo.engine.repository_service import RepositoryService
-from procedo.engine.runtime_service import RuntimeService
+from procedo.engine.pipeline.ops import LockConflictError
+from procedo.engine.services.history_service import HistoryService, Page
+from procedo.engine.services.history_trace import TraceEntry
+from procedo.engine.services.job_service import JobClaim, JobService, JobStateError
+from procedo.engine.services.message_service import MessageService
+from procedo.engine.services.repository_service import RepositoryService
+from procedo.engine.services.runtime_service import RuntimeService
+from procedo.engine.services.task_service import TaskService
 
 # 模拟/场景：控制面与运行器（设计器与 CLI 同源；投影面只准经本门面）
-from procedo.engine.scenario import ScenarioReport, parse_scenario, run_scenario
-from procedo.engine.simulation import SimulationReport
-from procedo.engine.simulation_controls import SimulationControls, parse_controls
-from procedo.engine.simulation_runner import drive_simulation
-from procedo.engine.task_service import TaskService
-from procedo.engine.variable_actions import VariableChangeInfo
-from procedo.engine.withdraw_strategies import WithdrawRebuildStrategy
+from procedo.engine.simulation.scenario import ScenarioReport, parse_scenario, run_scenario
+from procedo.engine.simulation.simulation import SimulationReport
+from procedo.engine.simulation.simulation_controls import (
+    SimulationControls,
+    parse_controls,
+)
+from procedo.engine.simulation.simulation_runner import drive_simulation
+from procedo.engine.withdraw.withdraw_strategies import WithdrawRebuildStrategy
 from procedo.errors import (
     ConditionError,
     DefinitionConflictError,

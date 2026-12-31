@@ -9,7 +9,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from procedo.definitions.flow import SequenceFlow
-from procedo.engine.routing import evaluation_variables, select_outgoing
+from procedo.engine.flow.routing import evaluation_variables, select_outgoing
 from procedo.expr.catalog import identifier_entries, positions_of, reserved_identifiers
 from procedo.expr.cel import evaluate_formula_value
 from procedo.expr.context import expression_context

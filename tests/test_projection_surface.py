@@ -121,11 +121,11 @@ def test_guard_rejects_relative_and_dynamic_imports() -> None:
     assert not _offenders("from .helper import thing\n", "procedo.contrib", rel)
     assert not _offenders("from ..rest import _common\n", "procedo.contrib", rel)
     assert _offenders(
-        "import importlib\nimportlib.import_module('procedo.engine.kernel')\n",
+        "import importlib\nimportlib.import_module('procedo.engine.pipeline.kernel')\n",
         "procedo.contrib",
         rel,
     )
-    assert _offenders("k = __import__('procedo.engine.kernel')\n", "procedo.contrib", rel)
+    assert _offenders("k = __import__('procedo.engine.pipeline.kernel')\n", "procedo.contrib", rel)
     assert not _offenders(
         "import importlib\nimportlib.import_module('procedo.api')\n", "procedo.contrib", rel
     )

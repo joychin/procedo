@@ -12,7 +12,7 @@ from sqlalchemy import select
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.contract import InputContractError
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import InstanceNotFoundError
 from procedo.persistence.orm import EventOutboxRow, VariableHistoryRow, VariableIndexRow
 

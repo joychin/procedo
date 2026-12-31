@@ -34,7 +34,7 @@ from procedo.definitions.node import FlowNode
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from procedo.engine.kernel import Kernel
+    from procedo.engine.pipeline.kernel import Kernel
     from procedo.persistence.orm import ProcessInstanceRow, TaskRow, TokenRow
 
 __all__ = [
@@ -266,7 +266,7 @@ class NodeBehavior:
         多条入边的等待/竞速由 kernel 推进门（advance_policy）决定，不经本钩子。
         ``ctx.routing_extra`` 的一次性求值变量在此合并（wait 结果快照即走此路）。
         """
-        from procedo.engine.routing import route_outgoing
+        from procedo.engine.flow.routing import route_outgoing
 
         return route_outgoing(ctx, extra_variables=ctx.routing_extra or None)
 

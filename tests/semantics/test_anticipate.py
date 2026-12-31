@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.persistence.orm import EventOutboxRow, TaskRow
 
@@ -157,7 +157,7 @@ def test_anticipate_treats_wait_as_blocking():
     node_exit/instance_complete 均为 True。
     """
     from procedo.definitions.builder import FlowBuilder
-    from procedo.engine.engine import ProcessEngine
+    from procedo.engine.pipeline.engine import ProcessEngine
 
     local = ProcessEngine()
     local.repository.deploy(

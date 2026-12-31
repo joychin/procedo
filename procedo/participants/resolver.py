@@ -17,7 +17,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from procedo.engine.kernel import EngineExecutionError, NoParticipantError, ParticipantLimitError
+from procedo.engine.pipeline.kernel import (
+    EngineExecutionError,
+    NoParticipantError,
+    ParticipantLimitError,
+)
 from procedo.expr.cel import FormulaError, evaluate_formula_value, references_identifier
 from procedo.expr.context import expression_context
 from procedo.participants.roster import dedupe as _dedupe

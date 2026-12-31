@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.context import RuntimeNodeContext
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.routing import route_outgoing
+from procedo.engine.flow.routing import route_outgoing
+from procedo.engine.pipeline.context import RuntimeNodeContext
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.persistence.orm import ProcessInstanceRow, TokenRow
 
 
@@ -32,7 +32,7 @@ def test_route_outgoing_extra_variables_and_audit_switch() -> None:
     iid = engine.runtime.start_process("route_conv", start_user="u0")
     task = next(t for t in engine.task.list_tasks(instance_id=iid) if t.activity_code == "u")
 
-    from procedo.engine.ops import CommandContext
+    from procedo.engine.pipeline.ops import CommandContext
 
     def _command(cctx: CommandContext) -> tuple[list[str], list[str]]:
         session = cctx.session

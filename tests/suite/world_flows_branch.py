@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition, ProcessVariable
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 
 
 def branch_matrix_definition() -> ProcessDefinition:

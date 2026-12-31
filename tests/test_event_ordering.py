@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from procedo.api import FlowBuilder, IdempotentSink, OutboxConsumer, ProcessEngine
-from procedo.engine.config import EngineConfig
+from procedo.engine.pipeline.config import EngineConfig
 
 
 class FakeClock:

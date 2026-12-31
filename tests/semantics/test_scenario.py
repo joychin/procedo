@@ -10,10 +10,10 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine import scenario_snapshot, scenario_steps
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.scenario import parse_scenario, run_scenario
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.simulation import scenario_snapshot, scenario_steps
+from procedo.engine.simulation.scenario import parse_scenario, run_scenario
 from procedo.errors import ProcedoError
 
 
@@ -350,7 +350,7 @@ def test_review_stub_applies_inside_child_instance(engine: ProcessEngine):
 
 def test_review_assertion_robustness(engine: ProcessEngine):
     """P2：断言对不可比/形状错不抛（当不满足），op 缺 value 不算过。"""
-    from procedo.engine.scenario_checks import match_expected
+    from procedo.engine.simulation.scenario_checks import match_expected
 
     assert match_expected(None, {"op": ">", "value": 1}) is False
     assert match_expected(None, {"op": "!=", "value": 1}) is True

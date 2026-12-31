@@ -28,8 +28,8 @@ from examples.org_directory import DirectoryStore
 from procedo import contrib
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessVariable
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from tests.suite.features import covers, covers_node
 from tests.suite.walkthrough import complete_of, expect_position

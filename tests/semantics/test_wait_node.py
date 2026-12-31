@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition, ProcessVariable
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.persistence.orm import (
     MessageBufferRow,
@@ -293,7 +293,7 @@ class _Clock:
 
 
 def _clock_engine() -> tuple[ProcessEngine, _Clock]:
-    from procedo.engine.config import EngineConfig
+    from procedo.engine.pipeline.config import EngineConfig
 
     clock = _Clock()
     return ProcessEngine(EngineConfig(now=clock)), clock

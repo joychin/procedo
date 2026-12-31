@@ -10,7 +10,7 @@ import threading
 from typing import Any
 
 from procedo.api import FlowBuilder, MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 
 

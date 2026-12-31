@@ -10,8 +10,8 @@ from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.builtin import RouteMode
 from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.node import MultiInstance
-from procedo.engine.engine import ProcessEngine
-from procedo.engine.kernel import DeadLoopError, RouteError
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.engine.pipeline.kernel import DeadLoopError, RouteError
 from procedo.expr.cel import FormulaError, evaluate_formula
 
 
@@ -261,7 +261,7 @@ def test_formula_via_branch(engine: ProcessEngine):
 
 def test_condition_error_wrapped(engine: ProcessEngine):
     """公式引用未提供变量 → 技术故障：命令失败回滚（实例行不落库）+ 故障单（单轨语义，spec §8）。"""
-    from procedo.engine.kernel import EngineExecutionError
+    from procedo.engine.pipeline.kernel import EngineExecutionError
     from procedo.errors import InstanceNotFoundError
 
     definition = (

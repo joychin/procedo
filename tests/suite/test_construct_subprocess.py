@@ -11,7 +11,7 @@ sub_process_finished 的结算判定（_CHILD_SETTLED_STATES）保证不回归�
 from __future__ import annotations
 
 from procedo.definitions.builder import FlowBuilder
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.features import covers, covers_node
 from tests.suite.invariants import assert_no_dangling
 from tests.suite.walkthrough import complete_of, reject_of

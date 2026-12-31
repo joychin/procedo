@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from procedo import contrib
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from tests.suite.features import covers, covers_node
 from tests.suite.world_catalog import build_definition
 from tests.suite.world_org import build_static_org

@@ -22,7 +22,7 @@ from procedo.api import (
     ProcessEngine,
     create_registry,
 )
-from procedo.engine.withdraw_hooks import invoke_withdraw_hook
+from procedo.engine.withdraw.withdraw_hooks import invoke_withdraw_hook
 
 
 def _serial_engine(assignees: list[str] | None = None) -> ProcessEngine:
@@ -258,7 +258,7 @@ def test_simulated_instance_never_invokes_external_withdraw_hook():
     """T16：模拟实例跳过撤销钩子本体，即使行为会抛错也不产生副作用或事件。"""
     from types import SimpleNamespace
 
-    from procedo.engine.ops import CommandContext
+    from procedo.engine.pipeline.ops import CommandContext
 
     called: list[str] = []
 

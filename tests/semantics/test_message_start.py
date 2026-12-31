@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition, StartMessageDecl
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import ProcedoError
 from procedo.persistence.orm import MessageBufferRow, ProcessInstanceRow
 
@@ -186,7 +186,7 @@ def test_input_contract_violation_fails_publish():
 def test_start_declaration_parse_is_cached_per_definition_row() -> None:
     """启动声明解析缓存（第三十二轮）：行内容发布即不可变——按定义行 id 缓存
     解析结果；publish 仍每次查行（retire 即查无），新版本新行独立解析。"""
-    from procedo.engine.message_start import _DECL_CACHE
+    from procedo.engine.services.message_start import _DECL_CACHE
 
     engine = ProcessEngine()
     _deploy(engine, _flow(), StartMessageDecl(name="evt_cached"))

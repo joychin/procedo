@@ -16,7 +16,7 @@ import pytest
 
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.builtin import MultiInstance
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import TaskNotAvailableError
 from procedo.persistence.orm import TaskRow
 

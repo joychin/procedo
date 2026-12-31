@@ -18,7 +18,7 @@ from procedo.definitions.versioning import (
     compute_verdict,
     content_hash_of,
 )
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.events.domain import DomainEvent
 from procedo.persistence.orm import EventOutboxRow, ProcessDefinitionRow
 

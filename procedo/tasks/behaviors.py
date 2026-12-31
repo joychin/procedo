@@ -15,7 +15,7 @@ from procedo.definitions.builtin import (
     UserTaskSpec,
     WaitSpec,
 )
-from procedo.engine.kernel import EngineExecutionError
+from procedo.engine.pipeline.kernel import EngineExecutionError
 from procedo.errors import UnknownHandler
 from procedo.runtime.behavior import (
     NodeBehavior,
@@ -44,7 +44,7 @@ __all__ = [
 def register_builtin_behaviors(registry: NodeRegistry) -> None:
     """把内置行为接入注册表（与自定义行为同一入口）。"""
     from procedo.definitions.builtin import BranchSpec
-    from procedo.engine.branch import BranchBehavior
+    from procedo.engine.flow.branch import BranchBehavior
 
     registry.register("start", StartSpec, StartBehavior, replace=True)
     registry.register("end", EndSpec, EndBehavior, replace=True)
@@ -108,7 +108,7 @@ class EndBehavior(NodeBehavior):
         definition = ctx.kernel.definition_of(ctx.session, ctx.instance)
         # 结果信封先于收尾求值：本节点的 outcome/code/message 进 FlowResult
         # （complete_instance 对已有 result 不再覆盖；求值错＝技术故障，整笔回滚）
-        from procedo.engine.flow_result import resolve_flow_result
+        from procedo.engine.flow.flow_result import resolve_flow_result
 
         ctx.instance.result = resolve_flow_result(
             ctx.session,
@@ -140,8 +140,8 @@ class ServiceTaskBehavior(NodeBehavior):
     def on_enter(self, ctx: NodeContext) -> None:
         spec = self.spec
         if ctx.instance.simulated:  # stub（行业共识：模拟绝不执行外部副作用）
-            from procedo.engine.simulation_controls import simulation_stub_of
-            from procedo.engine.simulation_fault import simulation_fault
+            from procedo.engine.simulation.simulation_controls import simulation_stub_of
+            from procedo.engine.simulation.simulation_fault import simulation_fault
 
             engine = getattr(ctx.kernel, "engine", None)
             fault = simulation_fault(engine, ctx.instance.id, spec.code)
@@ -185,11 +185,11 @@ class CallActivityBehavior(NodeBehavior):
     spec: CallActivitySpec
 
     def on_enter(self, ctx: NodeContext) -> None:
-        from procedo.engine.subprocess_support import start_sub_process
+        from procedo.engine.subprocess.subprocess_support import start_sub_process
 
         spec = self.spec
         if ctx.instance.simulated:  # 模拟故障注入：子流程「启动失败」，不建子实例
-            from procedo.engine.simulation_fault import simulation_fault
+            from procedo.engine.simulation.simulation_fault import simulation_fault
 
             fault = simulation_fault(
                 getattr(ctx.kernel, "engine", None), ctx.instance.id, spec.code
@@ -199,7 +199,7 @@ class CallActivityBehavior(NodeBehavior):
         start_sub_process(ctx, spec)
 
     def try_complete(self, ctx: NodeContext) -> bool:
-        from procedo.engine.subprocess_support import sub_process_finished
+        from procedo.engine.subprocess.subprocess_support import sub_process_finished
 
         spec = self.spec
         return sub_process_finished(ctx, spec)
@@ -216,7 +216,7 @@ class CcTaskBehavior(NodeBehavior):
     spec: CcTaskSpec
 
     def on_enter(self, ctx: NodeContext) -> None:
-        from procedo.engine.cc_support import create_cc_items
+        from procedo.engine.flow.cc_support import create_cc_items
 
         spec = self.spec
         if not ctx.instance.simulated:  # 模拟不建传阅件

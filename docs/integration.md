@@ -298,8 +298,8 @@ handlers，web/rest/mcp 三面统一经 `contrib.assembly`）、`PROCEDO_VOCABUL
 ## 接入你的日志体系
 
 内核日志只有一个发声通道：标准库 logging 的层级命名空间。每个 logger 名
-等于所在模块的全路径（`procedo.engine.ops`、`procedo.jobs.scheduler`、
-`procedo.engine.job_service`、`procedo.definitions.validator_deploy`），
+等于所在模块的全路径（`procedo.engine.pipeline.ops`、`procedo.jobs.scheduler`、
+`procedo.engine.services.job_service`、`procedo.definitions.validator_deploy`），
 包根已挂 `NullHandler`——宿主不配置日志时引擎完全静默、不产生警告。
 内核不做 `basicConfig`、不内置任何日志后端：「要不要出声、用什么后端」
 是宿主的决定。
@@ -328,9 +328,9 @@ logging.getLogger("procedo.engine").setLevel(logging.WARNING)  # 引擎主体静
 
 | 等级 | 语义 | 发声点 |
 | --- | --- | --- |
-| DEBUG | 命令追踪（成功命令耗时） | `procedo.engine.ops` |
-| WARNING | 需运维看见、但流程继续：乐观锁重试、部署校验告警、Job 失败退避重试、Job 进入 dead-letter | `procedo.engine.ops` / `procedo.definitions.validator_deploy` / `procedo.jobs.scheduler` / `procedo.engine.job_service` |
-| ERROR（带堆栈） | 已落库但执行的环节失败：on_fail 钩子执行失败、故障单记录失败（故障单本身照常落库，日志不吞账） | `procedo.engine.fail_hooks` / `procedo.engine.ops` |
+| DEBUG | 命令追踪（成功命令耗时） | `procedo.engine.pipeline.ops` |
+| WARNING | 需运维看见、但流程继续：乐观锁重试、部署校验告警、Job 失败退避重试、Job 进入 dead-letter | `procedo.engine.pipeline.ops` / `procedo.definitions.validator_deploy` / `procedo.jobs.scheduler` / `procedo.engine.services.job_service` |
+| ERROR（带堆栈） | 已落库但执行的环节失败：on_fail 钩子执行失败、故障单记录失败（故障单本身照常落库，日志不吞账） | `procedo.engine.flow.fail_hooks` / `procedo.engine.pipeline.ops` |
 
 两条边界（架构约定，不是风格建议）：
 

@@ -63,7 +63,7 @@ def test_dynamic_event_sites_use_enum_members():
     成员（改成裸字符串时本测试先红）；message 面经 emit_message_event 形参
     类型 DomainEvent 收口（mypy strict 兜住调用侧）。
     """
-    src = (REPO_ROOT / "procedo/engine/terminate_cascade.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "procedo/engine/flow/terminate_cascade.py").read_text(encoding="utf-8")
     assert "DomainEvent.PROCESS_TERMINATED" in src
     assert "DomainEvent.PROCESS_CANCELLED" in src
     strategies_src = (REPO_ROOT / "procedo/jobs/strategies.py").read_text(encoding="utf-8")

@@ -15,8 +15,8 @@ from procedo import contrib
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.definition import ProcessDefinition
 from procedo.definitions.validator import InvalidDefinition, IssueLevel
-from procedo.engine.config import EngineConfig
-from procedo.engine.engine import ProcessEngine
+from procedo.engine.pipeline.config import EngineConfig
+from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.participants.org_directory import OrgDirectory
 
 ORG = OrgDirectory.from_dict(
