@@ -34,6 +34,7 @@ pip install procedo                  # or: uv add procedo  (engine core + CLI, 7
 pip install "procedo[jobs]"          # optional: APScheduler background job polling
 pip install "procedo[migrations]"    # optional: Alembic for production schema upgrades
 pip install "procedo[conformance]"   # optional: host contract test suite (incl. fastapi)
+pip install "procedo[callers]"       # optional: httpx for the bundled http_request handler example
 ```
 
 The PyPI wheel contains the engine core, the `procedo` CLI, hostkit helpers, the conformance

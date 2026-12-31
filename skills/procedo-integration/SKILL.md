@@ -22,6 +22,7 @@ procedo 是可独立部署的审批流程引擎（Python 包，SQLite 起步）�
 pip install procedo                       # 核心引擎 + CLI + hostkit + 21 工具 MCP 契约核
 pip install "procedo[jobs]"               # 用 engine.jobs.start() 进程内轮询才需要（APScheduler）；外部跑 procedo tick 可不装
 pip install "procedo[migrations]"         # 用 Alembic 增量迁移才需要（migrations/ 与 alembic.ini 在 sdist/源码内，不进 wheel）
+pip install "procedo[callers]"            # 用预置 http_request 调用器例子才需要（httpx）；sql_execute 只要核心依赖
 # 跑 Web 示例另装 fastapi + "uvicorn[standard]"（examples/rest 缺 procedo[jobs] 时会降级告警启动、HTTP 照跑）
 # 跑 MCP stdio 示例另装 "mcp>=1.10.1,<2"（契约核在 wheel，stdio 壳 examples/mcp/server.py 在 sdist/源码内）
 ```
@@ -325,6 +326,10 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
   其它节点不能声明出错处理（它们的失败是图纸缺陷，兜底救不了，发布期 ERROR）。
 - **handler 想带错误码**：`raise NodeError(code, message)`（`from procedo.api import NodeError`），
   出错连线按码分流；不带的错误码是异常类名（如 `TimeoutError`）。
+- **抖动用当场重试，别急着兜底**：`"retry": {"max_retries": 3, "backoff_seconds": 1}`——动作失败时
+  在同一命令内原地重试（等待逐次翻倍、单次最多 60 秒），每次失败尝试写的变量 / 发的事件都回滚，
+  全部失败才走 `on_error`。只治「几秒内能完」的抖动：等待期间流程事务不提交、调用方请求挂着，
+  长耗时或可能跨进程重启的活走 handler 内 `create_worker_job` + `wait`。不写 `retry`＝不重试。
 - **试跑时验兜底**：模拟控制面 `stubs` 里写 `{"节点": {"$error": {"code": "...", "message": "..."}}}`
   注入故障——Python `engine.runtime.simulate(..., controls={"stubs": ...})` 的报告 `errors_handled`
   列出被接住的出错与走的分支；设计器里写场景脚本（`controls.stubs` 同一写法 + 选路断言
@@ -395,6 +400,32 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
   ]
 }
 ```
+
+## 调数据库 / 调 HTTP：两个可抄的调用器例子
+
+`procedo.contrib.callers` 里有 `sql_execute` / `http_request` 两个**实现例子**（不是引擎契约，
+按需拷改）。它们是普通 handler，经 `engine.register_handler` 注册后节点上写 `action` 即可：
+
+```python
+from procedo.contrib.callers import http_request, sql_execute
+engine.register_handler("sql_execute", sql_execute(target_engine))              # 宿主在引擎侧建好 Engine
+engine.register_handler("http_request", http_request(httpx.Client(headers=AUTH)))  # 凭据只在 Client 上
+```
+
+```json
+{ "code": "mark_paid", "kind": "service_task", "action": "sql_execute", "retry": {"max_retries": 2},
+  "params": { "sql": "update orders set status = :status where id = :id",
+              "params": {"status": "paid", "id": "$order_id"}, "write_to": "db" } }
+```
+
+- 参数里以 `$` 开头的字符串按变量名取实例变量（`"$order_id"`）；SQL 的 `:name` 走驱动绑定，别拼接。
+- 结果写进 `write_to` 指定的变量：`sql_execute` 是 `{"rows": [...], "rowcount": n}`，
+  `http_request` 是 `{"status_code", "headers", "body"}`（非 2xx 缺省算失败，交给 `on_error`）。
+- **凭据只从宿主配置来**：流程定义里只有业务参数，密码 / Token 不进流程图；宿主 Client 上的
+  请求头优先于流程参数里的同名头。`http_request` 需要 `pip install "procedo[callers]"`（httpx）。
+- **不做留痕**：引擎与调用器都不发事件、不写审计——要审计就在自己的 handler 里做。
+  `sql_execute` 允许任意 SQL（含增删改）：生产用独立账号 + 最小权限，把「能部署流程定义」
+  当「有数据库写权限」管。`http_request` 不限制出网：SSRF 风险归宿主，建议在网络层限制引擎进程出网。
 
 ## 子流程：等不等、独不独立（两个开关各管一件事）
 

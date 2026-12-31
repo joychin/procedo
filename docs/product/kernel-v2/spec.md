@@ -131,7 +131,7 @@
 | start | 起点，一个图一个 | 无 |
 | end | 终点，令牌到这里消失；全消失则实例完成 | 【2026-12-30 同步调用批】outcome（业务结果 success/failure，进结果信封——实例状态恒 completed，与引擎级 failed 分开）；response_code/response_message（覆盖流程级默认响应码/描述，字面量；空＝成功 0/success、失败 1/failure）。多个终点各自表达不同业务出口（设计器 end 自此不再单例） |
 | user_task | 人工任务：等人操作（定义详见第 5.1 章） | assignee/assignees/candidate_users/candidate_groups（取人，支持表达式）；multi_instance（会签，见下）；reject_target（驳回到哪个节点）；auto_pass_originator/previous/participated（命中者自动通过）；originator_to_manager（发起人在名单里时席位交给其上级——**换人**不是跳过：名单原位顶替、上级真办这一票；上级查无或已在名单＝席位撤销，全空走无参与者兜底；与 auto_pass_originator 设计期互斥；需目录 manager_of，取不到＝技术故障、不静默放行成自批；只动指派名单，候选槽不走【2026-12-26】）；no_participant_policy（找不到人：raise 报错/to_admins 转管理员）；**priority**（任务优先级 0–100，缺省 50，越小越低——待办中心排序/筛选维度【第三十二轮】）；deadlines（超时动作列表，见 5.1；【v2.2】现状单策略 timeout 为其退化形态，validate 兼容读取。**豁免成文【2026-10-13 收尾批拍板】**：此兼容读取为本仓「零兼容」哲学的**唯一明文例外**——FlowNode 为 extra=allow，删字段会让旧图纸的 timeout 键静默失效（比现状更糟），故保留翻译层并在此登记） |
-| service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2）；**on_error / error_mappings【2026-12-30 出错处理批】**（出错处置：fail 缺省＝挂起+故障单不变；continue＝出错段回滚后照常完结走普通出边；route＝走出错连线；error_mappings 在处置时刻求值写入变量，`error.*` 可用。详 5.2 与 assign-and-error-handling-design.md） |
+| service_task | 系统任务：程序自动执行（详见 5.2） | action（在 HandlerRegistry 注册的动作名，引擎内形态）；params（参数字典）；【v2】mode: handler\|worker（worker＝外部程序领取执行，此时 job_type 声明任务类型，见 5.2）；**on_error / error_mappings【2026-12-30 出错处理批】**（出错处置：fail 缺省＝挂起+故障单不变；continue＝出错段回滚后照常完结走普通出边；route＝走出错连线；error_mappings 在处置时刻求值写入变量，`error.*` 可用。详 5.2 与 assign-and-error-handling-design.md）；**retry【第四十四轮批 2】**＝`{max_retries, backoff_seconds}`（可选；动作失败时在同一命令内原地重试——每次尝试包存档点 + 命令级缓冲复原，失败尝试不留痕；等待逐次翻倍、单次上限 60 秒、不推进引擎时钟；全部失败才走 on_error；只治几秒内能完的抖动） |
 | call_activity | 子流程：调起另一个流程定义当一个节点用 | process_code；binding【v2.3 第十一批】（latest 缺省=运行期解析最新版，目标未发布 deploy 仅 WARNING；deployment=部署时必须已发布，ERROR——Zeebe bindingType 同义；**两值都不锁运行期版本【第二十轮明示，审计 D6-a】**：进入节点时恒解析最新 published，父流程长跑期间子定义发新 major 会静默切版——长跑锁定场景需宿主自管版本引用）；**多实例子流程**（两种展开来源二选一【2026-12-30 增 items】：subjects 取人表达式＝每人一子实例、输入映射注入 `subject`；items 数据表达式＝每条数据一子流程、输入映射注入 `item`/`index`；parent_index 记迭代序、输出按索引对齐聚合；completion 公式注入 child_total/completed/failed 只做提前收工；output collect＝index 对齐聚合 null 占位，空集合＝立即完成——**0 子短路在 completion 求值之前**：公式无从判定，不能挡完成【第二十五轮】）｜**wait_for_completion / independent【第四十四轮，BPM 引擎 reusable sub-process 两属性模型】**：等不等（缺省 true＝父令牌等全部子结算、输出映射此时回写；false＝发起即走、不回传）× 独不独立（缺省 false＝绑树，父终止/取消/撤回时子一并结算；true＝子不参与父级联、创建时定格在 `wf_process_instance.independent`，归属仍经 parent 指针可查）；四组合三种合法，不等+绑树 ERROR `call_activity.detached_bound`（父会很快走完并把刚发起的子取消）；不等却配 output_mappings / MI 提前收工、独立却配 MI 提前收工各 ERROR；旧键 `is_synchronous` 显式拒绝（`legacy_is_synchronous`，true/false 一律——它从未被引擎消费）；input_mappings/output_mappings（变量进出映射） |
 | assign | 变量赋值【2026-12-30】：进入即按 mappings（变量名 → CEL 值表达式）求值写入实例变量、随即完成——简单计算不必写 Python | mappings（dict[str,str]；求值上下文＝实例变量 + initiator/instance/now + node()/prev_task；裸标识符缺键→None；写入口＝节点输出边界；写方 `node_assign` 进变量血缘；replay_safe：纯变量派生，撤回重走按当前变量重算） |
 | cc_task | 传阅：给人看一眼，不卡流程 | recipients（接收人列表，支持表达式）；advance_policy 恒 any |
@@ -424,7 +424,7 @@ git 里的 JSON 文件         ← 编辑态事实来源：人和 AI 只改这�
 
 1. `activate_jobs(types, max, visibility_timeout, request_timeout)`：批量领活。领到即「租」住（写 worker_id + lease_until）；
 2. 干完 `complete_job(job_id, output)`；失败 `fail_job(job_id, error, retries, backoff)`——还剩几次重试由 worker 自己报；
-3. **租约到期没交货 → 别人可以重新领**。因此交付语义是「至少一次」，worker 必须自己幂等（文档级承诺，写进 AGENTS.md）；
+3. **租约到期没交货 → 别人可以重新领，原持有者亦不可再汇报**【第四十四轮批 1：过期即拒、不自动续租——唯一真实口子是「过期且无人重领时原持有者仍可交差」】。因此交付语义是「至少一次」，worker 必须自己幂等（文档级承诺，写进 AGENTS.md）；
 4. 重试参数：默认初次 1 秒、每次翻倍、单次上限 100×初次、默认最多 3 次（与现状 max_retries=3 一致）；次数耗尽 → 死信 + 故障单。
 
 **失败不重试的口子**：`non_retryable_types` 可配错误类型清单，命中直接进故障单。
@@ -444,10 +444,21 @@ service_task / call_activity 可声明出错处理——缺省 `fail` 不变（�
 （`procedo.api` 导出）带码出错，出错分支按码分流不必解析消息文本。只属于会调用外部代码的两种节点——
 其它节点的失败是图纸/配置缺陷，兜底分支救不了（设计期 `on_error.kind_unsupported` ERROR）。
 
+**当场重试（retry）【第四十四轮批 2，同步异步收口】**：`service_task` 可声明 `retry: {max_retries, backoff_seconds}`
+（缺省不重试）。动作失败时在**同一命令内**原地重试：每次尝试包一层存档点并复原命令级缓冲
+（`engine/pipeline/command_mark.CommandMark`——与 on_error 处置同一份复原清单，单源），失败尝试的库内写入、
+事件、变量留痕全部回滚；退避走真实时间（不推进 `config.now()`），逐次翻倍、单次上限 60 秒；全部失败才抛
+`EngineExecutionError`（消息带「已当场重试 N 次」）交给既有 on_error。只治「几秒内能完」的抖动——重试期间
+流程事务不提交、发起方请求一直挂着；长耗时 / 跨进程重启的活仍走手工接线（handler 内 `create_worker_job` + `wait`）。
+幂等键字段**不做**（第二轮复核）：去重责任在被调用方 / handler，引擎只保证整笔重放 / 当场重试时变量已回滚。
+预置调用器 `procedo.contrib.callers`（`sql_execute` / `http_request`）是实现例子不是契约、不做留痕，见该模块 docstring。
+
 ### 5.3 两个辅助节点
 
 - **传阅（cc_task）**：给某些人「看一眼」，生成传阅件（可标已读），**不产生待办、不卡流程**（恒 any 推进）✓。
-- **子流程（call_activity）**：把另一个流程定义当一个节点调用。同步=等子流程跑完才继续（子实例 parent_id 挂回父实例）✓；input/output mappings 做变量进出（右侧写 CEL 表达式，4.2）。
+- **子流程（call_activity）**：把另一个流程定义当一个节点调用。父等不等由 `wait_for_completion` 决定
+  （缺省等＝子实例结算才继续；不等＝发起即走、不回传），子是否绑父树由 `independent` 决定（缺省绑树；
+  独立子不参与父级联、归属仍经 parent_id 可查）【第四十四轮批 1】✓；input/output mappings 做变量进出（右侧写 CEL 表达式，4.2）。
 
 ### 5.4 主体（Subject）：统一写「一个人/角色/代理/部门」
 
@@ -1392,3 +1403,5 @@ contrib 签名（便利包，可选，纯基于 OrgDirectory 端口实现）：`
 ① **批 0 · 删除调用方式声明**：定义顶层 `invocation`（auto/sync/async）与 `Invocation` 类型整体删除——它是定义侧的「承诺」开关，但同步请求的实际行为（启动命令跑到静止、跑不完如实返回 202）与它无关，唯一真实效果是对 `async` 定义拒绝同步请求；「等不等结果」是调用方的选择（公理 2），不该由定义拒绝。随之删除：`invocation.sync.*` 设计期校验与 `check_sync_subprocesses` 部署期核验、`BLOCKING_KINDS`/`blocking_nodes`、`InvocationNotSupportedError`（公开面 108→107，`API_VERSION` 2.0→**3.0**）、R5「调用方式破坏」规则（编号不复用、R6 不改名——规则名是判定输出）、`semantic_diff` 的 invocation 差异项、`start_process_result(sync=...)` 参数（删掉 invocation 后它不再改变任何行为）、设计器「调用方式」节（`InvocationResponseSection` → `ResponseContractSection`）。**保留**：REST `body.sync` / MCP `sync` 入参 / CLI `--sync`（决定走 `start_process` 还是 `start_process_result`）、`response` 契约与结果信封。写了 `invocation` 键的定义**装载即报错**（`ProcessDefinition` 是 `extra="forbid"`；回归 `tests/test_sync_invoke_projections.py::test_spec_rejects_retired_invocation_key`）。
 
 ② **批 1 · `call_activity` 两属性 + 锁过期校验**：`CallActivitySpec` 删 `is_synchronous`（引擎零消费的假开关，设计器可勾），换 BPM 引擎 reusable sub-process 的 `wait_for_completion`（缺省 `true`）与 `independent`（缺省 `false`）——默认值＝现行已实现行为，存量定义不写新字段即零变化。设计期新规则组 `validator_subprocess.check_call_activity`（全部 ERROR）：不等 + 绑树 `detached_bound`（唯一非法组合；不只是对齐 BPM 引擎——父令牌发起后立即完成，父实例很快走完，`instance_completed` 收尾 / 终止级联会把刚发起的子实例一并砍掉）、不等却写 `output_without_wait`、不等却配 `mi_completion_without_wait`、独立却配 `mi_completion_with_independent`（比 BPM 引擎 严）、旧键 `legacy_is_synchronous`（`true`/`false` 一律，检测看 `model_extra`；与 `node.field.unknown` WARNING 接受双报）；部署期旧键双保险显式 ERROR（`check_deploy_references` 的 `issue()` 缺省 WARNING，不能走它），`pre_deploy_issues` 对两层同一条去重。执行：`sub_process_finished` 在多实例委派**之前**按 `wait_for_completion` 短路；`independent` 落子实例行新列（迁移 `0013_instance_independent`：幂等加列——拍板原文「裸 `add_column`」实施时实测不可行，基线 0001 是 create_all **当前**元数据、新库建表已含本列，无守卫会撞 duplicate column，故保留 `_has_column` 守卫（与老数据无关的架构要求）；不加 `server_default`、不回填——SQLite / PG 对有行表拒绝无默认值的 NOT NULL 加列，按「开发早期、无老数据」前提接受，docstring 有记），两处建行落值（创建时定格），`cancel_child_instances` 与 `cascade_terminate` BFS 过滤独立子（不收集、不进 frontier），`_terminate_running_children` 跳过独立子（草稿直通试跑不跑校验的防御）。多实例 + 不等按 BPM 引擎 保留（发起即走的展开）。归属永不断链。`JobService._leased_by` 补租约过期校验：过期即拒、不自动续租（唯一真实口子是「过期且无人重领时原持有者仍可交差」；被他人重领本就由持有者匹配拦住），`lease_until` 为空按未过期，比较走 `config.now()`。回归：`tests/semantics/test_subprocess_sync_async.py`（44：校验 / 执行 / 归属 / 列定格 / 级联 12 路径 × 绑树·独立 / 重放）、`test_worker_jobs.py`（+2）、`test_alembic.py`（+2）。
+
+③ **批 2 · `service_task` 当场重试 + 预置调用器（contrib 例子）**：`ServiceTaskSpec.retry: RetryPolicy{max_retries, backoff_seconds} | None`（缺省不重试＝零行为变化；pydantic `extra="forbid"` + `ge=0` 把关形状）。动作失败时在**同一命令内**原地重试：每次尝试包一层存档点并复原命令级缓冲——复原清单从 `error_handling._restore_command_state` 抽成 `engine/pipeline/command_mark.CommandMark`（与 on_error 处置同一份单源：事件缓冲 / 路由工作栈 / 处置出口表 / 归因集合 / 变量改前快照 / 延迟故障单 / 写方归因四元组），失败尝试的库内写入、事件、变量留痕全部回滚，耗尽走 `continue` 也不随命令提交；退避走真实 `time.sleep`（不推进 `config.now()`），逐次翻倍、单次上限 60 秒；全部失败才抛 `EngineExecutionError`（消息带「已当场重试 N 次」）交给既有 `on_error`。无存档点（理论不可达）不假装能重试。模拟试跑恒 stub 不经此路。**幂等键字段砍掉**（第二轮复核）：`ServiceTaskSpec` 不加 `idempotency_key`、catalog 不加位点、不收窄 `now`、不做 `validator_service_task`——去重责任在被调用方 / handler，引擎只保证「整笔重放 / 当场重试时变量已回滚 → 同一表达式求值结果相同」。**预置调用器** `procedo/contrib/callers.py`：`sql_execute` / `http_request` 是**实现例子、不是契约**（宿主拷改或自写；复用 `register_handler`，节点 `action` 按名引用）；**不做留痕**（不发事件、不建表、不写日志 → 不新增 `DomainEvent`，`API_VERSION` 保持 3.0）；写法提醒进 docstring 与 SKILL（凭据只从宿主传入的 Engine / Client 来、SQL `:name` 驱动绑定 + 允许任意 SQL、HTTP 不限制出网、宿主 Client 默认头优先于流程参数同名头——键统一小写合并，否则 httpx 会把两份都发出去）；参数里 `$name` 从实例变量取值，结果经 `write_to` 写回；新 extra `procedo[callers]`（httpx）。回归：`tests/semantics/test_service_task_retry.py`（11）、`tests/test_contrib_callers.py`（10）。

@@ -27,6 +27,7 @@ def test_core_dependencies_and_extras_shape() -> None:
     assert any(d.startswith("apscheduler") for d in extras["jobs"])
     assert any(d.startswith("alembic") for d in extras["migrations"])
     assert any(d.startswith("fastapi") for d in extras["conformance"])
+    assert any(d.startswith("httpx") for d in extras["callers"])  # contrib 调用器的 HTTP 客户端
     dev_names = " ".join(data["dependency-groups"]["dev"])
     for pkg in ("fastapi", "uvicorn", "mcp", "apscheduler", "alembic"):
         assert pkg in dev_names  # 仓库内开发与示例测试默认全量可跑

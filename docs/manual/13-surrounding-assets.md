@@ -15,6 +15,7 @@
 | **hostkit** 无头宿主助手 | `procedo.contrib.hostkit` | **是** | 是 | 直接 `from procedo.contrib import hostkit` |
 | **conformance** 可执行契约套件 | `procedo.contrib.conformance` | **是**（含 `world/` 测试夹具） | 是 | `pip install "procedo[conformance]"` 后用 CLI / pytest |
 | **scaffold / assets** 脚手架与取包命令 | `procedo.contrib.scaffold` | **是**（命令代码） | 是 | 随 `procedo` CLI 自带，无需额外依赖 |
+| **预置调用器** `sql_execute` / `http_request`（实现例子） | `procedo.contrib.callers` | 是 | 是 | `from procedo.contrib.callers import sql_execute, http_request`；HTTP 需要 `pip install "procedo[callers]"`（httpx） |
 | Web 待办中心参考实现 | `examples/todo_center/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with todo-center` |
 | 组织目录 DB 参考实现 | `examples/org_directory/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with org-directory`（找人只走 `EngineConfig.org` 端口，内核不受影响） |
 | REST `/v2` 参考实现 | `examples/rest/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with rest`（宿主自装 fastapi/uvicorn） |

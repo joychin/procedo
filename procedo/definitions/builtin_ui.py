@@ -134,9 +134,13 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
         "form_groups": [
             {"title": "基础", "fields": ["name"]},
             {"title": "动作", "fields": ["action", "params"]},
+            {"title": "失败重试", "fields": ["retry"], "collapsed": True},
             {"title": "出错处理", "fields": ["on_error", "error_mappings"], "collapsed": True},
         ],
         "field_labels": {
+            "retry": "失败当场重试(只治几秒内能完的抖动;等的时候流程事务不提交)",
+            "retry.max_retries": "最多重试几次(0=不重试)",
+            "retry.backoff_seconds": "首次等待秒数(之后逐次翻倍,单次最多 60 秒)",
             "on_error": (
                 "出错时(缺省=挂起+故障单;忽略并继续=节点等于没做成;走出错连线=按 error.code 分流)"
             ),

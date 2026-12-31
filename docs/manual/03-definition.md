@@ -245,6 +245,7 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 | `params` | 映射 | 可选 | `{}` | 静态参数，原样传给 handler 的 `params` 参数 |
 | `on_error` | str | 可选 | `"fail"` | 出错时怎么办：`fail`＝挂起并出故障单（缺省）；`continue`＝忽略并继续走普通出边（节点等于没做成）；`route`＝走出错连线 |
 | `error_mappings` | 映射 | 可选 | `{}` | 出错被接住那一刻写入的变量（字段名 → CEL，可用 `error.code`/`error.message`） |
+| `retry` | 对象 | 可选 | 无（不重试） | 失败当场重试：`{"max_retries": 3, "backoff_seconds": 1}`。动作失败时在**同一命令内**原地重试（每次尝试包存档点，失败尝试不留痕），全部失败才走 `on_error`。等待逐次翻倍、单次最多 60 秒；等待期间流程事务不提交——只治「几秒内能完」的抖动 |
 
 ```json
 { "code": "payment", "name": "执行打款", "kind": "service_task",
@@ -271,6 +272,14 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 `NodeError(code, message)`，出错连线按码分流；其它异常的错误码是异常类名（如 `TimeoutError`）。
 非关键步骤（发通知、记日志）用 `on_error: "continue"`——记得配 `error_mappings`，否则下游
 不知道出过错。
+
+**当场重试**（`retry`）：网络抖动这类「再试一次就好了」的失败，不值得直接挂起等人修。
+配了 `retry` 的动作失败时在同一命令内重试：第 1 次失败等 `backoff_seconds` 秒再试，
+之后每次翻倍（1 → 2 → 4 …，单次最多 60 秒），`max_retries` 次都失败才算真失败、交给
+`on_error`。每次失败尝试写的变量、发的事件全部回滚，成功那次的结果才留下；故障单消息
+带「已当场重试 N 次」。两条边界：等待走真实时间（不推进引擎时钟）；重试期间流程事务
+一直不提交，发起方请求会挂着——长耗时或可能跨进程重启的活别用它，走 handler 内
+`create_worker_job` 派活 + `wait` 等回执。
 
 ### branch：条件分支
 

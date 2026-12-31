@@ -47,6 +47,8 @@ dependencies = [
 conformance = ["pytest>=8.0", "httpx>=0.27", "fastapi>=0.142.1"]
 jobs = ["apscheduler>=3.11.3"]
 migrations = ["alembic>=1.13"]
+# 预置 service 调用器（procedo.contrib.callers 的 http_request）需要的 HTTP 客户端
+callers = ["httpx>=0.27"]
 
 [project.urls]
 Homepage = "https://github.com/joychin/procedo"

@@ -28,11 +28,11 @@
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from procedo.engine.flow.declared_hooks import run_declared_hook
+from procedo.engine.pipeline.command_mark import CommandMark
 from procedo.engine.pipeline.context import RuntimeNodeContext
 from procedo.engine.pipeline.errors import EngineExecutionError, RouteError, error_code_of
 from procedo.engine.pipeline.nested_command import _in_dbapi_transaction
@@ -45,7 +45,6 @@ if TYPE_CHECKING:
     from procedo.definitions.node import FlowNode
     from procedo.engine.flow.route_audit import RoutingAudit
     from procedo.engine.pipeline.kernel import Kernel
-    from procedo.engine.pipeline.ops import CommandContext
     from procedo.persistence.orm import ProcessInstanceRow, TokenRow
 
 __all__ = ["AUDIT_MODE", "ErrorExit", "enter_with_error_handling"]
@@ -72,27 +71,7 @@ def enter_with_error_handling(
 
     session, instance, token = ctx.session, ctx.instance, ctx.token
     assert token is not None
-    command_ctx: CommandContext | None = getattr(kernel, "command_ctx", None)
-    events_start = len(kernel.events)
-    touched_before = set(command_ctx.instances_touched) if command_ctx is not None else set()
-    history_before = (
-        {key: copy.deepcopy(value) for key, value in command_ctx.variable_before.items()}
-        if command_ctx is not None
-        else {}
-    )
-    deferred_before = len(command_ctx.deferred_incidents) if command_ctx is not None else 0
-    work_start = len(kernel._route_work)
-    error_exits_before = dict(kernel.error_exits)
-    attribution = (
-        (
-            command_ctx.write_source,
-            command_ctx.write_actor,
-            command_ctx.write_reason,
-            command_ctx.suppress_events,
-        )
-        if command_ctx is not None
-        else None
-    )
+    mark = CommandMark.capture(kernel)
     behavior = kernel.behavior_of(node)
     savepointed = _in_dbapi_transaction(session)
     try:
@@ -106,17 +85,7 @@ def enter_with_error_handling(
     except EngineExecutionError as error:
         if not savepointed:
             raise
-        _restore_command_state(
-            kernel,
-            command_ctx,
-            events_start,
-            touched_before,
-            history_before,
-            deferred_before,
-            attribution,
-            work_start,
-            error_exits_before,
-        )
+        mark.restore(kernel)
         try:
             kernel.error_exits[token.id] = _resolve_exit(
                 kernel, session, instance, node, token, on_error, error
@@ -124,39 +93,6 @@ def enter_with_error_handling(
         except EngineExecutionError as handling_error:
             attribute_node_error(handling_error, node.code)
             raise
-
-
-def _restore_command_state(
-    kernel: Kernel,
-    command_ctx: CommandContext | None,
-    events_start: int,
-    touched_before: set[str],
-    history_before: dict[str, dict[str, Any]],
-    deferred_before: int,
-    attribution: tuple[str, str | None, str | None, bool] | None,
-    work_start: int,
-    error_exits_before: dict[str, ErrorExit],
-) -> None:
-    """回滚区间内动过的命令级缓冲复原（存档点只管行，不管这些 Python 态）。"""
-    del kernel.events[events_start:]  # 对应行已回滚，事件不能先行
-    # 工作栈只截断本 savepoint 区间压入的尾部（work_start 之下可能有外层扇出余边项），
-    # 处置出口表整表复原（回滚区间内写入口已随令牌回滚作废）
-    del kernel._route_work[work_start:]
-    kernel.error_exits.clear()
-    kernel.error_exits.update(error_exits_before)
-    if command_ctx is None:
-        return
-    command_ctx.instances_touched.intersection_update(touched_before)
-    command_ctx.variable_before.clear()
-    command_ctx.variable_before.update(history_before)
-    del command_ctx.deferred_incidents[deferred_before:]
-    if attribution is not None:
-        (
-            command_ctx.write_source,
-            command_ctx.write_actor,
-            command_ctx.write_reason,
-            command_ctx.suppress_events,
-        ) = attribution
 
 
 def _resolve_exit(

@@ -101,6 +101,7 @@ procedo/                          内核 + 官方插件（wheel 只含这个包�
 │   ├── hostkit/      无头宿主助手（待办 / 证据 / 守卫）
 │   ├── conformance/  可执行契约套件（procedo[conformance]）
 │   ├── scaffold/     scaffold new / check / apply + assets fetch（模板随 sdist，不在 wheel）
+│   ├── callers.py    预置 service 调用器 sql_execute / http_request——**实现例子**、不做留痕（http 需 procedo[callers]）
 │   └── assembly.py vocabulary.py numeric.py _http_errors.py _registry.py   传输面装配 / 词汇扩展 / HTTP 错误映射
 ├── clock.py          时间戳统一 naive UTC 的唯一出口
 └── errors.py         异常体系（ProcedoError 族）
@@ -162,7 +163,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   （`expr/catalog.py`：`initiator` / `now` / `prev_task` / `task` / `instance` / `wait` / `subject` / `item` / `index` /
   `error` / `child_total` / `child_completed` / `child_failed`；引擎注入函数 `node()`）。
 - 依赖：核心 7 项（pyyaml / pydantic / sqlalchemy / typer / rich / cel-python / jsonschema）；extras
-  `conformance`（pytest + httpx + fastapi）、`jobs`（apscheduler）、`migrations`（alembic）。wheel 只含 `procedo/`；
+  `conformance`（pytest + httpx + fastapi）、`jobs`（apscheduler）、`migrations`（alembic）、`callers`（httpx，预置调用器例子用）。wheel 只含 `procedo/`；
   周边资产（`examples/` 参考工程、`designer/` 源码、`scaffold/templates/`、`skills/`、`conformance/` 样例、`docs/`）
   随 sdist 分发，宿主用 `procedo assets fetch` / `scaffold new --from` 取用。
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，

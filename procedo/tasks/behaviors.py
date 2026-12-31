@@ -164,15 +164,9 @@ class ServiceTaskBehavior(NodeBehavior):
                 f"service_task {spec.code} 动作 {spec.action!r} 未注册：{exc}"
                 "（部署期校验 service_task.handler_unknown 可提前发现）"
             ) from exc
-        try:
-            handler(ctx, spec.params)
-        except EngineExecutionError:
-            raise
-        except Exception as exc:
-            # 技术故障→故障单：原始异常包成引擎错误，命令管线挂起实例
-            raise EngineExecutionError(
-                f"service_task {spec.code} 动作 {spec.action!r} 执行失败：{exc}"
-            ) from exc
+        from procedo.tasks.service_retry import invoke_handler
+
+        invoke_handler(ctx, spec, handler)  # 单次或当场重试（spec.retry），异常归一技术故障
 
 
 class CallActivityBehavior(NodeBehavior):

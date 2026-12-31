@@ -1294,6 +1294,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+callers = [
+    { name = "httpx" },
+]
 conformance = [
     { name = "fastapi" },
     { name = "httpx" },
@@ -1330,6 +1333,7 @@ requires-dist = [
     { name = "apscheduler", marker = "extra == 'jobs'", specifier = ">=3.11.3" },
     { name = "cel-python", specifier = ">=0.5.0" },
     { name = "fastapi", marker = "extra == 'conformance'", specifier = ">=0.142.1" },
+    { name = "httpx", marker = "extra == 'callers'", specifier = ">=0.27" },
     { name = "httpx", marker = "extra == 'conformance'", specifier = ">=0.27" },
     { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "pydantic", specifier = ">=2.7" },
@@ -1339,7 +1343,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "typer", specifier = ">=0.12" },
 ]
-provides-extras = ["conformance", "jobs", "migrations"]
+provides-extras = ["conformance", "jobs", "migrations", "callers"]
 
 [package.metadata.requires-dev]
 dev = [

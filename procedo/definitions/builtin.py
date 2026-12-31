@@ -22,6 +22,7 @@ from procedo.definitions.call_instance import CallInstanceConfig
 from procedo.definitions.node import (
     FlowNode,
     MultiInstance,
+    RetryPolicy,
     TaskDeadline,
     TimeoutPolicy,
 )
@@ -163,6 +164,8 @@ class ServiceTaskSpec(FlowNode):
     出错处理（可选）：``on_error`` 决定动作/声明式 on_enter 钩子抛技术故障时的
     处置——continue 忽略并照常完结；route 走出错连线；``error_mappings`` 在处置
     时刻求值写入实例变量（``error.code`` / ``error.message`` 可用）。缺省 fail。
+    当场重试（可选）：``retry`` 让动作失败时在同一命令内原地重试若干次（每次尝试
+    包存档点，失败尝试不留痕），全部失败才走上面的出错处理。
     """
 
     kind: Literal["service_task"] = KIND_SERVICE_TASK
@@ -170,6 +173,7 @@ class ServiceTaskSpec(FlowNode):
     params: dict[str, Any] = Field(default_factory=dict)
     on_error: OnError = "fail"
     error_mappings: dict[str, str] = Field(default_factory=dict)
+    retry: RetryPolicy | None = None
 
 
 class CallActivitySpec(FlowNode):

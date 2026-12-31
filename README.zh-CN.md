@@ -32,6 +32,7 @@ pip install procedo                  # 或 uv add procedo（引擎内核 + CLI�
 pip install "procedo[jobs]"          # 可选：APScheduler 后台定时轮询
 pip install "procedo[migrations]"    # 可选：生产库结构演进用的 Alembic
 pip install "procedo[conformance]"   # 可选：宿主契约测试套件（含 fastapi）
+pip install "procedo[callers]"       # 可选：预置 http_request 调用器例子所需的 httpx
 ```
 
 PyPI 的 wheel 只含引擎内核、`procedo` 命令行、hostkit 助手、conformance 契约套件和 21 个 MCP
