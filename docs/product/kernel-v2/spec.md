@@ -663,7 +663,7 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
     def functions(self) -> Mapping[str, Callable]: ...
 ```
 
-**目录的默认实现与强制程度（显式选择，不强制实现）**：默认给**静态目录**（配置文件写死映射，小团队、demo、CI 裸跑够用）；空配置时四方法返回 False/[]/None/{}。validate 对「图纸用了 role:/org: 组主体而目录为空配置」给**警告**（deploy 不拦，后果＝组待办无人能认领，宿主部署时已见过警告）；escalate 目标由图纸的 escalate_to 表达式给出（5.1），不再要求目录实现 manager_of。纯服务编排、agent 编排类宿主根本不用组主体，完全不需要实现目录。**命令内读会话【第二十六轮】**：命令进行中，目录只读查询复用当前命令会话（`persistence/session_scope`），不再另开会话——内存库 StaticPool 单连接下，另开会话关闭时的 ROLLBACK 会把外层已 flush 未提交行抹掉（手册推荐的「内存引擎 + DirectoryStore(engine.session_factory)」装配修前启动即 LockConflictError）。
+**目录的默认实现与强制程度（显式选择，不强制实现）**：默认给**静态目录**（配置文件写死映射，小团队、demo、CI 裸跑够用）；空配置时四方法返回 False/[]/None/{}。validate 对「图纸用了 role:/org: 组主体而目录为空配置」给**警告**（deploy 不拦，后果＝组待办无人能认领，宿主部署时已见过警告）；escalate 目标由图纸的 escalate_to 表达式给出（5.1），不再要求目录实现 manager_of。纯服务编排、agent 编排类宿主根本不用组主体，完全不需要实现目录。**命令内读会话【第二十六轮】**：命令进行中，目录只读查询复用当前命令会话（`persistence/session_scope`），不再另开会话——内存库 StaticPool 单连接下，另开会话关闭时的 ROLLBACK 会把外层已 flush 未提交行抹掉（早期手册推荐的「内存引擎 + DB 目录示例（DirectoryStore）」装配修前启动即 LockConflictError）。
 
 铁律（CI 强制）：内核模块 import 任何插件包即红灯。
 

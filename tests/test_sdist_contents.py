@@ -54,6 +54,11 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
     assert any("/designer/src/" in n for n in names), "sdist 缺少 designer/src 源码"
     prefixes = [
         "examples/todo_center/todo_center.py",
+        # 0.5.0 外移到 examples 的四个参考工程：scaffold --with 从 sdist 取它们，缺了必红
+        "examples/org_directory/store.py",
+        "examples/rest/app.py",
+        "examples/web/app.py",
+        "examples/mcp/server.py",
         "docs/manual/13-surrounding-assets.md",
         "CHANGELOG.md",
         "scaffold/templates/python-fastapi/manifest.json",

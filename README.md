@@ -374,15 +374,16 @@ See [docs/integration.md](docs/integration.md).
 ## Architecture and project status
 
 The kernel is isolated behind a single public module, `procedo.api`. Host code, the CLI,
-and the official plugins (REST, MCP, designer backend) may only import `procedo.api`,
-never internal submodules. An import-linter contract and static checks enforce this.
+and the official integrations (MCP tool catalog, REST `/v2` and designer reference apps)
+may only import `procedo.api`, never internal submodules. An import-linter contract and
+static checks enforce this.
 
 ```
 host app / CLI / REST /v2 / MCP / designer web
         │  imports only procedo.api (108 public symbols)
 procedo.api — public facade
         │
-kernel: definitions · runtime · expr (CEL) · engine · tasks · events · directory · jobs
+kernel: definitions · runtime · expr (CEL) · engine · tasks · events · participants · jobs
         │
 SQLAlchemy 2 (SQLite / PostgreSQL) + Alembic
 ```
@@ -392,7 +393,7 @@ the engine has no `if kind == ...` branches for routing or task logic. Adding a 
 node type means registering a `FlowNode` subclass and a `NodeBehavior` subclass — see
 [extending the engine](docs/manual/10-extend.md).
 
-Current release is 0.4.0 (pre-1.0, beta). Kernel semantics and `procedo.api` are covered
+Current release is 0.5.0 (pre-1.0, beta). Kernel semantics and `procedo.api` are covered
 by snapshot tests, but minor versions before 1.0 may still introduce breaking changes.
 The default test suite (unit, semantics, matrix, race, and black-box tests) runs with
 `uv run pytest`; `mypy --strict` and import contracts are part of the commit checks.

@@ -2,9 +2,13 @@
 
 本文件记录对用户（宿主开发者与集成方）可见的能力与交付口径变化。完整提交史见 git log。
 
-## 未发布
+## 0.5.0 — 内核瘦身与能力外移（2026-12-31）
 
-- **修复 Review 问题并预置版本 `0.5.0`（原 `0.4.0` 与已发布 PyPI 版本撞号）**：包版本 `0.4.0` → `0.5.0`（`API_VERSION` 仍 `2.0`），5 处 `procedo-reference` 版本戳同步 `@0.5.0`。`examples/rest` 缺 `apscheduler` 时改为降级启动：打 WARNING（提示 `procedo[jobs]`、`procedo tick`、`PROCEDO_JOBS=off`）并跳过内置轮询，HTTP 服务照常运行；内核 `jobs.start()` 仍抛原 `ImportError` 不变。补齐 `skills/procedo-integration/SKILL.md` 核心/extras 安装块、`procedo[jobs]`/`procedo[migrations]` 说明、四个新示例路径表与 `--with` 全选项；清理 `docs/integration.md` 已删 `wf_designer_draft` 行与旧 `procedo.directory` 路径、`_http_errors`/`oracle_rest` docstring 旧路径。
+**升级前必读（相对 0.4.0 的不兼容点）**：`procedo.api` 公开面契约升至 `API_VERSION = "2.0"`（仍 108 符号，但移除 `DirectoryStore`/`DirectoryError`）；组织目录参考实现、REST `/v2`、设计器后端、MCP stdio 壳全部移出 wheel 改为 `examples/` 参考工程；核心依赖从 12 项收敛到 7 项（`fastapi`/`uvicorn`/`mcp`/`apscheduler`/`alembic` 不再随默认安装带入，分别用 `procedo[jobs]`、`procedo[migrations]` 或自行安装）；飞书卡片参考线与 `procedo[conformance]` 的 `card` 配置段删除。数据库常规路径从 0.4.0（`0010_instance_result`）直接 `alembic upgrade head` 到 `0012_token_count_base` 即可；特殊 `stamped 0005` 库及退役表 `wf_designer_draft` 的处理见 `docs/integration.md`「库迁移」节。
+
+- **修复二轮 Review 问题并补齐示例 CI**：`start_on_message.input_mappings` 求值结果统一归一为原生 JSON 类型（修前布尔值/布尔数组写入触发类型误拒或落库成 `[1,0]`）；共享 UI 基座 `form_layout.widget` 增加白名单双保险（渲染端词表 + 存储端点 422 校验）；`assets fetch` 回退链补捕截断 gzip 的 `EOFError`；conformance CLI 帮助文案对齐 13 判例 / 8 开关；移除死依赖 `cryptography`；四个示例工程测试套件（307 例）接入 CI。
+
+- **版本定为 `0.5.0`**：避让 2026-12-30 已发布到 PyPI 的 `0.4.0`（原预置号撞号），`API_VERSION` 为 `2.0`，5 处 `procedo-reference` 版本戳同步 `@0.5.0`。`examples/rest` 缺 `apscheduler` 时改为降级启动：打 WARNING（提示 `procedo[jobs]`、`procedo tick`、`PROCEDO_JOBS=off`）并跳过内置轮询，HTTP 服务照常运行；内核 `jobs.start()` 仍抛原 `ImportError` 不变。补齐 `skills/procedo-integration/SKILL.md` 核心/extras 安装块、`procedo[jobs]`/`procedo[migrations]` 说明、四个新示例路径表与 `--with` 全选项；清理 `docs/integration.md` 已删 `wf_designer_draft` 行与旧 `procedo.directory` 路径、`_http_errors`/`oracle_rest` docstring 旧路径。
 
 - **内核瘦身批 5：engine 按层拆 8 子包（内部布局重构，`procedo.api` 与对外门面不变）**：`procedo/engine/` 顶层 72 个业务模块按层迁入 `pipeline/`、`flow/`、`services/`、`records/`、`commands/`、`subprocess/`、`withdraw/`、`simulation/`（`records` 下 `task_records`/`token_records`/`token_children` 分别更名 `tasks.py`/`tokens.py`/`children.py`；`task_rework.py` 按 ⑯ 归 `withdraw/`）。包外深路径引用与测试 monkeypatch 字符串同步更新，无兼容 shim。核内核 `__name__` logger 名随模块路径变化（如 `procedo.engine.ops` → `procedo.engine.pipeline.ops`），按 logger 过滤日志的用户需同步。
 
@@ -22,7 +26,7 @@
 
 - **内核减法批 1（破坏性变更，`procedo.api` 升 `2.0`）**：
   - 组织目录参考实现 `procedo/directory/` 整体外移至 `examples/org_directory/`（独立 `Base`、仅 6 张目录表，自带简化版 `open_directory`，随 sdist 不进 wheel）；公开面删除 `DirectoryStore`/`DirectoryError`，新增会话/存档点助手 `active_session_for`/`savepoint`（108→108 符号）。节点找人仍走 `EngineConfig.org` 端口（`CoreOrgDirectory`/`OrgDirectoryLike`）不受影响。
-  - 设计器草稿移出内核：删除 `wf_designer_draft` 表、`DesignerDraftRow`、`engine/designer_drafts.py` 与 Alembic `0005_draft_layout`（链改为 `0004_drop_agent → 0006_event_order`）；web 面改为文件草稿（`<drafts_root>/<code>.json`，`spec` 与 `layout` 分字段，发布成功删文件、再存 `seq` 从 1 起）。
+  - 设计器草稿移出内核：删除 `wf_designer_draft` 表、`DesignerDraftRow`、`engine/designer_drafts.py` 与 Alembic `0005_draft_layout`（链改为 `0004_drop_agent → 0006_event_order`）；web 面改为文件草稿（`<drafts_root>/<code>.json`，`spec` 与 `layout` 分字段，发布成功删文件、再存 `seq` 从 1 起）。`docs/integration.md` 的 0.4.0 升级与 `stamped 0005` 恢复说明已用真实 v0.4.0 库实测修正（URL 归一 + `stamp --purge`）。
 
 - **移除飞书卡片集成线（2026-12-31 拍板：内核打磨优先，IM 卡片适配不再随仓交付）**：
   删除 `examples/feishu_card/`（卡片适配器 + 移动 H5 参考实现）与 `hostkit.card_receipt`/`CardReceipt`

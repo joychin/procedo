@@ -341,16 +341,16 @@ cd designer && npm install && npm run dev   # http://localhost:5173
 
 ## 架构与项目状态
 
-内核只通过一个公开模块 `procedo.api` 对外。宿主代码、CLI 以及官方插件（REST、MCP、
-设计器后端）都只准 import `procedo.api`，不能直接引内部子模块。这条纪律由
-import-linter 契约和静态扫描测试共同守卫。
+内核只通过一个公开模块 `procedo.api` 对外。宿主代码、CLI 以及官方接入面（MCP 工具
+契约核、REST `/v2` 与设计器参考工程）都只准 import `procedo.api`，不能直接引内部
+子模块。这条纪律由 import-linter 契约和静态扫描测试共同守卫。
 
 ```
 宿主应用 / CLI / REST /v2 / MCP / 设计器 web
         │  只准 import procedo.api（108 符号冻结）
 procedo.api — 公开门面
         │
-内核：definitions · runtime · expr(CEL) · engine · tasks · events · directory · jobs
+内核：definitions · runtime · expr(CEL) · engine · tasks · events · participants · jobs
         │
 SQLAlchemy 2（SQLite / PostgreSQL）+ Alembic
 ```
@@ -360,7 +360,7 @@ SQLAlchemy 2（SQLite / PostgreSQL）+ Alembic
 （声明字段）和一个 `NodeBehavior` 子类（写进入/完成逻辑）注册进去即可，见
 [扩展手册](docs/manual/10-extend.md)。
 
-当前版本 0.4.0（pre-1.0，Beta 阶段）。内核语义和 `procedo.api` 公开面有快照测试保护，
+当前版本 0.5.0（pre-1.0，Beta 阶段）。内核语义和 `procedo.api` 公开面有快照测试保护，
 但 1.0 之前的次版本仍可能带不兼容调整。默认测试套件包含单元、语义、构造矩阵、并发竞态
 和黑盒测试；提交要求 pytest、`mypy --strict`、ruff 和 import 契约检查全绿。
 

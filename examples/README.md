@@ -1,7 +1,7 @@
 # examples：可抄资产
 
-四类资产，按「你要什么」取用。流程定义是 JSON 单一事实源（YAML 不支持）；
-每个模板都可 `uv run procedo deploy examples/<模板>.json` 发布、
+按「你要什么」取用。流程定义是 JSON 单一事实源（YAML 不支持）；
+每个流程模板都可 `uv run procedo deploy examples/<模板>.json` 发布、
 `uv run procedo graph examples/<模板>.json` 出图。
 
 ## 流程模板（deploy 直接用，配 org.yaml 组织）
@@ -24,9 +24,21 @@
 
 ## 参考应用（AI/开发者抄改的起点）
 
+以下参考工程均随 sdist 分发、不进 wheel；推荐 `procedo scaffold new <目录> --with <选项>` 拷入宿主
+`reference/` 后再改（`--with` 支持 `todo-center` / `org-directory` / `rest` / `web` / `mcp`）：
+
 - [todo_center/](todo_center/todo_center.py)：**待办中心单文件参考实现**——FastAPI + 内嵌页面，
   `uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑；六条契约与
   证据页见 [skills/procedo-integration/SKILL.md](../skills/procedo-integration/SKILL.md)。
+- [org_directory/](org_directory/store.py)：**DB 版组织目录参考实现**——6 张独立 org 表，
+  用 `from examples.org_directory import open_directory` 打开独立目录库，或 `DirectoryStore(engine.session_factory)`
+  与引擎共用会话工厂；也可 `scaffold --with org-directory` 拷入（见目录内 README）。
+- [rest/](rest/app.py)：**对外 REST `/v2` 参考实现**——自装 `fastapi` / `uvicorn` 后
+  `uv run uvicorn examples.rest.app:app --port 8900`（内置 Job 轮询需另装 `procedo[jobs]`，缺依赖时降级只跑 HTTP）。
+- [web/](web/app.py)：**设计器后端与文件草稿参考实现**——自装 `fastapi` / `uvicorn` 后
+  `PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn examples.web.app:app --port 8901`（草稿写文件，不写运行时库）。
+- [mcp/](mcp/server.py)：**MCP stdio 服务壳参考实现**——自装 `mcp>=1.10.1,<2` 后
+  `python -m examples.mcp.server` 启动 stdio 服务（21 工具契约核在 wheel 的 `procedo.contrib.mcp`）。
 
 ## 引擎 API demo（扩展机制示范）
 

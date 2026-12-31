@@ -32,13 +32,13 @@
 
 ```bash
 # 自动按当前已装的 procedo 版本取 sdist 并解包（只解包、不安装，不触发 PEP 517 构建）
-procedo assets fetch --dest ./vendor/procedo-0.4.0
+procedo assets fetch --dest ./vendor/procedo-0.5.0
 
 # 指定版本或内网 PyPI 镜像
 procedo assets fetch --dest ./vendor/proc-next --version 0.5.0 --index-url https://pypi.example.com/simple
 ```
 
-- 目标目录必须不存在或为空（防覆盖）；解包后剥掉单层顶层目录（`procedo-0.4.0/`），路径表直接对应 `--dest` 目录。
+- 目标目录必须不存在或为空（防覆盖）；解包后剥掉单层顶层目录（`procedo-0.5.0/`），路径表直接对应 `--dest` 目录。
 - **三级取包回退链**（只下载、绝不安装包到环境里）：
   1. PyPI JSON API（`.../pypi/<pkg>/<version>/json`）找 `.tar.gz` 下载；
   2. **PEP 503 simple HTML 页**解析 `<a href>` 直链下载——内网 simple 镜像大多不支持 JSON API 但都有 HTML 页，且 uv 创建的 venv 默认没有 `pip` 模块，这一级不需要 pip；
@@ -125,7 +125,7 @@ BadHost 自检结果：`no_user_filter`→C1、`trust_body_actor`→C5、`no_403
 ### 1. 生成项目 `new`
 
 ```bash
-procedo scaffold new ./expense-app --from ./vendor/procedo-0.4.0 --with todo-center
+procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.0 --with todo-center
 # 不带 --from 时，内部自动调 assets fetch 从 PyPI 拉对应版本 sdist
 # 需要内网/离线已有解包目录时建议显式传 --from
 ```
@@ -134,8 +134,12 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.4.0 --with todo-cen
 `app/procedo_engine.py` 与 `app/procedo_host.py`（E 引擎接线面）、业务单据模型与表结构（H 宿主面）、
 `conformance/` world 副本、`procedo-conformance.json` 与模板自带测试 `tests/test_conformance.py`。
 
-`--with` 可重复传：
+`--with` 可重复或逗号分隔（六项可选，拷入目录均不含其 `tests/`）：
 - `todo-center`：把 sdist 的 `examples/todo_center/` 拷进项目 `reference/todo_center/`（首行版本戳原样保留，锁文件也记版本）。
+- `org-directory`：拷 `examples/org_directory/` → `reference/org_directory/`（DB 版组织目录参考实现，6 张独立 org 表）。
+- `rest`：拷 `examples/rest/` → `reference/rest/`（REST `/v2` 参考实现；运行需自装 `fastapi`/`uvicorn`，内置轮询另装 `procedo[jobs]`）。
+- `web`：拷 `examples/web/` → `reference/web/`（设计器后端与文件草稿参考实现；运行需自装 `fastapi`/`uvicorn`）。
+- `mcp`：拷 `examples/mcp/` → `reference/mcp/`（MCP stdio 壳；运行需自装 `mcp>=1.10.1,<2`）。
 - `designer`：**不拷前端源码**，只在锁文件写 `designer` 段记录来源版本并在终端打印取法（前端目录大、依赖 Node，由你显式决定从哪份源码或 `dist-lib` 接入）。
 
 ### 2. 锁文件 `.procedo/scaffold.lock.json`
@@ -146,7 +150,8 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.4.0 --with todo-cen
 - `source`：`{"kind": "sdist"|"repo", "version": ..., "index": ...}` 模板来源；
 - `project`：项目名（模板中 `{{project_name}}` 占位按它替换；做上游对比时也用它重渲上游模板）；
 - `files`：相对路径 → `{owner: "engine"|"host", sha256: ...}`；`manifest.json`、锁文件自身及 `exclude_from_lock` 项不进 `files`；
-- `reference`（`--with todo-center` 时）：参考实现拷贝位置 `path`、版本 `version` 与 `sha256`；
+- `reference`（`--with todo-center` 时）：`{"name": "todo_center", "version": ..., "sha256": ..., "path": "reference/todo_center"}`；
+- `references`（`--with org-directory` / `rest` / `web` / `mcp` 时）：数组，每项同为 `{name, version, sha256, path}`，可与 `reference` 同时存在；
 - `designer`（仅 `--with designer` 时）：`{"source": "sdist", "version": ...}` 来源版本。
 
 `owner: "engine"` 即 **E 文件**（引擎接线面：引擎装配、路由/动作分派壳、conformance 配置等，可以随上游升级快进）；

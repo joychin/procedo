@@ -612,7 +612,7 @@ designer（React Flow 画布：流程图、实例令牌链、时间线、路由�
 ```bash
 # 1. 取与当前引擎同版本的周边源码到 ./vendor/procedo-src（目录须不存在或为空）
 uv run procedo assets fetch --dest ./vendor/procedo-src
-#    离线锁版本 / 内网镜像：--version 0.4.0 --index-url https://<你的镜像>/simple
+#    离线锁版本 / 内网镜像：--version 0.5.0 --index-url https://<你的镜像>/simple
 
 # 2A. 直接用脚手架生成项目（推荐：自带锁文件，以后可 check / apply）
 uv run procedo scaffold new ./my-flow-app --from ./vendor/procedo-src --with todo-center

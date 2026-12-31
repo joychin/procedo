@@ -85,19 +85,38 @@ PROCEDO_DB=/path/legacy.db uv run alembic upgrade head          # 0002+ 增量�
 PROCEDO_DB=/path/prod.db uv run alembic revision -m "..."  # 新增量迁移（autogenerate 对照共享元数据）
 ```
 
-> 不要直接 `stamp head`：那会把版本标记跳到最新，0002–0008 的存在性守卫被整体
-> 跳过——早于 simulated/layout/activity_code 等列的旧库将永久缺列。
+> 不要直接 `stamp head`：那会把版本标记跳到最新，0002 及以后各增量迁移的存在性守卫被整体
+> 跳过——早于 simulated/activity_code 等列的旧库可能永久缺列。
 
-**从 0.4.0 升级的库（stamped 0005）**：迁移 0005（designer_draft layout 列）在 0.5.0
-中删除（设计器草稿改为文件事实源、`wf_designer_draft` 表退役），迁移链不再包含该版本
-——stamped 0005 的库直接 `upgrade head` 会报 `Can't locate revision 0005`。恢复路径：
+**常规从 PyPI 0.4.0 升级**：`0005` 是 0.4.0 迁移 head（`0010_instance_result`）的祖先节点，
+正常执行过 0.4.0 迁移的库只在 `alembic_version` 记录 `0010_instance_result`，直接
+`PROCEDO_DB=/path/prod.db uv run alembic upgrade head` 即可沿 `0010 → 0011 → 0012` 升级（实测通过）。
+三点说明：
+1. **旧 `org_*` 目录表原样保留**：0.4.0 库里的 6 张 `org_*` 表结构与新示例 `examples.org_directory`
+   完全一致；继续用示例的 `DirectoryStore(engine.session_factory)` 装配即可保留原有目录数据，内核不再读写它们。
+2. **退役草稿表不自动 DROP**：`wf_designer_draft` 已从内核模型移除，但迁移不会自动删表（避免误删数据）。
+   库里的旧草稿行**也不会自动迁移成文件草稿**——0.5.0 起草稿改存文件目录（web 示例的 `drafts_dir`，
+   缺省 `<definitions_dir>/.drafts` 或文件库同级 `.drafts/`）。有未发布草稿请先在旧版导出重建；
+   确认不再需要后再手动执行 `DROP TABLE IF EXISTS wf_designer_draft`。
+3. **`alembic check` 的已知差异属预期**：从 0.4.0 升级后若跑 `alembic check`，会报 7 张表
+   （6 张 `org_*` + `wf_designer_draft`）及 org 表 3 个索引的 `remove_table` / `remove_index` 提示——
+   因为它们已不属于内核共享元数据，**内核自有表零结构差异**。这是外移设计的结果，不要据此自动删表。
+
+**特殊：版本标记停在 `0005_draft_layout` 的库**：迁移 `0005`（designer_draft layout 列）在 0.5.0
+中删除（链改为 `0004_drop_agent → 0006_event_order`），stamped `0005_draft_layout` 的库直接
+`upgrade head` 会报 `Can't locate revision identified by '0005_draft_layout'`。恢复路径如下
+（`0005` 只给草稿表加过 `layout` 列，回退标记到 `0004` 后重跑 `0006+` 不会跳过任何非草稿表结构；
+**`--purge` 必须加**——不加时 `stamp` 自己也会因找不到库中现版本 `0005_draft_layout` 而报错；以下命令已实测）：
 
 ```bash
-# 先删已废弃的草稿表（数据不再使用），再把版本标记回退到现链上的 0004
+# 1. 先删已废弃的草稿表（确认无需保留其中草稿数据；PROCEDO_DB 支持文件路径或完整 URL）
 PROCEDO_DB=/path/prod.db uv run python -c "import sqlalchemy as sa, os; \
-  e = sa.create_engine(os.environ['PROCEDO_DB']); \
-  c = e.connect(); c.execute(sa.text('DROP TABLE IF EXISTS wf_designer_draft')); c.commit()"
-PROCEDO_DB=/path/prod.db uv run alembic stamp 0004_drop_agent
+  u = os.environ['PROCEDO_DB']; u = u if '://' in u else 'sqlite:///' + u; \
+  e = sa.create_engine(u); c = e.connect(); \
+  c.execute(sa.text('DROP TABLE IF EXISTS wf_designer_draft')); c.commit(); c.close()"
+# 2. --purge 忽略库中无法定位的 0005 标记，直接重写为现链上的 0004
+PROCEDO_DB=/path/prod.db uv run alembic stamp --purge 0004_drop_agent
+# 3. 正常升级到最新 head（0012）
 PROCEDO_DB=/path/prod.db uv run alembic upgrade head
 ```
 

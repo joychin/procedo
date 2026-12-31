@@ -29,8 +29,8 @@
 ## 使用者文档（示例全部实跑验证）
 
 - [README.zh-CN.md](README.zh-CN.md)（[README.md](README.md) 英文版）：定位、快速开始、特性、架构
-- [docs/manual/](docs/manual/README.md)：**内核手册（12 章）**——跑通/概念/定义/发布/
-  表达式/任务/实例/异步/观测/扩展/部署/FAQ
+- [docs/manual/](docs/manual/README.md)：**内核手册（13 章）**——跑通/概念/定义/发布/
+  表达式/任务/实例/异步/观测/扩展/部署/FAQ/周边资产
 - [docs/API.md](docs/API.md)：Python API 速查（四服务 + 消息/Job + 扩展点）
 - [docs/integration.md](docs/integration.md)：集成与部署（表结构/调度/并发模型/日志接入/运维）
 - [examples/README.md](examples/README.md)：可抄资产分类（流程模板/剧本/参考应用/引擎 demo）
@@ -42,11 +42,11 @@
 - [docs/product/README.md](docs/product/README.md)：产品文档地图——范围权威
   （[engine-v1/00-收敛版产品定义.md](docs/product/engine-v1/00-收敛版产品定义.md) ·
   [kernel-v2/spec.md](docs/product/kernel-v2/spec.md)）与各专题设计稿索引
-- 关键入口：`procedo/api.py` 公开门面（98 符号冻结，宿主/AI 只准 import 这里）；
+- 关键入口：`procedo/api.py` 公开门面（108 符号冻结，`API_VERSION="2.0"`，宿主/AI 只准 import 这里）；
   `procedo/definitions/definition.py` 定义模型与 JSON 编解码（内部实现阅读）
 
 ## 仓库布局
 
-`procedo/`（内核+接入面）· `designer/`（信任面前端）· `skills/`（AI 集成技能）·
-`examples/`（可抄资产）· `docs/`（手册/API/集成/产品规格）· `tests/`（质量防线）·
-`migrations/`（Alembic）
+`procedo/`（内核 + 公开门面 + 插件公共件；目录/REST/web/MCP 壳参考实现见 `examples/`）·
+`designer/`（信任面前端）· `skills/`（AI 集成技能）· `examples/`（可抄资产与参考工程）·
+`docs/`（手册/API/集成/产品规格）· `tests/`（质量防线）· `migrations/`（Alembic）
