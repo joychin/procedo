@@ -58,11 +58,6 @@ def _config(db_file: str, **overrides):
         "engine": {"mode": "db", "db_file": db_file},
         "world": {"start": "engine"},
         "allow_withdraw": True,
-        "waivers": {
-            "card.callback_safety": (
-                "参考实现 todo_center 未挂飞书卡片适配器（另在 tests/test_feishu_card.py 实测）"
-            )
-        },
     }
     raw.update(overrides)
     return ConformanceConfig.model_validate(raw)
@@ -106,8 +101,8 @@ def test_reference_app_passes_full_contract(tmp_path: Path, world_start: str) ->
     cfg = _config(str(tmp_path / "procedo.db"), world={"start": world_start})
     report = run_conformance(cfg, transport=_transport(TestClient(app)))
     assert report.ok, report.render_text()
-    assert report.passed == 13 and len(report.cases) == 14
-    assert len(report.waived) == 1
+    assert report.passed == 13 and len(report.cases) == 13
+    assert len(report.waived) == 0  # C13 判例移除后参考实现零豁免跑满
     assert report.failed == [] and report.unwaived_unavailable == []
 
 
@@ -121,7 +116,6 @@ def test_header_auth_reference_app_passes(tmp_path: Path) -> None:
             "auth": {"type": "header", "name": "X-Actor"},
             "routes": dict(ROUTES),
         },
-        waivers={"card.callback_safety": "参考实现未挂卡片适配器"},
     )
     report = run_conformance(cfg, transport=_transport(TestClient(app)))
     assert report.ok, report.render_text()
@@ -148,7 +142,6 @@ def test_hidden_actions_and_field_map_rename(tmp_path: Path) -> None:
             "fields": {"actions": "buttons"},
         },
         hidden_actions=["transfer"],
-        waivers={"card.callback_safety": "参考实现未挂卡片适配器"},
     )
     report = run_conformance(cfg, transport=renamed_tr)
     assert report.ok, report.render_text()
@@ -175,10 +168,7 @@ def test_unavailable_requires_explicit_waiver(tmp_path: Path) -> None:
         str(tmp_path / "procedo.db"),
         app=app_cfg,
         allow_withdraw=False,
-        waivers={
-            "withdraw.own_only_and_one_vote": "部署时显式关闭了撤回功能",
-            "card.callback_safety": "参考实现未挂卡片适配器",
-        },
+        waivers={"withdraw.own_only_and_one_vote": "部署时显式关闭了撤回功能"},
     )
     rep2 = run_conformance(cfg_waived, transport=_transport(TestClient(app)))
     assert rep2.ok
@@ -226,7 +216,6 @@ def test_badhost_mutation_selftest() -> None:
         "everything_500",
         "pool_includes_claimed",
         "no_evidence",
-        "card_no_authz",
     }
     # 7 个开关严格精确命中 1 条判例（非空且 == EXPECTED_KILL）
     for switch, expected in EXPECTED_KILL.items():
@@ -234,29 +223,9 @@ def test_badhost_mutation_selftest() -> None:
         assert got == expected and got
 
 
-def test_c13_unavailable_without_waiver_fails_and_bad_card_host_caught(tmp_path: Path) -> None:
-    """C13 未配置 card 路由时未豁免 → report.ok=False；C13 在配了 card 的宿主上真跑绿。"""
+def test_badhost_clean_baseline_all_pass(tmp_path: Path) -> None:
+    """BadHost clean 基线全绿且判例总数精确（防判例静默增减）。"""
     from procedo.contrib.conformance.badhost import run_one_badhost
 
-    app = create_app(tmp_path)
-    routes = dict(ROUTES)
-    cfg = ConformanceConfig.model_validate(
-        {
-            "app": {
-                "base_url": "http://testserver",
-                "auth": {"type": "query", "name": "as"},
-                "routes": routes,
-            },
-            "engine": {"mode": "db", "db_file": str(tmp_path / "procedo.db")},
-            "world": {"start": "engine"},
-        }
-    )
-    report = run_conformance(cfg, transport=_transport(TestClient(app)))
-    assert not report.ok
-    assert {c.id for c in report.unwaived_unavailable} == {"card.callback_safety"}
-
-    # BadHost 自带正确 card 实现：clean 基线 14 条全 pass；card_no_authz 精确打红 C13
     clean = run_one_badhost(None)
-    assert clean.ok and clean.passed == 14 and len(clean.cases) == 14, clean.render_text()
-    bad_card = run_one_badhost("card_no_authz")
-    assert [r.id for r in bad_card.failed] == ["card.callback_safety"], bad_card.render_text()
+    assert clean.ok and clean.passed == 13 and len(clean.cases) == 13, clean.render_text()

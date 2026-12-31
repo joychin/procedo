@@ -2,6 +2,16 @@
 
 本文件记录对用户（宿主开发者与集成方）可见的能力与交付口径变化。完整提交史见 git log。
 
+## 未发布
+
+- **移除飞书卡片集成线（2026-12-31 拍板：内核打磨优先，IM 卡片适配不再随仓交付）**：
+  删除 `examples/feishu_card/`（卡片适配器 + 移动 H5 参考实现）与 `hostkit.card_receipt`/`CardReceipt`
+  回执面（随适配器移除后零消费）。conformance 契约套件同步收口：C13 `card.callback_safety`
+  判例与 BadHost `card_no_authz` 开关删除（判例总数 14→13、开关 9→8），`app.routes.card` /
+  `app.card` 配置段与模板 C13 豁免一并移除——0.4.0 时代配过 `card` 段的 `procedo-conformance.json`
+  升级后请删掉该段（`extra="forbid"` 会拒收未知键）。scaffold 脚手架与 `todo_center` 参考实现不受影响。
+  内核引擎（含从飞书 aPaaS 对拍借鉴的同步调用/出错处理/变量赋值节点/循环 items 语义）不受影响。
+
 ## 0.4.0 — 核心引擎周边工程交付体系（2026-12-30）
 
 本批只加周边插件位与辅助资产，**流程引擎内核与 `procedo.api` 公开面符号未改动**（公开面快照守卫保持原样）。

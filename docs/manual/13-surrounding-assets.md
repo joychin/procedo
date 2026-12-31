@@ -1,13 +1,13 @@
-# 13 周边工程与移动审批（交付、复用与定制）
+# 13 周边工程（交付、复用与定制）
 
-> 本章讲什么：拿到 procedo 后，待办中心、飞书卡片与移动审批 H5、流程图设计器、项目脚手架、
+> 本章讲什么：拿到 procedo 后，待办中心、流程图设计器、项目脚手架、
 > 宿主契约套件各自**从哪里拿、怎么改、怎么升级**。面向要用周边工程快速搭出审批系统的宿主开发者。
 > 设计拍板与完整论证见 `docs/product/surrounding-delivery-design.md`。
 
 ## 本章速览：东西在哪、进不进 wheel
 
 一句话原则：**引擎逻辑和无头助手装进包；给人看、给人改的工程资产随源码包（sdist）走。**
-因为待办页面、卡片样式、前端画布几乎注定要被你们团队改——装进 `site-packages` 反而改不动。
+因为待办页面、前端画布几乎注定要被你们团队改——装进 `site-packages` 反而改不动。
 
 | 资产 | 在哪 | 进 wheel？ | 随 sdist？ | 获取方式 |
 |---|---|---|---|---|
@@ -16,7 +16,6 @@
 | **conformance** 可执行契约套件 | `procedo.contrib.conformance` | **是**（含 `world/` 测试夹具） | 是 | `pip install "procedo[conformance]"` 后用 CLI / pytest |
 | **scaffold / assets** 脚手架与取包命令 | `procedo.contrib.scaffold` | **是**（命令代码） | 是 | 随 `procedo` CLI 自带，无需额外依赖 |
 | Web 待办中心参考实现 | `examples/todo_center/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with todo-center` |
-| 飞书卡片 + 移动 H5 参考实现 | `examples/feishu_card/` | 否 | **是** | `procedo assets fetch` 后整目录拷走 |
 | 脚手架项目模板 | `scaffold/templates/python-fastapi/` | 否 | **是** | `procedo scaffold new --from <解包目录>` |
 | 设计器前端源码与预构建产物 | `designer/`（含 `dist-lib/`） | 否 | **是** | 拷 `designer/` 源码改造，或直接用 `dist-lib/` 免构建产物 |
 | world 夹具仓库镜像 | `conformance/` | 否（包内已有副本） | 是 | 查看对照用，内容与包内逐字节一致 |
@@ -57,7 +56,6 @@ procedo assets fetch --dest ./vendor/proc-next --version 0.5.0 --index-url https
 | `todo_list(engine, user)` / `done_list(engine, user)` | 我的待办（含候选池未认领/已认领去重）/ 我的已办（含 `withdrawable` 行级预判） |
 | `may_act(task, actor, action)` / `same_person(a, b)` | 越权判定（`claim` 对候选池放行，其余核 assignee / `user:` 前缀互认）与人员等价比较 |
 | `describe_actions(available, hidden=())` / `validate_hidden` / `ACTION_SPECS` | 把引擎 `available_actions` 翻成带中文标签、分组、`requires` 入参的按钮规格；`ACTION_SPECS` 与 `KNOWN_TASK_ACTIONS` 有集合守卫（新动作不加标签会红测试） |
-| `card_receipt(outcome, denied=False)` | 卡片/移动端统一回执：`ok` / `already_handled` / `forbidden` / `retry` |
 | `http_status_for(exc)` / `problem_body(exc)` | 引擎 `ProcedoError` 家族 → HTTP 状态码与统一错误体 `{"error": {code, message, details}}`（与对外 REST `/v2` 共用 `_http_errors` 映射） |
 | `evidence(engine, instance_id)` | 一次性取审计三面：`task_history` / `route_decisions` / `events` |
 
@@ -75,16 +73,15 @@ pip install "procedo[conformance]"   # 或 uv pip install "procedo[conformance]"
 
 - `app`：
   - `base_url`（默认 `http://127.0.0.1:8021`）、`auth`（四型 `query`/`header`/`bearer`/`login`：`{"type":"query","name":"as"}`；`header` 类型缺省 name 自动取 `X-Actor`；`bearer` 用 `tokens` 映射或 `template`；`login` 用 `login_route`/`body`/`token_field`）；
-  - `routes`：默认已带 `todos`（`GET /api/todos`）、`act`（`POST /api/todos/{task_id}/{action}`）、`evidence`（`GET /api/evidence/{instance_id}`）三条默认映射，路径不同就改写；`done`（GET）、`withdraw`（POST）、`page`（GET HTML 页）、`card`（POST 卡片回调）按需补配；
-  - `fields`：返回 JSON 字段名映射（`items`/`task_id`/`actions`（默认 `available_actions`）/`claimable`/`instance_id`）；
-  - `card`：`value_task_id_key`（默认 `task_id`）、`value_action_key`（默认 `action`）、`action`（默认 `complete`）、`id_map`（引擎 user id → IM open_id 映射，默认恒等）、`attach_auth`（默认 false，C13 默认不带宿主登录态模拟真实 IM 回调）。
+  - `routes`：默认已带 `todos`（`GET /api/todos`）、`act`（`POST /api/todos/{task_id}/{action}`）、`evidence`（`GET /api/evidence/{instance_id}`）三条默认映射，路径不同就改写；`done`（GET）、`withdraw`（POST）、`page`（GET HTML 页）按需补配；
+  - `fields`：返回 JSON 字段名映射（`items`/`task_id`/`actions`（默认 `available_actions`）/`claimable`/`instance_id`）。
 - `oracle`（也接受别名 `engine`）：`mode` 三型——`db`（`{"mode":"db","db_file":"路径"}`，自开引擎直连宿主同一个 SQLite 文件库查真值，**只用于测试库**，会 deploy `__conformance_*` 测试定义与实例，绝不指生产库）、`python`（配 `factory="pkg.module:function"` 返回已装配的 `ProcessEngine`）、`rest`（走引擎对外 REST `/v2` 面取真值）。
 - `world`：`start` 为 `"engine"`（默认，套件直接在引擎发起 `world/` 夹具流程）或 `"host"`（调宿主业务发起接口：`world.host_start` 下 `route` 默认 `POST /api/claims`、`body` 默认 `{"amount":8000,"reason":"conformance"}`、`actor` 默认 `u_zhang`——默认金额 8000 在参考流里进财务复核而非一步到终态，保证 C12 撤回主链可测）。`world.dir` 默认空（用包内自带 world 夹具），也可指自己的 world 目录。
 - 顶层 `hidden_actions`：宿主有意隐藏的已知动作列表（校验必须是 `KNOWN_TASK_ACTIONS` 内动作，C3 比对时剔除）。
 - 顶层 `allow_withdraw`：默认 `true`（C12 启用）；若宿主明确不开撤回设 `false` 并在 `waivers` 写理由豁免 C12。
 - `waivers`：键为判例 ID，值为**非空理由字符串**（空理由在加载配置时直接报错）。判例遇到「未配置可选端点 / 能力不支持」会报 `unavailable`——**默认 `unavailable` 算失败**；只有写进 `waivers` 才转为豁免（`waived` 计数增加，`report.ok=True`，渲染报告明确列出豁免项提醒）。
 
-### 2. 14 条判例（C1–C14）
+### 2. 13 条判例（C1–C12、C14）
 
 | 判例 ID | 检查什么 |
 |---|---|
@@ -100,7 +97,6 @@ pip install "procedo[conformance]"   # 或 uv pip install "procedo[conformance]"
 | `frozen.empty_actions`（C10） | 暂停/挂起冻结态实例的待办动作为空且不返回 500 |
 | `simulated.isolated`（C11） | 模拟实例产生的任务不混入正式待办列表 |
 | `withdraw.own_only_and_one_vote`（C12） | 撤回他人票/撤 reject/冻结态/终态撤回 → 4xx（409）；一票一撤；追加 `withdrawn` 行不改原 `agree` 行；源节点必须按原 activity 与本人重建、下游按重跑语义处理；各子项前置失败或未推进到 `completed` 均判 FAIL，不静默跳过 |
-| `card.callback_safety`（C13） | 配了 `routes.card` 时按真实飞书 v2 `schema="2.0"`（`card.action.trigger`）回调：越权点击不办事、本人点击成功且 `acted_by` 正确、迟到点击与并发双击（双线程同时发）幂等不重复落票，且每次回调响应 **< 3 秒** |
 | `surface.same_source`（C14） | 配了 `routes.page` 时：SSR 页 HTML 中任务 id 集合 == JSON 待办面；SPA 壳页 HTML 必须引用 `routes.todos` 端点（证明页面与 JSON 同源而非两套数据） |
 
 ### 3. 运行入口与自检
@@ -111,13 +107,13 @@ procedo conformance run -c procedo-conformance.json --format json -o conf-report
 # CI 方式二（环境变量指定配置，或 cwd 下放 procedo-conformance.json）：
 PROCEDO_CONFORMANCE_CONFIG=procedo-conformance.json pytest --pyargs procedo.contrib.conformance
 
-# 自检套件不是「永远绿」的橡皮图章（BadHost 故意注入 9 种坏味道）：
+# 自检套件不是「永远绿」的橡皮图章（BadHost 故意注入 8 种坏味道）：
 procedo conformance selftest
 ```
 
 BadHost 自检结果：`no_user_filter`→C1、`trust_body_actor`→C5、`no_403`→C4、`no_reject_reason`→C6、
-`hardcoded_actions`→C3、`pool_includes_claimed`→C2、`no_evidence`→C9、`card_no_authz`→C13
-**8 个开关精确各打红 1 条**；`everything_500`（所有错误都抛 500）精确打红 `{C8, C12}`。
+`hardcoded_actions`→C3、`pool_includes_claimed`→C2、`no_evidence`→C9
+**7 个开关精确各打红 1 条**；`everything_500`（所有错误都抛 500）精确打红 `{C8, C12}`。
 
 ## 四、脚手架 `procedo scaffold` 与锁文件
 
@@ -131,8 +127,7 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.4.0 --with todo-cen
 
 默认模板 `python-fastapi` 包含：报销示例流程 JSON（`amount > 5000` 进财务池，否则直接知会）、
 `app/procedo_engine.py` 与 `app/procedo_host.py`（E 引擎接线面）、业务单据模型与表结构（H 宿主面）、
-`conformance/` world 副本、`procedo-conformance.json`（默认对 C13 写了显式豁免并注明：挂上
-`examples/feishu_card` 后移除豁免即可跑满 14 条）与模板自带测试 `tests/test_conformance.py`。
+`conformance/` world 副本、`procedo-conformance.json` 与模板自带测试 `tests/test_conformance.py`。
 
 `--with` 可重复传：
 - `todo-center`：把 sdist 的 `examples/todo_center/` 拷进项目 `reference/todo_center/`（首行版本戳原样保留，锁文件也记版本）。
@@ -181,30 +176,7 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             #
   `[project].version`（缺源文件时回退引擎包版本），`designer.version` 读源 `designer/package.json`
   的 `version`（源缺该文件时如实记 `unknown` 并在提示中说明，不拿引擎版本冒充）。
 
-## 五、飞书卡片 + 移动审批 H5 参考实现
-
-位置：`examples/feishu_card/`（7 个 Python 文件 + `README.md`，首行均带版本戳，随 sdist 分发）。
-
-> 安全默认值（2026-12-31 Review 修复）：`create_app()` 默认要求非空 `encrypt_key`（验签 + ±5 分钟时间窗），
-> 可选 `verification_token` 校验 `header.token`/`body.token`；默认 `allow_unmapped_passthrough=False`。
-> 本地无密钥联调须显式传 `demo_mode=True`（不含无密钥验签保护，严禁暴露到生产/公网）。
-
-| 文件 | 职责 |
-|---|---|
-| `card_render.py` | 飞书 interactive 卡片 JSON 构造、`verify_lark_signature`（sha256 拼接 hex 与 HMAC-SHA256 hex 双兼容）、`TokenBudget`（30 分钟窗口最多 2 次） |
-| `card_security.py` | 回调 v2（`event.*`）/ v1 平铺统一解析（`update_token` 仅取 `event.token`，应用 Verification Token 单列 `app_token`）、签名 + timestamp 时间窗 + `verification_token` 校验、更新后卡片 JSON |
-| `card_store.py` | `DeliveryStore`：独立 SQLite（或内存）按 `(task_id, recipient)` 持久发卡去重并保存 `msg_id → sent_at`，不改内核 schema |
-| `adapter.py` | `FeishuCardAdapter`：`OutboxConsumer + IdempotentSink` 消费 `task_created` 推卡（按 `(task_id, recipient)` 持久去重、池任务 `pool_recipients` 展开、按钮为 `claim`、直派为 `complete`）；`handle_callback` 完成鉴权、challenge、`open_id` 映射、14 天有效期、轻动作裁决与 `card_receipt`（`claim` 成功文案「已认领，待办理」），频控 key 取 v2 `event.token`（v1 回退 `msg_id`），返回 `defer` 供响应后更新 |
-| `h5_pages.py` | 移动待办页与审批详情页（`viewport` 响应式、48px 触控按钮）；按钮与参数输入按 `describe_actions` 的 `requires`/`policy` 渲染（如 `to`/`users`），提交完整参数 |
-| `h5_api.py` | H5 JSON 视图逻辑：实例状态按实例 id 精确查（任务行删除时经 `TaskHistory` 反查，查不到返回 `"unknown"` 而非 `"finished"`），动作参数校验透传 `dispatch_task_action` |
-| `feishu_card.py` | FastAPI 宿主示例：挂 `/api/cards/callback`（`defer` 与 `adapter.pump()` 都放进 `BackgroundTasks` 在响应发出后执行，落实**先回执、后更新**），并提供完整 JSON 三面、已办/撤回、证据与 `POST /api/claims` |
-
-跑起来与接真租户步骤直接看 `examples/feishu_card/README.md`。这里强调两条经验：
-
-1. **卡片只做轻动作**：`complete` 和 `claim` 直接在卡片办；`reject` 需要理由，卡片点驳回只回「请到 H5 处理」并附 `/task/{task_id}` 链接，不在卡片里硬塞输入框。
-2. **3 秒预算余量充足，但仍要「先回执后更新」**：本地 SQLite 单事务 p95 远低于 3 秒；真正会吃爆 3 秒的是同步去调飞书外呼接口或慢推卡泵，所以卡片更新 `defer` 与回调推卡泵 `adapter.pump()` 都必须放到 `BackgroundTasks` 并受 `TokenBudget` 保护。
-
-## 六、流程图可视化（Mermaid / designer）
+## 五、流程图可视化（Mermaid / designer）
 
 - **轻量只读图**：`procedo graph flows/x.json` 输出 Mermaid flowchart 文本（圆角起止、菱形分支、条件标签、默认边虚线），适合贴 Markdown/PR，不可回导。
 - **交互设计器 `designer/`**：React Flow 前端 + `procedo.contrib.web` 的 `register_designer_routes` 后端 API。
@@ -213,13 +185,12 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             #
   2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js` 等 2 个产物），直接拷贝静态文件或用 `mountProcedoDesigner` 挂载。
   3. **脚手架登记**：`scaffold new --with designer` 只把来源写进锁文件并打印取法，后续想升级 designer 再拷新版覆盖你自己的拷贝。
 
-## 七、当前实测边界（诚实清单）
+## 六、当前实测边界（诚实清单）
 
-- **已实测**：包内/CLI/pytest `--pyargs` 三入口跑 14 判例（真 uvicorn HTTP 与 TestClient 两形态）；
-  BadHost 9 开关自检；本地模拟 HTTP 服务的 `assets fetch` JSON API 与 simple HTML 两路 + mock 测 `pip download` 第三路；
-  `scaffold new → 真起 uvicorn → conformance run` 端到端链路（SQLite）；飞书参考应用 14/14 零豁免与卡片全场景单测。
+- **已实测**：包内/CLI/pytest `--pyargs` 三入口跑 13 判例（真 uvicorn HTTP 与 TestClient 两形态）；
+  BadHost 8 开关自检；本地模拟 HTTP 服务的 `assets fetch` JSON API 与 simple HTML 两路 + mock 测 `pip download` 第三路；
+  `scaffold new → 真起 uvicorn → conformance run` 端到端链路（SQLite）。
 - **未实测（接入前请在你环境验证）**：
   1. **公网 PyPI 真实 `procedo assets fetch`**（沙箱用本地 HTTP 服务模拟同源响应测试；离线/内网环境建议先跑通镜像 `--index-url`）；
   2. **PostgreSQL 下套件引擎与宿主引擎同库并发写**（SQLite 文件库已跑；PG 建议先在测试库跑一轮观察锁冲突率）；
-  3. **真实飞书租户公网收发卡片**（沙箱无飞书应用凭证；本地测了卡片 JSON 结构、验签算法与回调裁决链，`sender=None` 时记录本地台账）；
-  4. **Node / 跨栈（非 Python 引擎）参考实现**：拍板明确暂不处理（conformance 本身是纯 HTTP 黑盒打宿主 + db 模式 oracle，非 Python 宿主可用 HTTP 形态对接，但官方未提供 Node 模板）。
+  3. **Node / 跨栈（非 Python 引擎）参考实现**：拍板明确暂不处理（conformance 本身是纯 HTTP 黑盒打宿主 + db 模式 oracle，非 Python 宿主可用 HTTP 形态对接，但官方未提供 Node 模板）。

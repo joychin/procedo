@@ -1,6 +1,9 @@
 # 周边工程交付设计（surrounding-delivery-design）
 
-> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–5 全部已实施（2026-12-30）**
+> 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–5 全部已实施（2026-12-30）；
+> 批 4（飞书卡片移动审批线）按 2026-12-31 拍板整批移出仓库**——`examples/feishu_card/`、conformance
+> C13 判例与 BadHost 第 9 开关、`hostkit.card_receipt` 随批删除（判例总数 14→13、开关 9→8；
+> 内核打磨优先，IM 卡片适配不再随仓交付；本节以下批 4 相关记述保留为历史记录）
 > （批 1：hostkit + `_http_errors` 抽出 + 参考实现改薄 + 已办/撤回面 + `ACTION_SPECS` 守卫；
 > 批 2：conformance 套件 world / C1–C12+C14 / CLI+pytest 双入口 / BadHost 自检 / world 覆盖守卫；
 > 批 3：scaffold new/check/apply + 锁文件 + `assets fetch` 三级取包链 + sdist 瘦身与打包守卫；
@@ -42,7 +45,7 @@
 | 1 | 套件是否要求宿主提供 JSON 三面 | **要** | 字段只强制 `task_id`；world 两档供给；C14 同源判据；不适用项显式豁免且算「未覆盖」 |
 | 2 | 参考实现是否进包 | **不进 wheel** | 权威副本留仓库 `examples/todo_center/`；副本头部写版本戳 ＋ sha256；差异检测比对新版本 sdist（依赖 PyPI / 镜像可达，取不到只报本地改动） |
 | 3 | designer 怎么给 | **不主动拉取** | 锁文件记来源版本 ＋ 打印取法（`procedo assets fetch` 与 `git clone` 两条）；版本读 `designer/package.json`（现 0.4.0，与引擎同号） |
-| 4 | 卡片适配器 | **只做飞书一家**（webhook） | 跨 IM 不变的要点写进 SKILL；不做通用抽象层 |
+| 4 | 卡片适配器 | **只做飞书一家**（webhook） | 跨 IM 不变的要点写进 SKILL；不做通用抽象层（**已随 2026-12-31 移除拍板废止**） |
 | 5 | scaffold `--apply` | **自动快进**「上游变了且本地未动」的引擎侧文件 | 双哈希判据；工作区必须干净；结束提示跑套件并列冲突清单 |
 | 6 | 隐藏动作清单 | **允许显式声明** `hidden_actions` | 只能写配置文件；报告固定打印；必须是 `KNOWN_TASK_ACTIONS` 子集 |
 | 7 | 已办 + 撤回面 | **补进参考实现** | hostkit 给 `done_list`；判例 C12；带 `allow_withdraw` 开关 |
@@ -400,6 +403,9 @@ https://github.com/joychin/procedo`（或从已有 checkout 拷 `designer/`）�
 `npm install` + `npm run build:lib`。
 
 ## 7. 移动审批（飞书卡片 + 响应式 H5）
+
+> **本节所述实现已按 2026-12-31 拍板整批移出仓库**（`examples/feishu_card/` 与 C13 判例）；
+> 以下保留为设计记录。
 
 **形态**：卡片只做轻动作 + 回执，详情走响应式 H5；不做原生 App、不做「procedo 移动端」。
 

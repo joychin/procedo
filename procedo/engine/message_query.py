@@ -289,7 +289,7 @@ def resolve_payload_write(
             write[target] = None  # 裸投影缺键：数据缺失≠求值错
             continue
         try:
-            # 归一原生 JSON 类型（各映射位同口径）：BoolType 是 int 子类，直落库即 [1,0] 腐蚀与契约误拒
+            # 归一原生 JSON 类型（BoolType 是 int 子类，直落库即 [1,0] 腐蚀与契约误拒）
             write[target] = native_mapping_value(
                 evaluate_formula_value(expression, context, functions=functions)
             )

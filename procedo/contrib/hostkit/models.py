@@ -13,7 +13,6 @@ from pydantic import BaseModel, ConfigDict
 
 __all__ = [
     "ActionSpec",
-    "CardReceipt",
     "Decision",
     "DoneItem",
     "EventItem",
@@ -129,12 +128,3 @@ class EvidenceView(BaseModel):
     task_history: list[HistoryItem] = []
     route_decisions: list[RouteItem] = []
     events: list[EventItem] = []
-
-
-class CardReceipt(BaseModel):
-    """IM 卡片回执语义（成功 / 已处理 / 无权 / 请重试）。"""
-
-    model_config = ConfigDict(extra="forbid")
-
-    kind: Literal["ok", "already_handled", "forbidden", "retry"]
-    text: str

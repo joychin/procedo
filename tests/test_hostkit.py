@@ -249,10 +249,3 @@ def test_error_mapping_is_shared_with_rest() -> None:
     error = TaskNotAvailableError("先认领")
     assert hostkit.http_status_for(error) == status_of(error) == 409
     assert hostkit.problem_body(error)["error"]["code"] == "TaskNotAvailableError"
-
-
-def test_card_receipt_kinds() -> None:
-    assert hostkit.card_receipt(None).kind == "ok"
-    assert hostkit.card_receipt(TaskNotAvailableError("x")).kind == "already_handled"
-    assert hostkit.card_receipt(ValueError("x")).kind == "retry"
-    assert hostkit.card_receipt(None, denied=True).kind == "forbidden"

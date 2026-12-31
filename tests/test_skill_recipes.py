@@ -376,7 +376,6 @@ def test_surrounding_assets_section_is_complete_and_cli_real() -> None:
 
     for rel in (
         "examples/todo_center/",
-        "examples/feishu_card/",
         "scaffold/templates/",
         "designer/",
         "conformance/",
@@ -389,12 +388,6 @@ def test_surrounding_assets_section_is_complete_and_cli_real() -> None:
     for kw in (
         "unavailable",
         "waivers",
-        "身份映射",
-        "may_act",
-        "已处理",
-        "3 秒",
-        "先回执",
-        "30 分钟",
     ):
         assert kw in section, kw
 
@@ -427,7 +420,6 @@ def test_surrounding_manual_and_release_notes_exist() -> None:
     for cid in (
         "todo.filter_by_user",
         "withdraw.own_only_and_one_vote",
-        "card.callback_safety",
         "surface.same_source",
     ):
         assert cid in mt
@@ -443,4 +435,4 @@ def test_surrounding_manual_and_release_notes_exist() -> None:
     assert "procedo[conformance]" in ct
 
     pr = (root / "docs/product/README.md").read_text(encoding="utf-8")
-    assert "批 1–5 全部实施完成" in pr
+    assert "批 1–3、5 全部实施完成" in pr

@@ -1629,3 +1629,16 @@ TypeError 裸 500 → 401 原因码）+ **AES 加密信封解密**（官方事�
 中止整链）；⑤ S0–S5 合并解坏的三处文档（撤回设计稿 §5.2 整节与流程图、API.md 两处熔行、
 manual 10 一处熔行）+ API.md `paged_tasks` 互认注记；⑥ feishu 死代码（`_check_sig`/`_step`）
 与 H5 列表页 `esc()`。所有修复带红绿验证回归测试（新测试在修前代码上实测红）。
+
+**飞书卡片集成线移除批（2026-12-31，用户拍板「先打磨内核、删飞书相关」）**：
+`examples/feishu_card/`（适配器+H5）与 `hostkit.cards`（card_receipt/CardReceipt，删除后零消费）整批删除；
+conformance 收口 C13 `card.callback_safety` 判例 + BadHost `card_no_authz` 开关 + `CardConfig`/`app.card`
+配置段 + 模板 C13 豁免（判例 14→13、开关 9→8，C14 编号保留不重排防宿主 waiver 漂移）；
+SKILL/手册 13/两个 README/设计稿批 4（历史记录加移除横幅）/CHANGELOG（未发布段）/sdist 清单测试同步。
+内核不受影响——从飞书 aPaaS 对拍借鉴的同步调用/出错处理/赋值节点/循环 items 是内核语义照常保留。
+**内核加固顺带批（同日）**：`NodeBehavior.__init__` 的 spec_cls 配对校验由 assert 改显式
+`TypeError`（`python -O` 剥 assert 后直接实例化路径不再静默失配；注册表类级校验本就显式）。
+review 挂账 ③（serial_suffix 策略 reject_flag 硬编码）核实后不成立——S5 纯数据化后
+`WithdrawRebuildPlan` 只剩 `{strategy, participants}`，暴露面已不存在；⑤（feishu h5_api
+深 import TaskHistoryRow）随飞书删除批自动消失。①②（unclaim 裸等值/换棒集合拼写敏感）
+仍待拍板。
