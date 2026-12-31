@@ -1641,4 +1641,7 @@ SKILL/手册 13/两个 README/设计稿批 4（历史记录加移除横幅）/CH
 review 挂账 ③（serial_suffix 策略 reject_flag 硬编码）核实后不成立——S5 纯数据化后
 `WithdrawRebuildPlan` 只剩 `{strategy, participants}`，暴露面已不存在；⑤（feishu h5_api
 深 import TaskHistoryRow）随飞书删除批自动消失。①②（unclaim 裸等值/换棒集合拼写敏感）
-仍待拍板。
+用户已拍板**进 backlog、暂不修改运行代码**（2026-12-31）：统一 `person_key` 归一列入独立批次
+（含 `unclaim` 认领人核对、`user_task` 换棒 `handled_assignees` 过滤及 `serial_roster_of`
+回填/席位去重，衔接 spec §5.4 与 F-P2-06）；先补齐 API 层提示（`unclaim` docstring、`docs/API.md`、
+手册 06）与 spec §5.4 挂账交叉引用，消除 API 文档层的隐性信息差。

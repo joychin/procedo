@@ -66,7 +66,7 @@ engine.close()
 | `get_task(task_id)` | 单任务 |
 | `complete(task_id, actor, *, comment, variables, idempotency_key)` | 同意提交（幂等） |
 | `reject(task_id, actor, *, comment, target=None, variables=None)` | 驳回回退（显式目标 > reject_target > 来源节点；`variables` 与 complete 同源校验，驳回理由可原子回写） |
-| `claim(task_id, user)` / `unclaim(task_id, user)` | 候选任务认领/取消认领 |
+| `claim(task_id, user)` / `unclaim(task_id, user)` | 候选任务认领/取消认领；注意 `unclaim` 当前按原字符串核对认领人（`claim` 用 `user:u1` 认领后传 `u1` 会拒绝），须保持入参写法一致、建议统一裸 id（`person_key` 归一已列 backlog，见 spec §5.4） |
 | `transfer(task_id, to_user, actor, comment="")` | 转办 |
 | `assist(task_id, users, actor)` / `complete_assist(task_id, actor)` | 协办（不推进流程） |
 | `list_cc_tasks(*, recipient=None, instance_id=None)` / `mark_cc_read(cc_id, user)` | 传阅 |

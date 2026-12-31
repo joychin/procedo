@@ -457,10 +457,12 @@ service_task / call_activity 可声明出错处理——缺省 `fail` 不变（�
 - **组字段带前缀**：`candidate_groups` 写 `role:{name}` / `org:{code}`——前缀是**组引用的类型标签**，引擎与目录实现都按 `split_group` 解析（`org:` 即部门树，认领时按目录判断归属）。
 
 **`user:` 前缀的地位（诚实口径）**：前缀**在部分路径上互认**、并非全局归一——
-- 互认（已实现）：候选判定（`tasks/candidates.py::person_key` 剥前缀比对，认领守卫与候选查询维度共用）、目录 `manager_of`（两种物化都剥）；
-- **不互认**（原样字符串比较）：委托替换、`auto_pass_originator`、`originator_to_manager`、`handled_assignees`、认领后的 `assignee` 比对。
+- 互认（已实现）：候选判定（`tasks/candidates.py::person_key` 剥前缀比对，认领守卫与候选查询维度共用）、任务查询非空 `assignee` 过滤（`assignee_query_values`，F-P2-06）、目录 `manager_of`（两种物化都剥）；
+- **不互认**（原样字符串比较）：委托替换、`auto_pass_originator`、`originator_to_manager`、`handled_assignees`（串行换棒已办过滤）、认领后的 `assignee` 比对（含 `unclaim` 对认领人的核对，另 `serial_roster_of` 回填与席位快照去重亦为原样比较）。
 
 因此混写（同一人在不同字段一半带前缀一半不带）在互认路径上看着正常、在不互认路径上静默错过（如发起人自动通过失效）。**推荐一律裸 id**；要全库归一需在引擎各比较点统一走 `person_key`，属独立批次。
+
+**挂账 backlog（2026-12-31 拍板登记，暂不改运行代码）**：人 id 比较点统一 `person_key` 独立批——覆盖 `unclaim` 认领人核对、`handled_assignees` 换棒过滤（含 `user_task.on_task_completed` 成员判断）及 `serial_roster_of` 回填/席位快照去重，并统筹其余不互认路径。归一前 `unclaim` docstring、`docs/API.md` 与手册 06 已明示：认领与取消认领入参当前须保持原字符串写法一致，建议统一裸 id。
 
 （此前 §5.4 曾要求人字段也带 `user:` 前缀，但引擎多数路径从不解析它——两个目录实现当时一个认一个不认，是一句引擎不兑现的承诺。前缀的实际价值在组引用：它是类型标签。人是不是 AI 由宿主目录决定，不走字符串装饰，引擎也不记录该事实【第十七轮：acted_as_agent 标志已随 Agent 域移除】。）
 

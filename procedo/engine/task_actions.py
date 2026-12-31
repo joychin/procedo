@@ -64,7 +64,8 @@ class TaskOpsMixin:
         return self._task_info(task)
 
     def unclaim(self, task_id: str, user: str) -> TaskInfo:
-        """取消认领：任务回到候选池。"""
+        """取消认领：任务回到候选池。
+        认领人按原字符串核对（user: 与裸 id 暂不互认），建议与 claim 一致用裸 id（spec §5.4）。"""
         result: TaskInfo = self._engine.execute(lambda ctx: self._unclaim(ctx, task_id, user))
         return result
 

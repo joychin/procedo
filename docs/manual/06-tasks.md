@@ -35,6 +35,10 @@ engine.task.claim(task_id, "u_fin1")     # 认领：assignee 变为认领人
 engine.task.unclaim(task_id, "u_fin1")   # 退回池子：assignee 清空，别人可再认领
 ```
 
+注意：`unclaim` 当前按**原字符串**核对认领人——若 `claim(task_id, "user:u1")` 认领后传 `"u1"`
+退回会报任务不可取消认领（认领时却是互认匹配的）。人 id 请统一用裸 id（如 `"u1"`），不要混写
+`user:` 前缀；全库 `person_key` 归一已列入 backlog（spec §5.4）。
+
 传阅件单独查：`engine.task.list_cc_tasks(recipient="u_zhang")`，读过的标记
 `engine.task.mark_cc_read(cc_id, user)`。
 
