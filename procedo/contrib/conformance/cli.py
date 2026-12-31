@@ -31,7 +31,7 @@ def run_cmd(
         bool, typer.Option("--world-check", help="额外跑 world 覆盖守卫（仅 db 模式）")
     ] = False,
 ) -> None:
-    """运行 C1–C14 宿主契约判例；有失败或未豁免 unavailable 时退出码为 1。"""
+    """运行 13 条宿主契约判例（C1–C12、C14）；有失败或未豁免 unavailable 时退出码为 1。"""
     cfg = load_config(config)
     report = run_conformance(cfg)
     if world_check:
@@ -60,7 +60,7 @@ def run_cmd(
 
 @app.command(name="selftest")
 def selftest_cmd() -> None:
-    """BadHost 自检：9 个宿主坏味道开关全部被对应判例抓红（8 个精确 1 对 1 + C8/C12）。"""
+    """BadHost 自检：8 个宿主坏味道开关全部被对应判例抓红（7 个精确 1 对 1 + C8/C12 双杀）。"""
     from procedo.contrib.conformance.badhost import run_badhost_selftest
 
     result = run_badhost_selftest()
