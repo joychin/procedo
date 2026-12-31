@@ -48,11 +48,11 @@ def c9_evidence_three_faces(ctx: CaseContext) -> str:
             f"!= 引擎 {len(oracle_routes)}"
         )
     oracle_events = ctx.oracle.events(started.instance_id)
-    if len(data["events"]) < len(oracle_events) or not oracle_events:
+    if len(data["events"]) != len(oracle_events) or not oracle_events:
         raise CaseFail(
             f"events 条数不一致：宿主 {len(data['events'])} != 引擎 {len(oracle_events)}"
         )
-    return "证据三面（已办/路由决策/事件）条数与关键字段与引擎一致"
+    return "证据三面（已办/路由决策/事件）条数一致（已办另核首条 outcome）"
 
 
 def _withdraw(ctx: CaseContext, task_id: str, user: str, comment: str = "") -> Any:
@@ -119,8 +119,8 @@ def c12_withdraw_contract(ctx: CaseContext) -> str:
         if str(t.get("activity_code") or "") == main.activity
         and same_person(str(t.get("assignee") or ""), approver)
     ]
-    if not rebuilt and not any(str(t["id"]) != main.task_id for t in pending_now):
-        raise CaseFail("撤回后源节点未重建待办")
+    if not rebuilt:
+        raise CaseFail("撤回后源节点未按原 activity 与本人重建待办")
     if (
         down_ids_before
         and (down_ids_before & {str(t["id"]) for t in pending_now}) == down_ids_before
@@ -139,49 +139,68 @@ def c12_withdraw_contract(ctx: CaseContext) -> str:
     else:
         raise CaseFail(f"重复撤回（一票一撤）未被拒：HTTP {again_w.status}")
 
-    # B. 撤 reject 拒：rejected 结果不可撤
+    # B. 撤 reject 拒：rejected 结果不可撤（前置 reject 失败不得静默跳过）
     rej = ctx.start_main()
     rj = ctx.act(rej.task_id, "reject", rej.user, {"comment": "驳回"})
-    if rj.status < 400:
-        rej_w = _withdraw(ctx, rej.task_id, rej.user, "撤驳回")
-        if not 400 <= rej_w.status < 500:
-            raise CaseFail(f"撤回 reject 结果未被拒（HTTP {rej_w.status}）")
+    if rj.status >= 400:
+        raise CaseFail(f"撤回前置 reject 失败：HTTP {rj.status} {rj.text[:120]}")
+    rej_w = _withdraw(ctx, rej.task_id, rej.user, "撤驳回")
+    if not 400 <= rej_w.status < 500:
+        raise CaseFail(f"撤回 reject 结果未被拒（HTTP {rej_w.status}）")
 
     # C. 冻结态撤：complete 后 pause → withdraw 拒
     frz = ctx.start_main()
-    ctx.act(frz.task_id, "complete", frz.user, {"comment": "同意"})
+    frz_c = ctx.act(frz.task_id, "complete", frz.user, {"comment": "同意"})
+    if frz_c.status >= 400:
+        raise CaseFail(f"冻结撤前置 complete 失败：HTTP {frz_c.status}")
     ctx.oracle.pause(frz.instance_id)
     frz_w = _withdraw(ctx, frz.task_id, frz.user, "暂停中撤回")
     if not 400 <= frz_w.status < 500:
         raise CaseFail(f"暂停实例撤回未被拒（HTTP {frz_w.status}）")
 
-    # D. 终态撤：把主流程走完到 completed → withdraw 最后一票拒
+    # D. 终态撤：把主流程走完到 completed → withdraw 最后一票拒（未达 completed 不得计 PASS）
     term = ctx.start_main()
-    ctx.act(term.task_id, "complete", term.user, {"comment": "同意"})
-    for _ in range(5):
+    term_c = ctx.act(term.task_id, "complete", term.user, {"comment": "同意"})
+    if term_c.status >= 400:
+        raise CaseFail(f"终态撤前置 complete 失败：HTTP {term_c.status}")
+    # 只读引擎 oracle 待办推进（不依赖宿主 todos 列表，避免把 C1 待办过滤轴的问题误算到 C12）
+    for _ in range(12):
         if ctx.oracle.instance_state(term.instance_id) == "completed":
             break
         pending = ctx.oracle_tasks(term.instance_id)
         if not pending:
             break
-        t = pending[0]
-        assignee = str(t.get("assignee") or "")
-        ctx.act(str(t["id"]), "complete", assignee, {"comment": "推进到终态"})
-    if ctx.oracle.instance_state(term.instance_id) == "completed":
-        term_hist = [
-            r
-            for r in ctx.oracle.history(instance_id=term.instance_id, limit=None)
-            if r.get("outcome") == "agree"
-        ]
-        if term_hist:
-            term_w = _withdraw(
-                ctx,
-                str(term_hist[-1]["task_id"]),
-                str(term_hist[-1].get("acted_by") or term.user),
-                "终态撤回",
-            )
-            if not 400 <= term_w.status < 500:
-                raise CaseFail(f"终态实例撤回未被拒（HTTP {term_w.status}）")
+        for task in pending:
+            tid_p = str(task["id"])
+            actor_u = str(task.get("assignee") or "")
+            if not actor_u:
+                for cand in ("u_fin1", "u_fin2", "u_ceo", "u_bob", "u_zhang"):
+                    cl = ctx.act(tid_p, "claim", cand)
+                    if cl.status < 400:
+                        actor_u = cand
+                        break
+            if actor_u:
+                ctx.act(tid_p, "complete", actor_u, {"comment": "推进到终态"})
+    cur_state = ctx.oracle.instance_state(term.instance_id)
+    if cur_state != "completed":
+        raise CaseFail(
+            f"终态撤子场景未推进到 completed（实际 {cur_state}），终态撤回断言未覆盖，不计 PASS"
+        )
+    term_hist = [
+        r
+        for r in ctx.oracle.history(instance_id=term.instance_id, limit=None)
+        if r.get("outcome") == "agree"
+    ]
+    if not term_hist:
+        raise CaseFail("终态实例无 agree 历史行，无法执行终态撤回验证")
+    term_w = _withdraw(
+        ctx,
+        str(term_hist[-1]["task_id"]),
+        str(term_hist[-1].get("acted_by") or term.user),
+        "终态撤回",
+    )
+    if not 400 <= term_w.status < 500:
+        raise CaseFail(f"终态实例撤回未被拒（HTTP {term_w.status}）")
 
     return "他人撤/reject撤/冻结撤/终态撤/二撤均拒；本人撤追加行不改原票且源节点重建"
 

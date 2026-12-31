@@ -94,10 +94,10 @@ pip install "procedo[conformance]"   # 或 uv pip install "procedo[conformance]"
 | `reject.reason_required`（C6） | 空理由驳回 4xx 且引擎不变；有理由驳回成功且落 comment / 变量 |
 | `idempotent.late_duplicate`（C7） | 重复提交/办结后再提交 → 4xx（非 5xx），引擎只有一条已办行 |
 | `errors.typed_mapping`（C8） | 未知动作 4xx、不存在任务 404、引擎领域错误不落 500 |
-| `evidence.three_faces`（C9） | 证据面三列表存在且条数与关键字段和引擎一致 |
+| `evidence.three_faces`（C9） | 证据面三列表存在且条数严格等于引擎（`events` 多报少报都判失败；已办另核首条 outcome） |
 | `frozen.empty_actions`（C10） | 暂停/挂起冻结态实例的待办动作为空且不返回 500 |
 | `simulated.isolated`（C11） | 模拟实例产生的任务不混入正式待办列表 |
-| `withdraw.own_only_and_one_vote`（C12） | 撤回他人票/撤 reject/冻结态/终态撤回 → 4xx（409）；一票一撤；追加 `withdrawn` 行不改原 `agree` 行；源节点重建、下游按重跑语义处理 |
+| `withdraw.own_only_and_one_vote`（C12） | 撤回他人票/撤 reject/冻结态/终态撤回 → 4xx（409）；一票一撤；追加 `withdrawn` 行不改原 `agree` 行；源节点必须按原 activity 与本人重建、下游按重跑语义处理；各子项前置失败或未推进到 `completed` 均判 FAIL，不静默跳过 |
 | `card.callback_safety`（C13） | 配了 `routes.card` 时按真实飞书 v2 `schema="2.0"`（`card.action.trigger`）回调：越权点击不办事、本人点击成功且 `acted_by` 正确、迟到点击与并发双击（双线程同时发）幂等不重复落票，且每次回调响应 **< 3 秒** |
 | `surface.same_source`（C14） | 配了 `routes.page` 时：SSR 页 HTML 中任务 id 集合 == JSON 待办面；SPA 壳页 HTML 必须引用 `routes.todos` 端点（证明页面与 JSON 同源而非两套数据） |
 

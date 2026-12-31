@@ -268,10 +268,10 @@ oracle 一律向引擎取真值，不信宿主自述。
 | C6 `reject.reason_required` | 空理由 4xx 且引擎无变化；有理由则落 comment / 变量 | 历史行 + 变量 |
 | C7 `idempotent.late_duplicate` | 重复提交 / 已办结后提交 → 4xx（409/404），非 5xx；引擎只有一条已办行 | 历史行计数 |
 | C8 `errors.typed_mapping` | 未知动作 4xx；不存在任务 404；引擎错误不落 500 | 状态码 + 错误体 |
-| C9 `evidence.three_faces` | 三面存在且与引擎一致（条数 + 关键字段） | 三个 history 面 |
+| C9 `evidence.three_faces` | 三面存在且条数与引擎严格一致（`events` 须 `==`；已办另核首条 `outcome`） | 三个 history 面 |
 | C10 `frozen.empty_actions` | 冻结态实例的待办动作为空且不 500 | 引擎实例态 |
 | C11 `simulated.isolated` | 模拟实例任务不进列表 | `include_simulated=False` 语义 |
-| C12 `withdraw.own_only_and_one_vote` | 撤回他人已办 / 撤 reject / 冻结态 / 终态实例 → 4xx（409）；一票一撤（重复撤回被拒）；撤回追加 `outcome="withdrawn"` 行且**不改原票**；源节点重建（撤回人重新拿到待办）、下游未完令牌按重跑语义取消/重建（仅当 `allow_withdraw`） | 引擎 withdraw 守卫（`assert_vote_not_withdrawn`）+ 撤回前后 `get_task` / 令牌对比 + 历史行 |
+| C12 `withdraw.own_only_and_one_vote` | 撤回他人已办 / 撤 reject / 冻结态 / 终态实例 → 4xx（409）；一票一撤（重复撤回被拒）；撤回追加 `outcome="withdrawn"` 行且**不改原票**；源节点重建（撤回人重新拿到待办）、下游未完令牌按重跑语义取消/重建（仅当 `allow_withdraw`）；子项前置 `reject`/`complete` 失败或未推进到 `completed` 均判 FAIL 不跳过 | 引擎 withdraw 守卫（`assert_vote_not_withdrawn`）+ 撤回前后 `get_task` / 令牌对比 + 历史行 |
 | C13 `card.callback_safety` | 未配置 `app.routes.card` → unavailable（未显式 waiver 即失败）；点击 body 兼容飞书卡片回调（`action.value` 带 `task_id`/`action`，默认动作 `complete`，可用 `app.card.action`/`value_*_key` 改；IM id 经 `app.card.id_map` 映射后发给引擎回调端点）：① 越权点击（open_id 不属于当前办理人）→ HTTP<3 秒（恒要求 <3s）且任务未办结、无新 `agree` 行；② 本人点击 → <3s、HTTP<400、引擎恰 1 条 `agree` 且 `acted_by`（回退 `assignee`）== 当前办理人；③ 迟到点击（办完后再点）→ <3s、HTTP<500、不再新增 `agree`；④ 新实例并发双击两次（`ThreadPoolExecutor` + `Barrier` 同时发送，载荷为真实 v2 `schema="2.0"` `card.action.trigger` 结构）→ 每次 <3s、HTTP<500、`agree` 恰 1 条 | 引擎 `get_task` / `task_history` + 回调 HTTP 状态与 `perf_counter` 实测耗时 |
 | C14 `surface.same_source` | 若宿主提供 `routes.page`：SSR 页（HTML 含任务 id）task id 集 == JSON 面；SPA 壳页（HTML 不含任务 id）必须引用同一 `routes.todos` 端点（证伪「两套数据源」）；未配 page → unavailable | 两面 id 集合 / 同源端点引用 |
 
