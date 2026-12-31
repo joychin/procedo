@@ -1,4 +1,4 @@
-# procedo-reference: todo_center@0.4.0
+# procedo-reference: todo_center@0.5.0
 """待办中心参考实现（单文件，给 AI/开发者抄改的起点；shadcn 式分源码不装包）。
 
 跑起来：``uv run uvicorn examples.todo_center.todo_center:app --port 8021``（仓库根目录）

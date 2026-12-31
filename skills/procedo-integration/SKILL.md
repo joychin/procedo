@@ -16,6 +16,16 @@ procedo 是可独立部署的审批流程引擎（Python 包，SQLite 起步）�
 
 ## 黄金路径：装配（可直接抄）
 
+核心包只有 7 个基础依赖，不含后台调度库 / Web 框架 / Alembic；按运行形态先装对应 extras：
+
+```bash
+pip install procedo                       # 核心引擎 + CLI + hostkit + 21 工具 MCP 契约核
+pip install "procedo[jobs]"               # 用 engine.jobs.start() 进程内轮询才需要（APScheduler）；外部跑 procedo tick 可不装
+pip install "procedo[migrations]"         # 用 Alembic 增量迁移才需要（migrations/ 与 alembic.ini 在 sdist/源码内，不进 wheel）
+# 跑 Web 示例另装 fastapi + "uvicorn[standard]"（examples/rest 缺 procedo[jobs] 时会降级告警启动、HTTP 照跑）
+# 跑 MCP stdio 示例另装 "mcp>=1.10.1,<2"（契约核在 wheel，stdio 壳 examples/mcp/server.py 在 sdist/源码内）
+```
+
 ```python
 from pathlib import Path
 from procedo.api import EngineConfig, ProcessEngine, StaticOrgDirectory, create_registry, load_definition_file
@@ -619,6 +629,10 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 | sdist 内路径 | 是什么 | 怎么用 |
 |---|---|---|
 | `examples/todo_center/` | Web 待办中心单文件参考实现（待办 / 已办 / 撤回 / 证据 / 发起，调 `hostkit`） | 拷进你的项目改页面与业务流，或 `scaffold new --with todo-center` 自动拷入 |
+| `examples/org_directory/` | 组织目录参考实现（6 张 org 表独立 Base，`open_directory(url)` 装配，实现 `OrgDirectoryLike` 四方法） | 直接实现 `EngineConfig.org` 端口或拷改此示例（宿主有自己的组织表时实现端口即可）；`--with org-directory` 拷入 `reference/org_directory` |
+| `examples/rest/` | 对外 `/v2` REST 传输面参考实现（FastAPI，自带鉴权头约定与内置轮询开关） | 拷 `examples/rest/` 改路由与鉴权，或把路由逻辑移植到非 FastAPI 框架；`--with rest` 拷入 `reference/rest`（运行另装 fastapi/uvicorn，内置轮询另装 `procedo[jobs]`） |
+| `examples/web/` | 设计器后端与试算 API 参考实现（草稿用文件型 `DraftStore`，不写宿主库草稿表） | 拷 `examples/web/` 进宿主挂载 `register_designer_routes`；`--with web` 拷入 `reference/web`（运行另装 fastapi/uvicorn） |
+| `examples/mcp/` | MCP stdio 服务壳参考实现（调 wheel 内 `procedo.contrib.mcp` 的 21 工具契约） | 自研 MCP 传输/会话治理时照壳改或重写；`--with mcp` 拷入 `reference/mcp`（运行另装 `mcp>=1.10.1,<2`） |
 | `scaffold/templates/` | 脚手架模板源（`python-fastapi`：`manifest.json` 标 E 引擎接线面 / H 宿主业务面） | 一般不手拷，走 `procedo scaffold new --from <解包目录>` |
 | `designer/` | 流程图可视化与实例审计设计器源码（另含免 Node 构建的 `dist-lib/` 预构建产物；sdist 已排除 `node_modules`/`dist`/`.vite`） | 拷 `designer/` 进仓库改造，或用 `dist-lib` 直接挂载；后端挂 `register_designer_routes`（见上一节） |
 | `conformance/` | 契约套件 world 测试夹具的仓库镜像（与 wheel 内 `procedo/contrib/conformance/world/` 逐字节一致） | 仅作查看对照；跑套件直接用包内 world，无需先取 sdist |
@@ -626,16 +640,16 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 ### 三条纪律 + 一条禁令
 
 1. **拷进自己项目再改，不 import 解包目录**：参考实现和模板是「给你改的起点」，运行代码里不要 `import examples.*` 或依赖 `vendor/` 里的文件路径。
-2. **保留首行版本戳**：参考实现文件第一行形如 `# procedo-reference: todo_center@0.4.0`（只写版本；内容 sha256 由 `.procedo/scaffold.lock.json` 记）。删了版本戳，日后就不知道这份副本对应哪个上游版本。
+2. **保留首行版本戳**：参考实现文件第一行形如 `# procedo-reference: todo_center@0.5.0`（只写版本；内容 sha256 由 `.procedo/scaffold.lock.json` 记）。删了版本戳，日后就不知道这份副本对应哪个上游版本。
 3. **改完跑契约套件验收**：改了接线面或抄了待办面之后，跑 `procedo conformance run`（见下）绿了才算接好。
 - ❌ **禁令**：不要执行 `pip install --no-binary :all: procedo`（或 `uv pip install --no-binary`）来「装周边资产」——`--no-binary` 只是把 sdist 现场构建成 wheel 再装进 `site-packages`，**装进去的仍是纯净 wheel，周边工程照样不在包里**。要周边资产就用 `procedo assets fetch`。
 
 ### 脚手架与契约套件命令速查（均已实测）
 
-- `procedo scaffold new <目录> [--from <sdist解包目录>] [--template python-fastapi] [--with todo-center] [--with designer]`：不传 `--from` 时从 PyPI 自动取当前版本 sdist；会写 `.procedo/scaffold.lock.json`（`procedo` 记引擎包版本、`source.version` 读源 `pyproject.toml`、`designer.version` 读源 `designer/package.json`（缺失记 `unknown`）、`template` 记 `{name,version}`、`files` 表记 `owner: engine|host` 与 sha256、`project` 记项目名供占位重渲）。`assets fetch` 按完整文件名精确匹配目标版本并在每级回退中核验包内版本，损坏或版本不符自动进下一级。
+- `procedo scaffold new <目录> [--from <sdist解包目录>] [--template python-fastapi] [--with todo-center|designer|org-directory|rest|web|mcp]`（`--with` 可重复或逗号分隔；拷入项均落 `reference/<目录>` 且不含 tests，`designer` 只记版本来源）：不传 `--from` 时从 PyPI 自动取当前版本 sdist；会写 `.procedo/scaffold.lock.json`（`procedo` 记引擎包版本、`source.version` 读源 `pyproject.toml`、`designer.version` 读源 `designer/package.json`（缺失记 `unknown`）、`template` 记 `{name,version}`、`files` 表记 `owner: engine|host` 与 sha256、`project` 记项目名供占位重渲）。`assets fetch` 按完整文件名精确匹配目标版本并在每级回退中核验包内版本，损坏或版本不符自动进下一级。
 - `procedo scaffold check [目录] [--from <新sdist目录>] [--format text|json]`：四态 `unchanged`（未变）/ `upstream_changed`（上游变了）/ `local_modified`（本地已改）/ `conflict`（两边都变了，或本地改过但上游已删），另报上游增删两态 `upstream_added`（上游新增）与 `upstream_removed`（上游已删）；不给 `--from` 时离线只查本地改动（全标 `upstream_unknown=True`，绝不误报增删）。
 - `procedo scaffold apply [目录] --from <新sdist目录> [--dry-run]`：**只自动快进 E 文件中的 `upstream_changed` / `upstream_added` / `upstream_removed`（上游修改、上游新增、上游删且本地未改的项）**；H 文件（含 H 的新增/删除）和一切冲突只给 diff 报告绝不写盘增删改。**只有未处理清单为空时才推进锁内 `template.version`**（有未解决项时保留原版本号、仅更新已快进文件的哈希记录）。真跑要求项目已 git 初始化且工作区干净（`--dry-run` 不要求），跑完提示执行契约套件。
-- 契约套件先装额外依赖：`uv pip install "procedo[conformance]"`（或 `pip install "procedo[conformance]"`，含 pytest + httpx）。然后写 `procedo-conformance.json` 指向你的宿主：
+- 契约套件先装额外依赖：`uv pip install "procedo[conformance]"`（或 `pip install "procedo[conformance]"`，含 pytest + httpx + fastapi）。然后写 `procedo-conformance.json` 指向你的宿主：
   - `app`：`base_url`、`auth`（四型 `query`/`header`/`bearer`/`login`，如 `{"type":"query","name":"as"}` 或 `{"type":"header","name":"X-Actor"}`）、`routes`（`todos`/`act`/`evidence` 默认已有路径，可按宿主改写；`done`/`withdraw`/`page` 按需补配）、`fields`（返回 JSON 字段映射：`items`/`task_id`/`actions`/`claimable`/`instance_id`）；
   - `oracle`（也接受别名 `engine`）：`{"mode":"db","db_file":"..."}`（套件直连同一 SQLite 库核对引擎真值，**测试库专用**；另有 `python` 模式配 `factory="pkg.mod:fn"` 返回引擎，或 `rest` 模式走 REST `/v2` 面取真值）；
   - 顶层 `hidden_actions`（宿主有意隐藏的已知动作列表，C3 剔除）与 `allow_withdraw`（默认 `true` 跑 C12；宿主不开撤回则设 `false` 并在 `waivers` 写理由豁免 C12）；
@@ -671,7 +685,7 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 
 deadline 提醒/超时改派/等待到期由 Job 驱动，需要有人在跑调度：
 
-- 嵌入式应用：启动时 `engine.jobs.start()`，关停时 `engine.jobs.stop()`；
+- 嵌入式应用：启动时 `engine.jobs.start()`（需先装 `procedo[jobs]`；不想装 APScheduler 可用外部 `procedo tick` 定时器），关停时 `engine.jobs.stop()`；
 - 或旁路进程跑 `procedo tick`（独立 worker，多副本安全）。
 
 没有它在跑，超时类 Job 只会排队不动，且**不会报错**——「超时没生效」九成是这个。

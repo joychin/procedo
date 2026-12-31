@@ -217,7 +217,9 @@ def test_scaffold_new_lock_and_ownership(tmp_path: Path) -> None:
     assert lock["files"]["app/main.py"]["owner"] == "host"
     assert lock["files"]["app/business.py"]["owner"] == "host"
     assert lock["files"]["conformance/flows/__conformance_simple.json"]["owner"] == "engine"
-    assert lock["reference"]["version"] == "0.4.0"
+    import procedo
+
+    assert lock["reference"]["version"] == procedo.__version__
     import tomllib
 
     assert (

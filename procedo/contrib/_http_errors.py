@@ -1,6 +1,6 @@
 """HTTP 错误映射单一来源：ProcedoError → 状态码 / 统一错误体。
 
-REST /v2（``contrib/rest``）与 hostkit（``contrib/hostkit``）共用同一张表——两处
+REST /v2（``examples/rest`` 参考实现）与 hostkit（``contrib/hostkit``）共用同一张表——两处
 各写一份必然漂移（参考实现曾把全部 ``ProcedoError`` 一律映射 409，与 SKILL 错误表
 按类型分型不一致）。行为与错误体形状不变：REST 错误映射快照
 （``tests/test_rest_error_mapping.py``）与路由表快照钉住。

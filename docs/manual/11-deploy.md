@@ -37,7 +37,7 @@ PROCEDO_DB=postgresql+psycopg://user:pw@host/procedo uv run uvicorn examples.res
 **不需要任何分布式锁组件**。并发语义的测试证据矩阵与细节见
 `docs/integration.md` 的「并发模型」节。
 
-超时驱动记得配：单进程用 `engine.jobs.start()`（REST 独立进程缺省开，`PROCEDO_JOBS=off` 可关；设计器 web 进程缺省关，`PROCEDO_JOBS=on` 才开），
+超时驱动记得配：单进程用 `engine.jobs.start()`（需 `procedo[jobs]`；REST 示例缺省开且缺 APScheduler 时降级告警，设 `PROCEDO_JOBS=off` 可关；设计器 web 进程缺省关，`PROCEDO_JOBS=on` 才开），
 多副本部署跑一个独立 worker（`uv run procedo tick` 挂 cron / systemd）。
 
 ## CLI 速查
@@ -66,7 +66,8 @@ CI 里跑一条，防止图纸漂移。
 REST 与 MCP stdio 传输面按 2026-12-31 拍板外移为**参考示例工程**（在 `examples/` 下，随源码包 sdist 分发、
 不进 wheel，可拷进项目改框架与鉴权；MCP 的 21 个工具契约核仍在 wheel `procedo.contrib.mcp`）。
 内核代码本身不含任何 HTTP / 协议逻辑，核心依赖也不含 FastAPI / uvicorn / mcp SDK。使用示例需先装
-`pip install fastapi "uvicorn[standard]"`（REST/web）与 `pip install "mcp>=1.10.1,<2"`（MCP），并在源码或 sdist 根目录运行：
+`pip install fastapi "uvicorn[standard]"`（REST/web）与 `pip install "mcp>=1.10.1,<2"`（MCP），并在源码或 sdist 根目录运行。
+REST 独立进程内置轮询缺省开启：装 `pip install "procedo[jobs]"` 后自动跑后台调度；未装 APScheduler 时**降级为告警并跳过轮询、HTTP 照常启动**（超时任务可外部跑 `procedo tick` 或设 `PROCEDO_JOBS=off` 免告警）：
 
 **REST `/v2`**（参考示例 `examples/rest/`）——对外集成面。两种装配：
 

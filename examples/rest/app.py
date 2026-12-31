@@ -1,9 +1,10 @@
-# procedo-reference: rest@0.4.0
+# procedo-reference: rest@0.5.0
 """REST /v2 传输面参考实现（示例侧，不进 wheel；设计器后端见 examples/web）。
 
 装配两形态：
 - ``create_app()``：独立进程——PROCEDO_DB / PROCEDO_ORG 语义同 web；
-  PROCEDO_JOBS 缺省 on（设计器 web 进程缺省 off）；
+  PROCEDO_JOBS 缺省 on（设计器 web 进程缺省 off）；缺 APScheduler 时降级为告警并跳过内置轮询，
+  HTTP 照常启动；
 - ``register_rest_routes(app, engine)``：宿主自带引擎与鉴权时，把 /v2 挂进既有 FastAPI。
 
 启动（仓库根目录）：``uv run uvicorn examples.rest.app:app --port 8000``。
@@ -123,7 +124,10 @@ def register_rest_routes(app: FastAPI, engine: ProcessEngine) -> None:
 
 
 def create_app(db_file: str | Path | None = None) -> FastAPI:
-    """独立进程应用：引擎 + /v2 路由 + 内置调度（PROCEDO_JOBS=off 可关）。"""
+    """独立进程应用：引擎 + /v2 路由 + 内置调度。
+
+    PROCEDO_JOBS=off 可关内置调度；缺 apscheduler 时降级告警启动（HTTP 照常服务）。
+    """
     engine = create_engine(db_file)
     # 版本单源包根（OpenAPI info.version 随包走——硬编码曾在 0.2.0 升版时漏网）
     app = FastAPI(title="procedo REST API", version=procedo.__version__)
@@ -141,7 +145,16 @@ def create_app(db_file: str | Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
         if jobs_enabled:
-            engine.jobs.start(interval_seconds=job_interval)
+            try:
+                engine.jobs.start(interval_seconds=job_interval)
+            except ImportError as exc:
+                if "procedo[jobs]" not in str(exc):
+                    raise
+                logger.warning(
+                    "未安装 APScheduler（procedo[jobs]），REST 后台轮询未启动，HTTP 服务照常运行；"
+                    "超时任务请运行 procedo tick（可挂 cron/systemd），或安装 "
+                    "pip install 'procedo[jobs]' 后重启，或设 PROCEDO_JOBS=off 关闭本告警。"
+                )
         yield
         engine.jobs.stop()
         engine.close()

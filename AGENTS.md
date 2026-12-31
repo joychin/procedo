@@ -1735,3 +1735,9 @@ commands(7，无 task_rework)/subprocess(3)/withdraw(4，含 ⑯ task_rework)/si
 5 处 `from procedo.engine import X` 改指对应子包）。⑭ 不新增 import-linter layers 契约；两条 forbidden 契约 KEPT；
 依赖图快照核对（正向模块映射）边集合零增减。修正 `test_lifecycle.py` kind 分支守卫 `engine_dir.glob` → `rglob` 避免拆子包漏扫。
 守卫新增 `tests/test_engine_subpackages_layout.py`（顶层只有 `__init__.py` + 8 子包）。注意 `__name__` logger 名随路径变化（手册 integration 表已同步）。
+
+**Review 修复与版本号预置 0.5.0（2026-12-31，用户拍板 B）**：第 ①–⑤ 批全量 Review 发现 PyPI `0.4.0`（2026-12-30 发布）与 GitHub tag `v0.4.0`
+已被旧版占用，包版本预置升 `0.5.0`（pyproject + `procedo/__init__.py` + 5 处版本戳同步），避免 `assets fetch`/`git clone v0.4.0` 拉到无新示例的旧包。
+REST 示例 `examples/rest/app.py` 按 B 处理：`jobs.start()` 抛含 `procedo[jobs]` 的 `ImportError` 时降级为 logger.warning + 不启轮询、HTTP 照常起（其它异常照抛）；
+内核 `scheduler.py` 严格 ImportError 不变。补测 `examples/rest/tests/test_rest_jobs_degrade.py`（2 例）。SKILL `procedo-integration` 补安装 extras 块、
+4 新示例表行、`--with` 六选项、jobs 依赖说明与 conformance extra 含 fastapi；`docs/integration.md` 删 `wf_designer_draft` 旧行、改 6 张 org 表外移说明与 `open_directory` 口径。

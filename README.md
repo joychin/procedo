@@ -102,7 +102,8 @@ Deploy a definition into a database, then point the HTTP service at the same dat
 
 ```bash
 # REST /v2 is a reference example (examples/rest/), not part of the wheel.
-# Install fastapi + uvicorn if you run outside this repo's dev environment:
+# Install fastapi + uvicorn outside this repo's dev env; built-in polling also needs "procedo[jobs]"
+# (without it REST degrades to HTTP-only with a warning; run `procedo tick` or set PROCEDO_JOBS=off):
 #   pip install fastapi "uvicorn[standard]"
 # Run from a source checkout or unpacked sdist root (e.g. after `procedo assets fetch`):
 procedo deploy examples/01_simple_approval.json --db /tmp/procedo.db

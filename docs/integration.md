@@ -62,17 +62,16 @@ v2 扩展面（表定义在 `procedo/persistence/tables/`，统一经 `procedo/p
 
 | 表 | 内容 |
 |---|---|
-| wf_designer_draft | 设计器草稿（独立于发布版） |
 | wf_message_buffer / wf_message_subscription | 消息缓冲（TTL）/ 等待节点订阅 |
 | wf_variable_index | 变量检索（searchable 值索引） |
 | wf_variable_history | 变量血缘（全写方留痕：改前/改后+归因；`source` 取值含 engine/task_output/task_reject/external_update 与节点写方 node_assign〔赋值节点〕/node_error_mapping〔出错处置映射〕） |
 | wf_route_decision | 路由决策审计（逐条件边 result、selected、求值快照；出错处置另落一行 `mode=on_error`，`snapshot.error` 带错误码/消息/处置方式——模拟报告 `errors_handled` 的数据源） |
 
-目录表（M-A，`procedo/directory/orm.py`）：org_unit / org_user / org_role /
-org_role_assignment / org_delegation（审批委托，窗口式单跳替换）/ org_directory_audit
-（目录写审计，追加只写：action/entity/detail/acted_by；Agent 身份两表已于 2026-10-10
-第十七轮移除——引擎对 AI 无治理职能，主体一律裸 id）。目录读面带进程内缓存（写操作
-全清失效）；admins＝org_role 的 admin 档持有人（to_admins 兜底名单同源）。
+目录表（6 张 org_*：org_unit / org_user / org_role / org_role_assignment / org_delegation /
+org_directory_audit）已外移至参考实现 `examples/org_directory/`（独立 `Base`，`open_directory(url)`
+装配；不进 wheel、不随内核 `create_schema` 建表）。内核建表只含上表 15 张 `wf_*`；宿主接自有组织库
+时直接实现 `EngineConfig.org` 端口（`OrgDirectoryLike`）。示例目录读面带进程内缓存（写操作全清失效）；
+`admins`＝org_role 的 admin 档持有人（to_admins 兜底名单同源）。
 
 ## 库迁移（Alembic）
 
@@ -247,7 +246,7 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   PROCEDO_DB=/path/prod.db uv run python -m examples.mcp.server   # stdio（源码/sdist 根目录）
   ```
 
-- **设计器面**：参考示例 `examples/web/`（原 `procedo/contrib/web`）——定义草稿（文件型 `DraftStore`）/校验/发布/试算，前缀 `/api`）
+- **设计器面**：参考示例 `examples/web/`（原 `procedo/contrib/web`）——定义草稿（文件型 `DraftStore`）/校验/发布/试算，前缀 `/api`
   ——设计器内部契约，与对外 `/v2` 面分属两个接入面、各自冻结。
 - **消息推送**：订阅 `wf_event_outbox`（CloudEvents 信封，按 id 幂等；
   `from procedo.api import OutboxConsumer, IdempotentSink, DomainEvent` 为官方帮手；投递序＝`(occurred_at, id)` 事件全序（2026-10-13 事件面修复批）；
@@ -255,7 +254,7 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 - **UI 设计器**：`designer/`（React Flow）已可用——Spec 唯一事实源、schema 驱动表单、
   校验闭环；任务页/Console 随产品 v1 M-C。
 - **组织系统**：替换 `EngineConfig.org`（实现目录查询协议 `OrgDirectoryLike` 或适配现有库；
-  持久化目录 `procedo.directory.DirectoryStore` 已起步，M-A）。引擎**直接消费四个方法**：
+  持久化目录参考实现见 `examples/org_directory/`（`open_directory` 装配，已外移出 wheel）。引擎**直接消费四个方法**：
   `is_member`（候选组归属判定——认领/候选查询的内核路径）/ `snapshot`（身份定格）/
   `delegation_of`（委托）/ `admins`（无参与者兜底）——**不含任何组织模型语义**
   （「上级」由图纸表达式给出，见 `escalate_to`）；`manager_of` 是 contrib 词汇的
@@ -281,7 +280,7 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 
 - `OutboxConsumer.poll` 的 `delivered_at` 与 `purge_delivered` 截止时刻
   （`procedo/events/consumer.py`）；
-- `DirectoryStore` 的委托窗口/撤销读取（`procedo/directory/delegation.py`——
+- `DirectoryStore` 的委托窗口/撤销读取（示例目录 `examples/org_directory/delegation.py`——
   引擎内 `delegation_of` 已穿 `config.now`，仅宿主绕过引擎直调分叉）；
 - 全部 ORM 列级 `default=_now`（created_at 等行内时间戳——审计展示用，
   不参与语义判定；已办行 `archive_task` 的 cost_seconds 除外，其用 config.now）。

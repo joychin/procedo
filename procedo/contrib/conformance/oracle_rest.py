@@ -11,7 +11,7 @@ __all__ = ["RestOracle"]
 
 
 class RestOracle(Oracle):
-    """``/v2`` 真值面（宿主挂 ``contrib.rest`` 时用；未暴露面显式 unavailable）。"""
+    """``/v2`` 真值面（宿主挂 REST 示例（``examples/rest``）时用；未暴露面显式 unavailable）。"""
 
     def __init__(self, send: Any, *, base_path: str = "/v2") -> None:
         self._send = send  # Callable[[method, path, body, headers], Reply]

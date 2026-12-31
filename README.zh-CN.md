@@ -97,7 +97,8 @@ engine.close()
 
 ```bash
 # REST /v2 是参考示例（examples/rest/），不在 wheel 内。
-# 脱离本仓库开发环境运行时，请先 pip install fastapi "uvicorn[standard]"
+# 脱离本仓库开发环境运行：pip install fastapi "uvicorn[standard]"；内置轮询另装 "procedo[jobs]"
+# （未装时示例降级为告警启动、HTTP 照跑，超时任务可跑 procedo tick 或设 PROCEDO_JOBS=off）：
 # 在源码目录或解包后的 sdist 根目录执行（procedo assets fetch 解包后进入其根目录）：
 procedo deploy examples/01_simple_approval.json --db /tmp/procedo.db
 PROCEDO_DB=/tmp/procedo.db uv run uvicorn examples.rest.app:app --port 8900

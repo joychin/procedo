@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- **修复 Review 问题并预置版本 `0.5.0`（原 `0.4.0` 与已发布 PyPI 版本撞号）**：包版本 `0.4.0` → `0.5.0`（`API_VERSION` 仍 `2.0`），5 处 `procedo-reference` 版本戳同步 `@0.5.0`。`examples/rest` 缺 `apscheduler` 时改为降级启动：打 WARNING（提示 `procedo[jobs]`、`procedo tick`、`PROCEDO_JOBS=off`）并跳过内置轮询，HTTP 服务照常运行；内核 `jobs.start()` 仍抛原 `ImportError` 不变。补齐 `skills/procedo-integration/SKILL.md` 核心/extras 安装块、`procedo[jobs]`/`procedo[migrations]` 说明、四个新示例路径表与 `--with` 全选项；清理 `docs/integration.md` 已删 `wf_designer_draft` 行与旧 `procedo.directory` 路径、`_http_errors`/`oracle_rest` docstring 旧路径。
+
 - **内核瘦身批 5：engine 按层拆 8 子包（内部布局重构，`procedo.api` 与对外门面不变）**：`procedo/engine/` 顶层 72 个业务模块按层迁入 `pipeline/`、`flow/`、`services/`、`records/`、`commands/`、`subprocess/`、`withdraw/`、`simulation/`（`records` 下 `task_records`/`token_records`/`token_children` 分别更名 `tasks.py`/`tokens.py`/`children.py`；`task_rework.py` 按 ⑯ 归 `withdraw/`）。包外深路径引用与测试 monkeypatch 字符串同步更新，无兼容 shim。核内核 `__name__` logger 名随模块路径变化（如 `procedo.engine.ops` → `procedo.engine.pipeline.ops`），按 logger 过滤日志的用户需同步。
 
 - **内核瘦身批 4：ORM 布局收口（内部重构，`procedo.api` 不变）**：15 张运行时表的 Row 定义按域迁入 `procedo/persistence/tables/`（`base.py` 单独持共享 `Base`），`procedo.persistence.orm` 改为唯一显式再出口（含此前未再导出的 `RouteDecisionRow`）；删除 `procedo.persistence.orm_v2`，`persistence/variable_index.py` 留原位。表名与字段结构零变化。
