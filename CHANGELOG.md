@@ -4,6 +4,10 @@
 
 ## 未发布
 
+- **内核瘦身批 3：核心依赖 extras 化与传输文档改判**：
+  - 核心依赖收敛为 7 项（pyyaml、pydantic、sqlalchemy、typer、rich、cel-python、jsonschema）；`fastapi`、`uvicorn`、`mcp`、`apscheduler`、`alembic` 移出核心依赖。新增 `[jobs]`（APScheduler 后台轮询，未装时 `jobs.start()` 给出明确安装提示）与 `[migrations]`（Alembic）两个 extra，`[conformance]` 补入 `fastapi`（去掉 uvicorn 与 mcp extra 设计，示例所需传输库由宿主自装）。嵌入式 `ProcessEngine`、CLI、`procedo tick`、`jobs.tick()` 在无这五个包时照常可用（有子进程守卫测试）。
+  - 文档改判收口：README / 手册 / API / integration 全部指向新示例路径（`examples.rest.app:app`、`examples.web.app:app`、`examples.mcp.server`），kernel-v2 spec §15 与 `surrounding-delivery-design.md` 同步改判并记《本期建设边界》backlog 附录。
+
 - **内核瘦身批 2：传输面外移为示例工程（breaking，import 路径变更）**：
   - `procedo.contrib.rest`、`procedo.contrib.web` 与 `procedo.contrib.mcp.server` 移出 wheel，分别迁至 `examples/rest/`、`examples/web/`、`examples/mcp/`（随 sdist 分发；内核找人/运行语义与 `procedo.api` 公开面不变，`API_VERSION` 保持 `"2.0"`）。
   - 词汇装配插件移至 `procedo.contrib.vocabulary`（原 `procedo.contrib.web.vocabulary`）；`procedo.contrib.mcp` 不再导出 `build_server`/`create_engine`，改为从 `examples.mcp.server` 导入或直接起 `python -m examples.mcp.server`。

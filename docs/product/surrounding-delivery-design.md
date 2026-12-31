@@ -30,10 +30,12 @@
 
 | | 只读 | 改状态 |
 |---|---|---|
-| **引擎面**（正确性依赖引擎语义） | 进包：`contrib/hostkit` 查询组合 / 动作标签与入参 / 证据聚合；`contrib.web` 审计面；`export_mermaid` | 进包：`dispatch_task_action` 派发、`available_actions`、REST `/v2`、错误→HTTP 映射 |
+| **引擎面**（正确性依赖引擎语义） | 进包：`contrib/hostkit` 查询组合 / 动作标签与入参 / 证据聚合、`export_mermaid`；**2026-12-31 改判**：`web` 审计路由与整后端随 `examples/web/` 示例源码分发，不进 wheel | 进包：`dispatch_task_action` 派发、`available_actions`、`_http_errors` 错误→HTTP 状态码映射、MCP 21 工具契约核；**2026-12-31 改判**：REST `/v2` 路由与 FastAPI 应用、`examples/web` FastAPI 挂载、MCP stdio 壳均移入 `examples/` 参考工程（随 sdist 分发、可拷改，不进 wheel） |
 | **宿主面**（依赖登录 / 业务 / 界面） | 源码分发、拷改：页面、布局、列表、图页 | 源码分发 ＋ 可执行契约：动作按钮、认领、驳回表单、越权 403、卡片回调 |
 
 一句话判据：**必须跟着引擎版本走的 → 进包；必须迁就宿主的 → 源码给出去、用户拥有。**
+
+> **2026-12-31 改判（内核瘦身批 2/3）**：原判「REST `/v2` 与 `contrib.web` 审计面进 wheel」废止。理由：它们绑死 FastAPI/uvicorn，鉴权、路由组织与 Web 框架选型都高度迁就宿主。改为 `examples/rest`、`examples/web`、`examples/mcp/server.py` 参考工程（版本戳 + `procedo assets fetch` / `scaffold new --with` 取码）；无框架依赖的错误映射（`contrib/_http_errors.py`）、MCP 21 工具契约（`contrib/mcp/catalog.py` 等）与表达式词汇加载（`contrib/vocabulary.py`）仍留 wheel。核心依赖同步去掉 fastapi/uvicorn/mcp/apscheduler/alembic（见外部《本期建设边界》2026-12-31 backlog 附录）。
 
 口径说明：本稿的「进包」一律指**进 wheel**。周边资产（模板 / 参考实现 / 卡片适配器 / designer）
 **不进 wheel，但随 sdist 分发**（拍板 9、§3.5）——sdist 只下载解包、不安装，用户照样拥有并可改。
@@ -138,7 +140,7 @@ consult / claim / unclaim / add_countersigner / complete_assist / complete_consu
 
 ### 3.3 错误映射单一来源
 
-`procedo/contrib/rest/_common.py` 的 `status_of` / `error_payload` 抽到
+`status_of` / `error_payload` 抽到（原 `contrib/rest/_common.py`，REST 示例现居 `examples/rest/_common.py` 复用）
 `procedo/contrib/_http_errors.py`，rest 与 hostkit 共用；REST 行为与错误体不变（REST 路由表快照守卫
 钉住）。现行判据：`exc.status` 显式值 → `NotFoundError` 404 →（`TaskNotAvailableError` /
 `DuplicateStartError` / `JobStateError`）409 →（`DefinitionError` / `ConditionError`）422 → 类名兜底表

@@ -3,7 +3,7 @@
 由 `procedo scaffold new` 生成。
 
 ```bash
-pip install "procedo[conformance]"
+pip install "procedo[conformance]" "uvicorn[standard]"   # conformance extra 已含 fastapi；运行服务另需 uvicorn
 uvicorn app.main:app --port 8000                       # 起服务（另开终端可跑契约）
 procedo conformance run -c procedo-conformance.json    # 跑宿主契约（建议在测试库/副本上跑）
 pytest tests/test_conformance.py                       # CI 内跑（自带临时库）

@@ -6,7 +6,7 @@ FastAPI `/v2` 对外集成面参考实现，随 sdist 分发、不进 wheel。�
 - 启动（仓库根）：`uv run uvicorn examples.rest.app:app --port 8000`。
 - 依赖约定：`PROCEDO_DB` / `PROCEDO_ORG` / `PROCEDO_SETUP`（四扩展钩子经 wheel 内 `procedo.contrib.assembly.assemble_engine` 生效）。
 - 内核调用只经 `procedo.api`；游标编码、错误映射工具函数同包相对引用（`_common.py` 的状态码映射来自 wheel `procedo.contrib._http_errors`）。
-- 包内互相引用全用相对 import；拷到宿主时可把 `examples.rest` 包名换成任意顶层名。FastAPI/uvicorn 依赖在批 3 移出核心依赖后由宿主自装（或随 conformance extra）。
+- 包内互相引用全用相对 import；拷到宿主时可把 `examples.rest` 包名换成任意顶层名。FastAPI 与 uvicorn 已移出核心依赖，宿主自行安装：`pip install fastapi "uvicorn[standard]"`。
 
 ## 跑本示例测试
 

@@ -21,11 +21,11 @@ ProcessEngine(EngineConfig(
 
 ```bash
 uv run procedo init --db /data/procedo.db
-PROCEDO_DB=postgresql+psycopg://user:pw@host/procedo uv run uvicorn procedo.contrib.rest.app:app
+PROCEDO_DB=postgresql+psycopg://user:pw@host/procedo uv run uvicorn examples.rest.app:app
 ```
 
 引擎构造时自动建表（`create_all`）——单机 / 嵌入式形态**完全不用管迁移**。
-只有「独立部署 + 库结构要随版本演进」才需要 Alembic（`migrations/`）：
+只有「独立部署 + 库结构要随版本演进」才需要 Alembic（安装 `procedo[migrations]` extra，`migrations/` 目录在源码/sdist 内）：
 `alembic upgrade head` 与引擎自动建表同源同构，不冲突；既有 create_all 的
 老库先 `alembic stamp 0001_baseline` 再 `alembic upgrade head`（0002+ 的
 存在性守卫会补缺失列；直接 `stamp head` 会跳过补列）。
@@ -63,28 +63,30 @@ CI 里跑一条，防止图纸漂移。
 
 ## REST 与 MCP：两种独立服务形态
 
-内核之外有两层官方插件把同一套能力包成开放面（都是 `procedo/contrib/` 插件，
-内核代码不含任何 HTTP / 协议逻辑）：
+REST 与 MCP stdio 传输面按 2026-12-31 拍板外移为**参考示例工程**（在 `examples/` 下，随源码包 sdist 分发、
+不进 wheel，可拷进项目改框架与鉴权；MCP 的 21 个工具契约核仍在 wheel `procedo.contrib.mcp`）。
+内核代码本身不含任何 HTTP / 协议逻辑，核心依赖也不含 FastAPI / uvicorn / mcp SDK。使用示例需先装
+`pip install fastapi "uvicorn[standard]"`（REST/web）与 `pip install "mcp>=1.10.1,<2"`（MCP），并在源码或 sdist 根目录运行：
 
-**REST `/v2`**（`procedo.contrib.rest`）——对外集成面。两种装配：
+**REST `/v2`**（参考示例 `examples/rest/`）——对外集成面。两种装配：
 
 ```bash
-# 形态 A：独立进程（读 PROCEDO_DB / PROCEDO_ORG 环境变量）
-uv run uvicorn procedo.contrib.rest.app:app --port 8902
+# 形态 A：独立进程（读 PROCEDO_DB / PROCEDO_ORG 环境变量；内置轮询需 pip install "procedo[jobs]"）
+uv run uvicorn examples.rest.app:app --port 8902
 
-# 形态 B：挂进宿主自己的 FastAPI（宿主自带引擎与鉴权）
-register_rest_routes(app, engine)
+# 形态 B：把 examples/rest/ 拷进宿主后，挂进宿主自己的 FastAPI（宿主自带引擎与鉴权）
+# from examples.rest import register_rest_routes; register_rest_routes(app, engine)
 ```
 
 覆盖内核的查询与操作面：实例搜索与生命周期动作、任务办理、变量读写、
 消息、Job、故障单等三十余端点（清单见 `docs/API.md` 与 spec §12）。
 鉴权归宿主（`X-Procedo-Actor` 头带操作人身份）。
 
-**MCP**（`procedo.contrib.mcp`）——AI 工具面，19 个工具让 AI 客户端驱动
-完整生命周期（部署、发起、办任务、暂停恢复、修故障）：
+**MCP**（契约核在 wheel `procedo.contrib.mcp`，stdio 壳示例在 `examples/mcp/server.py`）——AI 工具面，
+21 个工具让 AI 客户端驱动完整生命周期（部署、发起、办任务、暂停恢复、修故障）：
 
 ```bash
-python -m procedo.contrib.mcp.server    # stdio 形态；PROCEDO_DB 同约定
+uv run python -m examples.mcp.server    # stdio 形态（源码/sdist 根目录）；PROCEDO_DB 同约定
 ```
 
 工具分四域：定义域（校验 / 试跑 / 部署 / 对账）、实例域（发起 / 查询 /
@@ -94,7 +96,7 @@ python -m procedo.contrib.mcp.server    # stdio 形态；PROCEDO_DB 同约定
 场景回归：`procedo scenario run <定义.json> <场景.json> [--deploy] [-v]`——
 退出码 0 全绿 / 1 断言失败 / 2 脚本或引擎错误（CI 直接据此判红绿）。
 
-另有 web 内部面（`procedo.contrib.web`，流程设计器的后端）与前端设计器
+另有 web 内部面参考示例（`examples/web/`，流程设计器的后端）与前端设计器
 （`designer/`），那是流程的审阅与模拟测试工具（发布前拿证据、运行后审计回看），
 不属于运行集成面——详见 `designer/README.md`。
 

@@ -131,9 +131,10 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
 
 ## 传输面扩展（REST /v2 与 MCP，openface-plugin-design.md）
 
-内核四服务之上的两个官方传输面（进驻 `procedo/contrib/`，全经本公开门面）：
+内核四服务之上的两个开放面（2026-12-31 批 2 改判：REST 与 MCP stdio 传输壳外移为示例工程 `examples/`，
+不进 wheel；MCP 工具契约核与 HTTP 错误映射仍在 wheel `procedo/contrib/`，全经本公开门面）：
 
-- **REST /v2**（`procedo/contrib/rest`）：spec §12 对外集成面——七搜索面（offset 游标）
+- **REST /v2**（参考示例 `examples/rest/`，需宿主自装 `fastapi` 与 `uvicorn`）：spec §12 对外集成面——七搜索面（offset 游标）
   ＋已办查询 `POST /v2/tasks/history/search`、实例详情 `GET /v2/instances/{id}`、任务动作
   全集（claim/unclaim/complete/reject/transfer/assist/complete_assist/consult/
   complete_consult/add_countersigner/withdraw；后四动作与已办/详情端点为 2026-10-24
@@ -147,19 +148,19 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   指路）；messages search 分页由路由层按 offset 切片（修前第二页恒第一页）；全部
   搜索 filter 与消息/任务动作入参做形状守卫（坏输入 422，不再裸 500 或静默降级）；
   reject 支持 `variables`；孤儿故障单 `skip` 返回 409 并指路 resume/retry。
-  独立进程 `uvicorn procedo.contrib.rest.app:app` 或 `register_rest_routes(app, engine)`
+  独立进程（源码/sdist 根目录）`uvicorn examples.rest.app:app` 或 `register_rest_routes(app, engine)`
   【2026-12-30 同步调用批】`POST /v2/instances` 缺省形状不变（`{instance_id}`）；
   `body.sync=true` 请求同步：命令内跑完 200 返回 `InstanceResult`，仍在跑 202
   （`result: null`），定义 `invocation=async` 时 422 `InvocationNotSupportedError`；
   `GET /v2/instances/{id}/result` 结果查询（不存在 404）。
-  挂载。快照守卫 `tests/test_rest_api_surface.py`。
-- **MCP**（`procedo/contrib/mcp`）：spec §13 的 21 工具（validate_spec / dry_run /
+  挂载。快照守卫 `examples/rest/tests/test_rest_api_surface.py`（示例侧测试）。
+- **MCP**（工具契约在 `procedo/contrib/mcp` 留 wheel；stdio 壳在 `examples/mcp/server.py`）：spec §13 的 21 工具（validate_spec / dry_run /
   deploy / definition_drift / list_definitions / start_instance / query_instance /
   signal_instance / publish_message / update_instance_variables / list_my_tasks /
   claim_task / complete_task / reject_task / anticipate_task / pause_instance /
   resume_instance / cancel_instance / terminate_instance / list_incidents /
-  resolve_incident）。stdio：`python -m procedo.contrib.mcp.server`。快照守卫
-  `tests/test_mcp_tool_surface.py`。【2026-12-30 同步调用批】`start_instance` 增入参
+  resolve_incident）。stdio：`python -m examples.mcp.server`（源码/sdist 根目录运行，需装
+  `mcp>=1.10.1,<2`）。工具目录快照守卫 `tests/test_mcp_tool_surface.py`。【2026-12-30 同步调用批】`start_instance` 增入参
   `sync`（true＝同步调用，返回 `{instance_id, state, result}`）；`query_instance`
   返回增 `result`（结果信封，未完成为 null）——工具数冻结 21 不变。错误通道：业务/参数错误一律
   `CallToolResult(isError=True)`＋统一 `{"error":{code,message,details}}` JSON 体；

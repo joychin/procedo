@@ -17,7 +17,7 @@ uv run procedo walkthrough examples/04_expense_claim.json --script examples/04_e
                                          # 缺省内存库跑完即弃，--script 给剧本自动走，不给则交互扮演）
 ```
 
-嵌入使用：`pip install -e .` 后 `from procedo.api import ProcessEngine`（唯一公开门面——直接 import 内部深路径不受稳定契约保护）。
+嵌入使用：`pip install -e .` 后 `from procedo.api import ProcessEngine`（唯一公开门面——直接 import 内部深路径不受稳定契约保护）。核心安装只带 7 个纯引擎依赖；APScheduler 后台轮询装 `procedo[jobs]`、生产 Alembic 迁移装 `procedo[migrations]`；FastAPI/uvicorn/MCP SDK 由选用对应示例传输面的宿主自装。
 
 ## 改名切换说明（flowork → procedo，v0.3.0）
 
@@ -98,12 +98,13 @@ CLI `--db` / web `PROCEDO_DB` 三处共用）。引擎启动建表保持幂等 c
 **PostgreSQL（spec §14 支持矩阵：生产一等）**：连接串直接可用，不改代码：
 
 ```bash
+# alembic 命令来自 migrations extra（pip install "procedo[migrations]"；本仓库 dev 组已含）
 PROCEDO_DB=postgresql+psycopg://user:pw@host:5432/procedo uv run alembic upgrade head
 uv run procedo tick --db "postgresql+psycopg://user:pw@host:5432/procedo"   # CLI 不读 PROCEDO_DB
-PROCEDO_DB=postgresql+psycopg://user:pw@host:5432/procedo uv run uvicorn procedo.contrib.rest.app:app
+PROCEDO_DB=postgresql+psycopg://user:pw@host:5432/procedo uv run uvicorn examples.rest.app:app
 ```
 
-> **设计器（`contrib.web`）不连运行时库**：它的引擎是一份进程内临时库，只装本次会话的
+> **设计器后端示例（`examples/web`）不连运行时库**：它的引擎是一份进程内临时库，只装本次会话的
 > 模拟/场景执行痕迹（`PROCEDO_DB` 被有意忽略，设了会在启动时提示）。定义的事实源是
 > `PROCEDO_DEFINITIONS_DIR` 指向的 JSON 目录或浏览器里打开的本地文件。要留存会话痕迹，
 > 用 `PROCEDO_DESIGNER_DB` 指向一个**与生产库分开**的专用临时库。
@@ -128,16 +129,17 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 
 生产环境三种形态任选：
 
-1. **REST 独立进程内置调度（默认）**：`uvicorn procedo.contrib.rest.app:app` 启动时
-   自动开启后台轮询（默认 30s，`PROCEDO_JOB_INTERVAL` 可调；`PROCEDO_JOBS=off` 关闭）。
+1. **REST 示例独立进程内置调度（默认）**：`uvicorn examples.rest.app:app` 启动时
+   自动开启后台轮询（默认 30s，`PROCEDO_JOB_INTERVAL` 可调；`PROCEDO_JOBS=off` 关闭；
+   APScheduler 来自 `procedo[jobs]` extra，未装时缺依赖会提示安装）。
    设计器 web 进程缺省**关闭**调度（`PROCEDO_JOBS=on` 可显式开启），且不连运行时库。
    多副本部署安全：tick 内逐 Job CAS 认领（条件 UPDATE），同一 Job 只会被
    一个副本执行。
 2. **独立 tick worker**：cron/systemd 周期调用 `procedo tick --db procedo.db`，
    与 web 进程解耦（同一认领机制保证不重复）。`--limit N` 封顶单轮执行数
    （积压时余量留给下一轮——给有执行时限的定时任务用）。
-3. **嵌入式**：`engine.jobs.start(interval_seconds=30)`（APScheduler），随进程
-   `engine.jobs.stop()`。
+3. **嵌入式**：`engine.jobs.start(interval_seconds=30)`（APScheduler，需 `procedo[jobs]`），随进程
+   `engine.jobs.stop()`。不装 APScheduler 时可用 `engine.jobs.tick()` 或 `procedo tick` 推进（不依赖 APScheduler）。
 
 测试/脚本环境直接 `engine.jobs.tick()`（时钟经 `EngineConfig.now` 注入，确定性）。
 认领、策略执行与结果落库在同一事务：进程崩溃整体回滚（Job 回到 scheduled），
@@ -205,7 +207,7 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
 
 ## 与后续系统对接（二期入口已预留）
 
-- **HTTP 服务（REST /v2，已落地）**：`procedo/contrib/rest`（官方接入面）——对外集成面，
+- **HTTP 服务（REST /v2，参考示例工程）**：`examples/rest/`（原 `procedo/contrib/rest`，批 2 外移随 sdist 分发、需自装 `fastapi`/`uvicorn`）——对外集成参考面，
   spec §12 全量（七搜索面游标分页/实例与任务动作/变量三端点/anticipate/messages/jobs 长轮询）
   + 发起端点 `POST /v2/instances`（spec 缺口补齐）。四服务方法即路由一一映射；错误体
   `{"error":{code,message,details}}`；actor 走 `X-Procedo-Actor` 头（鉴权归宿主）。
@@ -229,22 +231,23 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
   > `register_rest_routes` 前的中间件）完成 actor 身份认证与人岗校验**。
 
   ```bash
-  PROCEDO_DB=/path/prod.db uv run uvicorn procedo.contrib.rest.app:app   # 独立进程
-  # 或挂进宿主 FastAPI：from procedo.contrib.rest import register_rest_routes; register_rest_routes(app, engine)
+  PROCEDO_DB=/path/prod.db uv run uvicorn examples.rest.app:app   # 独立进程（源码/sdist 根目录）
+  # 或把 examples/rest/ 拷入宿主后挂进自己的 FastAPI：from examples.rest import register_rest_routes; register_rest_routes(app, engine)
   ```
 
   独立进程的自定义扩展（取人函数/handler/节点类型）经 `PROCEDO_SETUP=模块` 带进
   进程（四钩子 `nodes/org/vocabulary/handlers`，与设计器同一装配单源
   `procedo/contrib/assembly.py`）；宿主挂载形态不需要——扩展跟着引擎走。
 
-- **AI（MCP，已落地）**：`procedo/contrib/mcp`——21 工具（清单=kernel-v2 spec §13；2026-12-28 补 cancel/terminate 与 REST 三态动作同构），
-  全 typed、幂等键、行动提示式返回；AI 与人共用同一待办/办理面（引擎不区分主体类型）。
+- **AI（MCP）**：工具契约核 `procedo/contrib/mcp` 留 wheel（零 SDK 依赖）——21 工具（清单=kernel-v2 spec §13），
+  全 typed、幂等键、行动提示式返回；AI 与人共用同一待办/办理面（引擎不区分主体类型）。stdio 传输壳为参考示例
+  `examples/mcp/server.py`（需自装 `mcp>=1.10.1,<2`）：
 
   ```bash
-  PROCEDO_DB=/path/prod.db uv run python -m procedo.contrib.mcp.server   # stdio
+  PROCEDO_DB=/path/prod.db uv run python -m examples.mcp.server   # stdio（源码/sdist 根目录）
   ```
 
-- **设计器面**：`procedo/contrib/web`（官方接入面）已上线设计器面（定义草稿/校验/发布/试算，前缀 `/api`）
+- **设计器面**：参考示例 `examples/web/`（原 `procedo/contrib/web`）——定义草稿（文件型 `DraftStore`）/校验/发布/试算，前缀 `/api`）
   ——设计器内部契约，与对外 `/v2` 面分属两个接入面、各自冻结。
 - **消息推送**：订阅 `wf_event_outbox`（CloudEvents 信封，按 id 幂等；
   `from procedo.api import OutboxConsumer, IdempotentSink, DomainEvent` 为官方帮手；投递序＝`(occurred_at, id)` 事件全序（2026-10-13 事件面修复批）；

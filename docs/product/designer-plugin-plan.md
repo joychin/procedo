@@ -48,7 +48,7 @@ next_revision / breaking**）/ validate(`?deploy=true`) / dry-run / formula-prev
 ### 批 A · 审计数据面（web 开口子 + 一件内核小改）✅ 已落地（2026-10-11）
 
 落地实录：内核 `simulate` 增 `spec` 入参（草稿直通，版本列占位 (0,0)，start_process
-公开面不开放 spec）；web 新模块 `contrib/web/audit_routes.py` 九端点（simulate /
+公开面不开放 spec）；web 模块 `examples/web/audit_routes.py`（原 `contrib/web/`，批 2 外移）审计端点（simulate /
 instances 列表·详情·timeline·route-decisions·variable-history·tasks / versions 列表·
 按版本取 spec）；publish 响应补 triggered_rules + identical_to；designer_drafts 增
 published_versions。测试 +14（内核 5 + web 9，tests/semantics/test_simulation.py +
@@ -98,7 +98,7 @@ approval_timeout 定义 manager 挂 `deadlines: reassign→'u_boss'`，经真实
 ### 批 C · 插件化改造 ✅ 已落地
 
 落地实录：C3=`tests/test_web_api_surface.py` 契约冻结快照（只冻 /api 面；增删=显式动作，
-D 批扩展时同步）；C4=迁移 0005（草稿表独立 layout 列）+ 读写拆合（content 只存语义、
+D 批扩展时同步；快照现居 `examples/web/tests/test_web_api_surface.py`）；C4=迁移 0005（草稿表独立 layout 列，**2026-12-31 批 1 已改判废止**：草稿表移出内核、迁移 0005 删除，改由示例侧文件型 `DraftStore` 存 layout/spec）+ 读写拆合（content 只存语义、
 旧行惰性迁移、发布合回既有行为）+ 顺带修 import 副作用（web 默认应用改模块级
 __getattr__ 惰性创建——旧库缺列不再炸 import）；C2=`src/config.ts` 配置面
 （apiBase/mode/definitionCode）+ 只读模式（顶栏编辑动作/调色板/属性面板隐藏、画布
@@ -107,8 +107,8 @@ process.env.NODE_ENV 显式 define——浏览器裸 process ReferenceError 踩�
 `src/embed.tsx` 挂载入口 + 引擎可选托管（dist-lib 存在即挂 /designer-lib，示例页
 /designer-demo）。浏览器验证：只读嵌入页深链直开、编辑面全隐藏。
 
-- **C1** 构建：Vite library mode 出 npm 包（名待定，如 `@procedo/designer`）；引擎 contrib/web 可选托管
-  构建产物（单进程零配置 demo 模式）。
+- **C1** 构建：Vite library mode 出 npm 包（名待定，如 `@procedo/designer`）；设计器后端参考工程 `examples/web/app.py`（批 2 起外移，不进 wheel）在仓库内探测到 `dist-lib` 时可选挂载
+  `/designer-lib` 与 `/designer-demo`（本仓库演示便利；宿主嵌入请自行挂载静态产物）。
 - **C2** 配置面 = 包的公开接口：`apiBase`、`mode: "edit" | "readonly"`（默认 readonly）、挂载容器。
   readonly 模式视图目标=已发布版本（数据来自 A4 版本详情端点），非草稿。
 - **C3** 最小契约冻结：插件依赖的 `/api` 端点清单入档 + 快照测试守卫（模式对齐 api_surface）；

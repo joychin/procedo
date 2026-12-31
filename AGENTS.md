@@ -1707,3 +1707,16 @@ web 面文件草稿在 `procedo/contrib/web/drafts.py`（批 2 随 web 搬 examp
 `test_plugin_compat.py` 移除 rest/web wheel 插件位；`test_real_server_smoke` 改 uvicorn 目标 `examples.rest.app:create_app`。
 ④ `scaffold new --with` 新增 `org-directory` / `rest` / `web` / `mcp`（支持重复或逗号分隔），拷入宿主
 `reference/<dir>/`（排除 `tests/`），`lock["references"]` 记版本与 sha256，与 `todo-center` 旧 `lock["reference"]` 兼容并存。
+
+**批 3 依赖 extras 与文档收口落地（2026-12-31，拍板 A 六批之批 3）**：
+① `pyproject.toml` 核心依赖 12→7（去 fastapi/uvicorn/mcp/apscheduler/alembic；jsonschema 依拍板 ⑫ 留核心）。
+新增 `[jobs]`（apscheduler）与 `[migrations]`（alembic）extra；`[conformance]` 补 fastapi；不设 `[rest]`/`[mcp]` extra。
+dev 依赖组补齐上述五项，保证本仓库测试与示例开发零额外操作；`uv.lock` 已同步刷新。
+② `jobs/scheduler.py` `start()` 惰性 import APScheduler 失败时抛带 `procedo[jobs]` 安装指引的 `ImportError`（仍为
+ImportError 类型）。`import procedo.api` + `ProcessEngine()` + 部署 + `jobs.tick()` 在无五个移出包环境下实测可用，
+由 `tests/test_core_dependencies.py` 以 `sys.meta_path` 阻断子进程钉住。
+③ 文档全部改指 `examples.rest` / `examples.web` / `examples.mcp.server` 并写明传输依赖自装与源码/sdist 取码方式：
+根 README 中英、`docs/API.md`、`docs/integration.md`、`docs/manual/11-deploy.md`、`13-surrounding-assets.md`
+（含速览表五行与 `--with` 四项示例）、`designer-plugin-plan.md`、`kernel-v2/spec.md`（§15 模块布局与 §12/§13 落地注记）、
+`surrounding-delivery-design.md`（§1.2 改判）、`scaffold/templates/python-fastapi/README.md`（补 uvicorn 安装）。
+外部《本期建设边界》（`/Users/chenzhuo/dev_projects/procedo_compile/out/本期建设边界.md`）backlog 附录已追加。

@@ -39,17 +39,14 @@ dependencies = [
     "sqlalchemy>=2.0",
     "typer>=0.12",
     "rich>=13.0",
-    "apscheduler>=3.11.3",
-    "fastapi>=0.142.1",
-    "uvicorn[standard]>=0.54.0",
     "cel-python>=0.5.0",
     "jsonschema>=4.26.0",
-    "alembic>=1.13",
-    "mcp>=1.10.1,<2",
 ]
 
 [project.optional-dependencies]
-conformance = ["pytest>=8.0", "httpx>=0.27"]
+conformance = ["pytest>=8.0", "httpx>=0.27", "fastapi>=0.142.1"]
+jobs = ["apscheduler>=3.11.3"]
+migrations = ["alembic>=1.13"]
 
 [project.urls]
 Homepage = "https://github.com/joychin/procedo"
@@ -70,6 +67,12 @@ dev = [
     "types-jsonschema>=4.26.0.20261006",
     "psycopg[binary]>=3.2",
     "cryptography>=42.0",
+    # 示例侧传输面与可选 extras 在开发/测试环境全量启用
+    "fastapi>=0.142.1",
+    "uvicorn[standard]>=0.54.0",
+    "mcp>=1.10.1,<2",
+    "apscheduler>=3.11.3",
+    "alembic>=1.13",
 ]
 
 [build-system]

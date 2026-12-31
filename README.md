@@ -9,182 +9,49 @@
 
 # procedo
 
-**Put a workflow engine in your app — an agent skill that generates, wires in and verifies your approval flows**
-
-You (or your coding agent) are building an app and it needs an approval flow: submit →
-manager approves → escalate on timeout → every step on the record. Don't hand-write a
-state machine. Hand procedo's skill to your coding agent: it writes the process as a JSON
-document and wires it into the app, and the engine does everything else — creates to-do
-tasks, routes by conditions, counts countersign votes, handles rejects and resubmits,
-fires timeouts, and keeps an audit trail of it all.
-Embed it directly in Python apps. Attach it to Node or any other stack through REST /v2.
-Let AI runtimes drive it through 21 MCP tools. Integration code goes through the Python
-facade ([SKILL.md](skills/procedo-integration/SKILL.md) has complete recipes).
-
-[AI integration skill](skills/procedo-integration/SKILL.md) · [Quick start](#quick-start) · [Manual](docs/manual/README.md) · [API reference](docs/API.md) · [Product docs](docs/product/README.md)
-
-Python 3.11+ · SQLite / PostgreSQL · REST /v2 · MCP · MIT License
-
 </div>
 
----
+procedo is a workflow engine for Python. You define a process as a JSON graph with CEL
+conditions; the engine creates to-do tasks, routes instances, counts countersign votes,
+handles rejections and timeouts, and records why each decision was made. It runs inside
+your Python process, or standalone over REST `/v2` and MCP (21 MCP tools).
 
-## What it is
+It is aimed at approval-style workflows — expense, procurement, leave, change requests —
+and is designed to be straightforward for both a developer and a coding agent to read
+and generate. The repository also ships a [Skill](skills/procedo-integration/SKILL.md)
+for coding agents (see [Using procedo with a coding agent](#using-procedo-with-a-coding-agent)).
 
-To a coding agent, procedo is first of all an **integration skill**
-([skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)): read it, and the
-agent can generate an approval flow and wire it into the app it is building. Behind the skill
-sits an **embeddable BPM workflow engine for Python**. You describe a business
-process as a directed graph — who approves, which way conditions go, what happens on
-timeout — and deploy it. From then on, every new case is driven by that blueprint:
-tasks are created, completed work is recorded, routes are chosen by condition, and the
-case is closed out at the end. Every action carries the actor who performed it, so the
-whole thing is auditable and replayable.
+[Manual](docs/manual/README.md) · [API reference](docs/API.md) · [Integration guide](docs/integration.md) · [Changelog](CHANGELOG.md)
 
-Embedded use and standalone deployment share one kernel:
-
-1. **Embedded Python (the primary path)**: `ProcessEngine()` runs inside your host application; `from procedo.api import ...` is the single entry point.
-2. **Command line**: no-code walkthroughs, publishing, and instance operations (start with `procedo demo`).
-3. **Standalone**: REST /v2 and MCP wrap the same kernel as an HTTP API and as AI tools.
-
-Extension points live outside the kernel and are attached as needed — no engine changes required:
-
-- **REST /v2 and MCP** (the AI tool surface) — two transport surfaces, deployable standalone or mountable into a host FastAPI app;
-- **Participant and expression functions** — registered through the expression-function extension point (`ExpressionFunctions`), usable in every formula position (conditions, assignment, countersign exits, …);
-- **Custom node types** — add a Spec + Behavior to the node registry; the engine core stays untouched;
-- **Organization directory** — the directory port connects to your existing org / role data.
-
-It is **not** a BPMN implementation and deliberately avoids BPMN vocabulary such as
-"gateways". The user-facing vocabulary for branching is just three things:
-
-| Concept | Where it is configured | Meaning |
-|---|---|---|
-| **Conditional branch** (kind=`branch`) | Conditions on outgoing flows | `route_mode=first_match` takes the first hit / `all_match` takes every hit |
-| **Parallel paths** | Several unconditional outgoing flows | No special node needed; the engine activates all of them by default |
-| **Start policy** (`advance_policy`) | Nodes with several incoming flows | `any` starts as soon as one predecessor arrives (default; the race cancels the sibling branches) / `all` waits for every predecessor |
-
-## Typical scenarios
-
-**An AI-generated app has to go live in a company.** A coding agent can build an expense, procurement,
-or travel-request app in an afternoon, and the demo works fine. But before it can go live, questions like
-"who approved this, and when", "why did this one go to finance", and "what happens if the manager sits on
-it for three days" need real answers — a hand-written `status` field will not survive a single audit. Hand
-the skill to the agent: it defines the approval flow, wires it into the app, and proves every path with
-scenario scripts. What stays in the app is a professional-grade BPM engine: countersign, reject-and-resubmit,
-multi-level timeouts, and a complete audit trail.
-
-**A live app with approval logic scattered through the code.** `if status == "pending_manager"` checks in
-a dozen places; when product says "anything over ten thousand needs finance countersign", that is a whole
-iteration of rework. With a process definition it is a change to one JSON document: verify it with simulation
-and scenario regression before publishing, and after publishing the new version only affects newly started
-cases — running cases finish on their own terms.
-
-**Compliance and audits want evidence, not just outcomes.** The question is rarely "was this approved" and
-more often "on what basis". The engine records every routing decision (the evaluated result of each
-conditional flow), every variable write (who, when, from what to what), and every task action, so any case
-can be replayed in full and pulled out as evidence through the API.
-
-**Policies change, and the process has to follow.** Move the threshold from five thousand to ten thousand,
-add an approval level, put a timeout reassignment on a step — change the definition, rerun the old scenario
-scripts, and see at a glance whether any conclusion changed; you can also compare the draft and the published
-version side by side.
-
-**The app is not written in Python.** Many AI-coded apps are Node or low-code and cannot embed a Python
-package. Run the engine as a standalone service and attach the app over REST: to-dos, task actions, completed
-work, and events — the audit data — are all on HTTP endpoints.
-
-## Why procedo
-
-- **Definitions are JSON + CEL, not BPMN XML** — people and AI can read them like code, change them like configuration, and check them like tests. When an AI generates an app, one JSON document is far more reliable than a slab of XML.
-- **Errors tell you how to fix them** — design-time validation produces signposting errors (which node, which flow, what is missing) instead of blowing up halfway through a run.
-- **The engine tells you what you can do now** — every to-do arrives with `available_actions`; neither front ends nor AI need to maintain a state machine of their own.
-- **Every decision is on the record** — why a given path was taken (the evaluated result of each conditional flow), and who changed which variable from what to what and when. All recorded, all replayable.
-- **You can prove it works before going live** — whole-graph simulation plus scenario regression scripts let both AI and people obtain evidence that "the process is really right" before release.
-
-## Boundaries: what it deliberately does not do
-
-- **No authentication or authorization.** The engine faithfully records *who did what*; deciding whether that person really is who they claim to be, and whether they may act on a task, belongs to the host's identity and permission system (see "Security boundary" below).
-- **Not a BPMN engine.** It does not parse BPMN XML and has no gateway vocabulary; JSON is the only definition format.
-- **No end-user UI of its own.** There is no ready-made to-do page product; you get a single-file reference implementation, [examples/todo_center/](examples/todo_center/todo_center.py), and the designer source to copy and adapt.
-- **No event push.** Domain events land in an outbox table and are pulled by consumers (Python consumers, or paginated REST); there are no webhooks.
-- **Extension points are Python only.** The organization directory, expression functions, and service-task handlers are Python callbacks. Applications in other languages integrate through REST; custom nodes still require Python.
-
-## For AI coding agents: put procedo into the app you are generating
-
-procedo's first-class scenario: **an AI generates an app and brings it in as the workflow engine**.
-The repository ships with a set of integration assets for coding agents (human developers benefit just the same):
-
-- **[AI integration skill](skills/procedo-integration/SKILL.md)** (`skills/procedo-integration/SKILL.md`):
-  assembly recipes (copy them as is), a definition-JSON skeleton, four hard rules for CEL assignment and conditions, an error-handling table, six contracts for a to-do center, and an acceptance / wrap-up checklist — every recipe has been executed against the real API.
-- **[Documentation](llms.txt)**: a 12-chapter manual, an API reference, and an integration guide; all examples are executed as part of verification. `llms.txt` is the documentation index for AI.
-- **Reference implementation**: [examples/todo_center/](examples/todo_center/todo_center.py) — a single-file to-do center (start / to-do / act / evidence pages); copy and adapt it to go live.
-- **Self-verification loop**: `procedo graph` exports a Mermaid diagram, scenario regression (`procedo scenario run`) and simulation let the agent prove to itself that "the process really runs".
-
-**Measured**: a coding agent that knew nothing about procedo (opencode + DeepSeek, given public
-documentation only) went from an empty directory to a working "expense approval web app" —
-definition, organization, backend, to-do page, tests, end-to-end evidence — **first try, in about 8 minutes**, with only 3 API-signature-level errors along the way (internal drill; transcripts kept locally).
-Suggested prompt for an agent: hand it the repository (SKILL.md and the docs ship with the repo)
-and say "use procedo for the approval flow" — the skill file takes it from there.
-
-## Feature overview
-
-| Area | Capabilities |
-|---|---|
-| Process definition | JSON as the single source of truth; nine built-in node types (incl. variable assignment); design-time validation (structure / reachability / static expression checks) + deploy-time reference checks |
-| Human tasks | Claim / complete / reject-and-rewind / transfer / assist / consult / add-countersigner / withdraw (non-linear rerun path: append-only `withdrawn` history, best-effort `on_withdraw` hooks; compensate external side effects via outbox) / candidate pools; `available_actions` computed server-side |
-| Countersign | Parallel / serial; exit formulas (any vote, all votes, strict majority, any CEL boolean); the vote follows the person; one definition of a counted vote |
-| Timeouts | Multi-level deadlines per task with five actions (notify / reassign / escalate / auto_approve / auto_reject); instance-level time limits |
-| Wait | One `wait` node, three modes: wait for a message / wait for a duration / race (first arrival wins, the rest are cancelled) |
-| Sub-processes | Synchronous calls + multi-instance sub-processes (one child per person, or one per data item with `items`, results aligned by index, early completion by formula) |
-| Invocation & response | `invocation` declares how a flow may be called (sync / async / auto by default); `response` maps what is returned the moment the case closes; the result envelope `{outcome, code, message, data}` is stored on the instance (a business failure still leaves the case `completed`) |
-| Error handling | `service_task` / `call_activity` may declare `on_error` (fail / continue / take an error edge); a handled error raises no incident — it lands as a `node_error_handled` event plus one route-decision row; simulation can inject faults |
-| Versioning | Immutable releases; automatic major/revision verdict + breaking-change list (four rule families: tightened input contract, deleted or retyped nodes, changed topology); idempotent re-deploy; in-flight instances are pinned to their deployment snapshot |
-| Expressions | CEL as the single syntax in every position (conditions / assignment / CC / countersign exits / timeout reassignment / mappings); integers and decimals mix freely; functions registered as needed |
-| Audit | 48 domain events + idempotent outbox consumption; per-flow route decisions on the record; every variable write on the record; queries for completed work, traces, and token chains |
-| Simulation | Whole-graph simulation (act decisions, stub external systems, virtual clock, assume wait outcomes); scenario regression scripts + assertions + coverage lighting; CI-friendly |
-| Organization | Organizations / roles / delegation (time windows) / candidate pools; a "tasks I can claim" query dimension |
-| Surfaces | REST `/v2` (uniform error body and cursor pagination) + 21 MCP tools + CLI; AI and humans use the same task actions, attributed uniformly as `actor` |
-| Storage | Zero-config SQLite to start (in-memory or single file), switch to PostgreSQL with one line; Alembic migrations; optimistic locking + CAS job claiming support multiple replicas |
+Python 3.11+ · SQLite / PostgreSQL · MIT License
 
 ## Quick start
 
 ### Install
 
 ```bash
-pip install procedo              # 0.4.0 is on PyPI; uv add procedo works too
+pip install procedo                  # or: uv add procedo  (engine core + CLI, 7 core deps)
+pip install "procedo[jobs]"          # optional: APScheduler background job polling
+pip install "procedo[migrations]"    # optional: Alembic for production schema upgrades
+pip install "procedo[conformance]"   # optional: host contract test suite (incl. fastapi)
 ```
 
-To install from source (tracking main, or contributing):
+The PyPI wheel contains the engine core, the `procedo` CLI, hostkit helpers, the conformance
+suite, and the 21-tool MCP tool contract (`procedo.contrib.mcp`, transport-agnostic). It does
+**not** require FastAPI, uvicorn, the MCP SDK, APScheduler, or Alembic. The REST `/v2` service,
+designer backend, MCP stdio server, org directory DB store, and reference to-do app are
+**reference example projects** shipped in the source tree and sdist (get them with
+`procedo assets fetch --dest ./procedo-src`) so you can copy and adapt them to your own web
+framework and auth.
 
-```bash
-git clone https://github.com/joychin/procedo.git
-cd procedo
-uv sync                           # Python >= 3.11, managed by uv
-```
+### Embedded Python
 
-Note: the PyPI package contains only the engine itself; the skill file, examples, and manual live in this repository and are not shipped with the package.
-
-### A 30-second taste (no code)
-
-```bash
-uv run procedo demo        # Example 01: start → manager approval → finance review → end, with event replay
-uv run procedo demo-full   # Full-semantics demo: conditional branch → countersign → reject → resubmit → CC → trace table
-```
-
-There is also a "walkthrough console" — a script drives a real instance step by step and prints a step sheet each time (which route was chosen and why, which variables changed, which events were emitted):
-
-```bash
-uv run procedo walkthrough examples/04_expense_claim.json --script examples/04_expense_walkthrough.json
-```
-
-### Embedded Python: your first process
-
-This snippet does not depend on the repository layout — it runs right after `pip install` (the definition is inline; `load_definition_file` reads one from disk):
+This runs in-memory right after `pip install`, with no other setup:
 
 ```python
 from procedo.api import ProcessEngine, create_registry, load_definition
 
-# 1. A process definition is just JSON: manager approval, then split by amount
+# A process definition is plain JSON. Note that string values in CEL use quotes.
 definition = load_definition(
     {
         "code": "expense_claim",
@@ -207,114 +74,72 @@ definition = load_definition(
     create_registry(),
 )
 
-# 2. Build the engine (zero config = in-memory DB, gone when the process ends) and deploy:
-#    validated means published
-engine = ProcessEngine()
-engine.repository.deploy(definition)
+engine = ProcessEngine()  # in-memory SQLite; pass EngineConfig(db_file=...) to persist
+engine.repository.deploy(definition)  # validate + publish in one step
 
-# 3. Start an instance
 instance_id = engine.runtime.start_process(
     "expense_claim", start_user="u_zhang", variables={"amount": 8000}
 )
 
-# 4. Work the to-dos — every action must carry the actor; that is the engine's attribution rule.
-#    What may be done arrives with each task (available_actions), so no hand-written state machine
+# Every task carries available_actions; every action requires an actor.
 while tasks := engine.task.list_tasks(instance_id=instance_id):
     for task in tasks:
         if "complete" in task.available_actions:
             engine.task.complete(task.id, actor=task.assignee, comment="Approved")
 
-# 5. Inspect the result and replay the events
-print(engine.runtime.get_instance(instance_id).state)   # completed
-for event in engine.history.events(instance_id):
-    print(event.event_name, event.payload)
+print(engine.runtime.get_instance(instance_id).state)  # completed
 engine.close()
 ```
 
-To persist data, switch the in-memory DB to a file or PostgreSQL by changing one constructor argument (see [manual, chapter 11](docs/manual/11-deploy.md)).
+Amounts above 5000 route to finance; others go straight to the end. To run a flow with
+no human steps in a single call, or persist to a SQLite file or PostgreSQL, see the
+[getting-started chapter](docs/manual/01-getting-started.md) and
+[deployment chapter](docs/manual/11-deploy.md).
 
-### As a standalone service (REST /v2)
+### Standalone service
+
+Deploy a definition into a database, then point the HTTP service at the same database:
 
 ```bash
-# 1. Deploy the process definition into the database first
-#    (the CLI does not read PROCEDO_DB; point --db at the same database file)
-uv run procedo deploy examples/01_simple_approval.json --db /tmp/procedo.db
-# 2. Start the service: file DB + built-in scheduler (timeout jobs fire on time)
-PROCEDO_DB=/tmp/procedo.db uv run uvicorn procedo.contrib.rest.app:app --port 8900
+# REST /v2 is a reference example (examples/rest/), not part of the wheel.
+# Install fastapi + uvicorn if you run outside this repo's dev environment:
+#   pip install fastapi "uvicorn[standard]"
+# Run from a source checkout or unpacked sdist root (e.g. after `procedo assets fetch`):
+procedo deploy examples/01_simple_approval.json --db /tmp/procedo.db
+PROCEDO_DB=/tmp/procedo.db uv run uvicorn examples.rest.app:app --port 8900
 ```
 
+From another terminal:
+
 ```bash
-# 3. Start an instance (the actor is attributed via a request header)
 curl -X POST http://localhost:8900/v2/instances \
   -H "Content-Type: application/json" -H "X-Procedo-Actor: u_zhang" \
   -d '{"code": "simple_approval", "start_user": "u_zhang", "variables": {"amount": 500}}'
 ```
 
-You can skip the CLI: `POST /v2/definitions/deploy` (body `{"spec": <process definition JSON>}`)
-submits a definition directly. The essentials: a uniform error body `{"error": {code, message, details}}`;
-cursor pagination; attribution through the `X-Procedo-Actor` header.
-
-Add `"sync": true` to the start body to run the case in a single call: a flow with no human task
-returns `200` with the result envelope, one that is still running returns `202`;
-`GET /v2/instances/{id}/result` reads the envelope of a finished case (from the CLI:
-`procedo instance start --sync` and `procedo instance result`).
-
-You can also skip standalone
-deployment and mount `/v2` into your own FastAPI app:
+You can also deploy over HTTP with `POST /v2/definitions/deploy` and body `{"spec": <definition JSON>}`,
+or mount `/v2` into an existing FastAPI app:
 
 ```python
 from fastapi import FastAPI
 from procedo.api import EngineConfig, ProcessEngine
-from procedo.contrib.rest import register_rest_routes
+from examples.rest import register_rest_routes  # copy examples/rest/ into your app to customize
 
 app = FastAPI()
-engine = ProcessEngine(EngineConfig(db_file="procedo.db"))   # the host's engine: same DB as the rest of the app
+engine = ProcessEngine(EngineConfig(db_file="procedo.db"))
 register_rest_routes(app, engine)
 ```
 
-### MCP: for AI runtimes
+Passing `"sync": true` in the start body runs a human-free flow in one request (`200`
+with the result envelope, or `202` if the instance is still running). Results are read
+via `GET /v2/instances/{id}/result`.
 
-```bash
-python -m procedo.contrib.mcp.server   # stdio transport, 21 MCP tools
-```
+## Process definitions
 
-The tools cover the full lifecycle from definition to completion:
-
-- Definitions: `deploy` / `validate_spec` / `definition_drift` / `list_definitions`
-- Instances and messages: `start_instance` / `query_instance` / `pause_instance` / `resume_instance` /
-  `cancel_instance` / `terminate_instance` / `signal_instance` / `update_instance_variables` /
-  `publish_message` / `resolve_incident` / `list_incidents`
-- Tasks: `list_my_tasks` / `claim_task` / `complete_task` / `reject_task`
-- Prediction: `dry_run` / `anticipate_task`
-
-`anticipate_task` is a **read-only prediction** — before submitting, it computes "what happens
-if this vote is cast". Mainstream engines have no equivalent; it is a differentiator for AI acting on approvals.
-
-### Process designer (web UI)
-
-A React Flow visual editor positioned as the **trust surface for your processes**: inspect,
-make adjustments, and test by simulation (route preview, whole-graph simulation, scenario
-regression, draft-vs-published comparison). Definitions are read from local files
-(`PROCEDO_DEFINITIONS_DIR`) and the engine runs on an in-memory database — the designer
-process never touches your business database.
-
-```bash
-# Backend
-PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn procedo.contrib.web.app:app --port 8901
-# Frontend
-cd designer && npm install && npm run dev    # http://localhost:5173
-```
-
-The designer is **distributed as source**: the `designer/` directory is the whole thing —
-copy it into your application and adapt it (read-only by default). You can also mount the
-designer API surface into a host FastAPI app (`register_designer_routes`).
-See [designer/README.md](designer/README.md) and "How to read the diagram" in the
-[AI integration skill](skills/procedo-integration/SKILL.md).
-
-## What a process definition looks like
-
-Adapted from [examples/04_expense_claim.json](examples/04_expense_claim.json) (amount split +
-countersign + reject-and-rewind; node names translated, top-level `name` / `version` / `status` omitted):
+A definition has `nodes`, `flows`, and optional `variables`, input/output contracts,
+and invocation settings. Below is a shortened version of
+[examples/04_expense_claim.json](examples/04_expense_claim.json) with amount routing
+and a two-person countersign:
 
 ```jsonc
 {
@@ -352,237 +177,238 @@ countersign + reject-and-rewind; node names translated, top-level `name` / `vers
 }
 ```
 
-- Assignees in expression positions must be CEL string literals, hence the quotes in `'u_manager'`; `initiator` is a reserved word the engine injects for the starter.
-- The countersign exit is a CEL boolean: `task.approve_count * 100 > task.item_count * 50` means a strict majority (integer multiplication is exactly equivalent to percentage rounding).
-- `reject_target` sends the process back to "Fill in claim" when the manager rejects, reviving the original submitter's to-do.
+A few syntax notes:
 
-The full field reference is in [manual, chapter 3](docs/manual/03-definition.md); `uv run procedo graph examples/04_expense_claim.json`
-exports it as a Mermaid diagram (paste it into a README, a review, or any Markdown page).
+- Assignee and assignees fields hold CEL expressions, so literal user IDs are quoted
+  (`'u_manager'`) while `initiator` is an engine-injected variable referring to the starter.
+- CEL is the only expression language, used the same way for conditions, assignees,
+  countersign exit rules, timeout reassignment, and variable mappings. `initiator`,
+  `now`, `prev_task`, `instance.*`, and `node("code")` are available in supported positions.
+- `reject_target` rewinds a rejected instance and recreates the original assignee's task.
+- Branching uses three concepts rather than BPMN gateways: a `branch` node with `first_match`
+  or `all_match`, parallel outgoing flows without conditions, and `advance_policy: any | all`
+  on nodes with multiple incoming flows.
 
-## Built-in node types (nine)
+Full field reference: [definition manual](docs/manual/03-definition.md). From a source
+checkout, `procedo graph examples/04_expense_claim.json` prints a Mermaid diagram.
 
-| kind | Purpose | Key capabilities |
+## Built-in nodes
+
+| kind | What it does | Notes |
 |---|---|---|
-| `start` | Start | Supports `start_on_message` (start on a message) |
-| `end` | End | Terminal close-out |
-| `user_task` | Human task | Claim / complete / reject / countersign / add-countersigner / assist / consult / withdraw / candidate pools / multi-level timeouts |
-| `service_task` | Service task | Runs a host-registered handler for external actions; unregistered = runnable in simulation, incident in real runs; optional `on_error` (ignore and continue / take an error edge) |
-| `branch` | Conditional branch | Two routing modes: `first_match` / `all_match` |
-| `cc_task` | CC | Notification-only task; does not count as a vote |
-| `call_activity` | Sub-process | Version binding (latest / deployment) + multi-instance (one child per person, or one per data item via `items`, aligned aggregation, early-completion formula); error handling covers start-up failures of the child |
-| `wait` | Wait | Wait for a message (correlation key evaluated automatically) / wait for a duration / race; result vocabulary `wait.*` |
-| `assign` | Variable assignment | Writes variables on entry from "name → CEL expression" pairs; simple calculations need no Python |
+| `start` | Entry point | Can also start on an incoming message (`start_on_message`) |
+| `end` | Terminal node | Closes the instance and evaluates the optional `response` mapping |
+| `user_task` | Human approval | Claiming, countersign, timeouts, candidate pools; see next section |
+| `service_task` | External call | Runs a Python handler registered by the host; optional `on_error` |
+| `branch` | Conditional split | `route_mode`: `first_match` or `all_match` |
+| `cc_task` | Notification | Creates read-only CC items; never counts as an approval vote |
+| `call_activity` | Sub-process | Version binding (`latest` / `deployment`), parallel/serial multi-instance by users or items |
+| `wait` | Wait state | Waits for a message, a duration, or a race between the two |
+| `assign` | Variable write | Sets variables from name-to-CEL-expression pairs on entry |
 
-## The full task-action surface
+Multi-instance sub-processes can aggregate child results by index (`collect`) and
+terminate early when a CEL `completion` formula is met. Handled errors on `service_task`
+and `call_activity` (`on_error`: `fail` / `continue` / error edge) are recorded as
+`node_error_handled` events and do not open an incident.
 
-Approvals are procedo's home turf. Task actions are declared server-side by
-`(state × task type × claim state)`, and `available_actions` travels with each task —
-front ends and AI know what can be done the moment they see it:
+## Task actions, timeouts, and audit
 
-- **Claim-based**: tasks can have candidate pools (people / roles / departments), with a dedicated "tasks I can claim" query dimension;
-- **Reject**: can rewind to a chosen node and revive the original assignee (repeated rejects do not inflate the roster);
-- **Transfer**: the vote follows the person — the transferee's completion counts as the vote, and the transferrer is not recorded as "has participated";
-- **Add-countersigner / assist / consult**: added countersigners each get a vote; assistants do not vote and close out with the main task in the same transaction; a consult collects opinions first and the original assignee decides last — until all opinions are in, every action on the main task is blocked;
-- **Withdraw**: an approved task can be withdrawn by its own approver (one withdrawal per vote, append-only `withdrawn` history). Downstream tokens are cancelled and **re-run** when reached again — a non-linear path: external side effects must be compensated by your application (outbox consumers recommended; `on_withdraw` hook failures do not roll back the withdrawal);
-- **Timeouts**: each task can carry multi-level `deadlines` with the actions notify / reassign / escalate / auto_approve / auto_reject, honored by the job scheduler when due (standalone worker or built-in scheduler).
+Task actions are computed on the server from state, task type, and claim state, and
+returned with each task as `available_actions`. AI callers and front ends can act on
+that list instead of reimplementing state rules.
 
-## Versioning and publishing
+- **Assignment and claiming**: direct users, CEL-computed users, or candidate pools
+  (`role:` / `org:` references resolved against the org directory). `list_tasks` supports
+  filtering for tasks a user is eligible to claim. Unqualified multi-person resolution
+  on a single-assignee task is rejected unless `multi_instance` is set.
+- **Reject, transfer, assist, consult**: rejection rewinds to `reject_target` without
+  inflating the participant roster. A transferred vote is cast by the transferee. Assistants
+  help without voting and close with the main task. A consult blocks actions on the main
+  task until all consulted parties have replied, after which the original assignee decides.
+- **Add-countersigner and withdraw**: added countersigners get their own vote. An approver
+  can withdraw their own completed vote; history is appended as `withdrawn` (never deleted),
+  downstream tokens are cancelled and re-run when reached, and external side effects are
+  compensated by the host via outbox events (`on_withdraw` hook failures do not block withdrawal).
+- **Countersign exit**: a CEL boolean over `task.approve_count`, `task.reject_count`, and
+  `task.item_count`. Defaults to unanimity for each side. Parallel and serial modes are both supported.
+- **Timeouts**: each task can declare multiple `deadlines` (in natural minutes) with actions
+  `notify`, `reassign`, `escalate`, `auto_approve`, or `auto_reject`, plus instance-level
+  time limits. Jobs are claimed atomically with CAS so multiple replicas can run the scheduler.
+- **Audit**: all 48 domain events go through a transactional outbox for idempotent pull
+  consumption. Separately, `wf_route_decision` records every conditional flow's result and
+  the selected route with a fact snapshot, and `wf_variable_history` records every variable
+  change with actor, timestamp, and before/after values. All are queryable via `engine.history`
+  and REST endpoints.
 
-- `deploy` *is* publishing: validate → persist → startable immediately, with an automatic major/revision
-  verdict and a **breaking-change list** (four rule families: tightened input contract, deleted or retyped nodes, changed topology);
-- Re-deploying identical content is idempotent; published versions are immutable, and in-flight instances
-  are pinned to their deployment snapshot — a new version never disturbs running instances;
-- `retire` stops a definition from taking new instances while letting running ones finish; `purge` deletes
-  it physically (refused while instances reference it); `drift` reconciles git with the database
-  (the gatekeeper command for CI release pipelines).
+## Versions and simulation
 
-## Audit and events
+`deploy` publishes immediately. The engine compares the new definition with the published
+one and returns a major/revision verdict with a list of breaking rules (input contract
+tightened, nodes removed or retyped, topology changed). Identical re-deploys are idempotent,
+published versions are immutable, and running instances stay pinned to the version they
+started on. `retire` stops new starts while letting running cases finish; `procedo drift`
+compares definitions in git against the database for CI.
 
-- **48 domain events** (node enter/exit, task created/completed/transferred/timed out, routing, messages, handled errors,
-  terminal states, …) land in a table through a transactional outbox; consumers pull by cursor and
-  de-duplicate by event id. Events are totally ordered, so any case can be replayed in full;
-- **Every route decision is on the record**: each routing records which conditional flows were evaluated,
-  their formula results, and which flow was chosen, with a snapshot of the facts at the time —
-  "why did it go this way?" is always answerable;
-- **Every variable write is on the record**: who, when, which variable, from what to what;
-- Completed work, token chains, and trace timelines all have read-only query surfaces (the `history` service).
+Before publishing, you can test a definition without touching production state:
 
-## Simulation testing (evidence before release)
+- **Simulation** runs a draft in an isolated engine with `decisions` (how each human task
+  is handled), `stubs` (return values for service tasks), `waits`, and a virtual `clock`.
+  It writes no domain events to the outbox and creates no jobs. Service tasks are always
+  stubbed in simulation. On MCP, `dry_run` previews route conditions against sample
+  variables without starting an instance, and `anticipate_task` previews one task vote.
+- **Scenario regression** scripts describe steps (`act`, `wait`, advance clock) and
+  assertions, and run the same way in pytest, in the CLI (`procedo scenario run`), and
+  in the designer. You can run old scenarios against a new draft to see what changed.
 
-- **Whole-graph simulation**: the engine really runs a draft (no production data written) — you act as
-  the assignees (`decisions`), stub external systems (`stubs`), assume wait outcomes (`waits`), and
-  advance a virtual clock (`clock`); it reports the terminal state, token timeline, route trace, stub list, and where it stopped;
-- **Scenario regression**: one script with three step kinds (act / wait / advance clock) + six assertion types.
-  The same script runs in the designer, from the CLI (`procedo scenario run`, CI-friendly exit codes), and in pytest.
-  It also supports a **side-by-side comparison of draft vs. published** — after changing a process you can see at a glance whether the old scenarios drift;
-- Time-dependent semantics such as timeout reassignment can be verified end to end under the virtual clock (no need to actually wait a day).
+## MCP and CLI
 
-## Deployment and operations
-
-### Databases and migrations
-
-| Mode | Notes |
-|---|---|
-| In-memory SQLite | Zero config; for experiments, tests, and designer simulation; gone when the process ends (single connection; concurrent commands are serialized at the connection level) |
-| File SQLite | A single file is production-usable (WAL mode), `PROCEDO_DB=/path/db.sqlite3` |
-| PostgreSQL | Same URL channel; recommended for multi-replica deployments |
+The MCP tool contract (21 tools) lives in the wheel (`procedo.contrib.mcp`, no `mcp` SDK
+dependency); the stdio server shell is a reference script `examples/mcp/server.py` (ships in
+source/sdist, needs `pip install "mcp>=1.10.1,<2"`). From a source checkout or unpacked sdist root:
 
 ```bash
-uv run alembic upgrade head     # Create / upgrade the schema (an empty DB can also be created directly by the engine)
+uv run python -m examples.mcp.server   # or: python -m examples.mcp.server with mcp installed
 ```
 
-### Concurrency and multiple replicas
+Tools share the same kernel and task actions as the Python API, and each call records
+`actor` for attribution:
 
-Every write command is covered by optimistic locking (a version conflict is a retry signal). Timeout
-jobs are claimed atomically with CAS, so multiple replicas running `procedo tick` or sharing the built-in
-scheduler execute each job exactly once. The synchronous advancement path performs no external I/O, so
-SQLite in WAL mode supports multiple processes on one machine.
+<details>
+<summary>All 21 MCP tools</summary>
 
-### Environment variables
+- Definitions: `deploy`, `validate_spec`, `definition_drift`, `list_definitions`
+- Instances: `start_instance`, `query_instance`, `pause_instance`, `resume_instance`, `cancel_instance`, `terminate_instance`, `signal_instance`, `update_instance_variables`
+- Messages and incidents: `publish_message`, `resolve_incident`, `list_incidents`
+- Tasks: `list_my_tasks`, `claim_task`, `complete_task`, `reject_task`
+- Prediction: `dry_run`, `anticipate_task` (`anticipate_task` computes whether a vote would trigger the countersign exit, without submitting it)
 
-| Variable | Meaning |
-|---|---|
-| `PROCEDO_DB` | Database path or URL (REST / MCP processes and Alembic; embedded use takes `EngineConfig`, the designer takes `PROCEDO_DESIGNER_DB`); **the CLI does not read it** — use `--db` (default `./procedo.db`) |
-| `PROCEDO_JOBS` / `PROCEDO_JOB_INTERVAL` | Built-in timeout scheduler switch and polling interval for the web / REST processes |
-| `PROCEDO_ORG` | Organization directory YAML (roles / delegation / candidates; participant vocabulary is assembled automatically) |
-| `PROCEDO_SETUP` | `module_name`: brings the four host hooks (custom nodes / organization directory / expression functions / handlers) into a standalone process |
-| `PROCEDO_VOCABULARY` | `module:factory`: a shortcut for assembling expression vocabulary only |
-| `PROCEDO_DEFINITIONS_DIR` | Directory that is the file-based source of truth for the designer |
-| `PROCEDO_CORS_ORIGINS` | Explicitly enable CORS (off by default) |
+</details>
 
-### Security boundary (read before deploying)
+CLI commands cover demos (`procedo demo`, `procedo demo-full`), deployment (`deploy`),
+instance operations (`instance vars`, `vars-set`, `var-history`), messages
+(`message waiting`), candidate queries (`task claimable`), scenario runs (`scenario run`),
+Mermaid export (`graph`), and timeout workers (`tick`). Run `procedo --help` for the full
+list. Note that CLI help output is currently in Chinese.
 
-The engine **does not do auth** — a deliberate design boundary. It faithfully records *who did what*
-(every action must carry an `actor`, stored in the `acted_by` field); deciding whether that person
-really is who they claim to be, and whether they may act on a task, belongs to the host's identity and
-permission system. When integrating over REST, the `X-Procedo-Actor` header must be set and verified by
-the host gateway — never taken from the client. See [docs/integration.md](docs/integration.md).
+## Using procedo with a coding agent
 
-## Architecture
+If a coding agent is building your application, the repo includes assets meant to be
+read or copied by the agent:
+
+- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md): assembly
+  recipes, a definition JSON skeleton, CEL rules, an error-handling table, and an
+  acceptance checklist. Every recipe is checked against the real API in tests.
+- [llms.txt](llms.txt): a compact index of the docs and extension points for LLMs.
+- [examples/todo_center/todo_center.py](examples/todo_center/todo_center.py): a single-file
+  to-do reference app (start, to-do list, act, audit evidence). Copy it into your app
+  and adapt the pages to your domain.
+- [scaffold/](scaffold/): project scaffolding for bootstrapping a host application.
+
+To use it, point the agent at this repository (or clone it locally) and ask for what you
+want in plain terms, for example: "Add expense approval to this app using procedo: over
+5000 needs finance review, reject goes back to the submitter, read skills/procedo-integration/SKILL.md first."
+
+Note that non-Python stacks integrate over REST. The Skill, reference app, and designer
+source ship in the repository and in the sdist on PyPI, not in the wheel. If you installed
+with `pip` only, run `procedo assets fetch --dest ./procedo-assets` to unpack the source
+assets matching your installed engine version.
+
+## Process designer
+
+The repository includes a React Flow designer under `designer/` for inspecting process
+definitions, editing properties, comparing drafts against published versions, running
+simulations and scenarios, and inspecting running instances (timeline, route decisions,
+variable history). It runs in read-only mode by default when embedded; editing mode is
+for development.
+
+It is distributed as source for you to copy and adapt. Its backend reads JSON files from
+a directory and uses an in-memory database, so it does not write to your business database.
+
+```bash
+# From a source checkout (backend reference project: examples/web/)
+PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn examples.web.app:app --port 8901
+cd designer && npm install && npm run dev   # http://localhost:5173
+```
+
+See [designer/README.md](designer/README.md) for embedding and build details.
+
+## Configuration and security
+
+Environment variables (mainly for standalone processes):
+
+- `PROCEDO_DB`: database file path or SQLAlchemy URL used by REST, MCP, and Alembic. The
+  CLI does not read it; pass `--db` to the CLI instead.
+- `PROCEDO_JOBS` / `PROCEDO_JOB_INTERVAL`: enable the built-in timeout scheduler in the
+  REST/web process and set its poll interval. Alternatively run `procedo tick` separately.
+- `PROCEDO_ORG`: path to an org/role/delegation YAML file. Loading it registers the org
+  participant vocabulary.
+- `PROCEDO_SETUP`: `module_name` importing host hooks (custom node behaviors, org directory,
+  expression functions, service-task handlers) into a standalone process.
+- `PROCEDO_VOCABULARY`: `module:factory` for registering extra expression functions only.
+- `PROCEDO_DEFINITIONS_DIR`: directory of process JSON files used by the designer.
+- `PROCEDO_CORS_ORIGINS`: comma-separated allowed origins. CORS is off by default.
+
+Use `alembic upgrade head` to create or upgrade the schema. SQLite in WAL mode works for
+single-host deployments (the engine serializes writes with optimistic locking and claims
+timeout jobs via CAS); PostgreSQL is the recommended choice for multi-host deployments.
+
+The engine does not authenticate users or check permissions. Every write action requires
+an `actor` string and stores it in `acted_by`, but verifying that the caller is that person
+and is allowed to act is the host application's job. Over REST, `X-Procedo-Actor` must be
+set or verified by your gateway and never trusted directly from untrusted clients.
+See [docs/integration.md](docs/integration.md).
+
+## Non-goals
+
+- **No auth built in.** User identity, sessions, and permission checks belong to the host.
+- **Not a BPMN engine.** It does not read BPMN XML and does not use BPMN gateway terms.
+- **No end-user UI product.** You get the single-file to-do reference app and the designer
+  source to copy, not a finished admin console to deploy as-is.
+- **No webhooks.** Events are written to the outbox table and pulled by your consumers
+  (in Python or via paginated REST).
+- **Python-only extension code.** Custom node behaviors, service-task handlers, org
+  directories, and expression functions are Python callbacks. Non-Python applications
+  integrate via REST, but custom behavior still runs in Python.
+
+## Architecture and project status
+
+The kernel is isolated behind a single public module, `procedo.api`. Host code, the CLI,
+and the official plugins (REST, MCP, designer backend) may only import `procedo.api`,
+never internal submodules. An import-linter contract and static checks enforce this.
 
 ```
-Host application / front end / AI agent
+host app / CLI / REST /v2 / MCP / designer web
+        │  imports only procedo.api (108 public symbols)
+procedo.api — public facade
         │
-┌───────┴────────────────────────────────────────────────┐
-│Projection & integration layer (translation only,       │
-│no business logic)                                      │
-│CLI · REST /v2 · MCP · designer web · expression vocab  │
-└───────┬────────────────────────────────────────────────┘
-        │ may import only procedo.api
-════════ procedo.api public facade (108 public symbols, frozen; snapshot-tested) ════════
+kernel: definitions · runtime · expr (CEL) · engine · tasks · events · directory · jobs
         │
-┌───────┴────────────────────────────────────────────────┐
-│Kernel                                                  │
-│definitions  models + validation                        │
-│runtime      registry + node behaviors                  │
-│expr         CEL sandbox + vocabulary                   │
-│engine       advance / route / join / hooks             │
-│tasks        actions / candidates / votes               │
-│events       48 domain events + outbox                  │
-│directory    org / roles / delegation                   │
-│jobs         timeout scheduling                         │
-└───────┬────────────────────────────────────────────────┘
-        │ SPI ports (pluggable)
-        │ ExpressionFunctions · OrgDirectoryLike
-        ▼
-SQLAlchemy 2: SQLite / PostgreSQL · Alembic migrations
+SQLAlchemy 2 (SQLite / PostgreSQL) + Alembic
 ```
 
-The layering discipline is enforced by import-linter: the kernel may not import any integration
-layer or official extension package; integration layers may use the kernel only through `procedo.api`.
-**Adding a node type does not touch the engine** — register a Spec (data) + a Behavior, and you are done;
-the engine core has no if/else on node kinds:
+Node behavior is dispatched through a `NodeRegistry` mapping `kind` to a `NodeBehavior`;
+the engine has no `if kind == ...` branches for routing or task logic. Adding a custom
+node type means registering a `FlowNode` subclass and a `NodeBehavior` subclass — see
+[extending the engine](docs/manual/10-extend.md).
 
-```python
-from procedo.api import FlowNode, NodeBehavior
+Current release is 0.4.0 (pre-1.0, beta). Kernel semantics and `procedo.api` are covered
+by snapshot tests, but minor versions before 1.0 may still introduce breaking changes.
+The default test suite (unit, semantics, matrix, race, and black-box tests) runs with
+`uv run pytest`; `mypy --strict` and import contracts are part of the commit checks.
 
-class MySpec(FlowNode):
-    kind: str = "my_node"
-    my_field: str = ""
+## Documentation
 
-class MyBehavior(NodeBehavior):
-    def on_enter(self, ctx):
-        ctx.variables["my_result"] = "done"
-```
-
-## Repository layout
-
-```
-procedo/     Engine kernel + official integration surfaces (REST /v2 · MCP · designer web · expression vocabulary)
-designer/    Trust-surface front end for processes (React Flow: inspect / adjust / simulate; distributed as source — copy and adapt)
-skills/      Integration skill for AI coding agents (procedo-integration/SKILL.md — the preferred entry point)
-examples/    Copyable assets: process templates · reference app (todo_center) · walkthrough & scenario scripts · engine demos
-             (classified in examples/README.md)
-docs/        12-chapter manual · API reference · integration & deployment guide · product specs (docs/product/README.md is the product doc map)
-tests/       Quality defenses: construction matrices / random generation / fault injection / races / black-box acceptance / walkthroughs
-migrations/  Alembic migrations (baseline starts at 0001)
-AGENTS.md    Engineering conventions and package map (read before changing code)
-llms.txt     Documentation index for AI
-```
-
-README.md and README.zh-CN.md mirror each other (English / Simplified Chinese); when you change one, update the other.
-
-## Documentation map
-
-The in-depth documentation (manual, API reference, integration guide) is currently written in Chinese; English versions will follow.
+The manual, API reference, and CLI `--help` text are currently written in Chinese.
+English translations are planned after 1.0.
 
 | Document | Contents |
 |---|---|
-| [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md) | **AI / agent integration skill (the preferred entry point)**: assembly recipes / definition JSON / CEL rules / error table / acceptance & wrap-up |
-| [docs/manual/](docs/manual/README.md) | **Kernel manual (user's point of view, 12 chapters)**: five-minute start → concepts → definitions → publishing → expressions → tasks → instances → async → observing → extending → deployment → FAQ; all examples executed as part of verification |
-| [docs/API.md](docs/API.md) | Python API reference (four services + messages/jobs + extension points) |
-| [docs/integration.md](docs/integration.md) | Integration & deployment: table schemas, timeout scheduling, concurrency model, operations |
-| [docs/product/README.md](docs/product/README.md) | Product documentation map (scope authority: engine-v1 converged definition + kernel-v2 spec; design notes; archive) |
-| [AGENTS.md](AGENTS.md) | Engineering conventions: build & test commands, package map, hard constraints (read before changing code) |
-| [llms.txt](llms.txt) | Documentation index (AI-friendly entry point) |
-
-## Development
-
-```bash
-uv run pytest                        # Full test suite (must be green to commit)
-uv run pytest -m randomized          # Random structure generation tests (opt-in)
-uv run pytest -m needs_postgres      # PostgreSQL smoke tests (starts and removes a docker container automatically)
-uv run ruff check procedo tests examples migrations
-uv run ruff format procedo tests examples migrations
-uv run mypy procedo                  # strict
-uv run lint-imports                  # Layering contract gate
-```
-
-Five gates must be green before committing: pytest / ruff check / ruff format --check / mypy / lint-imports.
-
-Current quality level: **1935 tests green** (the default suite; heavier tiers such as random structure
-and PostgreSQL smoke tests are opt-in), zero errors under mypy strict, every kernel file in `procedo/`
-at most 300 lines (reference implementations under examples excepted), coverage tracked as a light, not a gate.
-The numbers quoted in this README (public-surface symbol count, event count, MCP tool count and list) are
-pinned to the code by a guard test and turn red on drift. The engine has been through soak runs (multiple
-processes against one file database, 922 instances reconciled one by one), kill -9 crash recovery, NTP
-clock rollback, PostgreSQL disconnect and reconnect, and other chaos drills, as well as hostile clients
-and multi-agent battles.
-
-## Project status
-
-Current version **0.4.0** (pre-1.0): the kernel semantics are stable and have been through several
-rounds of adversarial testing; the Python public surface `procedo.api` is frozen by a snapshot test.
-Minor versions before 1.0 may still carry incompatible adjustments.
-
-**Done**: the full kernel-v2 scope (CEL single track, version verdicts, messages / wait / sub-processes,
-candidate claiming, multi-instance sub-processes, the complete event surface); the REST /v2 and MCP
-surfaces; the simulation test suite (whole-graph simulation / scenario regression); the designer (a trust
-surface for processes, distributed as source); and the coding-agent assets — integration skill, to-do
-center reference implementation, and Mermaid export — everything needed for "an AI generates an app and
-brings procedo in as its BPM engine". The 0.4.0 batch adds synchronous invocation with a response
-contract, the `assign` node, in-flow error handling (`on_error` and error edges), integer/decimal
-mixing in CEL, and multi-instance sub-processes by data item.
-
-**Not yet**:
-
-- End-user product UI (to-do pages, admin console) — for now, copy and adapt the reference implementation and the designer source;
-- Webhook event push — events are pull-based today;
-- English versions of the in-depth docs and the CLI (the manual, API reference, integration guide, and `--help` output are in Chinese);
-- A written API freeze and compatibility policy for 1.0.
-
-The designer is positioned as the **developer's trust surface for processes** (inspect / adjust /
-simulate), distributed as source and adapted by each host; publishing belongs to the CI/CD pipeline.
+| [User manual](docs/manual/README.md) | Getting started, concepts, definitions, publishing, CEL, tasks, instances, async, observability, extending, deployment, FAQ, surrounding assets |
+| [API reference](docs/API.md) | Python facade services and method signatures |
+| [Integration guide](docs/integration.md) | Tables, scheduling, concurrency model, operations, security notes |
+| [Product docs](docs/product/README.md) | Scope specs and design notes |
+| [Examples](examples/README.md) | Process templates, scenarios, walkthroughs, and reference apps |
+| [AGENTS.md](AGENTS.md) | Engineering conventions and commands (for humans and coding agents) |
 
 ## License
 

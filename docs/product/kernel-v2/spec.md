@@ -713,8 +713,8 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 ## 12. REST API（web 包，C8 v2 风格）【v2 大部分新增】
 
-> **落地状态（2026-10-12，openface-plugin-design.md）**：本面已作为 contrib/rest
-> 插件实施（用户裁定 REST/MCP=插件层；本节标题「web 包」即指插件位而非内核）。
+> **落地状态（2026-10-12，openface-plugin-design.md；2026-12-31 批 2 改判）**：本面原作为 contrib/rest
+> 插件实施；批 2 起作为参考示例工程位于 `examples/rest/`（随 sdist 不进 wheel，可拷入宿主改框架/鉴权）。
 > 实施差异：① 发起端点 `POST /v2/instances` 为本节缺口补齐（原文只列动作没列发起）；
 > ② 分页游标为 offset 语义（`page.after`，`before` 不支持）；③ tasks 的
 > flow_code/priority/due_before 三过滤维**已开放**（【第三十二轮】`list_tasks` 扩参 + REST/MCP/CLI 透传；
@@ -736,7 +736,8 @@ class ExpressionFunctions(Protocol):     # ✓ CEL 自定义函数来源（4.3�
 
 > **落地状态（2026-10-12 实施；2026-10-13 收尾批增至 19；2026-12-28 修复后复查增至 21）**：已作为 contrib/mcp
 > 插件实施（设计 openface-plugin-design.md §3：catalog 纯 dispatch + lowlevel
-> Server 传输壳；stdio 启动 `python -m procedo.contrib.mcp.server`）。
+> Server 传输壳；批 2 起工具契约核留 wheel `procedo/contrib/mcp`，stdio 传输壳示例在 `examples/mcp/server.py`，
+> 源码/sdist 根目录启动 `python -m examples.mcp.server`）。
 
 首批 18 个：validate_spec / dry_run / deploy / **definition_drift**（AI/CI 对账，6.5）/ list_definitions / start_instance / query_instance / signal_instance / publish_message / **update_instance_variables**（外部改值，随 M7 落地，入参出参复用 §11）/ list_my_tasks / claim_task / complete_task / reject_task / **anticipate_task**（AI 预判提交后果，只读，v2.2）/ pause_instance / list_incidents / resolve_incident。入参出参直接复用第 11 章的 pydantic DTO（tasks/models.py 已为 MCP 预留 typed DTO ✓）。
 
@@ -790,7 +791,8 @@ procedo/
   events/envelope.py    # ✗ CloudEvents 封装
   spi/ports.py          # 8 端口
   contrib/              # ✗ v2.1 便利包：org 词汇三函数（基于 OrgDirectory 端口），可选一行挂上
-  contrib/（web/ rest/ mcp/ 同列）  # ✓ REST/MCP 经用户裁定进驻插件位（spec §15 原顶层 mcp/ 作废）
+  contrib/              # wheel 内插件位：hostkit/conformance/scaffold/mcp 契约核/vocabulary 等
+# 2026-12-31 改判（覆盖原「web/rest/mcp 进驻 contrib 插件位」）：examples/{rest,web,mcp,org_directory}/ 为参考工程，随 sdist 不进 wheel
   participants/ web/ cli/ jobs/ persistence/（保持）
 ```
 

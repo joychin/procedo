@@ -16,6 +16,10 @@
 | **conformance** 可执行契约套件 | `procedo.contrib.conformance` | **是**（含 `world/` 测试夹具） | 是 | `pip install "procedo[conformance]"` 后用 CLI / pytest |
 | **scaffold / assets** 脚手架与取包命令 | `procedo.contrib.scaffold` | **是**（命令代码） | 是 | 随 `procedo` CLI 自带，无需额外依赖 |
 | Web 待办中心参考实现 | `examples/todo_center/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with todo-center` |
+| 组织目录 DB 参考实现 | `examples/org_directory/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with org-directory`（找人只走 `EngineConfig.org` 端口，内核不受影响） |
+| REST `/v2` 参考实现 | `examples/rest/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with rest`（宿主自装 fastapi/uvicorn） |
+| 设计器后端与文件草稿参考实现 | `examples/web/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with web`（词汇加载 `procedo.contrib.vocabulary` 留 wheel） |
+| MCP stdio 传输壳参考实现 | `examples/mcp/` | 否（21 工具契约核留 wheel） | **是** | `procedo assets fetch` 或 `scaffold new --with mcp`（宿主自装 mcp SDK） |
 | 脚手架项目模板 | `scaffold/templates/python-fastapi/` | 否 | **是** | `procedo scaffold new --from <解包目录>` |
 | 共享 UI 基座（纯 CSS + 原生 JS） | `scaffold/templates/python-fastapi/static/pui/` | 否 | **是** | 随模板生成（E 归属可快进），或从 sdist 拷四个静态文件 |
 | 设计器前端源码与预构建产物 | `designer/`（含 `dist-lib/`） | 否 | **是** | 拷 `designer/` 源码改造，或直接用 `dist-lib/` 免构建产物 |
@@ -180,7 +184,7 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             #
 ## 五、流程图可视化（Mermaid / designer）
 
 - **轻量只读图**：`procedo graph flows/x.json` 输出 Mermaid flowchart 文本（圆角起止、菱形分支、条件标签、默认边虚线），适合贴 Markdown/PR，不可回导。
-- **交互设计器 `designer/`**：React Flow 前端 + `procedo.contrib.web` 的 `register_designer_routes` 后端 API。
+- **交互设计器 `designer/`**：React Flow 前端 + `examples/web/` 参考后端的 `register_designer_routes` API（把 `examples/web/` 拷进宿主挂载）。
   三种接法：
   1. **拷源码改造**（推荐要改 UI 时）：`cp -r <sdist>/designer ./designer`（不带 `node_modules`，进去 `npm install && npm run dev` 或 `npm run build:lib`）。
   2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js` 等 2 个产物），直接拷贝静态文件或用 `mountProcedoDesigner` 挂载。

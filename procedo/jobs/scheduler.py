@@ -243,7 +243,14 @@ class JobScheduler(DeadlineStrategiesMixin):
 
     def start(self, interval_seconds: int = 30) -> None:
         """启动后台轮询（APScheduler）。测试用 tick() 即可，无需 start()。"""
-        from apscheduler.schedulers.background import BackgroundScheduler
+        try:
+            from apscheduler.schedulers.background import BackgroundScheduler
+        except ImportError as exc:
+            raise ImportError(
+                "后台轮询调度依赖 APScheduler（需安装 jobs extra）："
+                "pip install 'procedo[jobs]'；"
+                "未安装时可用 engine.jobs.tick() 或 procedo tick 手动推进"
+            ) from exc
 
         if self._scheduler is not None:
             return
