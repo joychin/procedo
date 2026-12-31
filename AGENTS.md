@@ -153,9 +153,10 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - AI 集成配方：`skills/procedo-integration/SKILL.md`。
 - 语义基准来自闭源产品的行为对拍（clean-room：只对齐行为，不搬代码 / 命名；出处材料仅本地留档）。
 
-## 当前快照（2026-12-31）
+## 当前快照（2027-01-01）
 
 - 当前版本 `0.5.1`（patch：第⑥批深链推进迭代化 + 回滚工作栈修复；上一发布基线 `0.5.0` tag `v0.5.0` → `9a32d0a`）；
+  **main 上已叠同步 / 异步收口三批、目标 `0.6.0`、尚未发版**（见下「同步异步收口」条）；
   `API_VERSION = "3.0"`，`procedo.api` 公开面 **107** 符号
   （快照 `tests/test_api_surface.py`，死符号守卫 `tests/test_api_dead_symbols.py`）。
 - 内置节点 **9** 种（start / end / user_task / service_task / call_activity / cc_task / branch / assign / wait）；
@@ -169,11 +170,18 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1786；示例四套件 307（org_directory 38 / rest 182 / web 83 / mcp 4）；randomized 3、
+- 测试规模：默认套件 1858；示例四套件 306（org_directory 38 / rest 181 / web 83 / mcp 4）；randomized 3、
   needs_http 6、needs_postgres 21。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
+- **同步 / 异步收口三批**（方案 `docs_research/同步异步实施方案-2026-12-31.md`，本地留档；拍板记录同目录）已全部落地、未发版：
+  批 0 `1f8d46f` 删定义顶层 `invocation` + 公开面 108→107（major → 3.0）；批 1 `349bd86` `call_activity` 两属性
+  `wait_for_completion` / `independent`（BPM 引擎 模型，不等 + 绑树 ERROR、旧键 `is_synchronous` 部署期 ERROR、
+  独立子实例不参与父终止 / 撤回 / 取消级联、MI + 不等按 BPM 引擎 保留）+ `Job` 租约过期即拒不续租 + 迁移 `0013`；
+  批 2 `41838fa` `service_task.retry` 当场重试（每次尝试包存档点 + `CommandMark` 复原命令级缓冲，退避不推进引擎时钟）
+  + `procedo.contrib.callers` 的 `sql_execute` / `http_request` **实现例子**（不留痕、不新增事件）。
+  幂等键字段已拍板不做。破坏性变更清单在 `CHANGELOG.md`「未发布（目标 0.6.0）」升级必读。
 
 ## 下一步与挂账
 
@@ -187,7 +195,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
    `RecursionError → EngineExecutionError` 兜底保留为残余递归最后防线（`ops.py` 注释同步）。
 2. **`person_key` 归一批**（2026-12-31 拍板进 backlog、暂不改运行代码）：`unclaim` 认领人核对、
    换棒 `handled_assignees` 过滤、`serial_roster_of` 回填 / 席位去重的拼写敏感问题。
-3. 口头挂账（未落设计文档）：批量审批进 0.6.0；`tasks/` 改名暂缓。
+3. 口头挂账（未落设计文档）：批量审批进 0.6.0（发版是否等它就绪未拍，见同步异步实施方案 §6「方案外未拍」）；`tasks/` 改名暂缓。
 4. 待拍板：`docs_research/engine-v1空头承诺处置建议-2026-10.md` 六项（business_object / 审计哈希链 / 任务页 /
    docker / webhook / CLI apply）。
 5. ~~已知未修观察：`CallActivitySpec.is_synchronous` 引擎零消费~~ → 已随同步异步收口批 1 删除，换
@@ -195,7 +203,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 
 ## 历史与留档
 
-- 逐批过程历史（2026-10-07 → 2026-12-31）：`docs/agents-history.md`；发布级变更：`CHANGELOG.md`；其余 `git log`。
+- 逐批过程历史（2026-10-07 → 2027-01-01）：`docs/agents-history.md`；发布级变更：`CHANGELOG.md`；其余 `git log`。
 - `docs_research/`：调研 / 评审 / 拍板记录 / 专项——**本地留档，`.gitignore` 不入库**（新克隆没有这些文件）。
 - 仓库外（不入库，本机路径）：《本期建设边界》（范围权威 + backlog 附录）
   `../procedo_compile/out/本期建设边界.md`；同目录另有命名规范、节点抽象与扩展设计、AI 友好设计、

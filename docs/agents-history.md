@@ -1705,3 +1705,20 @@ postgres、audit）全绿（run `52920851891`）；`v0.5.0` tag 指 `9a32d0a`（
 本地验证 PyPI 新发布版或跑 `uv run` 前须 `env -u UV_DEFAULT_INDEX` 并显式指定 `--default-index https://pypi.org/simple`，提交前核对 `uv.lock` 未被改写。
 瘦身六批计划前⑤批至此以 `0.5.0` 收口；第⑥批「深直通链推进递归迭代化」作为独立专项待启动（前置 engine 拆包已就位）。
 
+**同步 / 异步收口三批落地（2027-01-01，未发版，目标 `0.6.0`）**：方案 `docs_research/同步异步实施方案-2026-12-31.md`
+（三轮复核后定稿，拍板记录同目录）。批 0 `1f8d46f` 纯减法：删定义顶层 `invocation`（定义层 / 三道校验 / 422 拒绝 / 改版规则 R5 / 设计器分组）、
+公开面删 `InvocationNotSupportedError`（108→107，major → `API_VERSION="3.0"`）、删 `start_process_result(sync=)` 空参数，
+`validator_response.py` 的 `BLOCKING_KINDS` / `blocking_nodes` 随之成死码一并删。批 1 `349bd86` 难块测试先行：
+`call_activity` 按 BPM 引擎 reusable sub-process 两属性建模（`wait_for_completion=true` / `independent=false` 默认＝现行行为），
+`validator_subprocess.py` 五条规则（旧键 / 不等+绑树 / 不等却配输出 / MI 阈值+不等 / MI 阈值+独立）且旧键检测必须查
+`model_extra`（`getattr` 对未写键的节点会误报、对 `false` 会漏报）；独立子实例判定走子实例表 `independent` 列（迁移 `0013`），
+级联出口逐个加 `independent.is_(False)`（`cascade_terminate` / `cancel_child_instances` / `_terminate_running_children`），
+草稿直通试跑绕过校验所以最后一处是防御；`sub_process_finished` 的不等短路放在 MI 委派之前；`Job` 租约过期即拒、不续租。
+批 2 `41838fa` 加法：`service_task.retry` 当场重试——每次尝试包存档点 + 复原命令级缓冲，复原清单从 `on_error` 处置抽成
+`engine/pipeline/command_mark.CommandMark` 单源；退避走真实时间不推进引擎时钟、单次上限 60 秒；`procedo.contrib.callers`
+给 `sql_execute` / `http_request` 两个实现例子（不是契约、不留痕、不新增事件；httpx 走 `[callers]` extra，缺了报安装提示），
+实施中抓到并修掉一个真缺陷：httpx 会把头名小写，流程参数头与宿主 Client 头合并前不统一小写就会把同名头发两次。
+**实施偏离一处**：拍板「`0013` 用裸 `add_column`」，实测新库 `duplicate column`（基线 `0001` 是 `create_all` 当前元数据、新库建表已含该列）
+→ 保留 `_has_column` 幂等守卫，其余口径不变（不加 `server_default`、不回填；有行表在 SQLite/PG 会拒绝无默认值 NOT NULL 加列，
+按「开发早期、无老数据」前提接受）。**1858 + 306 全绿，randomized 3 / edge 57，五道门 + designer tsc 全过。**
+
