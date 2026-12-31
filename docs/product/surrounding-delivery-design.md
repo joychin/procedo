@@ -67,7 +67,8 @@
 | 引擎面助手（查询组合 / 动作标签与入参 / 越权判据 / 证据聚合 / 错误映射 / 卡片回执语义） | 进 wheel，纯函数 | `procedo/contrib/hostkit/`、`procedo/contrib/_http_errors.py` | 随 wheel ＋ `REQUIRES_PROCEDO_API` | 引擎 |
 | 契约（判例） | 进 wheel，可执行套件 | `procedo/contrib/conformance/` | 随 wheel | 引擎 |
 | 脚手架命令（不含模板）＋ 资产取用命令 | 进 wheel，工具 | `procedo/contrib/scaffold/` ＋ CLI `procedo scaffold` / `procedo assets fetch` | 随 wheel | 引擎 |
-| 骨架模板 / 参考实现 / 卡片适配器 | **不进 wheel**；源码留仓库、**随 sdist 分发** | `examples/todo_center/`、`examples/feishu_card/`（新）、`scaffold/templates/`（新） | 副本头部版本戳 ＋ sha256；锁文件记 sdist 版本 | 宿主（拷走后） |
+| 骨架模板 / 参考实现 / 卡片适配器 | **不进 wheel**；源码留仓库、**随 sdist 分发** | `examples/todo_center/`、`examples/feishu_card/`（新，后于 2026-12-31 移出）、`scaffold/templates/`（新） | 副本头部版本戳 ＋ sha256；锁文件记 sdist 版本 | 宿主（拷走后） |
+| 共享 UI 基座（`static/pui` 四个静态文件） | **不进 wheel**；模板内静态资产，**随 sdist 分发** | 权威源 `scaffold/templates/python-fastapi/static/pui/`；参考实现同步副本 `examples/todo_center/static/pui/`（逐字节守卫） | `manifest.json` 标 `"static/pui": "engine"`（E），随锁文件 sha256 与 `scaffold apply` 自动快进 | 引擎（E）；宿主主题覆写走自有 H 文件（见 [ui-system-design.md](ui-system-design.md)） |
 | designer | 源码分发，**不进 wheel**、不主动拉取、**随 sdist 分发** | 仓库 `designer/`（git 跟踪 29 个 src 文件 / 336K；`dist`、`dist-lib` 不入 git） | 锁文件记 sdist 版本；版本读 `package.json` | 宿主 |
 
 **wheel 现状**：`pyproject.toml:78-79` 的 `packages = ["procedo"]`——`examples/`、`designer/`、`skills/`

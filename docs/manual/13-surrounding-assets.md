@@ -17,6 +17,7 @@
 | **scaffold / assets** 脚手架与取包命令 | `procedo.contrib.scaffold` | **是**（命令代码） | 是 | 随 `procedo` CLI 自带，无需额外依赖 |
 | Web 待办中心参考实现 | `examples/todo_center/` | 否 | **是** | `procedo assets fetch` 或 `scaffold new --with todo-center` |
 | 脚手架项目模板 | `scaffold/templates/python-fastapi/` | 否 | **是** | `procedo scaffold new --from <解包目录>` |
+| 共享 UI 基座（纯 CSS + 原生 JS） | `scaffold/templates/python-fastapi/static/pui/` | 否 | **是** | 随模板生成（E 归属可快进），或从 sdist 拷四个静态文件 |
 | 设计器前端源码与预构建产物 | `designer/`（含 `dist-lib/`） | 否 | **是** | 拷 `designer/` 源码改造，或直接用 `dist-lib/` 免构建产物 |
 | world 夹具仓库镜像 | `conformance/` | 否（包内已有副本） | 是 | 查看对照用，内容与包内逐字节一致 |
 
@@ -185,7 +186,18 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             #
   2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js` 等 2 个产物），直接拷贝静态文件或用 `mountProcedoDesigner` 挂载。
   3. **脚手架登记**：`scaffold new --with designer` 只把来源写进锁文件并打印取法，后续想升级 designer 再拷新版覆盖你自己的拷贝。
 
-## 六、当前实测边界（诚实清单）
+## 六、共享 UI 基座（`static/pui`，E 归属）
+
+- **定位**：飞书 aPaaS / Semi 风的纯 CSS Token + `.pui-*` 组件层 + 原生 `form.js` 表单渲染器（`input` + `form_layout` 双层模型），
+  零构建、不依赖 React/Vue，完整规格见 `docs/product/ui-system-design.md`。
+- **取法**：`scaffold new` 生成的 `python-fastapi` 项目自带 `static/pui/`（`tokens.css`、`components.css`、`flow.css`、`form.js`），
+  模板已挂载到 `/static/pui/` 并提供 `GET /api/form-model` 合并下发示例；不走 scaffold 时可从解包 sdist 的
+  `scaffold/templates/python-fastapi/static/pui/` 直接拷出四个静态文件。
+- **升级与定制**：`static/pui` 在 `manifest.json` 标为 `engine`（E），引擎升级后跑 `procedo scaffold apply` 可自动快进；
+  宿主换色/调圆角请写在自己的 H 样式文件里覆写 `--pui-brand` 等变量，不要直接改 E 文件（改了会被判「本地已改」或冲突）。
+- **存量项目**：已生成项目的 `app/main.py` 属 H，`apply` 不自动改盘，按 `ui-system-design.md` §7.2 手工补 `StaticFiles` 挂载即可。
+
+## 七、当前实测边界（诚实清单）
 
 - **已实测**：包内/CLI/pytest `--pyargs` 三入口跑 13 判例（真 uvicorn HTTP 与 TestClient 两形态）；
   BadHost 8 开关自检；本地模拟 HTTP 服务的 `assets fetch` JSON API 与 simple HTML 两路 + mock 测 `pip download` 第三路；
