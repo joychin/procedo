@@ -11,6 +11,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from procedo.definitions.builtin import KIND_END, KIND_START, KIND_USER_TASK
+from procedo.definitions.graph import forward_reachable
 
 if TYPE_CHECKING:
     from procedo.definitions.definition import ProcessDefinition
@@ -90,24 +91,27 @@ def check_structure(
                 )
 
     # —— 入边/出边完备性 ——
+    # reject_target 是运行期的真实转移（驳回令牌落目标节点，
+    # tasks/reject_flow：显式 target > 节点 reject_target > 来源节点）——
+    # 可达性判定必须把它算作入边，否则「驳回进专用重报/驳回节点」的合法形态
+    # 会被误报不可达（2026-12-31 冷启动与多智能体对打走查发现）。
+    reject_incoming: set[str] = set()
+    for node in definition.nodes:
+        target = getattr(node, "reject_target", None)
+        if target and target in nodes:
+            reject_incoming.add(target)
+
     for node in definition.nodes:
         if node.kind == KIND_START:
             continue
-        if not definition.incoming(node.code):
+        if not definition.incoming(node.code) and node.code not in reject_incoming:
             warning("structure.node.unreachable", "节点不可达（无入边）", node=node.code)
         if node.kind != KIND_END and not definition.outgoing(node.code):
             error("structure.node.deadend", "非 end 节点必须有出边", node=node.code)
 
-    # —— 从 start 出发的可达性 ——
-    if starts:
-        reachable: set[str] = set()
-        queue = [starts[0].code]
-        while queue:
-            current = queue.pop()
-            if current in reachable:
-                continue
-            reachable.add(current)
-            queue.extend(f.target for f in definition.outgoing(current) if f.target in nodes)
+    # —— 从 start 出发的可达性（转移边＝连线 + reject_target 隐式引用）——
+    reachable = forward_reachable(definition)
+    if reachable is not None:
         for node in definition.nodes:
             if node.code not in reachable:
                 warning("structure.node.unreachable", "节点从 start 不可达", node=node.code)

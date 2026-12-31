@@ -448,7 +448,7 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `structure.start.incoming` / `structure.end.outgoing` | ERROR | start 有入边 / end 有出边 |
 | `structure.flow.duplicate` | ERROR | 同源同目标平行重边 |
 | `structure.node.deadend` | ERROR | 非 end 节点没有出边（含既无入边也无出边的孤立节点） |
-| `structure.node.unreachable` | WARNING | 不可达节点（从 start 走不到——常是删线漏了半截） |
+| `structure.node.unreachable` | WARNING | 不可达节点（从 start 走不到——常是删线漏了半截；`reject_target` 引用算可达转移边，驳回进专用重报/驳回 end 节点不报） |
 | `flow.endpoint.missing` | ERROR | 连线端点节点不存在 |
 | `condition.variable.unknown` | ERROR | 条件引用未声明变量 |
 | `variables.reserved_name` / `input.reserved_name` / `mapping.reserved_name` | ERROR | 变量声明、input 契约字段或映射目标名用了保留标识符（同名会遮蔽引擎注入） |

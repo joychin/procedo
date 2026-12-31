@@ -77,17 +77,30 @@ def downstream_basin(definition: ProcessDefinition, node_code: str) -> frozenset
 
 
 def forward_reachable(definition: ProcessDefinition) -> frozenset[str] | None:
-    """从 start 出发沿连线可达的节点集合；无 start 节点时返回 None（结构规则已拦）。"""
+    """从 start 出发沿转移边可达的节点集合；无 start 节点时返回 None（结构规则已拦）。
+
+    转移边＝流程连线 + ``reject_target`` 隐式引用：驳回在运行期会把令牌落到
+    目标节点（``tasks/reject_flow``：显式 target > 节点 reject_target > 来源），
+    只数连线会把「驳回进专用重报/驳回节点」的合法形态误判为不可达
+    （2026-12-31 冷启动与多智能体对打走查发现）。该遍历只服务设计时 lint，
+    运行时 join gate 的盆地遍历（upstream/racing/downstream）语义不变。
+    """
     start = definition.start_node()
     if start is None:
         return None
     seen = {start.code}
     frontier = [start.code]
     while frontier:
-        for flow in definition.outgoing(frontier.pop()):
+        current = frontier.pop()
+        for flow in definition.outgoing(current):
             if flow.target not in seen:
                 seen.add(flow.target)
                 frontier.append(flow.target)
+        node = definition.node(current)
+        reject = getattr(node, "reject_target", None) if node is not None else None
+        if reject and reject not in seen and definition.node(reject) is not None:
+            seen.add(reject)
+            frontier.append(reject)
     return frozenset(seen)
 
 
