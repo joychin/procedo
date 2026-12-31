@@ -40,7 +40,7 @@ def _flow_input() -> dict[str, Any]:
 
 
 def _check_form_layout(layout: dict[str, Any] | None) -> None:
-    """form_layout 归属主展示层：只能编排 input.properties 里已有的字段。"""
+    """form_layout 归属主展示层：只能编排 input.properties 里已有的字段，widget 只认规格词表。"""
     if layout is None:
         return
     if not isinstance(layout, dict):
@@ -54,6 +54,14 @@ def _check_form_layout(layout: dict[str, Any] | None) -> None:
     extra = sorted(used - allowed)
     if extra:
         raise HTTPException(422, f"form_layout 引用了 input.properties 之外的字段：{extra}")
+    widgets = {"input", "textarea", "amount", "number", "select", "radio",
+               "switch", "date", "user", "file", "subtable"}
+    bad = sorted(
+        key for key, cfg in (layout.get("fields") or {}).items()
+        if isinstance(cfg, dict) and cfg.get("widget") not in (None, *widgets)
+    )
+    if bad:
+        raise HTTPException(422, f"form_layout.widget 只认规格词表，这些字段超表：{bad}")
 
 
 def create_app(db_file: str | Path | None = None, *, allow_withdraw: bool = True) -> FastAPI:

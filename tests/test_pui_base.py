@@ -134,6 +134,12 @@ bad_body = {"form_layout": {"fields": {"not_in_input": {}}}}
 bad = client.put("/api/form-layout?as=u_zhang", json=bad_body)
 assert bad.status_code == 422, bad.text
 
+# widget 词表校验（回归 2026-12-31 二轮 review P1：未知 widget 可从存储端逃逸
+# 进渲染属性；渲染端另有白名单兜底，端点此处应响亮拒绝）
+bad_widget = {"form_layout": {"fields": {"amount": {"widget": "\"><img src=x onerror=1>"}}}}
+bw = client.put("/api/form-layout?as=u_zhang", json=bad_widget)
+assert bw.status_code == 422, bw.text
+
 ok_body = {"form_layout": {"fields": {"amount": {"widget": "amount"}}}}
 ok = client.put("/api/form-layout?as=u_zhang", json=ok_body)
 assert ok.status_code == 200, ok.text

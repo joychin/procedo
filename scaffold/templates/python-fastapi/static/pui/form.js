@@ -21,8 +21,13 @@
     return new Set(arr);
   }
 
+  // form_layout.widget 只认规格闭合词表（ui-system-design.md §6）——来源是宿主
+  // 可写的布局存储，白名单防 HTML 属性逃逸注入（未知值回退按类型推断）
+  var WIDGETS = ['input', 'textarea', 'amount', 'number', 'select', 'radio',
+    'switch', 'date', 'user', 'file', 'subtable'];
+
   function defaultWidget(prop, cfg) {
-    if (cfg && cfg.widget) return cfg.widget;
+    if (cfg && cfg.widget && WIDGETS.indexOf(cfg.widget) >= 0) return cfg.widget;
     prop = prop || {};
     if (prop.type === 'array' && prop.items && prop.items.type === 'object') return 'subtable';
     if (prop.enum) return 'select';
