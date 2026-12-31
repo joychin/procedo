@@ -66,7 +66,6 @@ dev = [
     "import-linter>=2.15",
     "types-jsonschema>=4.26.0.20261006",
     "psycopg[binary]>=3.2",
-    "cryptography>=42.0",
     # 示例侧传输面与可选 extras 在开发/测试环境全量启用
     "fastapi>=0.142.1",
     "uvicorn[standard]>=0.54.0",
