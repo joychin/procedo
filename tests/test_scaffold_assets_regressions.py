@@ -249,3 +249,29 @@ def test_review_truncated_body_incomplete_read_falls_through_tiers(
     assert res.method == "simple_index"
     assert "IncompleteRead" in res.notes[0]
     assert (dest / "pyproject.toml").is_file()
+
+
+def test_review_truncated_gzip_eoferror_falls_through_tiers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2026-12-31 二轮 review P3 回归：截断 gzip 解包抛裸 EOFError 也入回退链。
+
+    Content-Length 完整但 gzip 流提前结束（无 Content-Length 强制的服务）时，
+    ``tarfile.open`` 从 gzip 层抛裸 ``EOFError``——既不是 TarError 也不是 OSError
+    子类，修前会中止逐级回退。
+    """
+    full = _tar_sdist("9.8.5")
+    monkeypatch.setattr(
+        assets,
+        "_try_json_api",
+        lambda *a, **k: _tmp_archive(full[: len(full) // 3], "procedo-9.8.5.tar.gz"),
+    )
+    monkeypatch.setattr(
+        assets,
+        "_try_simple_index",
+        lambda *a, **k: _tmp_archive(_tar_sdist("9.8.5"), "procedo-9.8.5.tar.gz"),
+    )
+    res = fetch_sdist(tmp_path / "eof", version="9.8.5")
+    assert res.method == "simple_index"
+    assert "EOFError" in res.notes[0]
+    assert (tmp_path / "eof" / "pyproject.toml").is_file()
