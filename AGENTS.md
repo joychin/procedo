@@ -1756,3 +1756,21 @@ major、零测试净删、lint 契约仍有约束力、extras 子进程阻断实
 四套件（307 例）接进 CI + integration.md 补 0005-stamped 库（PyPI 0.4.0 部署形态）恢复指引。
 flag 未动：todo_center instance-detail 未鉴权（同 evidence 先例）、designer_token_map 弱守卫、
 manual `--with` 清单未跟 a3e3447 泛化。**1781+307 全绿，五道门全过。**
+
+**0.5.0 正式发布结果补记（2026-12-31 15:09）**：release commit `9a32d0a` 已打 tag `v0.5.0` 并推送 `origin/main`，
+GitHub Release `v0.5.0`（标题 `0.5.0`）触发 `publish.yml`（run `52920653030`）`test`+`publish`（OIDC）全绿。
+发布前收口同时落地：两份 README/手册 13/examples README/llms.txt/SKILL 版本与 `--with` 选项清单（清掉上条 manual 未动项）、
+CHANGELOG `## 0.5.0` 发布条目、sdist 四参考工程断言；`docs/integration.md` 0.4.0 迁移段用 `git archive v0.4.0` 真实建库实测，
+修掉 `03783c0` 引入的两处错误（SQLite 路径直接喂 `sa.create_engine` 缺 `sqlite:///` 前缀；对链外版本 `0005_draft_layout`
+`alembic stamp` 须加 `--purge` 而非普通 `stamp`），并实测常规 0.4.0 库 `upgrade head`→`0012` 后 6 张 `org_*` 表结构与
+`examples.org_directory.orm` 完全一致、7 表 3 索引差异清单写明防误删。**PyPI 已上线**：JSON 端点先于 `/simple/` 可见（缓存独立），
+页内围栏外相对链接 0、无 `<picture>`；干净 venv 从官方 PyPI 实装 `procedo==0.5.0`（仅 7 核心依赖、无 fastapi/apscheduler 等）→
+在线 `procedo assets fetch` 自动识别 `0.5.0` 拉 `procedo-0.5.0.tar.gz` → 在线 `scaffold new --from` 带齐 6 类 `--with` 锁文件版本全 `0.5.0`
+→ 引擎 deploy/发起/办结跑通 `completed`。**CI 踩坑与镜像陷阱**：早期未推提交 `5da177c` 在 `.github/workflows/gates.yml` 第 37 行
+name 里带未加引号的 `: `，GitHub 解析阶段报 Invalid workflow file（本地 pytest 测不到，首次 push 才暴露）；已修复并推 `2337de1`
+（补 `tests/test_workflows_yaml.py` 参数化 yaml.safe_load 守卫），`2337de1` 上 `gates.yml` 6 个 job（3.11/3.12 含示例套件、http、designer、
+postgres、audit）全绿（run `52920851891`）；`v0.5.0` tag 指 `9a32d0a`（`2337de1` 仅 CI 与测试文件，wheel/sdist 代码内容一致）。
+另注意：本机沙箱环境变量 `UV_DEFAULT_INDEX` 指向阿里云镜像（尚未同步新版包且会把 `uv.lock` 全部 URL 改写成镜像地址），
+本地验证 PyPI 新发布版或跑 `uv run` 前须 `env -u UV_DEFAULT_INDEX` 并显式指定 `--default-index https://pypi.org/simple`，提交前核对 `uv.lock` 未被改写。
+瘦身六批计划前⑤批至此以 `0.5.0` 收口；第⑥批「深直通链推进递归迭代化」作为独立专项待启动（前置 engine 拆包已就位）。
+
