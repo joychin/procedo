@@ -3,10 +3,10 @@
 
 结果信封 FlowResult{outcome, code, message, data} 在结束节点求值落实例 result 列；
 同步调用不等待不开线程——启动命令同步跑到静止，纯自动流程一次命令内即 completed。
-本文件钉死：信封形状与落库/重读、业务失败与引擎级 failed 分开、auto 流程含人工
-任务同步请求返回 running+null、async 声明拒绝同步请求且不留实例、映射求值错与
-输出不合 schema 是技术故障、管理员强制完成按流程级默认求值、取消无结果、
-process_completed 事件载荷带信封、校验器（设计期 + 部署期）四组规则。
+本文件钉死：信封形状与落库/重读、业务失败与引擎级 failed 分开、含人工任务的流程
+同步请求返回 running+null、映射求值错与输出不合 schema 是技术故障、管理员强制
+完成按流程级默认求值、取消无结果、process_completed 事件载荷带信封、校验器
+（响应映射位点检查 + 坏 schema）与 R6 响应契约破坏判定。
 """
 
 from __future__ import annotations
@@ -20,17 +20,13 @@ from procedo.api import (
     EngineExecutionError,
     FlowBuilder,
     FlowResponse,
-    InvalidDefinition,
     ProcessEngine,
     ProcessVariable,
     create_registry,
     validate_definition,
 )
 from procedo.definitions.definition import ProcessDefinition
-from procedo.errors import (
-    InstanceNotFoundError,
-    InvocationNotSupportedError,
-)
+from procedo.errors import InstanceNotFoundError
 
 
 def _calc_engine() -> ProcessEngine:
@@ -50,7 +46,6 @@ def _calc_engine() -> ProcessEngine:
                 ProcessVariable(name="amount", type="number"),
                 ProcessVariable(name="remark", type="string"),
             ],
-            invocation="sync",
             response=FlowResponse(
                 mappings={
                     "amount": "amount",
@@ -101,7 +96,7 @@ def test_sync_start_returns_envelope_and_default_when_no_contract():
     engine = _calc_engine()
     try:
         view = engine.runtime.start_process_result(
-            "calc", start_user="u1", variables={"amount": 100}, sync=True
+            "calc", start_user="u1", variables={"amount": 100}
         )
         assert view.state == "completed"
         assert view.result is not None
@@ -113,7 +108,7 @@ def test_sync_start_returns_envelope_and_default_when_no_contract():
         assert view.result.data["remark"] is None  # 裸标识符缺键＝数据缺失≠求值错
 
         engine.repository.deploy(FlowBuilder("bare").start().end().connect("start", "end").build())
-        plain = engine.runtime.start_process_result("bare", start_user="u1", sync=True)
+        plain = engine.runtime.start_process_result("bare", start_user="u1")
         assert plain.state == "completed"
         assert plain.result.outcome == "success"
         assert plain.result.code == "0" and plain.result.message == "success"
@@ -128,7 +123,7 @@ def test_business_failure_end_keeps_instance_completed():
     engine = _calc_engine()
     try:
         view = engine.runtime.start_process_result(
-            "calc", start_user="u1", variables={"amount": 9000}, sync=True
+            "calc", start_user="u1", variables={"amount": 9000}
         )
         assert view.state == "completed"
         assert view.result.outcome == "failure"
@@ -146,35 +141,14 @@ def test_business_failure_end_keeps_instance_completed():
         engine.close()
 
 
-def test_sync_request_on_async_definition_is_rejected_without_instance(tmp_path: Path):
-    engine = ProcessEngine(EngineConfig(db_file=str(tmp_path / "async.db")))
-    engine.repository.deploy(
-        FlowBuilder("slow")
-        .start()
-        .service_task("s", action="noop")
-        .end()
-        .connect("start", "s")
-        .connect("s", "end")
-        .build(invocation="async")
-    )
-    engine.register_handler("noop", lambda ctx, params: None)
-    try:
-        with pytest.raises(InvocationNotSupportedError):
-            engine.runtime.start_process_result("slow", start_user="u1", sync=True)
-        assert not engine.history.instances(definition_code="slow")  # 拒绝在建实例之前
-        assert engine.runtime.start_process("slow", start_user="u1")  # 异步发起照常
-    finally:
-        engine.close()
-
-
 def test_auto_flow_with_user_task_returns_running_then_result(tmp_path: Path):
-    """含人工任务的 auto 流程：同步请求不等待——state=running、result=None；
+    """含人工任务的流程：同步请求不等待——state=running、result=None；
     办完后结果按映射求值（node() 判断面在响应位可用）；落库重读结果不变。"""
     db = tmp_path / "approval.db"
     engine, instance_id = _approval_engine(db)
     try:
         view = engine.runtime.start_process_result(
-            "approval", start_user="u2", variables={"level": "L6"}, sync=True
+            "approval", start_user="u2", variables={"level": "L6"}
         )
         assert view.state == "running" and view.result is None
         assert engine.runtime.instance_result(instance_id).result is None
@@ -268,37 +242,6 @@ def _issues(definition: ProcessDefinition) -> dict[str, str]:
     return {issue.rule: issue.message for issue in issues}
 
 
-def test_validator_sync_declaration_blocks_human_and_wait_nodes():
-    """invocation=sync 是承诺：人工任务/等待节点 ERROR；子流程给 WARNING 交部署期核验。"""
-    blocking = (
-        FlowBuilder("sync_bad")
-        .start()
-        .user_task("a", assignee="'u1'")
-        .wait("w", timeout={"after_minutes": 5})
-        .end()
-        .connect("start", "a")
-        .connect("a", "w")
-        .connect("w", "end")
-        .build(invocation="sync")
-    )
-    assert "invocation.sync.blocking_node" in _issues(blocking)
-
-    with_sub = (
-        FlowBuilder("sync_sub")
-        .start()
-        .call_activity("c", process_code="child")
-        .end()
-        .connect("start", "c")
-        .connect("c", "end")
-        .build(invocation="sync")
-    )
-    assert "invocation.sync.subprocess" in _issues(with_sub)
-    # auto/async 声明不受影响（存量流程零新告警）
-    assert "invocation.sync.blocking_node" not in _issues(
-        FlowBuilder("auto_flow").start().end().connect("start", "end").build()
-    )
-
-
 def test_validator_checks_response_expressions_and_schema():
     """响应映射走全位点单轨检查：未声明变量/语法错/task.* 不可用都是 ERROR；
     node()/prev_task/now 可用；坏 JSON Schema 是 ERROR。"""
@@ -327,67 +270,15 @@ def test_validator_checks_response_expressions_and_schema():
     assert "response.schema.invalid" in _built({}, data_schema={"type": "no-such-type"})
 
 
-def test_deploy_time_sync_subprocess_check():
-    """部署期：sync 流程的子流程必须可同步——声明 async 或含人工任务 ERROR（拦发布）、
-    未发布 WARNING、干净子流程零告警。"""
-
-    engine = ProcessEngine()
-    try:
-        engine.repository.deploy(
-            FlowBuilder("kid_async").start().end().connect("start", "end").build(invocation="async")
-        )
-        engine.repository.deploy(
-            FlowBuilder("kid_human")
-            .start()
-            .user_task("a", assignee="'u1'")
-            .end()
-            .connect("start", "a")
-            .connect("a", "end")
-            .build()
-        )
-        engine.repository.deploy(
-            FlowBuilder("kid_ok").start().end().connect("start", "end").build(invocation="sync")
-        )
-
-        def _parent(child: str, code: str) -> ProcessDefinition:
-            return (
-                FlowBuilder(code)
-                .start()
-                .call_activity("c", process_code=child)
-                .end()
-                .connect("start", "c")
-                .connect("c", "end")
-                .build(invocation="sync")
-            )
-
-        def _deploy_issues(child: str, code: str) -> list[tuple[str, str]]:
-            return [
-                (str(issue.level), issue.rule)
-                for issue in engine.repository.pre_deploy_issues(_parent(child, code))
-                if issue.rule.startswith("invocation.sync.subprocess_")
-            ]
-
-        with pytest.raises(InvalidDefinition, match="subprocess_async"):
-            engine.repository.deploy(_parent("kid_async", "parent_async"))
-        with pytest.raises(InvalidDefinition, match="subprocess_blocking"):
-            engine.repository.deploy(_parent("kid_human", "parent_human"))
-        assert _deploy_issues("kid_missing", "parent_missing") == [
-            ("warning", "invocation.sync.subprocess_unpublished")
-        ]
-        assert _deploy_issues("kid_ok", "parent_ok") == []
-        engine.repository.deploy(_parent("kid_ok", "parent_ok"))  # 干净子流程可发布
-    finally:
-        engine.close()
-
-
-def test_breaking_rules_for_invocation_and_response_contract():
-    """R5/R6：改只接异步、删响应输出字段、收紧响应 schema＝破坏性（major）；
-    加字段、放宽不破坏。语义 diff 把调用方式与响应契约变化列出来。"""
+def test_breaking_rules_for_response_contract():
+    """R6：删响应输出字段、收紧响应 schema＝破坏性（major）；加字段、放宽不破坏。
+    语义 diff 把响应契约变化列出来。（R5「调用方式破坏」已随定义层 invocation
+    字段删除而退役——同步异步收口批 0。）"""
     from procedo.api import semantic_diff
     from procedo.definitions.definition import load_definition
-    from procedo.definitions.versioning import compute_verdict
+    from procedo.definitions.versioning import BREAKING_RULES, compute_verdict
 
-    def _def(invocation: str, mappings: dict[str, str], schema: dict | None = None):
+    def _def(mappings: dict[str, str], schema: dict | None = None):
         return (
             FlowBuilder("ver")
             .start()
@@ -395,7 +286,6 @@ def test_breaking_rules_for_invocation_and_response_contract():
             .connect("start", "end")
             .build(
                 variables=[ProcessVariable(name="amount", type="number")],
-                invocation=invocation,  # type: ignore[arg-type]
                 response=FlowResponse(mappings=mappings, data_schema=schema),
             )
         )
@@ -405,21 +295,18 @@ def test_breaking_rules_for_invocation_and_response_contract():
         assert verdict.breaking
         return [rule.rule for rule in verdict.triggered_rules]
 
-    base = _def("sync", {"amount": "amount"}, {"type": "object"})
-    assert "R5_invocation" in _rules(base, _def("async", {"amount": "amount"}))
-    assert "R6_response_contract" in _rules(base, _def("sync", {}))
+    assert "R5_invocation" not in BREAKING_RULES  # 退役的编号不复用
+    base = _def({"amount": "amount"}, {"type": "object"})
+    assert "R6_response_contract" in _rules(base, _def({}))
     assert "R6_response_contract" in _rules(
-        base, _def("sync", {"amount": "amount"}, {"type": "object", "required": ["amount"]})
+        base, _def({"amount": "amount"}, {"type": "object", "required": ["amount"]})
     )
-    # 放宽/加字段不破坏
-    relaxed = compute_verdict(base, _def("sync", {"amount": "amount", "extra": "1"}), "h2")
+    # 加字段、放宽不破坏
+    relaxed = compute_verdict(base, _def({"amount": "amount", "extra": "1"}), "h2")
     assert not relaxed.breaking
-    widened = compute_verdict(base, _def("auto", {"amount": "amount"}), "h3")
-    assert not widened.breaking
 
-    changes = semantic_diff(base, _def("async", {"amount": "amount * 2", "extra": "1"}))
+    changes = semantic_diff(base, _def({"amount": "amount * 2", "extra": "1"}))
     typed = {(c["type"], c["action"], c["key"]) for c in changes}
-    assert ("meta", "changed", "invocation") in typed
     assert ("response", "changed", "amount") in typed
     assert ("response", "added", "extra") in typed
     # 同一份定义经 registry 装载后与自身比较零变更（结束节点新增默认值不产生假差异）
@@ -458,7 +345,7 @@ def test_response_mappings_preserve_nested_booleans_with_boolean_schema() -> Non
                 )
             )
         )
-        view = engine.runtime.start_process_result("bool_resp", start_user="u1", sync=True)
+        view = engine.runtime.start_process_result("bool_resp", start_user="u1")
         assert view.state == "completed"
         expected = {"flags": [True, False], "m": {"ok": True, "inner": [False]}}
         assert view.result is not None and view.result.data == expected

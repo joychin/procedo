@@ -2,6 +2,17 @@
 
 本文件记录对用户（宿主开发者与集成方）可见的能力与交付口径变化。完整提交史见 git log。
 
+## 未发布（目标 0.6.0）— 同步 / 异步收口
+
+**升级前必读（相对 0.5.1 的不兼容点，`procedo.api` 升 `API_VERSION = "3.0"`）**：
+
+1. **定义顶层 `invocation` 键已删除——写了即装载报错**（`ProcessDefinition` 是 `extra="forbid"`）。存量定义请删掉该键；它原本唯一的效果是对 `invocation: async` 的流程拒绝同步请求，现在同步请求（REST `body.sync=true` / MCP `sync=true` / CLI `--sync` / `start_process_result`）对任何流程都照常发起：命令内跑完 200 带结果信封，跑不完 202（`result: null`）。
+2. **公开面删 `InvocationNotSupportedError`**（108 → 107 符号）。宿主若 `from procedo.api import InvocationNotSupportedError` 会 ImportError——该错误不再发生，删掉对应捕获即可。
+3. **`RuntimeService.start_process_result(...)` 不再有 `sync` 参数**（它不再改变任何行为）。REST `body.sync` / MCP `sync` 入参 / CLI `--sync` **不变**。
+4. **版本判定规则 R5「调用方式破坏」退役**（`BREAKING_RULES` 不再含 `R5_invocation`；编号不复用，`R6_response_contract` 保留原名——规则名是 `triggered_rules` 输出的一部分）。
+
+- **同步异步收口批 0 · 删除调用方式声明**：定义层 `invocation` / `Invocation` 类型、`invocation.sync.*` 设计期校验、`check_sync_subprocesses` 部署期核验（含 `BLOCKING_KINDS` / `blocking_nodes`）、`semantic_diff` 的 invocation 差异项、设计器「调用方式」节（`InvocationResponseSection` → `ResponseContractSection`，只保留响应契约）一并删除。设计稿 `docs/product/kernel-v2/sync-invocation-design.md` 保留并标注作废（`response` 契约与结果信封部分仍准确）。回归：`tests/test_sync_invoke_projections.py::test_spec_rejects_retired_invocation_key`。
+
 ## 0.5.1 — 深链推进迭代化与回滚工作栈修复（2026-12-31）
 
 纯补丁版本（bug 修复与内部健壮性提升，无升级动作要求）：`API_VERSION` 保持 `"2.0"`，`procedo.api` 公开面保持 **108** 符号不变，数据库迁移仍为单 head `0012_token_count_base`（库结构零变化）。

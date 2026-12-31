@@ -9,13 +9,24 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
-from procedo.api import FlowResponse, ProcessEngine, ProcessVariable
+from procedo.api import (
+    FlowResponse,
+    InvalidDefinitionData,
+    ProcessEngine,
+    ProcessVariable,
+    create_registry,
+)
 from procedo.cli.app import app
 from procedo.contrib.mcp.catalog import McpToolError, dispatch
 from procedo.definitions.builder import FlowBuilder as Builder
-from procedo.definitions.definition import ProcessDefinition, dump_definition
+from procedo.definitions.definition import (
+    ProcessDefinition,
+    dump_definition,
+    load_definition,
+)
 from procedo.engine.pipeline.config import EngineConfig
 
 runner = CliRunner()
@@ -33,7 +44,6 @@ def _calc(code: str) -> ProcessDefinition:
         .flow("check", "no", default=True)
         .build(
             variables=[ProcessVariable(name="amount", type="number")],
-            invocation="sync",
             response=FlowResponse(mappings={"amount": "amount"}),
         )
     )
@@ -159,12 +169,23 @@ def test_cli_sync_on_flow_with_human_task_exit_2(tmp_path: Path):
     assert result.exit_code == 2 and "仍在跑" in result.output
 
 
-def test_spec_roundtrip_keeps_invocation_and_response():
+def test_spec_roundtrip_keeps_response():
     """JSON 单一事实源：新字段往返无损（部署走 dump_definition）。"""
     spec = dump_definition(_calc("rt"))
-    assert spec["invocation"] == "sync"
     assert spec["response"]["mappings"] == {"amount": "amount"}
     # 缺省值不落盘（success 省略）：读回按 EndSpec 默认值补齐
     assert {
         n["code"]: n.get("outcome", "success") for n in spec["nodes"] if n["kind"] == "end"
     } == {"ok": "success", "no": "failure"}
+
+
+def test_spec_rejects_retired_invocation_key():
+    """回归（同步异步收口批 0，拍板记录第 7 条）：定义顶层 ``invocation`` 键已删除，
+    写了即**装载报错**（``ProcessDefinition`` 是 ``extra="forbid"``）——不是静默忽略。
+    钉住它，防止将来有人把定义层改成 ``extra="allow"``、让旧键变回假开关；
+    也钉住 dump 不再产出该键。``load_definition`` 把顶层 ValidationError 归一为
+    ``InvalidDefinitionData``（REST/MCP 面落 422 而非 500）。"""
+    spec = dump_definition(_calc("retired"))
+    assert "invocation" not in spec
+    with pytest.raises(InvalidDefinitionData, match="invocation"):
+        load_definition({**spec, "invocation": "sync"}, create_registry())

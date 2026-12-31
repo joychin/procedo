@@ -10,7 +10,7 @@
 - 删除或改名符号为破坏性变更，走 major 版本。
 
 API_VERSION：门面契约版本。增符号=minor（同步
-快照即可，当前 2.0）；删/改名=major。
+快照即可，当前 3.0）；删/改名=major。
 插件以 REQUIRES_PROCEDO_API 声明依赖的门面版本，兼容性测试按整数元组比较。
 历史注记：排练三符号（start_rehearsal 等）与 ScenarioStore 于 2026-10-16 加入、
 2026-10-18 文件化批移除，同处预发布窗口、从未对外发布，故该删除不升 major。
@@ -87,7 +87,6 @@ from procedo.errors import (
     DuplicateStartError,
     InstanceNotFoundError,
     InstanceStateError,
-    InvocationNotSupportedError,
     NotFoundError,
     ProcedoError,
     SimulationFaultError,
@@ -163,7 +162,7 @@ from procedo.tasks.models import (
     TokenInfo,
 )
 
-API_VERSION: Final = "2.0"
+API_VERSION: Final = "3.0"
 
 __all__ = [
     "API_VERSION",
@@ -200,7 +199,6 @@ __all__ = [
     "InstanceStateError",
     "InvalidDefinition",
     "InvalidDefinitionData",
-    "InvocationNotSupportedError",
     "IssueLevel",
     "JobClaim",
     "JobService",

@@ -1,10 +1,19 @@
-# 同步调用 + 流程响应契约 设计稿【已实施 · 2026-12-30】
+# 同步调用 + 流程响应契约 设计稿【已实施 · 2026-12-30 ｜ 部分作废 · 2027-01-01】
 
+> ⚠️ **作废声明（2027-01-01，同步 / 异步收口批 0，spec 第四十四轮）**：本稿中**定义顶层 `invocation`
+> 声明**及其全部配套——`invocation.sync.*` 设计期校验、`check_sync_subprocesses` 部署期核验、
+> `InvocationNotSupportedError`（REST 422）、R5「调用方式破坏」规则、`start_process_result(sync=...)`
+> 参数、设计器「调用方式」节——**已整体删除**；写了 `invocation` 键的定义装载即报错。
+> 保留本稿仅作历史设计留档。**仍然准确的部分**：`response` 响应契约（mappings / data_schema / code /
+> message）、结果信封 `FlowResult` 与 `instance_result` 结果查询、REST `body.sync` 的 200/202 形态、
+> 「同步调用不等待不开线程」的执行语义。现行口径以 `docs/product/kernel-v2/spec.md` 与
+> `docs/manual/07-instance.md`「同步调用与流程响应」为准。
+>
 > 2026-12-30。依据：飞书 aPaaS 帮助中心「流程」手册对拍（ae.feishu.cn/hc「流程节点」「流程属性与逻辑配置」两支），
 > 借鉴对象＝「流程支持设置同步/异步调用方式」「流程的响应」「结束节点」「Webhook 同步回调」四篇。
 > 定位：对「AI 生成应用」最自然的调用方式是「调一下，拿到结果」——此前 `start_process` 只返回实例 ID，
 > 调用方要么轮询要么订阅事件再拼结果。范围变更记入《本期建设边界》backlog 附录。
-> 状态：**已实施**（内核/校验/REST/MCP/CLI/设计器六面同步落地）。
+> 状态：**已实施**（内核/校验/REST/MCP/CLI/设计器六面同步落地）→ invocation 线已于 2027-01-01 作废（见上）。
 
 ---
 

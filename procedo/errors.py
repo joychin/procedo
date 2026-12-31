@@ -76,15 +76,6 @@ class DefinitionRetiredError(DefinitionNotPublishedError):
     """定义已 retired，不接新实例。"""
 
 
-class InvocationNotSupportedError(ProcedoError):
-    """调用方式与流程声明不符（定义 ``invocation="async"`` 却请求同步调用）。
-
-    REST 映射 422：请求与流程契约冲突，改请求（去掉 sync）或改定义即可修。
-    """
-
-    status = 422
-
-
 class SimulationFaultError(ProcedoError):
     """模拟在启动阶段就撞上未处置的节点故障（典型：桩故障注入打到没声明
     ``on_error`` 的节点）。

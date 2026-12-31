@@ -166,7 +166,6 @@ report.final_state      # 'completed' —— 走大额臂还是默认边，直�
 **第一步：在定义里写清楚「结束时返回什么」**（顶层 `response`；结束节点带 `outcome`）：
 
 ```json
-"invocation": "sync",
 "response": {
   "mappings": {"approved": "amount <= limit", "fee": "amount * 0.01"},
   "data_schema": {"type": "object", "properties": {"approved": {"type": "boolean"}}}
@@ -183,7 +182,7 @@ report.final_state      # 'completed' —— 走大额臂还是默认边，直�
 
 ```python
 view = engine.runtime.start_process_result("credit_check", start_user="u_1",
-                                           variables={"amount": 120, "limit": 500}, sync=True)
+                                           variables={"amount": 120, "limit": 500})
 view.state                     # completed
 view.result.outcome            # success / failure（业务结果）
 view.result.code               # 响应码
@@ -199,9 +198,8 @@ REST 对应：`POST /v2/instances` 带 `"sync": true`；跑完返回 200 与上�
   有审批、等待节点的流程会如实返回「还在跑」，不会卡住调用方等人审批。
 - **`outcome: "failure"` 时实例状态仍是 `completed`。** 业务上被拒是流程的正常结局，
   不是系统故障（`failed` 留给技术故障）——别拿它去触发运维告警。
-- **声明 `"invocation": "sync"` 是一个承诺。** 带人工节点或等待节点的流程这样写，
-  发布时直接报错；声明 `"async"` 的流程则拒绝同步调用（`InvocationNotSupportedError`，
-  REST 422）。不写（`auto`）两者都行：能跑完就给结果，跑不完就返回「在跑」。
+- **不需要在定义里声明「可同步」。** 同步请求对任何流程都照常发起：能跑完就给结果，
+  跑不完就返回「在跑」。（旧版的顶层 `invocation` 声明已删除——写了它会装载报错。）
 
 ## 实例查询
 

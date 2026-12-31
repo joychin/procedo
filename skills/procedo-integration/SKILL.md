@@ -267,7 +267,7 @@ CREATE TABLE claims (
 
 ```json
 {
-  "code": "credit_check", "invocation": "sync",
+  "code": "credit_check",
   "variables": [{"name": "amount", "type": "number"}, {"name": "limit", "type": "number"}],
   "response": {
     "mappings": {"approved": "amount <= limit", "reason": "amount > limit ? '超额' : '正常'"},
@@ -289,7 +289,7 @@ CREATE TABLE claims (
 
 ```python
 view = engine.runtime.start_process_result("credit_check", start_user=user_id,
-                                           variables={"amount": 1200, "limit": 5000}, sync=True)
+                                           variables={"amount": 1200, "limit": 5000})
 view.state            # "completed"——纯自动流程当次跑完
 view.result.outcome   # "success" | "failure"（业务结果，不是引擎故障）
 view.result.code      # "PASS" / "FAIL"（结束节点上的 response_code）
@@ -302,13 +302,11 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
 → 202 {..., "state": "running", "result": null}                      还在跑，稍后 GET /v2/instances/{id}/result
 ```
 
-三条边界（都实测过）：
+两条边界（都实测过）：
 
 - **含人工任务 / 等待节点的流程拿不到同步结果**：同步请求会如实返回 `running` + `result: null`
-  （HTTP 202），不会等。要「承诺可同步」就把顶层写成 `"invocation": "sync"`——含人工节点直接
-  发布期 ERROR，比上线后才发现拿不到结果强。
-- **`"invocation": "async"` 的流程拒绝同步请求**（`InvocationNotSupportedError` / HTTP 422）：
-  给审批类长流程用，防止调用方误以为能当场拿结果。
+  （HTTP 202），不会等——之后按 `instance_id` 轮询或订阅 `process_completed` 事件拿结果。
+  定义里**不需要**（也不能）写顶层 `invocation` 声明——该字段已删除，写了装载即报错。
 - **mappings 是 CEL 表达式**，只能引用已声明变量（发布期检查）和 `now`/`initiator`/`instance.*`/
   `node("code")`/`prev_task`；写错是 ERROR 不是警告。`task.*` 在这里不可用。
   业务失败（`outcome: "failure"`）时实例状态仍是 `completed`——它是流程语义，不是故障，
@@ -733,7 +731,7 @@ issues = validate_definition(spec, create_registry(),
 - `docs/manual/`：03 定义 / 05 表达式 / 06 任务 / 07 实例 / 08 异步消息 / 09 观察审计 / 11 部署
 - `docs/API.md`：四服务全 API 参考
 - `docs/product/kernel-v2/behavior-withdraw-redesign.md`：撤回与节点撤销契约重构方案（重跑语义、追加留痕、钩子隔离、`superseded` 防重）
-- `docs/product/kernel-v2/sync-invocation-design.md`：同步调用 + 响应契约的完整语义（校验规则、事件载荷、MCP/CLI 对应面）
+- `docs/product/kernel-v2/sync-invocation-design.md`：同步调用 + 响应契约的设计稿（**部分作废**：顶层 `invocation` 声明、`InvocationNotSupportedError` 与 `invocation.sync.*` 校验已随同步异步收口批删除；`response` 契约与结果信封部分仍准确）
 - `docs/product/kernel-v2/assign-and-error-handling-design.md`：赋值节点与出错处理的完整语义（回滚范围、`on_exit` 不跑、校验规则、模拟故障注入）
 - `docs/integration.md`：部署、运维、日志接入
 - `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）、`todo_center/`（待办中心单文件参考实现，见上方契约）

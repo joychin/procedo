@@ -61,8 +61,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
         description=(
             "发起实例。缺省异步：200 返回 `{instance_id}`。body.sync=true 请求同步调用："
             "流程在启动命令内跑完则 200 返回 InstanceResult（带 result 信封），"
-            "否则 202 返回 InstanceResult（state=running，result=null）；"
-            "定义声明 invocation=async 时同步请求 422。"
+            "否则 202 返回 InstanceResult（state=running，result=null）。"
         ),
     )
     def start_instance(request: Request, body: dict[str, Any]) -> Any:
@@ -93,7 +92,7 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
             )
             return {"instance_id": instance_id}
         # 同步调用：不等待、不开线程——启动命令同步跑到静止，终态即带结果
-        # 返回 200；仍在跑（auto 流程含人工任务/等待）202 交调用方轮询 result 端点
+        # 返回 200；仍在跑（含人工任务/等待）202 交调用方轮询 result 端点
         result = runtime.start_process_result(
             code,
             start_user=start_user,
@@ -103,7 +102,6 @@ def register_instance_routes(app: FastAPI, engine: ProcessEngine) -> None:
             revision=revision,
             idempotency_key=idempotency_key,
             reuse=reuse,
-            sync=True,
         )
         return JSONResponse(
             status_code=200 if result.result is not None else 202, content=dump(result)

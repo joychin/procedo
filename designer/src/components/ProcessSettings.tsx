@@ -1,11 +1,11 @@
-/** 流程设置(空选态):流程名称 / 变量声明 / 入参契约 / 实例时限 / 消息启动 / 调用方式与响应契约。
+/** 流程设置(空选态):流程名称 / 变量声明 / 入参契约 / 实例时限 / 消息启动 / 响应契约。
  *  从 RightPanel 拆出(该文件超 500 行);这些配置都是 ProcessDefinition 一等字段,
  *  PUT 草稿直接落库,后端零改动。折叠节与 JSON 映射框在 SectionKit(响应契约节共用)。 */
 
 import { useState } from 'react'
 import type { ProcessVariable, Spec, StartMessageDecl } from '../types'
 import { useStore } from '../store'
-import { InvocationResponseSection } from './InvocationResponseSection'
+import { ResponseContractSection } from './ResponseContractSection'
 import { Collapsible, JsonMappingField } from './SectionKit'
 
 export function ProcessSettings({ spec }: { spec: Spec }) {
@@ -18,7 +18,7 @@ export function ProcessSettings({ spec }: { spec: Spec }) {
       <InputContractSection spec={spec} />
       <InstanceDeadlineSection spec={spec} />
       <StartOnMessageSection spec={spec} />
-      <InvocationResponseSection spec={spec} />
+      <ResponseContractSection spec={spec} />
       <button className="btn btn-block" onClick={openDryRun}>▶ 试运行(按样例值预演路由)</button>
       <div className="panel-note">
         点击画布中的节点或连线编辑其属性;流程级配置随 Spec 保存,与 Spec JSON Tab 同源。

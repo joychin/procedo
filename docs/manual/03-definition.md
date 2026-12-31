@@ -93,7 +93,6 @@ definition = load_definition(json_dict_or_text, create_registry())   # 内存态
 | `input` | JSON Schema 对象 | 可选 | 无契约 | 输入契约，三边界把关（见下文） |
 | `deadline` | 对象 | 可选 | 无时限 | 实例级时限（子字段见下表） |
 | `start_on_message` | 列表 | 可选 | `[]` | 消息启动声明（子字段见下表；第 8 章细讲） |
-| `invocation` | str | 可选 | `auto` | 调用方式：`auto` 可同可异 / `sync` 承诺可同步（含人工任务或等待节点＝ERROR）/ `async` 只接异步（同步调用被拒）。见第 7 章「同步调用与流程响应」 |
 | `response` | 对象 | 可选 | 无 | 流程响应契约——流程结束返回什么（子字段见下表） |
 | `nodes` | 节点列表 | 校验必填非空 | `[]` | 必须恰好一个 start（`structure.start.count`）且至少一个 end（`structure.end.missing`） |
 | `flows` | 连线列表 | 可选 | `[]` | 连线（见下文「连线与路由」） |
@@ -457,8 +456,6 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `user_task.originator_policy_conflict` | ERROR | 同时声明 `auto_pass_originator` 与 `originator_to_manager`（发起人那一席是跳过还是换人只能选一） |
 | `user_task.originator_to_manager_without_org` | WARNING | 声明了 `originator_to_manager` 但组织目录未配置（运行期取不到上级＝技术故障） |
 | `node.field.unknown` | WARNING | 节点声明外字段（拼错的键被扩展袋静默收下——就地改名，或放 `properties`） |
-| `invocation.sync.blocking_node` | ERROR | 声明 `invocation: sync` 却含人工任务/等待节点（同步拿不到结果） |
-| `invocation.sync.subprocess_async` / `subprocess_blocking` | ERROR（部署期） | sync 流程调用的子流程声明 async / 含人工任务或等待 |
 | `response.formula.invalid` / `response.variable.unknown` / `response.task_unavailable` | ERROR | 响应映射表达式语法错 / 引用未声明变量 / 用了该位点不可用的保留词 |
 | `response.schema.invalid` | ERROR | `response.data_schema` 不是合法 JSON Schema |
 | `on_error.kind_unsupported` | ERROR | 服务任务/子流程之外的节点声明了出错处理（其它节点的失败是图纸缺陷，兜底救不了） |

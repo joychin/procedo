@@ -21,7 +21,6 @@ from procedo.definitions.builtin import KIND_BRANCH, RouteMode
 from procedo.definitions.definition import (
     DefinitionStatus,
     FlowResponse,
-    Invocation,
     ProcessDefinition,
     ProcessVariable,
 )
@@ -189,7 +188,6 @@ class FlowBuilder:
         revision: int = 1,
         status: DefinitionStatus = DefinitionStatus.PUBLISHED,
         variables: list[ProcessVariable] | None = None,
-        invocation: Invocation = "auto",
         response: FlowResponse | None = None,
     ) -> ProcessDefinition:
         nodes: list[FlowNode] = []
@@ -205,7 +203,6 @@ class FlowBuilder:
             nodes=nodes,
             flows=list(self._flows),
             variables=variables or [],
-            invocation=invocation,
             response=response,
         )
 

@@ -130,10 +130,7 @@ def semantic_diff(base: ProcessDefinition, target: ProcessDefinition) -> list[di
             detail = f"修改流程变量 {name}：{', '.join(fields)}"
             changes.append({"type": "variable", "action": "changed", "key": name, "detail": detail})
 
-    # —— 调用方式与响应契约（同步调用批）——
-    if base.invocation != target.invocation:
-        detail = f"调用方式：{base.invocation} → {target.invocation}"
-        changes.append({"type": "meta", "action": "changed", "key": "invocation", "detail": detail})
+    # —— 响应契约 ——
     base_map = dict(base.response.mappings) if base.response is not None else {}
     target_map = dict(target.response.mappings) if target.response is not None else {}
     for name in sorted(target_map.keys() - base_map.keys()):

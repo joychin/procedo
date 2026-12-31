@@ -61,8 +61,6 @@ export type Spec = {
   deadline?: { after_minutes: number; strategy: 'mark' | 'cancel' | 'terminate' } | null
   /** 消息启动声明(随定义发布生效) */
   start_on_message?: StartMessageDecl[]
-  /** 调用方式:auto(缺省,可同可异)/ sync(承诺可同步)/ async(只接异步) */
-  invocation?: 'auto' | 'sync' | 'async'
   /** 流程响应契约(null=只有默认结果信封) */
   response?: FlowResponse | null
   layout: Record<string, NodePosition>

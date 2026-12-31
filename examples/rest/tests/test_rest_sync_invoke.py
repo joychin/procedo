@@ -1,7 +1,8 @@
 """REST /v2 同步调用 + 结果查询（2026-12-30，同步调用 + 流程响应契约批）。
 
 `POST /v2/instances` 缺省形状不变（{instance_id}）；body.sync=true：终态 200 带结果
-信封、仍在跑 202（result=null）、invocation=async 的定义 422。
+信封、仍在跑 202（result=null）——对任何流程都照常发起（定义侧「调用方式」声明
+已随同步异步收口批 0 删除）。
 `GET /v2/instances/{id}/result` 结果查询（不存在 404）。
 """
 
@@ -38,7 +39,6 @@ def _calc_spec() -> dict[str, Any]:
         .flow("check", "no", default=True)
         .build(
             variables=[ProcessVariable(name="amount", type="number")],
-            invocation="sync",
             response=FlowResponse(mappings={"amount": "amount", "doubled": "amount * 2"}),
         )
     )
@@ -118,33 +118,6 @@ def test_sync_on_flow_with_human_task_is_202_then_result(
     done = client.get(f"/v2/instances/{instance_id}/result").json()
     assert done["state"] == "completed"
     assert done["result"]["code"] == "DONE" and done["result"]["data"] == {"level": "L5"}
-
-
-def test_sync_on_async_definition_is_422_without_instance(
-    env: tuple[TestClient, ProcessEngine],
-) -> None:
-    client, _ = env
-    _deploy(
-        client,
-        dump_definition(
-            FlowBuilder("rest_async")
-            .start()
-            .end()
-            .connect("start", "end")
-            .build(invocation="async")
-        ),
-    )
-    response = client.post(
-        "/v2/instances", json={"code": "rest_async", "start_user": "u_req", "sync": True}
-    )
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "InvocationNotSupportedError"
-    assert client.post("/v2/instances/search", json={}).json()["items"] == []
-    # 异步发起照常
-    assert (
-        client.post("/v2/instances", json={"code": "rest_async", "start_user": "u_req"}).status_code
-        == 200
-    )
 
 
 def test_sync_result_guards_and_idempotent_reuse(env: tuple[TestClient, ProcessEngine]) -> None:

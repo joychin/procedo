@@ -347,7 +347,7 @@ cd designer && npm install && npm run dev   # http://localhost:5173
 
 ```
 宿主应用 / CLI / REST /v2 / MCP / 设计器 web
-        │  只准 import procedo.api（108 符号冻结）
+        │  只准 import procedo.api（107 符号冻结）
 procedo.api — 公开门面
         │
 内核：definitions · runtime · expr(CEL) · engine · tasks · events · participants · jobs

@@ -41,7 +41,7 @@ engine.close()
 | 方法 | 说明 |
 |---|---|
 | `start_process(code, *, start_user, variables=None, business_key=None, major=None, revision=None, idempotency_key=None, reuse="reject") -> str` | 发起（定义快照；幂等三策略 reject/return_existing/allow_duplicate，撞 key 按 reuse 定行为） |
-| `start_process_result(code, *, …同 start_process…, sync=False) -> InstanceResult{instance_id, state, result}` / `instance_result(instance_id)` | **同步调用 + 流程响应契约**（2026-12-30）：发起并返回状态与结果信封 `FlowResult{outcome, code, message, data}`。**不等待不开线程**——启动命令同步跑到静止：纯自动流程当次即 `completed` 带 `result`；含人工任务/等待则 `running` 且 `result=None`（调用方按 instance_id 轮询）。`sync=True` 对声明 `invocation="async"` 的定义抛 `InvocationNotSupportedError`（建实例之前）。信封：定义顶层 `response.mappings`（字段→CEL，结束时刻按实例上下文求值，`node()`/`prev_task` 可用）+ 结束节点 `outcome`（业务成败；实例状态恒 completed）/`response_code`/`response_message`；completed 实例恒有 result，`process_completed` 事件载荷带 `result`。设计=kernel-v2/sync-invocation-design.md |
+| `start_process_result(code, *, …同 start_process…) -> InstanceResult{instance_id, state, result}` / `instance_result(instance_id)` | **同步调用 + 流程响应契约**（2026-12-30）：发起并返回状态与结果信封 `FlowResult{outcome, code, message, data}`。**不等待不开线程**——启动命令同步跑到静止：纯自动流程当次即 `completed` 带 `result`；含人工任务/等待则 `running` 且 `result=None`（调用方按 instance_id 轮询）。对任何流程都照常发起（定义侧「调用方式」声明与其 `sync` 参数已随同步异步收口批删除）。信封：定义顶层 `response.mappings`（字段→CEL，结束时刻按实例上下文求值，`node()`/`prev_task` 可用）+ 结束节点 `outcome`（业务成败；实例状态恒 completed）/`response_code`/`response_message`；completed 实例恒有 result，`process_completed` 事件载荷带 `result` |
 | `pause_process(instance_id, actor, reason="")` / `resume_process(...)` | 暂停（timer 冻结）/恢复 |
 | `terminate_process(instance_id, actor, reason="")` / `cancel_process(...)` | 终止 / 取消（撤销未完令牌与待办，终态事件区分） |
 | `get_instance(instance_id) -> InstanceInfo` | 实例概要 |
@@ -151,7 +151,7 @@ Worker 面（service_task mode=worker，`engine.worker_jobs`）：
   独立进程（源码/sdist 根目录）`uvicorn examples.rest.app:app` 或 `register_rest_routes(app, engine)`
   【2026-12-30 同步调用批】`POST /v2/instances` 缺省形状不变（`{instance_id}`）；
   `body.sync=true` 请求同步：命令内跑完 200 返回 `InstanceResult`，仍在跑 202
-  （`result: null`），定义 `invocation=async` 时 422 `InvocationNotSupportedError`；
+  （`result: null`）——对任何流程都照常发起；
   `GET /v2/instances/{id}/result` 结果查询（不存在 404）。
   挂载。快照守卫 `examples/rest/tests/test_rest_api_surface.py`（示例侧测试）。
 - **MCP**（工具契约在 `procedo/contrib/mcp` 留 wheel；stdio 壳在 `examples/mcp/server.py`）：spec §13 的 21 工具（validate_spec / dry_run /

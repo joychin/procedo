@@ -93,7 +93,6 @@ def instance_tools(engine: ProcessEngine) -> list[ToolSpec]:
             revision=int_or_none(args, "revision"),
             idempotency_key=text_or_none(args, "idempotency_key"),
             reuse=cast("Literal['reject', 'return_existing', 'allow_duplicate']", reuse),
-            sync=True,
         )
         return result.model_dump(mode="json")
 
@@ -138,7 +137,7 @@ def instance_tools(engine: ProcessEngine) -> list[ToolSpec]:
                 "发起流程实例（定义快照；幂等三策略）。sync=true 同步调用：纯自动流程"
                 "在启动命令内跑完即返回 {instance_id, state, result}（流程响应契约的"
                 "结果信封）；含人工任务/等待则 state=running、result=null，按 "
-                "query_instance 轮询。定义声明 invocation=async 时同步请求报参数错。"
+                "query_instance 轮询。"
             ),
             input_schema={
                 "type": "object",

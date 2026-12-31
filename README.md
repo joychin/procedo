@@ -138,7 +138,7 @@ via `GET /v2/instances/{id}/result`.
 ## Process definitions
 
 A definition has `nodes`, `flows`, and optional `variables`, input/output contracts,
-and invocation settings. Below is a shortened version of
+and a response contract. Below is a shortened version of
 [examples/04_expense_claim.json](examples/04_expense_claim.json) with amount routing
 and a two-person countersign:
 
@@ -380,7 +380,7 @@ static checks enforce this.
 
 ```
 host app / CLI / REST /v2 / MCP / designer web
-        │  imports only procedo.api (108 public symbols)
+        │  imports only procedo.api (107 public symbols)
 procedo.api — public facade
         │
 kernel: definitions · runtime · expr (CEL) · engine · tasks · events · participants · jobs

@@ -24,7 +24,6 @@ __all__ = [
     "FlowResponse",
     "InstanceDeadline",
     "InvalidDefinitionData",
-    "Invocation",
     "NodePosition",
     "ProcessDefinition",
     "ProcessVariable",
@@ -33,11 +32,6 @@ __all__ = [
     "load_definition",
     "load_definition_file",
 ]
-
-# 调用方式声明：auto＝既能同步也能异步（同步请求下流程在启动命令内跑完即
-# 返回结果，否则 202 交调用方轮询）；sync＝承诺可同步（设计期拦人工任务/等待，
-# 子流程可同步性部署期核验）；async＝只接异步（同步请求 422）。
-Invocation = Literal["auto", "sync", "async"]
 
 
 class DefinitionStatus(StrEnum):
@@ -162,9 +156,6 @@ class ProcessDefinition(BaseModel):
     deadline: InstanceDeadline | None = None
     # 消息启动声明——启动订阅=定义派生（published 即生效）
     start_on_message: list[StartMessageDecl] = Field(default_factory=list)
-    # 调用方式声明（auto/sync/async，见 Invocation）；缺省 auto＝同步请求下
-    # 启动命令内跑完即返回结果，否则 202 交调用方轮询——存量流程零影响
-    invocation: Invocation = "auto"
     # 流程响应契约（可选）：结束时求值 mappings → FlowResult 落实例 result 列
     response: FlowResponse | None = None
     # SerializeAsAny：节点按实例类型（Spec 子类）序列化，否则子类字段会在 dump 时丢失

@@ -48,7 +48,6 @@ EXPECTED_SURFACE = frozenset(
         "InstanceResult",
         "InstanceStateError",
         "InstanceState",
-        "InvocationNotSupportedError",
         "InvalidDefinition",
         "InvalidDefinitionData",
         "IssueLevel",

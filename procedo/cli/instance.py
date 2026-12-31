@@ -64,7 +64,6 @@ def start(
             start_user=as_user,
             variables=_parse_assignments(vars_),
             business_key=business_key or None,
-            sync=True,
         )
         if outcome.result is None:
             console.print(

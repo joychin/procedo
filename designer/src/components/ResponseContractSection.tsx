@@ -1,51 +1,15 @@
-/** 调用方式 × 流程响应契约(ProcessDefinition 一等字段 invocation / response)。
+/** 流程响应契约(ProcessDefinition 一等字段 response)。
  *  同步调用:纯自动流程在启动命令内跑完,REST `sync:true` 直接拿回结果信封
- *  {outcome, code, message, data};含人工任务/等待则返回 202 交调用方轮询。 */
+ *  {outcome, code, message, data};含人工任务/等待则返回 202 交调用方轮询。
+ *  「调用方式」(invocation)声明已随 0.6.0 删除——同步请求对任何流程都照常发起,
+ *  跑不完如实返回 202,不再需要定义侧承诺。 */
 
 import { useState } from 'react'
 import type { FlowResponse, Spec } from '../types'
 import { useStore } from '../store'
 import { Collapsible, JsonMappingField } from './SectionKit'
 
-const INVOCATIONS: [Spec['invocation'] & string, string, string][] = [
-  ['auto', '自动(缺省)', '既能同步也能异步:同步请求下跑完即返回结果,否则 202'],
-  ['sync', '仅同步', '承诺启动命令内跑完——含人工任务/等待节点校验报错'],
-  ['async', '仅异步', '同步请求被拒(422);适合审批等长流程'],
-]
-
-export function InvocationResponseSection({ spec }: { spec: Spec }) {
-  return (
-    <>
-      <InvocationSection spec={spec} />
-      <ResponseSection spec={spec} />
-    </>
-  )
-}
-
-function InvocationSection({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
-  const current = spec.invocation ?? 'auto'
-  const hint = INVOCATIONS.find(([v]) => v === current)?.[1] ?? current
-  return (
-    <Collapsible title="调用方式" hint={hint}>
-      <div className="field-desc">
-        声明这个流程怎么被调用。同步 = 调用方发起后当场拿到结果(REST body.sync=true);
-        流程里有人工任务或等待节点就不可能同步返回。
-      </div>
-      <select
-        value={current}
-        onChange={(e) => mutate((d) => { d.invocation = e.target.value as Spec['invocation'] })}
-      >
-        {INVOCATIONS.map(([v, label]) => (
-          <option key={v} value={v}>{label}</option>
-        ))}
-      </select>
-      <div className="field-desc">{INVOCATIONS.find(([v]) => v === current)?.[2]}</div>
-    </Collapsible>
-  )
-}
-
-function ResponseSection({ spec }: { spec: Spec }) {
+export function ResponseContractSection({ spec }: { spec: Spec }) {
   const mutate = useStore((s) => s.mutate)
   const response = spec.response ?? null
   const enabled = response != null

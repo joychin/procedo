@@ -37,7 +37,6 @@ EXPECTED: dict[str, int] = {
     "DefinitionRetiredError": 404,
     "DuplicateStartError": 409,
     "InputContractError": 422,
-    "InvocationNotSupportedError": 422,  # 调用方式与流程声明冲突（sync 请求打 async 流程）
     "InstanceNotFoundError": 404,
     "InstanceStateError": 409,
     "InvalidDefinition": 422,

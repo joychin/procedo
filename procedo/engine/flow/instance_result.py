@@ -1,12 +1,9 @@
 """实例结果面：同步发起（start_process_result）与结果查询（instance_result）。
 
-流程响应契约（同步调用批）的 Python 入口。**同步调用不等待、不开线程**：引擎的
-启动命令同步跑到静止——纯自动流程一次命令内即落 completed，命令返回什么状态就
-是什么状态。终态即带结果信封返回；仍在跑（含人工任务/等待的 auto 流程）交调用方
-按 instance_id 轮询结果查询（REST ``GET /v2/instances/{id}/result``）。
-
-``invocation="async"`` 的定义拒绝同步请求（InvocationNotSupportedError，REST 422）
-——检查在启动事务内、建实例之前，不会「先起一个再拒绝」。
+流程响应契约的 Python 入口。**同步调用不等待、不开线程**：引擎的启动命令同步
+跑到静止——纯自动流程一次命令内即落 completed，命令返回什么状态就是什么状态。
+终态即带结果信封返回；仍在跑（含人工任务/等待的流程）交调用方按 instance_id
+轮询结果查询（REST ``GET /v2/instances/{id}/result``）。
 
 RuntimeService 经 mixin 组合（engine.runtime 入口不变；``start_process`` 是本面的
 薄壳，只取 instance_id——公开签名不变）。
@@ -62,16 +59,12 @@ class InstanceResultMixin:
         revision: int | None = None,
         idempotency_key: str | None = None,
         reuse: _REUSE = "reject",
-        sync: bool = False,
         simulated: bool = False,
     ) -> InstanceResult:
         """发起流程并返回 ``InstanceResult{instance_id, state, result}``。
 
-        Args:
-            sync: 请求同步调用。定义声明 ``invocation="async"`` 时拒绝
-                （InvocationNotSupportedError）；其余定义照常发起——命令内跑完
-                即 state=completed 且带 result，仍在跑则 state=running/paused 且
-                result=None（调用方按 instance_id 轮询）。其余参数同 ``start_process``。
+        命令内跑完即 state=completed 且带 result，仍在跑则 state=running/paused 且
+        result=None（调用方按 instance_id 轮询）。其余参数同 ``start_process``。
         """
 
         def _command(ctx: CommandContext) -> InstanceResult:
@@ -87,7 +80,6 @@ class InstanceResultMixin:
                 revision,
                 idempotency_key,
                 reuse,
-                sync_requested=sync,
                 simulated=simulated,
             )
             return to_result(_load(ctx, instance_id))

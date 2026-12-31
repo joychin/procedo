@@ -148,14 +148,6 @@ def _rule_topology(base: ProcessDefinition, target: ProcessDefinition) -> list[s
     return violations
 
 
-def _rule_invocation(base: ProcessDefinition, target: ProcessDefinition) -> list[str]:
-    """R5：调用方式破坏＝从可同步（auto/sync）改成 async——既有同步调用方开始收到 422。
-    反向（async→auto/sync、auto→sync）只是放宽或加承诺，不破坏调用方。"""
-    if base.invocation != "async" and target.invocation == "async":
-        return [f"调用方式改为只接异步：{base.invocation} → async（既有同步调用将被拒）"]
-    return []
-
-
 def _rule_response_contract(base: ProcessDefinition, target: ProcessDefinition) -> list[str]:
     """R6：响应契约破坏＝输出字段被删（调用方读 data.<字段> 会缺键）、输出 schema 收紧
     （required 扩大 / 既有字段类型变化）、契约整体移除。加字段、放宽不算。"""
@@ -186,7 +178,8 @@ BREAKING_RULES: dict[str, BreakingRule] = {
     "R2_searchable_index": _rule_searchable_index,
     "R3_node_identity": _rule_node_identity,
     "R4_topology": _rule_topology,
-    "R5_invocation": _rule_invocation,
+    # R5（调用方式破坏）随定义层 invocation 字段删除而退役；编号不复用、R6 不重命名
+    # ——规则名是判定输出的一部分（triggered_rules），改名本身是对订阅方的破坏。
     "R6_response_contract": _rule_response_contract,
 }
 

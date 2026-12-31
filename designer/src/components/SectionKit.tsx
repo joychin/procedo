@@ -1,5 +1,5 @@
 /** 流程设置面板的共用小件:折叠节 + JSON 映射编辑框。
- *  从 ProcessSettings 拆出(该文件超 400 行);响应契约节(InvocationResponseSection)共用。 */
+ *  从 ProcessSettings 拆出(该文件超 400 行);响应契约节(ResponseContractSection)共用。 */
 
 import { useState } from 'react'
 
