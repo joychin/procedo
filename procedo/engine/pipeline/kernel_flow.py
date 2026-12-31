@@ -3,6 +3,10 @@
 承载唯一完成序列 ``complete_token_and_route`` 与两段式 ``route``，供 ``Kernel``
 （普通完成）、``UserTaskBehavior``（全员自动通过）与 ``finish_wait``（等待收口）
 共用——禁止在行为层手抄完成序列。
+
+推进环已迭代化（route_work.py）：``route`` 只决策与停靠入队，停靠/完结由
+显式工作栈的泵按 LIFO 深度优先推进，调用栈深度与链长无关——深直通链不再
+随节点数爆栈；顺序语义与递归版逐帧一致（route_work 模块 docstring 有全清单）。
 """
 
 from __future__ import annotations
@@ -14,6 +18,11 @@ from procedo.engine.flow.declared_hooks import run_declared_hook
 from procedo.engine.pipeline.context import RuntimeNodeContext
 from procedo.engine.pipeline.error_handling import enter_with_error_handling
 from procedo.engine.pipeline.errors import EngineExecutionError, attribute_node_error
+from procedo.engine.pipeline.route_work import (
+    _ParkStep,
+    drain_route_work,
+    settle_route_work,
+)
 from procedo.events.domain import DomainEvent
 from procedo.runtime.lifecycle import TERMINAL_INSTANCE_STATES, TokenState
 
@@ -49,6 +58,9 @@ def activate(
         raise TaskNotAvailableError(
             f"实例 {instance.id} 已处于终态（{instance.state}），不可再激活节点 {node.code}"
         )
+    # 嵌套链根边界：直调激活（子流程/MI 逐子启动、驳回复活、管理员手术）的
+    # 语义是「本链同步跑完再返回」——完结判定后只收束本链入队的工作项
+    settle_mark = len(kernel._route_work)
     try:
         token = kernel.create_token(
             session,
@@ -72,6 +84,7 @@ def activate(
             enter_with_error_handling(kernel, ctx, node, getattr(node, "on_error", "fail"))
         if not defer_completion:
             maybe_complete(kernel, session, instance, node, token)
+            settle_route_work(kernel, session, mark=settle_mark)
     except EngineExecutionError as error:  # 错误归因：挂起可定位节点
         attribute_node_error(error, node.code)
         raise
@@ -133,6 +146,8 @@ def complete_token_and_route(
 
     普通完成（_finish_and_route）、全员自动通过（UserTaskBehavior）与等待收口
     （finish_wait）全部共用本序列，禁止再手工抄写分叉版本。
+    route 末尾起泵：本令牌扇出的停靠/完结工作项在此收束（链根）或转交运行中
+    的外层泵（泵内调用只入队——防逐帧重入，调用栈深度与链长无关）。
     """
     kernel.assert_not_dead_loop(session, instance, node)
     ctx = RuntimeNodeContext(kernel, session, instance, node, token)
@@ -170,29 +185,31 @@ def route(
     outgoing: list[SequenceFlow] | None = None,
     extra_variables: Mapping[str, Any] | None = None,
 ) -> None:
-    """路由：出边列表 → on_take 钩子 → 激活目标节点。
+    """路由：出边列表 → on_take 钩子 → 停靠目标节点 → 完结段入工作栈并起泵。
 
-    两段式：先全部停靠、再逐个判完结。逐边
-    即时处理时，即时完结臂（cc/service）会在兄弟臂令牌创建前的瞬间
-    触发下游 all 汇聚放行（盲窗）——汇聚双激活、多出的令牌无人收口。
-    先建齐扇出令牌，``should_release`` 的可达性判定即健全。
+    两段式语义不变：先全部停靠、再逐个判完结——逐边即时处理时，即时完结臂
+    （cc/service）会在兄弟臂令牌创建前的瞬间触发下游 all 汇聚放行（盲窗），
+    汇聚双激活、多出的令牌无人收口；先建齐扇出令牌，``should_release`` 的
+    可达性判定即健全。完结段不再内联递归：停靠与完结都是工作项（route_work），
+    由泵按 LIFO 深度优先逐项推进，调用栈深度与链长无关。
     """
     definition = kernel.definition_of(session, instance)
     ctx = RuntimeNodeContext(kernel, session, instance, node, token)
     if extra_variables:
         ctx.routing_extra = dict(extra_variables)
     flows = outgoing if outgoing is not None else kernel.behavior_of(node).get_outgoing(ctx)
-    entered: list[tuple[FlowNode, TokenRow, bool]] = []
-    for flow in flows:
-        if instance.state in TERMINAL_INSTANCE_STATES:
-            break  # 兄弟出边先到结束节点：实例已落终态，不再激活
-        target = kernel._take_flow(session, instance, flow, token, definition)
-        if target is not None:
-            entered.append(target)
-    for target_node, target_token, racing_cancel in entered:
-        if racing_cancel:  # any 放行者的竞速收尾，完结前执行（时序见 _advance）
-            kernel.cancel_racing_arms(session, instance, definition, target_node.code)
-        maybe_complete(kernel, session, instance, target_node, target_token)
+    if not flows:
+        return
+    kernel._route_work.append(
+        _ParkStep(
+            instance=instance,
+            source_token=token,
+            definition=definition,
+            flows=list(flows),
+            entered=[],
+        )
+    )
+    drain_route_work(kernel, session)  # 链根起泵（泵内推进由运行中的循环接管）
 
 
 if TYPE_CHECKING:

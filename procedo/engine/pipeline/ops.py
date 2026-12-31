@@ -173,9 +173,11 @@ def _run_once(engine: ProcessEngine, command: Callable[[CommandContext], T]) -> 
         _record_incidents(engine, ctx, error)  # 回滚后以独立事务记录 Incident
         raise
     except RecursionError as error:
-        # 深直通链推进递归栈溢出（实测约 7 帧/节点、直通链 200 节点崩）：归一技术故障，
-        # 与其他引擎错误同管线（挂起+故障单；start 阶段整笔回滚时与「首节点失败」同语义）。
-        # 兄弟 except 不互捕，需显式记录后再抛。迭代化根治待内核重排。
+        # 残余递归溢出的最后防线（推进环已迭代化：route_work.py 显式工作栈，
+        # 路由调用栈深度与链长无关——递归版「直通链 200 节点崩」不再存在）。
+        # 仍可能溢出的：子流程深嵌套的激活帧、宿主自定义行为的违约递归。
+        # 归一技术故障，与其他引擎错误同管线（挂起+故障单；start 阶段整笔回滚时
+        # 与「首节点失败」同语义）。兄弟 except 不互捕，需显式记录后再抛。
         converted = EngineExecutionError(
             "流程推进深度超限（深直通链递归栈溢出），建议拆分子流程——"
             "设计期 graph.flow.large 告警可提前提示"

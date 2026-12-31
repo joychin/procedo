@@ -1,10 +1,16 @@
-"""深直通链递归栈溢出归一（2026-10-13 收尾批 3）。
+"""深直通链：推进迭代化后「长链可跑完」+ 残余递归兜底归一。
 
-实证：推进为递归实现（约 7 帧/节点），直通链 200 节点在 start_process 即
-RecursionError 裸冒泡——命令边界此前只归一 EngineExecutionError /
-ObjectDeletedError，宿主拿到裸 Python 异常、零留痕。本批在 ``_run_once``
-归一为技术故障（挂起+故障单；start 阶段整笔回滚时与「首节点失败」
-同语义＝孤儿故障单留痕）。迭代化根治挂账内核重排刀（spec §15）。
+历史：推进曾为递归实现（``route → maybe_complete → finish_and_route →
+complete_token_and_route`` 环，约 7 帧/节点），直通链 200 节点在 start_process
+即裸 RecursionError——2026-10-13 收尾批在 ``_run_once`` 归一为技术故障（挂起+
+故障单）。2026-12-31 专项把推进环迭代化（显式工作栈，``engine/pipeline/
+route_work.py``）：调用栈深度与链长无关。本文件钉两件事：
+
+- 长链可跑完（迭代化生效）——沿用旧爆栈用例的场景与收紧的栈上限，让
+  「 reintroduce 逐帧递归」在 300 节点 × 上限 600 下必红（celpy 会把进程
+  上限抬到 2500，收紧上限是确定性触发手段，不依赖加载顺序）；
+- ``_run_once`` 的 RecursionError 兜底保留——残余递归（子流程深嵌套的激活
+  帧、宿主自定义行为的违约递归）仍归一技术故障，不裸冒泡。
 """
 
 from __future__ import annotations
@@ -30,30 +36,59 @@ def _deep_chain(code: str, count: int):
     return b.build()
 
 
-def test_deep_chain_raises_engine_error_with_incident():
-    """爆栈必被归一为 EngineExecutionError + 故障单留痕（而非裸 RecursionError）。
+def test_deep_chain_completes_under_tight_limit():
+    """300 节点直通链在收紧的栈上限（600）下完整跑完（迭代化生效）。
 
-    环境怪癖（实测）：celpy.CELPy.__init__ 会把进程级递归上限抬到 2500
-    （第三方副作用）——全量套件里 celpy 先被加载时 300 节点（约 7 帧/节点
-    ≈1950 帧）压不爆 2500。故本用例显式收紧上限让爆点确定：验证的是
-    「爆了必被归一」，不依赖特定阈值。
+    判据敏感性：递归版每节点约 7 帧，300 节点 ≈ 2100 帧 > 600——推进环若
+    退回逐帧递归，本用例在收紧上限下必爆；迭代版调用栈深度与链长无关，
+    600 上限余量充足。
     """
     engine = ProcessEngine()
-    engine.repository.deploy(_deep_chain("deepcrash", 300))
+    engine.repository.deploy(_deep_chain("deepok300", 300))
     original = sys.getrecursionlimit()
     sys.setrecursionlimit(600)
     try:
-        with pytest.raises(EngineExecutionError, match="推进深度超限"):
-            engine.runtime.start_process("deepcrash", start_user="u")
+        iid = engine.runtime.start_process("deepok300", start_user="u")
     finally:
         sys.setrecursionlimit(original)
+    assert engine.runtime.get_instance(iid).state == "completed"
+    assert engine.runtime.list_incidents() == []
+
+
+def test_extremely_long_chain_completes():
+    """千节点直通链（不动进程上限）：真实规模冒烟，深度与链长无关。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(_deep_chain("deepok1k", 1000))
+    iid = engine.runtime.start_process("deepok1k", start_user="u")
+    assert engine.runtime.get_instance(iid).state == "completed"
+
+
+def test_recursion_error_fallback_normalized():
+    """兜底保留：命令内残余递归溢出仍归一 EngineExecutionError + 故障单。
+
+    推进环迭代化后路由不再爆栈；``_run_once`` 的 RecursionError 分支保留为
+    最后防线（子流程深嵌套激活帧、宿主行为违约递归）。本用例以带实例写触
+    的命令直接注入 RecursionError，钉住「归一 + 挂起 + 留痕」的兜底契约。
+    """
+    from procedo.persistence.orm import ProcessInstanceRow
+
+    engine = ProcessEngine()
+    b = FlowBuilder("deepfb", name="fallback").start("s")
+    b.user_task("review", assignee="'u1'")
+    b.connect("s", "review")
+    b.end("e")
+    b.connect("review", "e")
+    engine.repository.deploy(b.build())
+    iid = engine.runtime.start_process("deepfb", start_user="u")
+
+    def _boom(ctx):
+        row = ctx.session.get(ProcessInstanceRow, iid)
+        ctx.touch(row)
+        raise RecursionError("模拟残余递归溢出")
+
+    with pytest.raises(EngineExecutionError, match="推进深度超限"):
+        engine.execute(_boom)
+
     incidents = engine.runtime.list_incidents()
     assert incidents and "推进深度超限" in incidents[0]["message"]
-
-
-def test_shallow_chain_still_completes():
-    """对照组：常规深度（80 节点）不受归一影响。"""
-    engine = ProcessEngine()
-    engine.repository.deploy(_deep_chain("deepok", 80))
-    iid = engine.runtime.start_process("deepok", start_user="u")
-    assert engine.runtime.get_instance(iid).state == "completed"
+    assert engine.runtime.get_instance(iid).state == "suspended"

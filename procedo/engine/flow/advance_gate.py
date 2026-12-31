@@ -99,8 +99,8 @@ class AdvanceGateMixin:
           （条件未命中的臂落定后不再阻塞；旧 settled 令牌不算数，见 join_gate）；
         - any 且节点已在办：吸收本次到达，不重复激活；
         - any 放行：竞速收尾**推迟到 route 完结段**（返回第三元标记）——扇出
-          多边时靠后边的取消须等靠前边深递归落定后再跑，才收得掉回环结构
-          （如 suite_route_mix 的双重默认臂）在递归中产生的竞速臂令牌。
+          多边时靠后边的取消须等靠前边目标的整棵子树落定后再跑（工作栈 LIFO），
+          才收得掉回环结构（如 suite_route_mix 的双重默认臂）产生的竞速臂令牌。
         驳回/撤回/管理员等直调 ``activate`` 的路径不经此门。
         """
         sources = [f.source for f in definition.incoming(node.code)]

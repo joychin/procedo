@@ -77,6 +77,11 @@ class Kernel(AdvanceGateMixin, TaskRecordsMixin, TokenRecordsMixin):
         # 出错处置出口（令牌 id → ErrorExit）：activate 处置、_finish_and_route 消费
         # ——处置与完结在同一条内核推进链内（含两段式扇出的停靠令牌）
         self.error_exits: dict[str, ErrorExit] = {}
+        # 路由工作栈（推进环迭代化）：route 两段式的停靠/完结工作项，泵与项见
+        # engine/pipeline/route_work.py；_draining 防泵内重入（Kernel 每命令新建，
+        # 栈随命令生灭——异常弃单由泵的 finally 清栈兜底）
+        self._route_work: list[Any] = []
+        self._draining: bool = False
 
     # —— 定义 ——
 
