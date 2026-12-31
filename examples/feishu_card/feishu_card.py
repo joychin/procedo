@@ -1,6 +1,11 @@
 # procedo-reference: feishu_card@0.4.0
 """飞书卡片 + 移动审批 H5 参考实现（不进 wheel，随 sdist 分发；拷进你的项目再改）。
 
+安全警示：默认 ``create_app()`` 采用安全口径——强制非空 ``encrypt_key`` 验签并校验
+±5 分钟时间窗，默认 ``allow_unmapped_passthrough=False`` 拒绝未绑定 ``open_id`` 直通。
+未传密钥且不传 ``demo_mode=True`` 会抛 ``ValueError``。``demo_mode=True`` 仅限本地演示，
+无密钥回调不具备鉴权，严禁暴露到生产或公网网络。
+
 跑起来（仓库根目录）：
     uv run uvicorn examples.feishu_card.feishu_card:app --port 8022
 
@@ -18,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -25,15 +31,14 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from examples.feishu_card.adapter import FeishuCardAdapter
+from examples.feishu_card.h5_api import build_task_detail, perform_task_action
 from examples.feishu_card.h5_pages import MOBILE_INDEX_HTML, TASK_DETAIL_HTML
 from procedo.api import (
-    KNOWN_TASK_ACTIONS,
     EngineConfig,
     ProcedoError,
     ProcessEngine,
     StaticOrgDirectory,
     create_registry,
-    dispatch_task_action,
     load_definition,
 )
 from procedo.contrib import cel_vocabulary, hostkit
@@ -103,13 +108,22 @@ def create_app(
     db_dir: str | Path | None = None,
     *,
     allow_withdraw: bool = True,
+    demo_mode: bool = False,
     encrypt_key: str = "",
+    verification_token: str = "",
     open_id_to_user: dict[str, str] | None = None,
     user_to_open_id: dict[str, str] | None = None,
-    allow_unmapped_passthrough: bool = True,
+    allow_unmapped_passthrough: bool = False,
+    sender: Callable[[str, dict[str, Any]], Any] | None = None,
     h5_base_url: str = "http://127.0.0.1:8022",
 ) -> FastAPI:
+    if not demo_mode and not encrypt_key:
+        raise ValueError(
+            "create_app 默认安全模式要求非空 encrypt_key（验签密钥）；"
+            "仅本地演示可显式传 demo_mode=True"
+        )
     work = Path(db_dir or tempfile.mkdtemp(prefix="feishu_card_"))
+    work.mkdir(parents=True, exist_ok=True)
     org = StaticOrgDirectory.from_dict(ORG)
     engine = ProcessEngine(
         EngineConfig(
@@ -128,6 +142,10 @@ def create_app(
         user_to_open_id=user_to_open_id or {u: f"ou_{u}" for u in ORG["users"]},
         pool_recipients=lambda _data: list(POOL_RECIPIENTS),
         allow_unmapped_passthrough=allow_unmapped_passthrough,
+        demo_mode=demo_mode,
+        verification_token=verification_token,
+        delivery_db_path=work / "card_delivery.db",
+        sender=sender,
     )
 
     claims: dict[str, dict[str, Any]] = {}
@@ -186,25 +204,7 @@ def create_app(
     @app.get("/api/tasks/{task_id}")
     def task_detail(task_id: str, request: Request) -> dict[str, Any]:
         _current_user(request)
-        task = engine.task.get_task(task_id)
-        if task is None:
-            return {"task": None, "actions": [], "instance_state": "finished"}
-        specs = hostkit.describe_actions(task.available_actions)
-        return {
-            "task": {
-                "id": task.id,
-                "instance_id": task.instance_id,
-                "name": task.name,
-                "activity_code": task.activity_code,
-                "assignee": task.assignee,
-                "available_actions": list(task.available_actions),
-            },
-            "actions": [s.model_dump(mode="json") for s in specs],
-            "instance_state": next(
-                (i.state for i in engine.history.instances() if i.id == task.instance_id),
-                "finished",
-            ),
-        }
+        return build_task_detail(engine, task_id)
 
     @app.get("/api/todos")
     def todos(request: Request) -> dict[str, Any]:
@@ -215,20 +215,9 @@ def create_app(
     @app.post("/api/todos/{task_id}/{action}")
     def act(task_id: str, action: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
         user = _current_user(request)
-        if action not in KNOWN_TASK_ACTIONS:
-            raise HTTPException(422, f"未知动作：{action}")
-        task = engine.task.get_task(task_id)
-        if task is None:
-            raise HTTPException(404, "任务不存在或已办结")
-        decision = hostkit.may_act(task, user, action)
-        if not decision.allowed:
-            raise HTTPException(decision.status or 403, decision.reason)
-        comment = str(body.get("comment") or "").strip()
-        if action == "reject" and not comment:
-            raise HTTPException(422, "驳回必须填写理由")
-        dispatch_task_action(engine, task_id, action, actor=user, step=_step(body, comment))
+        out = perform_task_action(engine, task_id=task_id, action=action, body=body, user=user)
         adapter.pump()
-        return {"ok": True}
+        return out
 
     @app.get("/api/done")
     def done(request: Request) -> dict[str, Any]:
@@ -284,7 +273,9 @@ def create_app(
         if defer is not None:
             # 先回执后更新：FastAPI BackgroundTasks 在 HTTP 响应发出后才执行
             background_tasks.add_task(defer)
-        adapter.pump()
+        if status < 400:
+            # 推卡泵同样放到后台，禁止在回调返回 JSONResponse 前同步执行拉长 3 秒回执
+            background_tasks.add_task(adapter.pump)
         return JSONResponse(status_code=status, content=resp_json)
 
     return app

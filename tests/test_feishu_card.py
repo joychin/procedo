@@ -28,6 +28,9 @@ ID_MAP = {u: f"ou_{u}" for u in USERS}
 
 
 def _make_app(tmp_path: Path, **kwargs: Any):
+    kwargs.setdefault(
+        "demo_mode", True
+    )  # 测试夹具显式声明本地演示模式；安全配置测试直接调 create_app
     return create_app(tmp_path, **kwargs)
 
 
@@ -115,8 +118,14 @@ def test_signature_verification_and_challenge(tmp_path: Path) -> None:
     card = adapter.sent_cards[-1]
     tid = card["task_id"]
     payload = {
-        "open_id": "ou_u_bob",
-        "action": {"tag": "button", "value": {"task_id": tid, "action": "complete"}},
+        "schema": "2.0",
+        "header": {"token": "app_vt_unused_when_not_configured"},
+        "event": {
+            "operator": {"open_id": "ou_u_bob"},
+            "token": "upd_sig_test_1",
+            "context": {"open_message_id": card["msg_id"]},
+            "action": {"tag": "button", "value": {"task_id": tid, "action": "complete"}},
+        },
     }
     raw = json.dumps(payload).encode()
 
@@ -139,7 +148,7 @@ def test_signature_verification_and_challenge(tmp_path: Path) -> None:
     assert r2.status_code == 401
 
     # 3) 正确签名 → 200 且任务办结
-    ts, nonce = "1700000001", "n2"
+    ts, nonce = str(int(time.time())), "n2"
     r3 = tc.post(
         "/api/cards/callback",
         content=raw,
@@ -221,7 +230,7 @@ def test_token_budget_and_deferred_card_update(tmp_path: Path) -> None:
     now["t"] += 1801  # 过 30 分钟窗口后恢复额度
     assert budget.try_consume("tk") is True
 
-    # 集成层验证：三个不同任务成功回调但共用一个 token → 只产生 2 次卡片更新，第 3 次记 skipped
+    # 集成层验证：v2 三个不同任务成功回调但共用 event.token → 只更新 2 次，第 3 次记 skipped
     app = _make_app(tmp_path)
     adapter = app.state.card_adapter
     tc = TestClient(app)
@@ -230,21 +239,22 @@ def test_token_budget_and_deferred_card_update(tmp_path: Path) -> None:
     cards = [c for c in adapter.sent_cards if c["user"] == "u_bob"][-3:]
     deferred = []
     for c in cards:
-        _, _, defer = adapter.handle_callback(
-            {
-                "token": "shared_token_123",
-                "open_id": "ou_u_bob",
-                "action": {"value": {"task_id": c["task_id"], "action": "complete"}},
-            },
-            b"{}",
-            {},
+        body = _v2_body(
+            "ou_u_bob",
+            c["task_id"],
+            "complete",
+            msg_id=c["msg_id"],
+            update_token="shared_token_123",
         )
+        _, _, defer = adapter.handle_callback(body, b"{}", {})
         assert defer is not None
         deferred.append(defer)  # 先收集 defer，模拟「回执已先返回、更新还没跑」
     assert len(adapter.card_updates) == 0  # defer 尚未执行 = 回执先发、卡片后更新
     for d in deferred:
         d()
     assert len(adapter.card_updates) == 2 and adapter.token_updates_skipped == 1
+    assert adapter.card_updates[0]["update_token"] == "shared_token_123"
+    assert adapter.card_updates[0]["msg_id"] == cards[0]["msg_id"]
 
 
 def test_h5_pages_and_detail_api_render_actions_from_engine(tmp_path: Path) -> None:
@@ -274,7 +284,15 @@ def test_h5_pages_and_detail_api_render_actions_from_engine(tmp_path: Path) -> N
 def test_version_stamps_and_three_second_budget_benchmark(tmp_path: Path) -> None:
     import procedo
 
-    for name in ("feishu_card.py", "adapter.py", "card_render.py", "h5_pages.py"):
+    for name in (
+        "feishu_card.py",
+        "adapter.py",
+        "card_render.py",
+        "h5_pages.py",
+        "card_security.py",
+        "card_store.py",
+        "h5_api.py",
+    ):
         fpath = Path(__file__).resolve().parents[1] / "examples/feishu_card" / name
         text = fpath.read_text(encoding="utf-8")
         line1 = text.splitlines()[0]
@@ -339,3 +357,247 @@ def test_version_stamps_and_three_second_budget_benchmark(tmp_path: Path) -> Non
     print(f"\n[BENCH 3s budget] {json.dumps(stats)}")
     assert stats["complete_ms"]["p95"] < 500 and stats["complete_ms"]["max"] < 3000
     assert stats["reject_ms"]["p95"] < 500 and stats["reject_ms"]["max"] < 3000
+
+
+def _v2_body(
+    open_id: str,
+    task_id: str,
+    action: str,
+    *,
+    msg_id: str = "",
+    update_token: str = "upd_tok_1",
+    app_token: str = "app_vt_static_123",
+) -> dict[str, Any]:
+    return {
+        "schema": "2.0",
+        "header": {"token": app_token, "event_type": "card.action.trigger"},
+        "event": {
+            "operator": {"open_id": open_id},
+            "token": update_token,
+            "context": {"open_message_id": msg_id or f"om_{task_id}"},
+            "action": {"tag": "button", "value": {"task_id": task_id, "action": action}},
+        },
+    }
+
+
+def _signed_headers(key: str, raw: bytes, ts: str | None = None) -> dict[str, str]:
+    ts_str = ts or str(int(time.time()))
+    return {
+        "Content-Type": "application/json",
+        "X-Lark-Request-Timestamp": ts_str,
+        "X-Lark-Request-Nonce": "nonce_sec",
+        "X-Lark-Signature": sign_body(ts_str, "nonce_sec", key, raw),
+    }
+
+
+def test_f_p1_08_v2_real_payload_updates_card_and_v1_app_token_not_budget_key(
+    tmp_path: Path,
+) -> None:
+    """回归 batch-review-2026-12-31 F-P1-08：v2 event.token/context 解析与 v1 频控不误伤全局。"""
+    app = _make_app(tmp_path)
+    adapter = app.state.card_adapter
+    tc = TestClient(app)
+
+    # 真实 v2 回调：HTTP 200 且 BackgroundTasks 执行 defer 后卡片确实更新到对应 msg_id
+    tc.post("/api/claims?as=u_zhang", json={"amount": 800, "reason": "v2"})
+    c1 = adapter.sent_cards[-1]
+    b1 = _v2_body(
+        "ou_u_bob", c1["task_id"], "complete", msg_id=c1["msg_id"], update_token="ev_upd_1"
+    )
+    r1 = tc.post("/api/cards/callback", json=b1)
+    assert r1.status_code == 200 and r1.json()["x_procedo"]["receipt_kind"] == "ok"
+    assert len(adapter.card_updates) == 1, adapter.card_updates
+    rec1 = adapter.card_updates[-1]
+    assert rec1["msg_id"] == c1["msg_id"]
+    assert rec1["update_token"] == "ev_upd_1"
+    assert rec1["token"] != b1["header"]["token"]  # 绝不把应用 Verification Token 当更新凭证
+
+    # v1 平铺：3 张不同卡片共用同一应用级 body.token → 频控 key 按 msg_id 各自独立，3 张都能更新
+    for i in range(3):
+        tc.post("/api/claims?as=u_zhang", json={"amount": 800, "reason": f"v1-{i}"})
+    v1_cards = [c for c in adapter.sent_cards if c["user"] == "u_bob"][-3:]
+    before = len(adapter.card_updates)
+    for c in v1_cards:
+        r = tc.post(
+            "/api/cards/callback",
+            json={
+                "token": "v1_shared_app_verification_token",
+                "open_message_id": c["msg_id"],
+                "open_id": "ou_u_bob",
+                "action": {"value": {"task_id": c["task_id"], "action": "complete"}},
+            },
+        )
+        assert r.status_code == 200 and r.json()["x_procedo"]["receipt_kind"] == "ok"
+    new_updates = adapter.card_updates[before:]
+    assert len(new_updates) == 3, adapter.card_updates
+    assert adapter.token_updates_skipped == 0
+    assert {u["msg_id"] for u in new_updates} == {c["msg_id"] for c in v1_cards}
+    assert all(
+        u["update_token"] is None and u["token"] != "v1_shared_app_verification_token"
+        for u in new_updates
+    )
+
+
+def test_f_p1_09_secure_defaults_and_full_auth_enforcement(tmp_path: Path) -> None:
+    """回归 batch-review-2026-12-31 F-P1-09：默认零鉴权拒绝、未映射直通关闭、验签+Token+时间窗。"""
+    with pytest.raises(ValueError):
+        create_app(tmp_path / "no_key")
+
+    # 默认 allow_unmapped_passthrough=False：裸 open_id 直接等于引擎用户 id 也不能冒充
+    app_default = _make_app(tmp_path / "defaults")
+    tc = TestClient(app_default)
+    tc.post("/api/claims?as=u_zhang", json={"amount": 800, "reason": "冒充测试"})
+    t_bob = tc.get("/api/todos?as=u_bob").json()["items"][0]["task_id"]
+    r_imp = tc.post(
+        "/api/cards/callback",
+        json={"open_id": "u_bob", "action": {"value": {"task_id": t_bob, "action": "complete"}}},
+    )
+    assert r_imp.status_code == 200 and "未绑定" in r_imp.json()["toast"]["content"]
+    assert app_default.state.engine.task.get_task(t_bob) is not None
+
+    # 非 demo 安全配置：encrypt_key + verification_token + ±5min 时间窗
+    key = "sec_encrypt_key_9"
+    vt = "real_app_verification_token"
+    app_sec = create_app(tmp_path / "sec", encrypt_key=key, verification_token=vt)
+    tc_sec = TestClient(app_sec)
+    ad_sec = app_sec.state.card_adapter
+    tc_sec.post("/api/claims?as=u_zhang", json={"amount": 800, "reason": "安全"})
+    tid = ad_sec.sent_cards[-1]["task_id"]
+    payload = _v2_body("ou_u_bob", tid, "complete", update_token="upd_sec", app_token=vt)
+    raw = json.dumps(payload).encode()
+
+    # 未签名 → 401
+    assert tc_sec.post("/api/cards/callback", content=raw).status_code == 401
+    # 签名对但 verification_token 错 → 401
+    bad_vt = _v2_body("ou_u_bob", tid, "complete", update_token="upd_sec", app_token="wrong_vt")
+    raw_bad = json.dumps(bad_vt).encode()
+    assert (
+        tc_sec.post(
+            "/api/cards/callback", content=raw_bad, headers=_signed_headers(key, raw_bad)
+        ).status_code
+        == 401
+    )
+    # 签名对、VT 对，但 timestamp 超 5 分钟窗口（重放）→ 401
+    stale = _signed_headers(key, raw, ts=str(int(time.time()) - 600))
+    assert tc_sec.post("/api/cards/callback", content=raw, headers=stale).status_code == 401
+    # 全部合法 → 200 办结
+    r_ok = tc_sec.post("/api/cards/callback", content=raw, headers=_signed_headers(key, raw))
+    assert r_ok.status_code == 200 and r_ok.json()["x_procedo"]["receipt_kind"] == "ok"
+    assert app_sec.state.engine.task.get_task(tid) is None
+
+
+def test_f_p2_04_h5_action_params_instance_state_and_claim_text(tmp_path: Path) -> None:
+    """回归 batch-review-2026-12-31 F-P2-04：H5 动作参数渲染、实例状态精确查询、认领文案。"""
+    app = _make_app(tmp_path)
+    tc = TestClient(app)
+    adapter = app.state.card_adapter
+
+    # 1) H5 详情页 JS 按 ACTION_SPECS requires/policy 渲染字段并提交 to/users 等参数
+    html = tc.get("/task/dummy?as=u_bob").text
+    assert "data-param-field" in html and "spec.requires" in html
+    assert "body[f]" in html and "'users'" in html
+
+    # 2) 不存在的任务 → instance_state == "unknown"（不是 finished）
+    d404 = tc.get("/api/tasks/not_exists_999?as=u_bob").json()
+    assert d404["task"] is None and d404["instance_state"] == "unknown"
+
+    # 3) 经理节点办结后任务行删除，但实例仍在 finance 节点 running → 精确报 running
+    tc.post("/api/claims?as=u_zhang", json={"amount": 8000, "reason": "大额"})
+    t_mgr = tc.get("/api/todos?as=u_bob").json()["items"][0]["task_id"]
+    r_done = tc.post(f"/api/todos/{t_mgr}/complete?as=u_bob", json={"comment": "同意"})
+    assert r_done.status_code == 200
+    d_mid = tc.get(f"/api/tasks/{t_mgr}?as=u_bob").json()
+    assert d_mid["task"] is None and d_mid["instance_state"] == "running", d_mid
+
+    # 4) 池任务 claim 成功回执与更新卡片写「已认领，待办理」不误标「已办理」
+    pool_card = next(c for c in adapter.sent_cards if c["user"] == "u_fin1")
+    r_claim = tc.post(
+        "/api/cards/callback",
+        json=_v2_body("ou_u_fin1", pool_card["task_id"], "claim", msg_id=pool_card["msg_id"]),
+    )
+    assert r_claim.status_code == 200
+    assert r_claim.json()["toast"]["content"] == "已认领，待办理"
+    assert "已办理" not in r_claim.json()["toast"]["content"]
+    upd = next(u for u in adapter.card_updates if u["task_id"] == pool_card["task_id"])
+    title = upd["card"]["header"]["title"]["content"]
+    assert "已认领" in title and "已办理" not in title
+
+    # 5) H5 transfer 传 to 参数可真正转办（证明后端接收 H5 渲染出的参数名）
+    tc.post("/api/claims?as=u_zhang", json={"amount": 600, "reason": "转办"})
+    t_t = tc.get("/api/todos?as=u_bob").json()["items"][0]["task_id"]
+    r_tr = tc.post(f"/api/todos/{t_t}/transfer?as=u_bob", json={"comment": "", "to": "u_ceo"})
+    assert r_tr.status_code == 200, r_tr.text
+    assert tc.get("/api/todos?as=u_ceo").json()["items"] != []
+
+
+def test_f_p2_05_callback_pump_deferred_and_dedupe_persistence(tmp_path: Path) -> None:
+    """回归 batch-review-2026-12-31 F-P2-05。
+
+    覆盖：返回响应前不同步 pump（放进 BackgroundTasks）；发卡去重按 (task_id, recipient) 持久化。
+    """
+    import asyncio
+
+    from fastapi import BackgroundTasks
+    from starlette.requests import Request
+
+    from examples.feishu_card.adapter import FeishuCardAdapter
+    from procedo.api import DomainEvent
+
+    app = _make_app(tmp_path / "app_bg")
+    adapter = app.state.card_adapter
+    ep = next(r.endpoint for r in app.routes if getattr(r, "path", "") == "/api/cards/callback")
+    raw = json.dumps(_v2_body("ou_u_bob", "any_task", "complete")).encode()
+
+    async def _recv() -> dict[str, Any]:
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    req = Request({"type": "http", "method": "POST", "headers": []}, receive=_recv)
+    pump_calls: list[str] = []
+    defer_calls: list[str] = []
+    orig_pump = adapter.pump
+    adapter.pump = lambda: (pump_calls.append("pump"), orig_pump())[1]  # type: ignore[method-assign]
+
+    bt = BackgroundTasks()
+    bt.add_task(lambda: defer_calls.append("defer"))
+    # 直接调路由函数（不触发 ASGI 后台任务执行器）验证 pump 是注册为后台任务而非同步调用
+    resp = asyncio.run(ep(req, bt))
+    assert resp.status_code == 200
+    assert pump_calls == [], "回调返回 JSONResponse 前不应同步调用 adapter.pump()"
+    pump_in_bg = any(t.func == adapter.pump for t in bt.tasks)
+    assert pump_in_bg, [t.func for t in bt.tasks]
+
+    # 持久化去重与部分失败只补发未发收件人
+    db_file = tmp_path / "persist_delivery.db"
+    sent_log: list[str] = []
+    fail_once = {"u_fin2": True}
+
+    def _sender(kind: str, rec: dict[str, Any]) -> str:
+        if kind == "send_card" and rec["user"] == "u_fin2" and fail_once["u_fin2"]:
+            fail_once["u_fin2"] = False
+            raise RuntimeError("模拟第二次发送网络抖动")
+        if kind == "send_card":
+            sent_log.append(f"{rec['task_id']}:{rec['user']}")
+        return f"om_real_{len(sent_log)}"
+
+    eng = app.state.engine
+    a1 = FeishuCardAdapter(eng, demo_mode=True, delivery_db_path=db_file, sender=_sender)
+    env = {
+        "type": DomainEvent.TASK_CREATED.value,
+        "data": {"task_id": "task_pool_dedupe", "assignee": "", "name": "池审批"},
+    }
+    a1.pool_recipients = lambda _d: ["u_fin1", "u_fin2"]
+    with pytest.raises(RuntimeError):
+        a1.on_envelope(env)  # u_fin1 已发并落库，u_fin2 模拟失败
+
+    # 模拟进程重启：全新适配器实例读同一 SQLite 台账，重放 envelope 只补发 u_fin2 不重发 u_fin1
+    a2 = FeishuCardAdapter(eng, demo_mode=True, delivery_db_path=db_file, sender=_sender)
+    a2.pool_recipients = lambda _d: ["u_fin1", "u_fin2"]
+    a2.on_envelope(env)
+    a2.on_envelope(env)  # 再次重放
+    assert sent_log == ["task_pool_dedupe:u_fin1", "task_pool_dedupe:u_fin2"], sent_log
+    msg1 = a2.delivery_store.sent_at_of_message("om_real_1")
+    assert msg1 is not None and abs(msg1 - eng_clock_time()) < 60
+
+
+def eng_clock_time() -> float:
+    return time.time()

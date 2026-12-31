@@ -179,8 +179,15 @@ def create_badhost(db_file: str, switch: str) -> FastAPI:
 
     @app.post("/api/cards/callback")
     def card_callback(body: dict[str, Any]) -> dict[str, Any]:
-        open_id = str(body.get("open_id") or "")
-        value = (body.get("action") or {}).get("value") or {}
+        raw_ev = body.get("event")
+        ev: dict[str, Any] = raw_ev if isinstance(raw_ev, dict) else {}
+        raw_op = ev.get("operator")
+        operator: dict[str, Any] = raw_op if isinstance(raw_op, dict) else {}
+        open_id = str(body.get("open_id") or operator.get("open_id") or "")
+        act_raw = ev.get("action") or body.get("action")
+        action_obj: dict[str, Any] = act_raw if isinstance(act_raw, dict) else {}
+        raw_val = action_obj.get("value") or body.get("value")
+        value: dict[str, Any] = raw_val if isinstance(raw_val, dict) else {}
         task_id = str(value.get("task_id") or "")
         action = str(value.get("action") or "complete")
         task = engine.task.get_task(task_id)

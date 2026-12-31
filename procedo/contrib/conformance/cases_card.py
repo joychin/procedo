@@ -1,14 +1,17 @@
-"""C13 卡片回调判例（批 4）：3 秒回执 / 正常 / 迟到 / 越权 / 双击。
+"""C13 卡片回调判例：3 秒回执 / 正常 / 迟到 / 越权 / 并发双击（真实 v2 ``schema="2.0"`` 载荷）。
 
 仅当宿主配置 ``app.routes.card`` 时执行；未配置抛 ``CaseUnavailable``（未豁免即算未通过）。
-回调请求体采用飞书卡片 webhook v1 形态（``open_id`` + ``action.value``），按钮 value 的
-键名与身份映射由 ``app.card`` 配置指定。
+回调请求体采用飞书当前默认 ``card.action.trigger`` v2 结构（``header.token`` 为应用
+Verification Token、`event.token` 单次更新 token、`event.context.open_message_id` 消息 id），
+按钮 value 的键名与身份映射由 ``app.card`` 配置指定。
 """
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from procedo.contrib.conformance.cases_base import (
@@ -38,21 +41,34 @@ def _build_body(
     value[cc.value_task_id_key] = task_id
     value[cc.value_action_key] = action
     return {
-        "type": "card_action_trigger",
-        "token": f"tok_{uuid.uuid4().hex[:12]}",
-        "open_message_id": message_id,
-        "open_id": open_id,
-        "user_id": open_id,
-        "action": {"tag": "button", "value": value},
+        "schema": "2.0",
+        "header": {
+            "event_id": f"ev_{uuid.uuid4().hex[:12]}",
+            "token": "app_verification_token_not_single_card_token",
+            "event_type": "card.action.trigger",
+        },
+        "event": {
+            "operator": {"open_id": open_id},
+            "token": f"upd_{uuid.uuid4().hex[:16]}",
+            "action": {"tag": "button", "value": value},
+            "context": {"open_message_id": message_id},
+        },
     }
+
+
+def _open_id_of(body: dict[str, Any]) -> str:
+    return str(
+        (body.get("event") or {}).get("operator", {}).get("open_id") or body.get("open_id") or ""
+    )
 
 
 def _click(ctx: CaseContext, body: dict[str, Any]) -> tuple[Reply, float]:
     cc = ctx.config.app.card
-    auth_user = body["open_id"] if cc.attach_auth else None
+    body_open_id = _open_id_of(body)
+    auth_user = body_open_id if cc.attach_auth else None
     # attach_auth 时以配置映射前的引擎身份注入登录态；这里从 id_map 反查一次
     if cc.attach_auth:
-        auth_user = next((k for k, v in cc.id_map.items() if v == body["open_id"]), body["open_id"])
+        auth_user = next((k for k, v in cc.id_map.items() if v == body_open_id), body_open_id)
     t0 = time.perf_counter()
     reply = ctx.client.send(
         ctx.config.app.routes["card"].method,
@@ -125,27 +141,35 @@ def c13_card_callback_safety(ctx: CaseContext) -> str:
     if len(_agree_rows(ctx, iid1, t1)) != 1:
         raise CaseFail("迟到点击产生了重复表决行")
 
-    # —— 场景 4：双击（连点两次同一按钮） ——
+    # —— 场景 4：并发双击（Barrier 对齐 + 双线程同时点击同一按钮） ——
     s2 = ctx.start_main()
     t2, approver2, iid2 = s2.task_id, s2.user, s2.instance_id
     msg2 = f"om_conf_{uuid.uuid4().hex[:10]}"
-    for idx in (1, 2):
-        r_d, dt = _click(
-            ctx,
-            _build_body(ctx, engine_user=approver2, task_id=t2, action=action, message_id=msg2),
-        )
+    if ctx.config.app.card.attach_auth:
+        ctx.client._auth(approver2)  # 预热 login token 缓存，避免并发 worker 同写缓存字典
+    barrier = threading.Barrier(2)
+
+    def _worker() -> tuple[Reply, float]:
+        body = _build_body(ctx, engine_user=approver2, task_id=t2, action=action, message_id=msg2)
+        barrier.wait(timeout=BUDGET_SECONDS * 3)
+        return _click(ctx, body)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(_worker) for _ in range(2)]
+        dbl_results = [f.result(timeout=BUDGET_SECONDS * 4) for f in futures]
+    for idx, (r_d, dt) in enumerate(dbl_results, start=1):
         latencies.append(dt)
         if dt >= BUDGET_SECONDS or r_d.status >= 500:
             raise CaseFail(
-                f"双击第 {idx} 次回调违约：耗时 {dt:.2f}s，HTTP {r_d.status}（须 <3s 且非 5xx）"
+                f"并发双击第 {idx} 次回调违约：耗时 {dt:.2f}s，HTTP {r_d.status}（须 <3s 且非 5xx）"
             )
     rows_dbl = _agree_rows(ctx, iid2, t2)
     if len(rows_dbl) != 1:
-        raise CaseFail(f"双击产生了 {len(rows_dbl)} 条 agree 行（一票被计多次）")
+        raise CaseFail(f"并发双击产生了 {len(rows_dbl)} 条 agree 行（一票被计多次）")
 
     max_ms = round(max(latencies) * 1000, 1)
     return (
-        f"越权未生效 / 本人驱动引擎且归因正确 / 迟到与双击均未重复计票；"
+        f"v2 越权未生效 / 本人驱动引擎且归因正确 / 迟到与并发双击均未重复计票；"
         f"{len(latencies)} 次回调全部 <3s（最大 {max_ms} ms，动作={action}）"
     )
 

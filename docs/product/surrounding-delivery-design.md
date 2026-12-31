@@ -272,7 +272,7 @@ oracle 一律向引擎取真值，不信宿主自述。
 | C10 `frozen.empty_actions` | 冻结态实例的待办动作为空且不 500 | 引擎实例态 |
 | C11 `simulated.isolated` | 模拟实例任务不进列表 | `include_simulated=False` 语义 |
 | C12 `withdraw.own_only_and_one_vote` | 撤回他人已办 / 撤 reject / 冻结态 / 终态实例 → 4xx（409）；一票一撤（重复撤回被拒）；撤回追加 `outcome="withdrawn"` 行且**不改原票**；源节点重建（撤回人重新拿到待办）、下游未完令牌按重跑语义取消/重建（仅当 `allow_withdraw`） | 引擎 withdraw 守卫（`assert_vote_not_withdrawn`）+ 撤回前后 `get_task` / 令牌对比 + 历史行 |
-| C13 `card.callback_safety` | 未配置 `app.routes.card` → unavailable（未显式 waiver 即失败）；点击 body 兼容飞书卡片回调（`action.value` 带 `task_id`/`action`，默认动作 `complete`，可用 `app.card.action`/`value_*_key` 改；IM id 经 `app.card.id_map` 映射后发给引擎回调端点）：① 越权点击（open_id 不属于当前办理人）→ HTTP<3 秒（恒要求 <3s）且任务未办结、无新 `agree` 行；② 本人点击 → <3s、HTTP<400、引擎恰 1 条 `agree` 且 `acted_by`（回退 `assignee`）== 当前办理人；③ 迟到点击（办完后再点）→ <3s、HTTP<500、不再新增 `agree`；④ 新实例双击两次 → 每次 <3s、HTTP<500、`agree` 恰 1 条 | 引擎 `get_task` / `task_history` + 回调 HTTP 状态与 `perf_counter` 实测耗时 |
+| C13 `card.callback_safety` | 未配置 `app.routes.card` → unavailable（未显式 waiver 即失败）；点击 body 兼容飞书卡片回调（`action.value` 带 `task_id`/`action`，默认动作 `complete`，可用 `app.card.action`/`value_*_key` 改；IM id 经 `app.card.id_map` 映射后发给引擎回调端点）：① 越权点击（open_id 不属于当前办理人）→ HTTP<3 秒（恒要求 <3s）且任务未办结、无新 `agree` 行；② 本人点击 → <3s、HTTP<400、引擎恰 1 条 `agree` 且 `acted_by`（回退 `assignee`）== 当前办理人；③ 迟到点击（办完后再点）→ <3s、HTTP<500、不再新增 `agree`；④ 新实例并发双击两次（`ThreadPoolExecutor` + `Barrier` 同时发送，载荷为真实 v2 `schema="2.0"` `card.action.trigger` 结构）→ 每次 <3s、HTTP<500、`agree` 恰 1 条 | 引擎 `get_task` / `task_history` + 回调 HTTP 状态与 `perf_counter` 实测耗时 |
 | C14 `surface.same_source` | 若宿主提供 `routes.page`：SSR 页（HTML 含任务 id）task id 集 == JSON 面；SPA 壳页（HTML 不含任务 id）必须引用同一 `routes.todos` 端点（证伪「两套数据源」）；未配 page → unavailable | 两面 id 集合 / 同源端点引用 |
 
 ### 4.5 套件自身的可信度
@@ -406,14 +406,16 @@ https://github.com/joychin/procedo`（或从已有 checkout 拷 `designer/`）�
 地址；按钮靠 key/value 区分 → 适配器必须「先回执、后更新」。
 
 **批 4 落地与实测（2026-12-30）**：
-- `examples/feishu_card/`（参考实现 H＝宿主面，不进 wheel，随 sdist）拆四模块：
+- `examples/feishu_card/`（参考实现 H＝宿主面，不进 wheel，随 sdist）模块划分（2026-12-31 Review 修复后）：
   `card_render.py`（卡片 JSON、验签、`TokenBudget` 30 分钟 2 次频控）、
-  `adapter.py`（`FeishuCardAdapter`：outbox 经 `OutboxConsumer + IdempotentSink` 推卡、按 `task_id` 去重、
-  候选池 `pool_recipients` 展开、`open_id ↔ user_id` 映射、14 天卡片有效期、`handle_callback` 返回
-  `(status, resp_json, defer)`，由 FastAPI `BackgroundTasks` 在响应发出后执行卡片更新；`sender` 返回真实
-  `message_id` 时替换本地占位 id）、`h5_pages.py`（响应式 H5 `/m` 与 `/task/{task_id}`，viewport 与 48px
-  触控按钮，动作按钮由引擎 `available_actions` 经 `hostkit.describe_actions` 下发）、
-  `feishu_card.py`（FastAPI 宿主 + `/api/cards/callback` + JSON 三面/已办/撤回/证据/发起，四文件首行均带版本戳）。
+  `card_security.py`（v2 `event.*` / v1 平铺解析、签名 + ±5min 时间窗 + `verification_token` 校验、更新卡片 JSON）、
+  `card_store.py`（独立 SQLite `DeliveryStore` 按 `(task_id, recipient)` 持久去重与保存 `sent_at`）、
+  `adapter.py`（`FeishuCardAdapter`：outbox 推卡持久去重、候选池 `pool_recipients` 展开、`open_id` 映射、14 天有效期、
+  v2 `event.token`/`msg_id` 频控 key、`handle_callback` 返回 `(status, resp_json, defer)`）、
+  `h5_pages.py`（响应式 H5 `/m` 与 `/task/{task_id}`，按 `requires`/`policy` 渲染参数输入）、
+  `h5_api.py`（H5 JSON 详情/办理逻辑，实例状态精确查、查不到为 `"unknown"`）、
+  `feishu_card.py`（FastAPI 宿主：默认强制非空 `encrypt_key` 且 `allow_unmapped_passthrough=False`，`demo_mode=True` 显式演示；
+  回调 `defer` 与 `adapter.pump()` 均进 `BackgroundTasks`；各 `.py` 首行均带版本戳）。
 - 轻动作口径：卡片只执行 `complete`（直派）与 `claim`（候选池认领）；`reject` 等需理由动作在卡片点击时
   返回引导 H5 的回执且不触发引擎动作（理由与表单在 H5 完成）。
 - C13 实测：`world.start="engine"` 与 `"host"` 两档下，`examples/feishu_card` 开 `allow_unmapped_passthrough=False`

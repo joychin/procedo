@@ -63,6 +63,7 @@ TASK_DETAIL_HTML = f"""<!doctype html><html><head><meta charset="utf-8">
   <div class="card">
     <div class="title">办理意见（驳回必填）</div>
     <input id="comment" placeholder="填写审批意见">
+    <div id="action-fields"></div>
     <div id="buttons"></div>
   </div>
   <div id="msg"></div>
@@ -71,17 +72,47 @@ TASK_DETAIL_HTML = f"""<!doctype html><html><head><meta charset="utf-8">
 const taskId = location.pathname.split('/').pop();
 const qs = new URLSearchParams(location.search);
 const me = qs.get('as') || 'u_bob';
+let actionSpecs = [];
+const FIELD_LABELS = {{to: '转办给（用户ID）', users: '用户ID列表（逗号分隔）', target: '目标节点 code'}};
+function esc(s) {{ return String(s).replace(/[&<>"']/g, c => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c])); }}
+function fieldsOf(spec) {{
+  const all = [...(spec.requires || []), ...(spec.policy || [])];
+  return Array.from(new Set(all)).filter(f => f !== 'comment');
+}}
+function renderActionFields() {{
+  const box = document.getElementById('action-fields');
+  const shown = new Set();
+  let html = '';
+  actionSpecs.forEach(a => {{
+    fieldsOf(a).forEach(f => {{
+      if (shown.has(f)) return;
+      shown.add(f);
+      const req = (a.requires || []).includes(f);
+      const label = FIELD_LABELS[f] || f;
+      html += '<div class="meta" style="margin-top:8px">' + label + (req ? '（' + a.label + '必填）' : '（可选）') + '</div>' +
+        '<input data-param-field="' + f + '" id="fld-' + a.action + '-' + f + '" placeholder="' + label + '">';
+    }});
+  }});
+  box.innerHTML = html;
+}}
 async function loadDetail() {{
   const r = await fetch('/api/tasks/' + taskId + '?as=' + encodeURIComponent(me));
   const d = await r.json();
   const detail = document.getElementById('detail');
-  if (!d.task) {{ detail.innerHTML = '<div class="title">任务已处理或不存在</div>'; document.getElementById('buttons').innerHTML=''; return; }}
+  if (!d.task) {{
+    detail.innerHTML = '<div class="title">任务已处理或不存在</div><div class="meta">实例状态：' + esc(d.instance_state || 'unknown') + '</div>';
+    document.getElementById('buttons').innerHTML = '';
+    document.getElementById('action-fields').innerHTML = '';
+    return;
+  }}
   const t = d.task;
-  detail.innerHTML = '<div class="title">' + t.name + '</div><div class="meta">节点：' + t.activity_code +
-    '<br>办理人：' + (t.assignee || '候选池（请先认领）') + '<br>实例状态：' + d.instance_state + '</div>';
+  detail.innerHTML = '<div class="title">' + esc(t.name) + '</div><div class="meta">节点：' + esc(t.activity_code) +
+    '<br>办理人：' + esc(t.assignee || '候选池（请先认领）') + '<br>实例状态：' + esc(d.instance_state) + '</div>';
+  actionSpecs = d.actions || [];
+  renderActionFields();
   const btns = document.getElementById('buttons');
   btns.innerHTML = '';
-  d.actions.forEach(a => {{
+  actionSpecs.forEach(a => {{
     const b = document.createElement('button');
     b.className = (a.action === 'complete' ? 'primary' : (a.action === 'reject' ? 'danger' : 'plain'));
     b.textContent = a.label;
@@ -91,11 +122,23 @@ async function loadDetail() {{
 }}
 async function act(action) {{
   const comment = document.getElementById('comment').value.trim();
+  const spec = actionSpecs.find(x => x.action === action) || {{requires: [], policy: []}};
+  const body = {{comment}};
+  const fields = fieldsOf(spec);
+  for (const f of fields) {{
+    const el = document.getElementById('fld-' + action + '-' + f) || document.querySelector('input[data-param-field="' + f + '"]');
+    const raw = el ? el.value.trim() : '';
+    if ((spec.requires || []).includes(f) && !raw) {{
+      document.getElementById('msg').textContent = '请填写必填参数：' + (FIELD_LABELS[f] || f);
+      return;
+    }}
+    if (raw) body[f] = (f === 'users') ? raw.split(',').map(s => s.trim()).filter(Boolean) : raw;
+  }}
   const r = await fetch('/api/todos/' + taskId + '/' + action + '?as=' + encodeURIComponent(me), {{
-    method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify({{comment}})
+    method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(body)
   }});
-  const body = await r.json();
-  document.getElementById('msg').textContent = r.ok ? '提交成功' : ('未成功：' + JSON.stringify(body.error || body));
+  const res = await r.json();
+  document.getElementById('msg').textContent = r.ok ? '提交成功' : ('未成功：' + JSON.stringify(res.error || res));
   await loadDetail();
 }}
 loadDetail();

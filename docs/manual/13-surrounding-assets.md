@@ -98,7 +98,7 @@ pip install "procedo[conformance]"   # 或 uv pip install "procedo[conformance]"
 | `frozen.empty_actions`（C10） | 暂停/挂起冻结态实例的待办动作为空且不返回 500 |
 | `simulated.isolated`（C11） | 模拟实例产生的任务不混入正式待办列表 |
 | `withdraw.own_only_and_one_vote`（C12） | 撤回他人票/撤 reject/冻结态/终态撤回 → 4xx（409）；一票一撤；追加 `withdrawn` 行不改原 `agree` 行；源节点重建、下游按重跑语义处理 |
-| `card.callback_safety`（C13） | 配了 `routes.card` 时：越权点击不办事、本人点击成功且 `acted_by` 正确、迟到点击与双击幂等不重复落票，且每次回调响应 **< 3 秒** |
+| `card.callback_safety`（C13） | 配了 `routes.card` 时按真实飞书 v2 `schema="2.0"`（`card.action.trigger`）回调：越权点击不办事、本人点击成功且 `acted_by` 正确、迟到点击与并发双击（双线程同时发）幂等不重复落票，且每次回调响应 **< 3 秒** |
 | `surface.same_source`（C14） | 配了 `routes.page` 时：SSR 页 HTML 中任务 id 集合 == JSON 待办面；SPA 壳页 HTML 必须引用 `routes.todos` 端点（证明页面与 JSON 同源而非两套数据） |
 
 ### 3. 运行入口与自检
@@ -167,19 +167,26 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.0             #
 
 ## 五、飞书卡片 + 移动审批 H5 参考实现
 
-位置：`examples/feishu_card/`（四个 Python 文件 + `README.md`，首行均带版本戳，随 sdist 分发）。
+位置：`examples/feishu_card/`（7 个 Python 文件 + `README.md`，首行均带版本戳，随 sdist 分发）。
+
+> 安全默认值（2026-12-31 Review 修复）：`create_app()` 默认要求非空 `encrypt_key`（验签 + ±5 分钟时间窗），
+> 可选 `verification_token` 校验 `header.token`/`body.token`；默认 `allow_unmapped_passthrough=False`。
+> 本地无密钥联调须显式传 `demo_mode=True`（不含无密钥验签保护，严禁暴露到生产/公网）。
 
 | 文件 | 职责 |
 |---|---|
 | `card_render.py` | 飞书 interactive 卡片 JSON 构造、`verify_lark_signature`（sha256 拼接 hex 与 HMAC-SHA256 hex 双兼容）、`TokenBudget`（30 分钟窗口最多 2 次） |
-| `adapter.py` | `FeishuCardAdapter`：`OutboxConsumer + IdempotentSink` 消费 `task_created` 推卡（按 `task_id` 去重、池任务经 `pool_recipients` 展开、按钮为 `claim`、直派为 `complete`）；`handle_callback` 完成 URL challenge、验签、`open_id` 映射、14 天卡片有效期、轻动作裁决与 `card_receipt` 回执，并返回 `defer` 闭包供响应后更新卡片；`sender` 返回真实 `message_id` 时自动替换本地占位 id 计时 |
-| `h5_pages.py` | 移动待办页与审批详情页（`viewport` 响应式、48px 触控按钮）；复杂动作（驳回理由等）在 H5 完成，按钮来自引擎 `available_actions` 经 `describe_actions` 渲染中文标签 |
-| `feishu_card.py` | FastAPI 宿主示例：挂 `/api/cards/callback`（用 FastAPI `BackgroundTasks` 执行 `defer`，落实**先回执、后更新**），并提供完整 JSON 三面、已办/撤回、证据与 `POST /api/claims` |
+| `card_security.py` | 回调 v2（`event.*`）/ v1 平铺统一解析（`update_token` 仅取 `event.token`，应用 Verification Token 单列 `app_token`）、签名 + timestamp 时间窗 + `verification_token` 校验、更新后卡片 JSON |
+| `card_store.py` | `DeliveryStore`：独立 SQLite（或内存）按 `(task_id, recipient)` 持久发卡去重并保存 `msg_id → sent_at`，不改内核 schema |
+| `adapter.py` | `FeishuCardAdapter`：`OutboxConsumer + IdempotentSink` 消费 `task_created` 推卡（按 `(task_id, recipient)` 持久去重、池任务 `pool_recipients` 展开、按钮为 `claim`、直派为 `complete`）；`handle_callback` 完成鉴权、challenge、`open_id` 映射、14 天有效期、轻动作裁决与 `card_receipt`（`claim` 成功文案「已认领，待办理」），频控 key 取 v2 `event.token`（v1 回退 `msg_id`），返回 `defer` 供响应后更新 |
+| `h5_pages.py` | 移动待办页与审批详情页（`viewport` 响应式、48px 触控按钮）；按钮与参数输入按 `describe_actions` 的 `requires`/`policy` 渲染（如 `to`/`users`），提交完整参数 |
+| `h5_api.py` | H5 JSON 视图逻辑：实例状态按实例 id 精确查（任务行删除时经 `TaskHistory` 反查，查不到返回 `"unknown"` 而非 `"finished"`），动作参数校验透传 `dispatch_task_action` |
+| `feishu_card.py` | FastAPI 宿主示例：挂 `/api/cards/callback`（`defer` 与 `adapter.pump()` 都放进 `BackgroundTasks` 在响应发出后执行，落实**先回执、后更新**），并提供完整 JSON 三面、已办/撤回、证据与 `POST /api/claims` |
 
 跑起来与接真租户步骤直接看 `examples/feishu_card/README.md`。这里强调两条经验：
 
 1. **卡片只做轻动作**：`complete` 和 `claim` 直接在卡片办；`reject` 需要理由，卡片点驳回只回「请到 H5 处理」并附 `/task/{task_id}` 链接，不在卡片里硬塞输入框。
-2. **3 秒预算余量充足，但仍要「先回执后更新」**：在 macOS SQLite 文件库实测各 150 次事务，`complete` p95≈6.3ms（max 32ms）、`reject` p95≈3.0ms（max 5.1ms），本地事务本身远低于 3 秒；真正会吃爆 3 秒的是同步去调飞书「更新卡片」接口或外部慢服务，所以卡片更新必须放到 `BackgroundTasks` 并受 `TokenBudget` 保护。
+2. **3 秒预算余量充足，但仍要「先回执后更新」**：本地 SQLite 单事务 p95 远低于 3 秒；真正会吃爆 3 秒的是同步去调飞书外呼接口或慢推卡泵，所以卡片更新 `defer` 与回调推卡泵 `adapter.pump()` 都必须放到 `BackgroundTasks` 并受 `TokenBudget` 保护。
 
 ## 六、流程图可视化（Mermaid / designer）
 

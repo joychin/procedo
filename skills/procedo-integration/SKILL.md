@@ -620,7 +620,7 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 | sdist 内路径 | 是什么 | 怎么用 |
 |---|---|---|
 | `examples/todo_center/` | Web 待办中心单文件参考实现（待办 / 已办 / 撤回 / 证据 / 发起，调 `hostkit`） | 拷进你的项目改页面与业务流，或 `scaffold new --with todo-center` 自动拷入 |
-| `examples/feishu_card/` | 飞书卡片参考适配器 + 响应式移动审批 H5（`card_render.py` 卡片/验签/频控、`adapter.py` outbox 推卡与回调裁决、`h5_pages.py` H5 页面、`feishu_card.py` FastAPI 应用） | 整个目录拷进你的项目；接真租户看目录内 `README.md`（注入 `encrypt_key` 与 `sender`） |
+| `examples/feishu_card/` | 飞书卡片参考适配器 + 响应式移动审批 H5（`card_render.py` 卡片/验签/频控、`card_security.py` v2/v1 解析与验签时间窗/Token 校验、`card_store.py` 按收件人持久去重、`adapter.py` outbox 推卡与回调裁决、`h5_pages.py`/`h5_api.py` H5 页面与参数透传、`feishu_card.py` FastAPI 应用） | 整个目录拷进你的项目；接真租户看目录内 `README.md`（注入 `encrypt_key` 与 `sender`） |
 | `scaffold/templates/` | 脚手架模板源（`python-fastapi`：`manifest.json` 标 E 引擎接线面 / H 宿主业务面） | 一般不手拷，走 `procedo scaffold new --from <解包目录>` |
 | `designer/` | 流程图可视化与实例审计设计器源码（另含免 Node 构建的 `dist-lib/` 预构建产物；sdist 已排除 `node_modules`/`dist`/`.vite`） | 拷 `designer/` 进仓库改造，或用 `dist-lib` 直接挂载；后端挂 `register_designer_routes`（见上一节） |
 | `conformance/` | 契约套件 world 测试夹具的仓库镜像（与 wheel 内 `procedo/contrib/conformance/world/` 逐字节一致） | 仅作查看对照；跑套件直接用包内 world，无需先取 sdist |
@@ -650,13 +650,13 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 
 照 `examples/feishu_card/` 抄一份新目录（例如 `my_im_card/`），按下面清单逐条落地，**平台差异留在适配器里，不提前抽抽象基类**：
 
-1. **身份映射**：IM 用户 id（如飞书 `open_id`）→ 引擎主体裸 id 必须查绑定表；未绑定默认拒办并引导登录绑定（参考实现里生产设 `allow_unmapped_passthrough=False`）。
+1. **身份映射**：IM 用户 id（如飞书 `open_id`）→ 引擎主体裸 id 必须查绑定表；未绑定默认拒办并引导登录绑定（参考实现默认 `allow_unmapped_passthrough=False`，且默认强制非空 `encrypt_key` 验签 + ±5 分钟时间窗与可选 `verification_token`，无密钥仅可显式 `demo_mode=True` 本地演示）。
 2. **越权必拒（`may_act`）**：按钮 value 里的 `actor` 不可信，主体只能取回调验签后的操作人，再用 `hostkit.may_act` 判是不是当前办理人/候选池成员（与 Web 端同一守卫）。
 3. **已处理回执**：办结/重复/迟到的回执分四类——`ok`（已处理）、`already_handled`（任务已不在可办态，先查 `get_task` 现况再答）、`forbidden`（越权）、`retry`（其他引擎错误），用 `hostkit.card_receipt` 统一映射，**迟到点击绝不抛 500**。
 4. **3 秒回执预算**：先执行本地引擎事务（实测 SQLite 单事务 p95 仅约 3–6ms），回调同步返回平台要求的 toast/更新回执；不要在回执前同步调用外部短信/邮件等慢接口。
 5. **先回执、后更新卡片**：卡片置灰/改文案放到响应发出之后（如 FastAPI `BackgroundTasks` 调 `defer`），失败不影响已发出的回执。
 6. **更新频控与有效期**：飞书硬约束是「更新卡片的 token 30 分钟内最多 2 次」和卡片交互有效期（参考默认 14 天）——超预算跳过更新记台账，超期或复杂动作（驳回理由、转办、协办等）统一回执引导到 H5 详情页（`/task/{task_id}`），H5 按钮按引擎 `available_actions` 渲染。
-7. **outbox 推卡幂等**：推卡消费 `task_created` 事件必须经 `OutboxConsumer` + `IdempotentSink`（事件 id 幂等）并按 `task_id` 去重；候选池任务（`assignee=""`）用 `pool_recipients` 展开收件人，且池卡按钮给 `claim`（认领）而不是直接 `complete`。
+7. **outbox 推卡幂等**：推卡消费 `task_created` 事件必须经 `OutboxConsumer` + `IdempotentSink`（事件 id 幂等）并按 `(task_id, 收件人)` 持久化去重（进程重启不重复推）；候选池任务（`assignee=""`）用 `pool_recipients` 展开收件人，且池卡按钮给 `claim`（认领，成功文案「已认领，待办理」）而不是直接 `complete`。更新卡片频控 key 用 v2 `event.token`（v1 用 `msg_id`），绝不拿应用级 Verification Token 当更新凭证。
 
 ## 错误处理表
 
