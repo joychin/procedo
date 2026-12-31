@@ -33,6 +33,7 @@ from procedo.definitions.validator_rules import (
     check_variables_and_org,
     check_wait_nodes,
 )
+from procedo.definitions.validator_subprocess import check_call_activity
 from procedo.errors import DefinitionError
 
 if TYPE_CHECKING:
@@ -124,6 +125,7 @@ def validate_definition(
     check_graph_lints(definition, warning)
     check_branch_rules(definition, error, warning)
     check_error_handling(definition, error, warning)
+    check_call_activity(definition, error, warning)
     check_advance_policy(definition, warning)
     check_deadlines(definition, error, warning)
     check_node_semantics(definition, error, warning)

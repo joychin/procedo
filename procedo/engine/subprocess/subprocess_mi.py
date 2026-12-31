@@ -125,11 +125,13 @@ def _terminate_running_children(ctx: NodeContext, children: list[Any]) -> None:
     suspended/paused 子不终止（管理员域）。级联修复：修前直接置 child.state、不 BFS
     ——MI 子自身含子实例时孙实例孤儿 running 且零事件；改用 cascade_terminate
     复用整树语义（先撤光令牌再子先父后落终态、孙事件带 cascade_from）。
+    独立子实例跳过（防御）：「独立 + 阈值」已被设计期 ERROR 拦（规则 4），但草稿
+    直通试跑（``simulate(spec=...)``）不跑校验——提前收工不得砍掉用户要求独立的子。
     """
     from procedo.engine.flow.terminate_cascade import cascade_terminate
 
     for child in children:
-        if child.state != InstanceState.RUNNING.value:
+        if child.state != InstanceState.RUNNING.value or child.independent:
             continue
         cascade_terminate(
             ctx.kernel.engine,

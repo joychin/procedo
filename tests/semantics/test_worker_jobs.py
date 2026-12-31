@@ -127,6 +127,49 @@ def test_lease_expiry_allows_reclaim_by_other_worker(engine: ProcessEngine):
     engine.worker_jobs.complete_job(job_id, worker_id="w-2", output={"by": "w-2"})
 
 
+def test_expired_lease_rejects_original_holder_even_without_reclaim(engine: ProcessEngine):
+    """回归（同步异步收口批 1，方案 §2.4 / 拍板 A「过期即拒、不续租」）：租约过期
+    且**无人重领**时原持有者不可交差——领取-汇报协议唯一真实存在的口子（被他人
+    重领的情形本就由持有者匹配拦住，见上一例）。"""
+    instance_id = engine.runtime.start_process("job_flow", start_user="u_s")
+    job_id = _job(engine, instance_id)
+    engine.worker_jobs.activate_jobs(["http_call"], worker_id="w-1")
+    with engine.session_factory() as session, session.begin():
+        session.get(JobRow, job_id).lease_until = utc_now() - timedelta(seconds=1)
+
+    with pytest.raises(JobStateError, match="租约已"):
+        engine.worker_jobs.complete_job(job_id, worker_id="w-1", output={})
+    with pytest.raises(JobStateError, match="租约已"):
+        engine.worker_jobs.fail_job(job_id, worker_id="w-1", error="过期后报失败")
+    with engine.session_factory() as session:
+        row = session.get(JobRow, job_id)
+        # 仍是 leased、次数未扣：过期不是原持有者能终结的状态，交还给下一次领取
+        assert row is not None and row.state == "leased" and row.retry_count == 0
+    # 让位给新领取者
+    assert [c.job_id for c in engine.worker_jobs.activate_jobs(["http_call"], worker_id="w-2")] == [
+        job_id
+    ]
+    engine.worker_jobs.complete_job(job_id, worker_id="w-2", output={"by": "w-2"})
+
+
+def test_unexpired_lease_reports_normally_and_none_means_unexpired(engine: ProcessEngine):
+    """未过期：原持有者照常汇报；``lease_until`` 为空（旧数据 / 未设）按未过期
+    （第三轮确认 ②）。"""
+    instance_id = engine.runtime.start_process("job_flow", start_user="u_s")
+    job_id = _job(engine, instance_id)
+    engine.worker_jobs.activate_jobs(["http_call"], worker_id="w-1", visibility_timeout_seconds=600)
+    engine.worker_jobs.complete_job(job_id, worker_id="w-1", output={"a": 1})  # 未过期照常
+
+    instance_id2 = engine.runtime.start_process("job_flow", start_user="u_s")
+    job2 = _job(engine, instance_id2)
+    engine.worker_jobs.activate_jobs(["http_call"], worker_id="w-1")
+    with engine.session_factory() as session, session.begin():
+        session.get(JobRow, job2).lease_until = None
+    assert (
+        engine.worker_jobs.fail_job(job2, worker_id="w-1", error="first", retries=1) == "scheduled"
+    )
+
+
 def test_worker_job_invisible_to_internal_tick(engine: ProcessEngine):
     """worker 类 Job 不被内部 timer tick 认领（两套执行面互不干扰）。"""
     instance_id = engine.runtime.start_process("job_flow", start_user="u_s")

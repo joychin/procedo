@@ -396,6 +396,26 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
 }
 ```
 
+## 子流程：等不等、独不独立（两个开关各管一件事）
+
+`call_activity` 把另一个已发布流程当一个节点用。两个布尔字段决定父和子的关系，
+**都不写＝经典同步调用**（父等子办完再往下走；父被终止 / 撤回时子一并取消）：
+
+| 想要 | 写法 | 后果 |
+|---|---|---|
+| 父等结果，父死子死 | 不写（缺省） | `output_mappings` 回写父变量 |
+| 父等结果，但父被终止 / 撤回时子照跑 | `"independent": true` | 父撤回重建会**再起一个**子实例，旧的那个还在跑——要重跑干净就别选它 |
+| 发起即走、不等结果 | `"wait_for_completion": false, "independent": true` | 子实例一建出来父就继续；**没有结果回传**（配 `output_mappings` 发布报错） |
+| 通知 / 催办类「发出去就行」 | 同上 | 子跑完无人收口，查它靠子实例的 `parent_id` 与 `sub_process_started` 事件 |
+
+发布期会拦的三种错配（都实测过）：`wait_for_completion=false` 却没写 `"independent": true`
+（`call_activity.detached_bound`——父会很快走完并把刚发起的子取消）；不等却配了
+`output_mappings`（`output_without_wait`）；`independent=true` 却配了多实例提前收工
+`completion`（`mi_completion_with_independent`——提前收工会砍掉你要求独立的子）。
+
+**旧字段 `is_synchronous` 已删除，写了发布报错**（`call_activity.legacy_is_synchronous`）——它从未被
+引擎消费过，别再生成它。
+
 ## 清单每条都要走一遍（按数据展开的子流程）
 
 「名下资产逐项交接」「订单行逐条审核」这类需求：清单长度不固定，但每一条都要走同一套
@@ -527,7 +547,7 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
 - **外部副作用与补偿**：付款、扣库存、调第三方接口、已发传阅件不会因为数据库事务或撤回而自动回滚；重做时可能执行第二次。**首选方案**是让外部补偿走 **outbox 事件消费者**（订阅撤回相关事件、按 event_id 幂等消费、异步执行冲正/补偿）。不禁止在自定义行为的 `on_withdraw(ctx, reason)` 钩子里直接调外部接口，但它只是 **best-effort**。
 - **撤销钩子失败不阻断撤回**：`on_withdraw` 抛错时，引擎在保存点里回滚该钩子的库内修改并截断其事件，**撤回本身照常完成、源节点照常重新激活**，同时落一条 `node_withdrawal_failed` 事件（详细错误在 payload 里），交开发者或管理员排查处理。不要假设「撤回失败=什么都没发生」或「撤回成功=外部已冲正完毕」。`performs_external_work=True` 的自定义节点未覆写 `on_withdraw` 时，注册时会收到 WARNING。模拟实例不执行 `on_withdraw`。
 - **留痕与一票一撤**：撤回不会改写原 `agree` 行，而是追加一条 `outcome="withdrawn"` 历史行（关联原历史行），所以历史时间线能完整看到「同意→撤回→再同意→再撤回」。有效表决和 `prev_task` 会排除已撤票；同一张原票只能撤一次，但重办产生新票后可以继续撤。
-- **串行会签与等待节点**：串行会签允许撤回——撤回人重新成为当前棒，其后席位（含已办的后缀）按 `serial_roster` 快照在新令牌上依次重办，上游不重办。等待节点重跑会开启新轮次订阅：旧订阅置为 `superseded`（保留行但不再参与 `message_id` 防重），旧 `message_id` 回调在新轮次仍可正常送达；正常未撤回的 `matched` 订阅仍防重。`call_activity` 在途被取消会连带取消其未完结子实例树。
+- **串行会签与等待节点**：串行会签允许撤回——撤回人重新成为当前棒，其后席位（含已办的后缀）按 `serial_roster` 快照在新令牌上依次重办，上游不重办。等待节点重跑会开启新轮次订阅：旧订阅置为 `superseded`（保留行但不再参与 `message_id` 防重），旧 `message_id` 回调在新轮次仍可正常送达；正常未撤回的 `matched` 订阅仍防重。`call_activity` 在途被取消会连带取消其未完结子实例树（`"independent": true` 的子实例除外——它不跟父死，见「子流程：等不等、独不独立」节）。
 
 ## 任务动作：别自己写状态机
 

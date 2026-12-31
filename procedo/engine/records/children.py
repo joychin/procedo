@@ -6,6 +6,10 @@
 不在此处理的两类：终止级联（整树由 terminate_cascade 统一收口，事件带终止
 原因，在此重复会双发终态事件）；多实例提前收工（paused/suspended 子属管理员
 域不动的既定语义）。
+
+**独立子实例**（``independent=true``，创建时定格在实例行）不随父令牌取消：它不参与
+父的撤回 / 终止级联，继续自己的生命周期（归属仍在——parent 指针恒写，跑完无人收口
+靠它可查）。撤回重建会再起一个子实例，旧的独立子仍在跑（BPM 引擎 同此行为）。
 """
 
 from __future__ import annotations
@@ -48,6 +52,7 @@ def cancel_child_instances(
             select(ProcessInstanceRow).where(
                 ProcessInstanceRow.parent_token_id == token.id,
                 ProcessInstanceRow.state.not_in(TERMINAL_INSTANCE_STATES),
+                ProcessInstanceRow.independent.is_(False),  # 独立子实例不随父令牌取消
             )
         )
     )

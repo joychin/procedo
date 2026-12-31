@@ -175,6 +175,13 @@ class ServiceTaskSpec(FlowNode):
 class CallActivitySpec(FlowNode):
     """子流程调用：process_code 指向被调定义；数据映射 M5。
 
+    父等不等 / 子是否绑父树（BPM 引擎 reusable sub-process 两属性模型）：
+    ``wait_for_completion``（缺省 true＝父令牌等全部子实例结算才推进，输出映射
+    此时回写父变量；false＝发起即走、不回传）；``independent``（缺省 false＝绑树，
+    父被终止 / 取消 / 撤回时子一并结算；true＝子不参与父级联，跑完无人收口、靠
+    parent 指针可查）。四组合三种合法：不等 + 绑树非法——父会很快走完并把刚发起的
+    子实例一并取消（validator_subprocess 拦）。归属永不断链：子实例恒写 parent 指针。
+
     出错处理覆盖**子流程在启动命令内失败**（含子流程首节点即失败整笔回滚）
     ——处置后子实例不留痕、父节点按 continue/route 走；子流程进入人工等待后
     再出故障属故障单域（子挂起、父等待，管理员 resolve）。
@@ -185,7 +192,8 @@ class CallActivitySpec(FlowNode):
     binding: Literal["latest", "deployment"] = "latest"  # deployment=部署时须已发布
     # 多实例：按人（subjects）/ 按数据（items）展开，输出按 index 聚合
     multi_instance: CallInstanceConfig | None = None
-    is_synchronous: bool = True
+    wait_for_completion: bool = True
+    independent: bool = False
     input_mappings: dict[str, str] = Field(default_factory=dict)
     output_mappings: dict[str, str] = Field(default_factory=dict)
     on_error: OnError = "fail"

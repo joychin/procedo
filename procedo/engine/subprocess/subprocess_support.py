@@ -134,6 +134,7 @@ def start_sub_process(ctx: NodeContext, spec: CallActivitySpec) -> None:
         parent_id=ctx.instance.id,
         parent_token_id=ctx.token.id,
         simulated=ctx.instance.simulated,  # 模拟递归传播
+        independent=spec.independent,  # 创建时定格：父定义之后改版不影响已存在的子
     )
     ctx.session.add(child)
     ctx.session.flush()
@@ -159,11 +160,19 @@ def start_sub_process(ctx: NodeContext, spec: CallActivitySpec) -> None:
 
 
 def sub_process_finished(ctx: NodeContext, spec: CallActivitySpec) -> bool:
-    """同步子流程：全部子实例结算后父节点完成（输出映射写回父变量）。
+    """父令牌等不等子实例结算（``wait_for_completion``）。
 
-    结算=终态（completed/terminated/cancelled/failed）；paused/suspended 的
-    子实例阻塞父侧——多子场景下其余子完成时，父不得绕过暂停中的兄弟子直通。
+    不等：发起即走——不查子实例状态、不判多实例 ``completion``、不聚合输出，直接
+    放行。短路必须在多实例委派**之前**：MI 路径进 ``mi_finish`` 会按 ``completion=all``
+    等全员结算，把不等的多实例父令牌卡住。输出映射随「不等」一并失效（设计期已拦
+    ``call_activity.output_without_wait``），故不写变量、也不触发节点输出边界③。
+
+    等：全部子实例结算后父节点完成（输出映射写回父变量）。结算=终态
+    （completed/terminated/cancelled/failed）；paused/suspended 的子实例阻塞父侧——
+    多子场景下其余子完成时，父不得绕过暂停中的兄弟子直通。
     """
+    if not spec.wait_for_completion:
+        return True
     assert ctx.token is not None
     children = _children_of(ctx.session, ctx.instance.id, ctx.token.id)
     if spec.multi_instance is not None:

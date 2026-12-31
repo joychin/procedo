@@ -28,7 +28,6 @@
       "name": "合规子流程",
       "kind": "call_activity",
       "process_code": "compliance_check",
-      "is_synchronous": true,
       "input_mappings": {
         "amount": "amount"
       },

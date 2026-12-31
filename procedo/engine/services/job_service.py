@@ -2,8 +2,9 @@
 
 对齐 Zeebe 语义：``activate_jobs`` 批量领活（领到即「租」住，写 worker_id +
 lease_until）；干完 ``complete_job``；失败 ``fail_job``（剩余重试次数由 worker
-自报，指数退避）；**租约到期没交货 → 别人可以重新领**（至少一次交付，worker
-必须自己幂等——文档级承诺）。次数耗尽 → dead-letter + 故障单。
+自报，指数退避）；**租约到期没交货 → 别人可以重新领，原持有者亦不可再汇报**
+（过期即拒、不自动续租；至少一次交付，worker 必须自己幂等——文档级承诺）。
+次数耗尽 → dead-letter + 故障单。
 """
 
 from __future__ import annotations
@@ -268,6 +269,14 @@ class JobService:
     # —— 内部 ——
 
     def _leased_by(self, session: Session, job_id: str, worker_id: str) -> JobRow:
+        """汇报前的持有者校验：状态 leased、持有者匹配、**租约未过期**。
+
+        租约过期即拒（不自动续租）：过期且无人重领时原持有者曾仍可交差成功——
+        这是「领取-汇报」协议唯一真实存在的口子（被他人重领的情形本就被持有者
+        匹配拦住）。续租属引擎替 worker 兜底，不做；过期的活交还给下一次
+        ``activate_jobs``。比较走 ``config.now()``（与租约写入同源），``lease_until``
+        为空（旧数据 / 未设）按未过期。
+        """
         job = session.get(JobRow, job_id)
         if job is None:
             raise JobStateError(f"Job 不存在：{job_id}")
@@ -275,4 +284,10 @@ class JobService:
             raise JobStateError(f"Job {job_id} 由其他 worker 持有（{job.worker_id}）")
         if job.state != "leased":
             raise JobStateError(f"Job {job_id} 状态 {job.state!r} 不可汇报（须先 activate）")
+        lease_until = job.lease_until
+        if lease_until is not None and lease_until < self._engine.config.now():
+            raise JobStateError(
+                f"Job {job_id} 租约已于 {lease_until.isoformat()} 过期"
+                f"（持有者 {worker_id}）——不可汇报，等待被重新领取"
+            )
         return job

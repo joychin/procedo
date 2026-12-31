@@ -152,7 +152,10 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
         "palette": [{"label": "子流程", "defaults": {"process_code": ""}}],
         "form_groups": [
             {"title": "基础", "fields": ["name"]},
-            {"title": "子流程", "fields": ["process_code", "binding", "is_synchronous"]},
+            {
+                "title": "子流程",
+                "fields": ["process_code", "binding", "wait_for_completion", "independent"],
+            },
             {
                 "title": "多实例(按主体或按数据展开)",
                 "fields": ["multi_instance"],
@@ -167,6 +170,8 @@ BUILTIN_UI: dict[str, dict[str, Any]] = {
         ],
         "field_labels": {
             "binding": "绑定方式",
+            "wait_for_completion": "等子流程办完再往下走(关掉=发起即走,不回传结果)",
+            "independent": "父流程被终止 / 撤回时,子流程继续跑",
             "on_error": "出错时(子流程在启动命令内失败才适用;缺省=挂起+故障单)",
             "error_mappings": (
                 "出错时写入父流程的变量(变量名 → CEL;可用 error.code / error.message)"

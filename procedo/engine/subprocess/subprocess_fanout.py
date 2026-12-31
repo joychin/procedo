@@ -153,6 +153,7 @@ def _new_child(
         parent_id=ctx.instance.id,
         parent_token_id=ctx.token.id,
         simulated=ctx.instance.simulated,  # 模拟递归传播
+        independent=spec.independent,  # 创建时定格（同单子路径 start_sub_process）
         parent_index=parent_index,  # index 对齐聚合的锚
     )
     ctx.session.add(child)

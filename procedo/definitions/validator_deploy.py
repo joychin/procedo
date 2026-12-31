@@ -29,6 +29,11 @@ from typing import TYPE_CHECKING, Any
 from procedo.definitions.builtin import KIND_CALL_ACTIVITY, KIND_CC_TASK, KIND_SERVICE_TASK
 from procedo.definitions.builtin import KIND_USER_TASK as _KIND_USER_TASK
 from procedo.definitions.validator import IssueLevel, ValidateIssue
+from procedo.definitions.validator_subprocess import (
+    LEGACY_SUBPROCESS_RULE,
+    has_legacy_subprocess_key,
+    legacy_subprocess_message,
+)
 from procedo.expr.cel import (
     FormulaError,
     _parse,  # cel.py 行数红线，字面量提取住本模块
@@ -97,6 +102,18 @@ def check_deploy_references(
     for node in definition.nodes:
         if node.kind == KIND_CALL_ACTIVITY:
             _check_call_target(definition, node, session, issue)
+            if has_legacy_subprocess_key(node):
+                # 旧键双保险：deploy 已先跑设计期 assert_deployable，这里兜绕过它的
+                # 调用路径。必须显式 ERROR——issue() 缺省级别是 WARNING、只有 strict
+                # 才升级，走它会变成空操作
+                issues.append(
+                    ValidateIssue(
+                        IssueLevel.ERROR,
+                        LEGACY_SUBPROCESS_RULE,
+                        legacy_subprocess_message(node.code),
+                        node=node.code,
+                    )
+                )
         elif node.kind == KIND_SERVICE_TASK:
             action = getattr(node, "action", "") or ""
             if action and action not in handlers:

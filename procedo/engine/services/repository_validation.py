@@ -37,8 +37,11 @@ class RepositoryValidationMixin:
         REST「只校验不发布」端点与 deploy 响应 warnings 共用——与 deploy
         事务内两道校验同入参同严格度（目录配置/表达式函数注册表/
         strict_deploy_validation 全部联动），发布时会看到的判定一次看全。
+        两层都报的同一条（部署期对个别规则做双保险，如子流程旧键拒绝）
+        只保留一份，保持首次出现顺序。
         """
-        return [*self.validate(definition), *self.validate_deploy_preview(definition)]
+        merged = [*self.validate(definition), *self.validate_deploy_preview(definition)]
+        return list(dict.fromkeys(merged))
 
     def assert_deployable(self, definition: ProcessDefinition) -> None:
         """deploy 前置：设计期 ERROR 即抛 InvalidDefinition——与 validate() 同入参。

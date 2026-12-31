@@ -136,7 +136,6 @@ def test_subprocess_output_mapping_boundary(tmp_path):
             "sub",
             "子流程",
             process_code="contract_child",
-            is_synchronous=True,
             output_mappings={"amount": "amount"},  # 子 amount → 父 amount（number）
         )
         .end()

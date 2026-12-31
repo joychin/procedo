@@ -44,6 +44,9 @@ class ProcessInstanceRow(Base):
     simulated: Mapped[bool] = mapped_column(Boolean, default=False)
     # 多实例子流程的迭代序号（index 对齐聚合的锚；单子/非子流程为 None）
     parent_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 独立子实例（call_activity.independent=true 带出）——不参与父的撤回 / 终止级联；
+    # 创建时定格，非子实例恒 False
+    independent: Mapped[bool] = mapped_column(Boolean, default=False)
     # 结果信封 FlowResult{outcome, code, message, data}（流程响应契约）：结束节点求值落库，
     # completed 恒有值；cancelled/terminated/suspended/running 为 NULL
     result: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

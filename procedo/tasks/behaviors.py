@@ -176,8 +176,11 @@ class ServiceTaskBehavior(NodeBehavior):
 
 
 class CallActivityBehavior(NodeBehavior):
-    """子流程节点（完整数据映射在 M5；M1 占位：同步启动子实例并等待）。
+    """子流程节点：启动子实例（输入映射），按 ``wait_for_completion`` 决定父令牌等不等。
 
+    等（缺省）：全部子实例结算后父节点完成，输出映射回写父变量。不等：发起即走，
+    ``try_complete`` 恒真（不查子、不回传）。``independent`` 只影响级联——由子实例行
+    的同名列承载（创建时定格），行为本身不读它。
     子实例已跑过＝对外事实（其内部动作不可撤销），外部补偿优先走 outbox。
     """
 

@@ -50,7 +50,7 @@ v0.3.0 起产品由 flowork 改名 procedo（拉丁语「我推进」，process 
 | 表 | 内容 |
 |---|---|
 | wf_process_definition | 定义（code+major+revision、content_hash、发布后不可变） |
-| wf_process_instance | 实例（definition_snapshot 快照；version 乐观锁；deadline_at；simulated=模拟隔离；parent_index=MI 迭代序——actor_context 在 wf_task_history 非本表） |
+| wf_process_instance | 实例（definition_snapshot 快照；version 乐观锁；deadline_at；simulated=模拟隔离；parent_index=MI 迭代序；independent=独立子实例（不参与父级联，创建时定格）——actor_context 在 wf_task_history 非本表） |
 | wf_token | 令牌（三计数：item/approve/disapprove；reject_flag） |
 | wf_task / wf_task_history | 待办（活表）/ 已办（append-only，驳回复活不删不改历史） |
 | wf_cc_task | 传阅件（含已读） |
@@ -90,7 +90,10 @@ PROCEDO_DB=/path/prod.db uv run alembic revision -m "..."  # 新增量迁移（a
 
 **常规从 PyPI 0.4.0 升级**：`0005` 是 0.4.0 迁移 head（`0010_instance_result`）的祖先节点，
 正常执行过 0.4.0 迁移的库只在 `alembic_version` 记录 `0010_instance_result`，直接
-`PROCEDO_DB=/path/prod.db uv run alembic upgrade head` 即可沿 `0010 → 0011 → 0012` 升级（实测通过）。
+`PROCEDO_DB=/path/prod.db uv run alembic upgrade head` 即可沿 `0010 → 0011 → 0012 → 0013` 升级（到 `0012` 实测通过）。
+`0013_instance_independent`（0.6.0，加 `wf_process_instance.independent` NOT NULL）带幂等守卫（基线 create_all 已含则跳过）、
+不加 `server_default`、不回填：表里已有实例行时 SQLite / PostgreSQL 都会拒绝无默认值的 NOT NULL 加列——按「开发早期、
+无老数据」前提处理，带实例数据的旧开发库请重建。
 三点说明：
 1. **旧 `org_*` 目录表原样保留**：0.4.0 库里的 6 张 `org_*` 表结构与新示例 `examples.org_directory`
    完全一致；继续用示例的 `DirectoryStore(engine.session_factory)` 装配即可保留原有目录数据，内核不再读写它们。
@@ -116,7 +119,7 @@ PROCEDO_DB=/path/prod.db uv run python -c "import sqlalchemy as sa, os; \
   c.execute(sa.text('DROP TABLE IF EXISTS wf_designer_draft')); c.commit(); c.close()"
 # 2. --purge 忽略库中无法定位的 0005 标记，直接重写为现链上的 0004
 PROCEDO_DB=/path/prod.db uv run alembic stamp --purge 0004_drop_agent
-# 3. 正常升级到最新 head（0012）
+# 3. 正常升级到最新 head（0013）
 PROCEDO_DB=/path/prod.db uv run alembic upgrade head
 ```
 

@@ -112,7 +112,7 @@ designer/             流程设计器前端（React Flow + zustand + Vite，源�
 scaffold/templates/   python-fastapi 脚手架模板（含 pui 纯 CSS 组件）
 conformance/          契约套件的流程与组织样例（flows/ org.yaml）
 skills/procedo-integration/   AI 集成 Skill（SKILL.md；配方有实跑守卫 tests/test_skill_recipes.py）
-migrations/           Alembic：0001_baseline 与 create_all 同源 … 单 head 0012_token_count_base
+migrations/           Alembic：0001_baseline 与 create_all 同源 … 单 head 0013_instance_independent
 docs/                 manual/(13 章) API.md integration.md product/(范围权威) agents-history.md
 docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档，.gitignore 不入库
 ```
@@ -165,7 +165,9 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   `conformance`（pytest + httpx + fastapi）、`jobs`（apscheduler）、`migrations`（alembic）。wheel 只含 `procedo/`；
   周边资产（`examples/` 参考工程、`designer/` 源码、`scaffold/templates/`、`skills/`、`conformance/` 样例、`docs/`）
   随 sdist 分发，宿主用 `procedo assets fetch` / `scaffold new --from` 取用。
-- 迁移：Alembic 单 head `0012_token_count_base`；旧库升级与链外版本恢复见 `docs/integration.md`。
+- 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
+  新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
+  NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
 - 测试规模：默认套件 1786；示例四套件 307（org_directory 38 / rest 182 / web 83 / mcp 4）；randomized 3、
   needs_http 6、needs_postgres 21。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
@@ -187,7 +189,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 3. 口头挂账（未落设计文档）：批量审批进 0.6.0；`tasks/` 改名暂缓。
 4. 待拍板：`docs_research/engine-v1空头承诺处置建议-2026-10.md` 六项（business_object / 审计哈希链 / 任务页 /
    docker / webhook / CLI apply）。
-5. 已知未修观察：`CallActivitySpec.is_synchronous` 引擎零消费（设计器可勾，运行期恒等待子实例结算）。
+5. ~~已知未修观察：`CallActivitySpec.is_synchronous` 引擎零消费~~ → 已随同步异步收口批 1 删除，换
+   `wait_for_completion` / `independent` 两属性（BPM 引擎 模型，设计期 / 部署期显式拒绝旧键）。
 
 ## 历史与留档
 

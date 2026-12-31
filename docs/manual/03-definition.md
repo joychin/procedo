@@ -308,7 +308,8 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 |---|---|---|---|---|
 | `process_code` | str | 可选 | `""` | 被调定义的 code。查无（binding=latest）：部署期 L3 WARNING，运行期启动子流程时报未发布错（命令回滚，**无故障单**）；空：设计期不报，运行期同样报未发布错 |
 | `binding` | str | 可选 | `"latest"` | `latest`：运行期解析最新已发布版；`deployment`：部署父时子必须已发布（L3 ERROR 硬拦）。注意 binding **不锁运行期版本**——deployment 也只是部署期校验加严，进节点时仍解析最新 published |
-| `is_synchronous` | bool | 可选 | `true` | 调用恒为同步（父节点等子流程结算才推进）；字段保留，当前无异步形态 |
+| `wait_for_completion` | bool | 可选 | `true` | 父节点等不等子实例结算。`false`＝发起即走、不回传结果（不能配 `output_mappings`；必须配 `independent: true`）。四组合与后果见第 8 章「子流程」 |
+| `independent` | bool | 可选 | `false` | 父被终止 / 取消 / 撤回时子实例是否一并结算。`false`＝绑树（父死子死）；`true`＝独立，子不参与父级联、跑完无人收口（`parent_id` 仍可查）。不能配多实例提前收工（`completion`） |
 | `input_mappings` | 映射 | 可选 | `{}` | 进入子流程时求值（**父上下文**），结果注入子实例变量 |
 | `output_mappings` | 映射 | 可选 | `{}` | 子流程完成时求值（**子上下文**），结果回写父实例变量 |
 | `multi_instance` | 对象 | 可选 | 无（＝单次调用） | 多实例配置（子字段见下表） |
@@ -456,6 +457,11 @@ schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 | `user_task.originator_policy_conflict` | ERROR | 同时声明 `auto_pass_originator` 与 `originator_to_manager`（发起人那一席是跳过还是换人只能选一） |
 | `user_task.originator_to_manager_without_org` | WARNING | 声明了 `originator_to_manager` 但组织目录未配置（运行期取不到上级＝技术故障） |
 | `node.field.unknown` | WARNING | 节点声明外字段（拼错的键被扩展袋静默收下——就地改名，或放 `properties`） |
+| `call_activity.detached_bound` | ERROR | 子流程同时设 `wait_for_completion=false` 与 `independent=false`（不等 + 绑树非法：父会很快走完并把刚发起的子实例一并取消） |
+| `call_activity.output_without_wait` | ERROR | 子流程不等子流程办完（`wait_for_completion=false`）却配了 `output_mappings`（不等就没有结果回传） |
+| `call_activity.mi_completion_without_wait` | ERROR | 子流程不等却配了多实例提前收工公式（父不等时阈值无意义） |
+| `call_activity.mi_completion_with_independent` | ERROR | 子流程独立（`independent=true`）却配了多实例提前收工公式（提前收工会砍掉要求独立的子实例） |
+| `call_activity.legacy_is_synchronous` | ERROR | 子流程写了已删除的字段 `is_synchronous`（从未被引擎消费；`true` / `false` 一律拒绝——它已被 `wait_for_completion` / `independent` 取代） |
 | `response.formula.invalid` / `response.variable.unknown` / `response.task_unavailable` | ERROR | 响应映射表达式语法错 / 引用未声明变量 / 用了该位点不可用的保留词 |
 | `response.schema.invalid` | ERROR | `response.data_schema` 不是合法 JSON Schema |
 | `on_error.kind_unsupported` | ERROR | 服务任务/子流程之外的节点声明了出错处理（其它节点的失败是图纸缺陷，兜底救不了） |

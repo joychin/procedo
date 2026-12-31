@@ -10,8 +10,13 @@
 2. **公开面删 `InvocationNotSupportedError`**（108 → 107 符号）。宿主若 `from procedo.api import InvocationNotSupportedError` 会 ImportError——该错误不再发生，删掉对应捕获即可。
 3. **`RuntimeService.start_process_result(...)` 不再有 `sync` 参数**（它不再改变任何行为）。REST `body.sync` / MCP `sync` 入参 / CLI `--sync` **不变**。
 4. **版本判定规则 R5「调用方式破坏」退役**（`BREAKING_RULES` 不再含 `R5_invocation`；编号不复用，`R6_response_contract` 保留原名——规则名是 `triggered_rules` 输出的一部分）。
+5. **`call_activity` 节点的 `is_synchronous` 键已删除——写了即发布被拒**（新 ERROR `call_activity.legacy_is_synchronous`，`true` / `false` 一律）。它从未被引擎消费（运行期恒等待子实例结算），由两个真被消费的属性取代：`wait_for_completion`（缺省 `true`，父等不等子结算）与 `independent`（缺省 `false`，父被终止 / 取消 / 撤回时子是否一并取消）。**缺省值＝现行行为，存量定义不写新字段即零变化。** 新增设计期 ERROR：不等 + 绑树（`call_activity.detached_bound`）、不等却配 `output_mappings`（`output_without_wait`）、不等却配多实例提前收工（`mi_completion_without_wait`）、独立却配多实例提前收工（`mi_completion_with_independent`）。多实例 + 不等合法（按 BPM 引擎 保留：N 个子实例各自跑，父立即继续）。
+6. **数据库迁移新增 `0013_instance_independent`**（`wf_process_instance.independent` NOT NULL；幂等加列、不回填）。表里已有实例行时 SQLite / PostgreSQL 都会拒绝无默认值的 NOT NULL 加列——按「开发早期、无老数据」前提处理，带实例数据的旧开发库请重建；空库与无实例行的库 `alembic upgrade head` 即可。
+7. **外部 worker 的 Job 租约过期即拒汇报**（`complete_job` / `fail_job` 抛 `JobStateError`，不自动续租）。此前租约过期且无人重领时原持有者仍可交差；现在过期的活一律交还给下一次 `activate_jobs`。慢了一拍的 worker 会白干一次、需重投——按 `visibility_timeout_seconds` 留够余量。
 
 - **同步异步收口批 0 · 删除调用方式声明**：定义层 `invocation` / `Invocation` 类型、`invocation.sync.*` 设计期校验、`check_sync_subprocesses` 部署期核验（含 `BLOCKING_KINDS` / `blocking_nodes`）、`semantic_diff` 的 invocation 差异项、设计器「调用方式」节（`InvocationResponseSection` → `ResponseContractSection`，只保留响应契约）一并删除。设计稿 `docs/product/kernel-v2/sync-invocation-design.md` 保留并标注作废（`response` 契约与结果信封部分仍准确）。回归：`tests/test_sync_invoke_projections.py::test_spec_rejects_retired_invocation_key`。
+
+- **同步异步收口批 1 · `call_activity` 两属性 + 锁过期校验**：BPM 引擎 reusable sub-process 模型落地——四组合三种合法（等 + 绑树 / 等 + 独立 / 不等 + 独立）。**不等**＝发起即走：父令牌立即完成并路由、父实例可先 `completed`，子跑完只落 `sub_process_completed` 事件，不回传输出。**独立**子实例不参与父的撤回 / 终止级联（撤回、驳回、竞速落败、故障跳过、管理员取消 / 挪动 / 强制完成、实例完成收尾、terminate / cancel、实例时限——全部路径），自己的后代归自己的生命周期，`parent_id` 归属永不断链；父撤回重建会**再起一个**子实例、旧的独立子继续跑（BPM 引擎 同此行为，要重跑干净请用绑树）。`independent` 在子实例创建时定格（父定义之后改版不影响已存在的子）。旧键 `is_synchronous` 设计期 + 部署期双保险显式拒绝（`pre_deploy_issues` 对两层同一条去重）；设计器子流程表单两个新开关（「等子流程办完再往下走」/「父流程被终止 / 撤回时，子流程继续跑」）。`JobService._leased_by` 补租约过期校验（见升级必读 7）。回归：`tests/semantics/test_subprocess_sync_async.py`（44 例）、`test_worker_jobs.py`（+2）、`test_alembic.py`（+2）。
 
 ## 0.5.1 — 深链推进迭代化与回滚工作栈修复（2026-12-31）
 

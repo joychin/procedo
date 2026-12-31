@@ -10,7 +10,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 
 from procedo.persistence.db import create_schema
 from procedo.persistence.orm import Base
@@ -74,3 +74,53 @@ def test_orm_metadata_matches_migration_head(tmp_path: Path):
     finally:
         engine.dispose()
     assert diff == [], f"ORM 元数据与迁移 head 漂移：{diff}"
+
+
+def _column(db_path: Path, table: str, name: str) -> dict | None:
+    insp = inspect(create_engine(f"sqlite:///{db_path}"))
+    return next((c for c in insp.get_columns(table) if c["name"] == name), None)
+
+
+def test_migration_0013_adds_independent_column_from_previous_head(tmp_path: Path):
+    """0013_instance_independent（同步异步收口批 1）：空库升到 head、停在旧 head 的
+    既有库再升，``wf_process_instance.independent`` 都是 NOT NULL；create_all 新库同列。
+
+    两件事钉死：① **幂等守卫不可省**——基线 0001 是 create_all **当前**元数据，新库
+    建表已含本列，0013 必须跳过（拍板原文「裸 add_column」实施时实测撞 duplicate
+    column，见迁移 docstring 的偏离说明）；② 既有库补列后与 ORM 同形。
+    不加 server_default、不回填是拍板：带实例行的旧库在 SQLite 上会被
+    ``Cannot add a NOT NULL column with default value NULL`` 拒绝，属「开发早期、无
+    老数据」前提下接受的代价。
+    """
+    # 空库一步到 head：基线已带列，0013 幂等跳过、不撞 duplicate column
+    fresh = tmp_path / "fresh.db"
+    command.upgrade(_cfg(fresh), "head")
+    column = _column(fresh, "wf_process_instance", "independent")
+    assert column is not None and column["nullable"] is False
+
+    # 既有库（停在 0012、表里没有本列）：升到 0012 后删列模拟，再升 head 由 0013 补回
+    legacy = tmp_path / "legacy.db"
+    command.upgrade(_cfg(legacy), "0012_token_count_base")
+    engine = create_engine(f"sqlite:///{legacy}")
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE wf_process_instance DROP COLUMN independent"))
+    engine.dispose()
+    assert _column(legacy, "wf_process_instance", "independent") is None
+    command.upgrade(_cfg(legacy), "head")
+    column = _column(legacy, "wf_process_instance", "independent")
+    assert column is not None and column["nullable"] is False
+
+    # create_all 建库路同源
+    created = tmp_path / "created.db"
+    engine = create_engine(f"sqlite:///{created}")
+    create_schema(engine)
+    engine.dispose()
+    assert _column(created, "wf_process_instance", "independent") is not None
+
+
+def test_single_alembic_head_is_0013():
+    """Alembic 单 head 守卫：head 恰为 0013_instance_independent。"""
+    from alembic.script import ScriptDirectory
+
+    script = ScriptDirectory.from_config(_cfg(Path("x.db")))
+    assert script.get_heads() == ["0013_instance_independent"]

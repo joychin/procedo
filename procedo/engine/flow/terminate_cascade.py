@@ -8,6 +8,10 @@ cancel_process、实例时限策略（jobs/strategies cancel/terminate）。
 MI 提前收工（subprocess_mi._terminate_running_children）不走本件：那是完成
 语义的「提前下班」（paused/suspended 子属管理员域不动），不是
 管理员砍树——树一旦被砍，暂停中的子同样随树终态。
+
+**独立子实例**（``independent=true``）不在树里：BFS 收集后代时跳过它、也不把它的 id
+放进 frontier——它自己的后代归它自己的生命周期。它仍带 parent 指针可查、自己的
+事件与故障单照常；父被撤回重建会再起一个子实例，旧的独立子继续跑（BPM 引擎 同此）。
 """
 
 from __future__ import annotations
@@ -57,7 +61,8 @@ def cascade_terminate(
     from procedo.events.domain import DomainEvent
 
     kernel = engine.kernel_for(ctx)
-    # 1) 收集未结算后代（BFS；环由 seen 剪枝兜底——定义层已拒环，防御性）
+    # 1) 收集未结算后代（BFS；环由 seen 剪枝兜底——定义层已拒环，防御性）。
+    #    独立子实例不进树：既不收集、也不进 frontier（其后代归它自己的生命周期）
     descendants: list[ProcessInstanceRow] = []
     frontier = [root.id]
     seen = {root.id}
@@ -67,6 +72,7 @@ def cascade_terminate(
                 select(ProcessInstanceRow).where(
                     ProcessInstanceRow.parent_id.in_(frontier),
                     ProcessInstanceRow.state.not_in(_SETTLED),
+                    ProcessInstanceRow.independent.is_(False),
                 )
             )
         )
