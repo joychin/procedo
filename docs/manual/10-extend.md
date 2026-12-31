@@ -133,7 +133,8 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
   发起人重报声明 `RebuildStrategy.RESUBMIT`；并行会签声明 `RebuildStrategy.PARALLEL_INHERIT`
   在原令牌经同意侧完结时继承原轮计数基数（应办数不变、同意数减一，只重开撤回人一席，
   绝对门槛出口因此仍然可达）。自定义行为若需新重建形态，实现同签名策略对象注册到
-  `EngineConfig.withdraw_strategies` 并让 `plan_withdraw_rebuild` 返回对应策略名即可。- `on_task_completed(ctx, task_id, outcome)`：本节点的任务办结时（串行会签
+  `EngineConfig.withdraw_strategies` 并让 `plan_withdraw_rebuild` 返回对应策略名即可。
+- `on_task_completed(ctx, task_id, outcome)`：本节点的任务办结时（串行会签
   推进下一棒用）；
 - `get_outgoing(ctx)`：定制路由出口（branch 的 first_match 就这么实现）；
 - 类属性契约：`spec_cls`（绑定的 Spec 类型，注册时校验配对）、

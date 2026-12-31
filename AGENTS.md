@@ -1616,3 +1616,16 @@ P3 review 收口（同日）：`new_token_id` 恒非 None（原地减票即原�
 **behavior.py 行为契约全量评审整改批 S0–S5（2026-12-30，隔离 worktree 分支 `refactor/behavior-contract`）**：
 用户拍板「撤回重建选 B 策略注册表、行为无状态＋显式载体」。① S0：`NodeBehavior.__doc__` 归位（原标志覆盖 docstring 修复）、四标志补 `: bool`、契约三条款入 docstring、`WithdrawReason` StrEnum。② S1：`NodeContext` 基类契约补齐（`session`/`instance`/`kernel` 非 Optional property、`variables` 无 setter 只读引用、`routing_extra`/`failure` 与五受控原语），`spec_cls` 在 `NodeBehavior.__init__` 与 `NodeRegistry.register` 双重配对，内置行为删尽 `assert isinstance` 与 `# type: ignore`。③ S2：`routing.route_outgoing`/`outgoing_functions` 收敛全路由装配。④ S3/S4：完成序列唯一收口 `kernel_flow.complete_token_and_route`（新文件 `engine/kernel_flow.py`，`kernel.py` 薄委托守 ≤300 行），`ErrorExitBehavior`/`ErrorExit.routing_override`/`WaitBehavior.resolution`/`behavior_override` 退役，自动通过纳入死循环防线。⑤ S5：`WithdrawRebuildPlan` 纯数据化 `{strategy, participants}`（`mode`/`reject_flag`/`inherit_counts` 删），新文件 `engine/withdraw_strategies.py`（Protocol+四内置策略+`WithdrawRebuildRegistry`+工厂）挂 `EngineConfig.withdraw_strategies`，`task_rework` 零策略分支，支持第三方第 5 策略零引擎改动扩展。公开面 `API_VERSION` 1.3→**1.4**、符号 **104→108**（+`RebuildStrategy`/`WithdrawReason`/`WithdrawRebuildPlan`/`WithdrawRebuildStrategy`）。测试 **1998 passed**（基线 1985+净增 13），五道门 + randomized 30/80 迭代全绿。
 **合回 `main` 状态（2026-12-31）**：S0–S5 已合回 `main`（前置撤回 v3 提交 `70977d8`，正式合并 14 冲突路径按 `behavior-contract-review-report.md` F-P2-08 节原则解冲突，保留 F-P1-01 `assert_source_round_current` 守卫与 F-P1-02 加签修复；合并快照实测 2032 passed，公开面 1.4 / 108 符号）。
+
+**全仓 review 修复批（2026-12-31，七路并行深读未推送的 28 提交后修复）**：
+1 P1 + 6 P2 全修：① scaffold check/apply 的 reference 全树扫描按锁内既有 `reference/` 项门控——
+修前未引入 todo_center 的项目把上游参考实现判成 host 归属 `upstream_added`，`template.version`
+被永久卡死（review 端到端实证）；② `resolve_payload_write`（wait output_mappings / 消息
+correlate 共用）补 `native_mapping_value` 归一——修前 celpy BoolType 落实例变量被布尔 input
+契约误拒、`[true, false]` 同命令内读值即 `[1, 0]`；③ feishu 签名比较字节化（非 ASCII 头
+TypeError 裸 500 → 401 原因码）+ **AES 加密信封解密**（官方事件订阅方案：sha256(encrypt_key)
+为 key、前 16 字节 IV、PKCS7；修前真租户回调静默不可处理、URL 配置完不成；依赖 dev 组显式
+`cryptography`）；④ assets 三级回退捕获 `http.client.HTTPException`（截断响应降级下一层而非
+中止整链）；⑤ S0–S5 合并解坏的三处文档（撤回设计稿 §5.2 整节与流程图、API.md 两处熔行、
+manual 10 一处熔行）+ API.md `paged_tasks` 互认注记；⑥ feishu 死代码（`_check_sig`/`_step`）
+与 H5 列表页 `esc()`。所有修复带红绿验证回归测试（新测试在修前代码上实测红）。
