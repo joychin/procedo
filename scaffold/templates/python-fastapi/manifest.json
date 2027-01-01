@@ -1,10 +1,11 @@
 {
   "name": "python-fastapi",
-  "version": "2",
+  "version": "3",
   "owners": {
     "app/procedo_engine.py": "engine",
     "app/procedo_host.py": "engine",
     "static/pui": "engine",
+    "static/todo-center": "host",
     "conformance": "engine",
     "tests/test_conformance.py": "engine",
     "procedo-conformance.json": "engine"

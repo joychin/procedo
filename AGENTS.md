@@ -172,7 +172,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1875；示例四套件 307（org_directory 38 / rest 181 / web 84 / mcp 4）；randomized 3、
+- 测试规模：默认套件 1912；示例四套件 307（org_directory 38 / rest 181 / web 84 / mcp 4）；randomized 3、
   needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
@@ -187,6 +187,11 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   落地后 review 修复批同日提交：重试耗尽保留 handler 抛的错误类型与码（修前 `NodeError` 被包成裸
   `EngineExecutionError`、出错连线按码分流走错分支）、`sql_execute` 列值 JSON 归一（PG 驱动类型）、
   `http_request` 非 2xx 即失败、`REQUIRES_PROCEDO_API` 八处升 3.0 + 守卫钉主版本（见「提交与协作纪律」）。
+- **todo_center 可挂载化（拍板 A 首批已落地，未发版）**：E 纯 JSON 待办路由单源在模板 `app/procedo_host.py`
+  （`build_router(..., api_prefix="/api")` 只返 router，不写 state / 异常表 / `/`；`install_error_handlers` 宿主显式调），
+  参考实现 `examples/todo_center/procedo_host.py` 与 `static/todo-center/` 为逐字节副本（守卫测试钉住）；H 管登录、
+  业务单据、表单/详情与 HTML 壳，`static/todo-center` 标 H、模板版本 `3`；默认模板 `/` 内置完整待办页面，
+  `--with todo-center` 仅另拷 `reference/` 对照。设计：`docs/product/todo-center-mountable-design.md`。
 
 ## 下一步与挂账
 
@@ -198,10 +203,14 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
    钩子与事件顺序全部逐帧对齐；全量套件 + randomized 100 迭代 + edge 竞态 + examples 四套件 + 五道门全绿。
    `test_deep_chain_guard.py` 改钉「长链可跑完」（300 节点 × 栈上限 600、千节点），
    `RecursionError → EngineExecutionError` 兜底保留为残余递归最后防线（`ops.py` 注释同步）。
-2. **`person_key` 归一批**（2026-12-31 拍板进 backlog、暂不改运行代码）：`unclaim` 认领人核对、
+2. **周边下一批：`designer` 子应用挂载集成**（2027-01-01 拍板 A 第二批，见
+   `docs/product/todo-center-mountable-design.md` §5）：独立子 FastAPI `app.mount("/designer", ...)`、
+   前端 `apiBase: '/designer'`、`dist-lib` 静态路径显式传入挂载（去掉 `__file__.parents[2]` 猜路径）、
+   修正 `apiBase` 误写示例，并接 `todo_center` 详情 → 只读设计器的 URL 跳转。
+3. **`person_key` 归一批**（2026-12-31 拍板进 backlog、暂不改运行代码）：`unclaim` 认领人核对、
    换棒 `handled_assignees` 过滤、`serial_roster_of` 回填 / 席位去重的拼写敏感问题。
-3. 口头挂账（未落设计文档）：批量审批进 0.6.0（发版是否等它就绪未拍，见同步异步实施方案 §6「方案外未拍」）；`tasks/` 改名暂缓。
-4. 待拍板：`docs_research/engine-v1空头承诺处置建议-2026-10.md` 六项（business_object / 审计哈希链 / 任务页 /
+4. 口头挂账（未落设计文档）：批量审批进 0.6.0（发版是否等它就绪未拍，见同步异步实施方案 §6「方案外未拍」）；`tasks/` 改名暂缓。
+5. 待拍板：`docs_research/engine-v1空头承诺处置建议-2026-10.md` 六项（business_object / 审计哈希链 / 任务页 /
    docker / webhook / CLI apply）。
 5. ~~已知未修观察：`CallActivitySpec.is_synchronous` 引擎零消费~~ → 已随同步异步收口批 1 删除，换
    `wait_for_completion` / `independent` 两属性（BPM 引擎 模型，设计期 / 部署期显式拒绝旧键）。

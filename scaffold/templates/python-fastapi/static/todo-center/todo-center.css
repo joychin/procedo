@@ -1,0 +1,87 @@
+/* todo_center 参考实现工作台布局（消费共享 Token，不改基座文件） */
+body.procedo-ui { margin: 0; background: var(--pui-bg); }
+.procedo-ui .tc-topbar {
+  height: 52px; background: #fff; border-bottom: 1px solid var(--pui-border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px; position: sticky; top: 0; z-index: 20;
+}
+.procedo-ui .tc-brand { display: flex; align-items: center; gap: 10px; }
+.procedo-ui .tc-logo {
+  width: 28px; height: 28px; border-radius: var(--pui-r); background: var(--pui-brand);
+  color: #fff; display: inline-flex; align-items: center; justify-content: center;
+}
+.procedo-ui .tc-title { font-size: 15px; font-weight: 600; letter-spacing: .2px; }
+.procedo-ui .tc-top-right { display: flex; align-items: center; gap: 10px; }
+
+.procedo-ui .tc-body { display: flex; align-items: stretch; min-height: calc(100vh - 53px); }
+.procedo-ui .tc-sider {
+  width: 208px; flex: none; background: #fff; border-right: 1px solid var(--pui-border);
+  padding: 14px 10px; display: flex; flex-direction: column; gap: 3px;
+}
+.procedo-ui .tc-nav-sec { font-size: 11.5px; color: var(--pui-faint); padding: 8px 10px 6px; }
+.procedo-ui .tc-nav {
+  width: 100%; height: 36px; border: none; background: transparent; border-radius: var(--pui-r);
+  display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 13.5px;
+  color: var(--pui-text); text-align: left;
+}
+.procedo-ui .tc-nav:hover { background: var(--pui-bg-hover); }
+.procedo-ui .tc-nav.on { background: var(--pui-brand-soft); color: var(--pui-brand); font-weight: 500; }
+.procedo-ui .tc-cnt { margin-left: auto; font-family: var(--pui-mono); font-size: 11.5px; color: var(--pui-faint); }
+.procedo-ui .tc-nav.on .tc-cnt { color: var(--pui-brand); }
+.procedo-ui .tc-side-note {
+  margin-top: auto; padding: 10px 11px; font-size: 11.5px; line-height: 1.65;
+  color: var(--pui-sub); background: var(--pui-bg-group);
+  border: 1px solid var(--pui-divider); border-radius: var(--pui-r);
+}
+
+.procedo-ui .tc-main { flex: 1; min-width: 0; padding: 18px 22px 32px; }
+.procedo-ui .tc-pagehd { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-bottom: 14px; }
+.procedo-ui .tc-pagehd h1 { font-size: 18px; font-weight: 600; margin: 0; }
+.procedo-ui .tc-pagehd .tc-sub { font-size: 12.5px; color: var(--pui-sub); margin: 4px 0 0; }
+.procedo-ui .tc-hd-right { display: flex; gap: 8px; align-items: center; }
+
+.procedo-ui .tc-workspace { display: grid; grid-template-columns: 332px minmax(0, 1fr); gap: 14px; align-items: start; }
+.procedo-ui .tc-list-pane { overflow: hidden; }
+.procedo-ui .tc-list-tabs { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--pui-divider); }
+.procedo-ui .tc-pill {
+  height: 26px; padding: 0 10px; border-radius: var(--pui-r-sm); border: none;
+  background: transparent; color: var(--pui-sub); font-size: 12.5px;
+}
+.procedo-ui .tc-pill:hover { background: var(--pui-bg-hover); }
+.procedo-ui .tc-pill.on { background: var(--pui-brand-soft); color: var(--pui-brand); font-weight: 500; }
+.procedo-ui .tc-items { max-height: calc(100vh - 200px); min-height: 420px; overflow: auto; }
+.procedo-ui .tc-item {
+  width: 100%; text-align: left; border: none; background: #fff; display: block;
+  padding: 12px 14px; border-bottom: 1px solid var(--pui-divider); cursor: pointer;
+}
+.procedo-ui .tc-item:hover { background: var(--pui-bg-group); }
+.procedo-ui .tc-item.on { background: #F2F6FF; box-shadow: inset 3px 0 0 var(--pui-brand); }
+.procedo-ui .tc-item-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.procedo-ui .tc-item-name { font-size: 13.5px; font-weight: 600; color: var(--pui-ink); }
+.procedo-ui .tc-item-meta { font-family: var(--pui-mono); font-size: 11px; color: var(--pui-faint); margin-top: 4px; }
+.procedo-ui .tc-item-note { font-size: 12px; color: var(--pui-sub); margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.procedo-ui .tc-detail-pane { min-height: 520px; overflow: hidden; }
+.procedo-ui .tc-d-hd { padding: 16px 18px 14px; border-bottom: 1px solid var(--pui-divider); }
+.procedo-ui .tc-d-hd-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.procedo-ui .tc-d-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.procedo-ui .tc-d-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.procedo-ui .tc-d-meta { margin-top: 8px; font-size: 12px; color: var(--pui-sub); display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.procedo-ui .tc-d-body { padding: 16px 18px 20px; }
+.procedo-ui .tc-steps-box { margin: 4px 0 18px; padding: 14px 16px; background: var(--pui-bg-group); border-radius: var(--pui-r); border: 1px solid var(--pui-divider); }
+.procedo-ui .tc-ev-box { background: var(--pui-bg-group); border: 1px solid var(--pui-divider); border-radius: var(--pui-r); padding: 10px 12px; font-size: 12px; color: var(--pui-sub); }
+.procedo-ui .tc-route-row { font-family: var(--pui-mono); font-size: 11.5px; }
+.procedo-ui .tc-checks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 4px; }
+.procedo-ui .tc-check { display: flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--pui-border); border-radius: var(--pui-r-sm); font-size: 13px; cursor: pointer; }
+.procedo-ui .tc-check input { accent-color: var(--pui-brand); margin: 0; }
+.procedo-ui .tc-modal-x {
+  width: 28px; height: 28px; padding: 0; border: none; background: transparent;
+  border-radius: var(--pui-r-sm); display: inline-flex; align-items: center; justify-content: center;
+  color: var(--pui-sub);
+}
+.procedo-ui .tc-modal-x:hover { background: var(--pui-bg-hover); color: var(--pui-ink); }
+
+@media (max-width: 1024px) {
+  .procedo-ui .tc-workspace { grid-template-columns: 1fr; }
+  .procedo-ui .tc-items { max-height: 300px; min-height: 0; }
+}

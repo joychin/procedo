@@ -1,7 +1,7 @@
-"""hostkit 接线（E＝engine-owned）：待办/办理/已办/撤回/证据/错误映射。
+"""E 引擎接线面：可挂载的纯 JSON 待办/已办/撤回/证据路由与错误映射。
 
-登录态函数 ``current_user(request)`` 由宿主（H＝app/main.py）注入；
-所有路由以 JSON 返回，HTML 只是消费同一 JSON 的外壳（C14 同源）。
+本模块不 import ``app.*`` 或业务单据模块，不读写 ``app.state``，不自行注册全局异常处理器、
+``/`` 页面或 StaticFiles——这些全部由 H 组合根显式装配。可整文件同步到参考实现目录使用。
 """
 
 from __future__ import annotations
@@ -10,27 +10,25 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 
 from procedo.api import KNOWN_TASK_ACTIONS, ProcedoError, ProcessEngine, dispatch_task_action
 from procedo.contrib import hostkit
 
-INDEX_HTML = """<!doctype html><html><meta charset="utf-8"><title>procedo 应用</title>
-<body>
-<h3>待办（页面只调 /api/todos JSON）</h3>
-身份：<input id="me" value="u_bob"> <button onclick="loadTodos()">刷新</button>
-<pre id="out"></pre>
-<script>
-async function loadTodos(){
-  const me = document.getElementById('me').value;
-  const r = await fetch('/api/todos?as=' + encodeURIComponent(me));
-  document.getElementById('out').textContent = JSON.stringify(await r.json(), null, 2);
-}
-loadTodos();
-</script></body></html>"""
+CurrentUser = Callable[[Request], str]
+
+
+def normalize_api_prefix(api_prefix: str) -> str:
+    """规范化 E 路由前缀（``"/api/"`` → ``"/api"``；``""`` 或 ``"/"`` → 空前缀）。"""
+    prefix = api_prefix.strip().rstrip("/")
+    if prefix and not prefix.startswith("/"):
+        raise ValueError(f"api_prefix 必须以 / 开头：{api_prefix!r}")
+    return prefix
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    """由宿主在顶层 FastAPI 实例上显式调用一次（统一引擎错误与宿主 4xx 的错误体形状）。"""
+
     @app.exception_handler(ProcedoError)
     async def _engine_err(_: Request, exc: ProcedoError) -> JSONResponse:
         return JSONResponse(
@@ -68,14 +66,13 @@ def build_router(
     current_user: Callable[[Request], str],
     *,
     allow_withdraw: bool = True,
+    api_prefix: str = "/api",
 ) -> APIRouter:
+    """构造纯 JSON 待办路由（不触碰宿主 app 的 state、异常处理器与页面路由）。"""
+    base = normalize_api_prefix(api_prefix)
     router = APIRouter()
 
-    @router.get("/")
-    def page() -> HTMLResponse:
-        return HTMLResponse(INDEX_HTML)
-
-    @router.get("/api/todos")
+    @router.get(f"{base}/todos")
     def todos(request: Request) -> dict[str, Any]:
         user = current_user(request)
         return {
@@ -83,7 +80,7 @@ def build_router(
             "items": [i.model_dump(mode="json") for i in hostkit.todo_list(engine, user)],
         }
 
-    @router.post("/api/todos/{task_id}/{action}")
+    @router.post(base + "/todos/{task_id}/{action}")
     def act(task_id: str, action: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
         actor = current_user(request)
         if action not in KNOWN_TASK_ACTIONS:
@@ -100,7 +97,7 @@ def build_router(
         dispatch_task_action(engine, task_id, action, actor=actor, step=_step(body, comment))
         return {"ok": True}
 
-    @router.get("/api/done")
+    @router.get(f"{base}/done")
     def done(request: Request) -> dict[str, Any]:
         user = current_user(request)
         return {
@@ -109,13 +106,13 @@ def build_router(
             "items": [i.model_dump(mode="json") for i in hostkit.done_list(engine, user)],
         }
 
-    @router.get("/api/evidence/{instance_id}")
+    @router.get(base + "/evidence/{instance_id}")
     def evidence(instance_id: str) -> dict[str, Any]:
         return hostkit.evidence(engine, instance_id).model_dump(mode="json")
 
     if allow_withdraw:
 
-        @router.post("/api/done/{task_id}/withdraw")
+        @router.post(base + "/done/{task_id}/withdraw")
         def withdraw(task_id: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
             actor = current_user(request)
             engine.task.withdraw(task_id, actor, str(body.get("comment") or "").strip())

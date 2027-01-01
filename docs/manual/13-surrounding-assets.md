@@ -132,11 +132,15 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.1 --with todo-cen
 ```
 
 默认模板 `python-fastapi` 包含：报销示例流程 JSON（`amount > 5000` 进财务池，否则直接知会）、
-`app/procedo_engine.py` 与 `app/procedo_host.py`（E 引擎接线面）、业务单据模型与表结构（H 宿主面）、
+`app/procedo_engine.py` 与 `app/procedo_host.py`（E 引擎接线面；后者是支持 `api_prefix` 的可挂载纯 JSON 待办路由，
+不写 `app.state` 或全局异常表）、`app/main.py`（H 登录/发起/表单/详情/HTML 壳组装）、`static/todo-center/`
+（H 页面壳 `index.html`/`app.js`/`todo-center.css`）与 `static/pui/`（E 共享 UI 基座）、
 `conformance/` world 副本、`procedo-conformance.json` 与模板自带测试 `tests/test_conformance.py`。
+默认起服务后访问 `/` 就是完整待办中心，无需再 `--with todo-center`。
 
 `--with` 可重复或逗号分隔（六项可选，拷入目录均不含其 `tests/`）：
-- `todo-center`：把 sdist 的 `examples/todo_center/` 拷进项目 `reference/todo_center/`（首行版本戳原样保留，锁文件也记版本）。
+- `todo-center`：额外把 sdist 的 `examples/todo_center/` 独立参考实现拷进项目 `reference/todo_center/`（H 归属，
+  含首行版本戳的 `todo_center.py`、同字节 E 模块 `procedo_host.py` 与 `static/`；锁文件记版本。供对照或单独拷改，不要再挂进主应用根路由）。
 - `org-directory`：拷 `examples/org_directory/` → `reference/org_directory/`（DB 版组织目录参考实现，6 张独立 org 表）。
 - `rest`：拷 `examples/rest/` → `reference/rest/`（REST `/v2` 参考实现；运行需自装 `fastapi`/`uvicorn`，内置轮询另装 `procedo[jobs]`）。
 - `web`：拷 `examples/web/` → `reference/web/`（设计器后端与文件草稿参考实现；运行需自装 `fastapi`/`uvicorn`）。

@@ -161,6 +161,10 @@ def create_project(
         stamp_text = (ref_dest / "todo_center.py").read_text(encoding="utf-8").splitlines()[0]
         m = re.search(r"procedo-reference:\s*\S+@([0-9][^\s]*)", stamp_text)
         ref_ver = m.group(1) if m else "unknown"
+        messages.append(
+            f"参考实现 todo_center@{ref_ver} 已拷入 reference/todo_center（H 归属，供对照）；"
+            "默认模板主应用 / 已内置待办中心页面，无需重复挂载该 reference 副本。"
+        )
         reference_info = {
             "name": "todo_center",
             "version": ref_ver,

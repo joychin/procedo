@@ -23,8 +23,8 @@
   装配配方（可直接抄）/ 定义 JSON 骨架 / CEL 取人与条件四条铁律 / 任务动作模型 / 错误处理表 /
   待办中心六条契约 / 流程图两层（Mermaid 与 designer 源码嵌入）/ 验收与收尾清单。
   每条配方经 API 探针实跑验证。让 agent「用 procedo 做审批流」，先读这个。
-- [examples/todo_center/todo_center.py](examples/todo_center/todo_center.py)：待办中心单文件
-  参考实现（FastAPI，六条契约逐条落实，`uvicorn` 直接跑）。
+- [examples/todo_center/](examples/todo_center/)：可挂载待办中心参考实现（H 组装文件 +
+  E 路由模块 `procedo_host.py` + 外置 `static/todo-center/` 页面；默认脚手架模板已内置同源页面）。
 
 ## 使用者文档（示例全部实跑验证）
 

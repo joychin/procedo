@@ -339,10 +339,12 @@ oracle 一律向引擎取真值，不信宿主自述。
 ### 6.1 产出（E＝engine-owned，H＝host-owned）
 
 ```
-app/procedo_engine.py        E   装配（org / 词汇 / jobs 启停）
-app/procedo_host.py          E   hostkit 接线三面 + 已办/撤回 + 403 + 错误映射
+app/procedo_engine.py        E   装配（org / 词汇 / flows 部署）
+app/procedo_host.py          E   可挂载纯 JSON 待办/已办/撤回/证据路由（api_prefix）+ 错误映射
+static/pui/                  E   共享 UI 基座（Token / CSS / PUIForm）
 app/business.py  schema.sql  H   单据表 + instance_id 一对一
-app/main.py                  H   登录占位、路由挂载
+app/main.py                  H   登录占位、业务发起、表单/详情、HTML 壳与路由组装
+static/todo-center/          H   默认富待办页面壳（index.html / app.js / todo-center.css，2027-01-01 拍板 A）
 flows/*.json  scenarios/*.json  H
 conformance/                 E   标准 org + __conformance_* 流程族
 tests/test_conformance.py    E   三行：跑套件

@@ -301,9 +301,10 @@ read or copied by the agent:
   recipes, a definition JSON skeleton, CEL rules, an error-handling table, and an
   acceptance checklist. Every recipe is checked against the real API in tests.
 - [llms.txt](llms.txt): a compact index of the docs and extension points for LLMs.
-- [examples/todo_center/todo_center.py](examples/todo_center/todo_center.py): a single-file
-  to-do reference app (start, to-do list, act, audit evidence). Copy it into your app
-  and adapt the pages to your domain.
+- [examples/todo_center/](examples/todo_center/): mountable to-do reference app (start,
+  to-do list, act, audit evidence), with a thin host `todo_center.py`, a reusable E task
+  router module, and external static pages under `static/todo-center/`. The default scaffold
+  template also ships this UI out of the box.
 - [scaffold/](scaffold/): project scaffolding for bootstrapping a host application.
 
 To use it, point the agent at this repository (or clone it locally) and ask for what you

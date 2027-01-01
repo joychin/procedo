@@ -1,4 +1,4 @@
-"""{{project_name}} 入口（H＝host-owned）：登录占位、业务发起端点、路由挂载。"""
+"""{{project_name}} 入口（H＝host-owned）：登录占位、业务发起、表单/详情与页面组装。"""
 
 from __future__ import annotations
 
@@ -9,78 +9,150 @@ from typing import Any
 
 import yaml
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.business import create_claim_record
+from app.business import create_claim_record, get_by_instance
 from app.procedo_engine import ROOT, create_engine
-from app.procedo_host import build_router, install_error_handlers
+from app.procedo_host import CurrentUser, build_router, install_error_handlers, normalize_api_prefix
 from procedo.api import ProcessEngine
+from procedo.contrib import hostkit
 
 FLOW_CODE = "expense_claim"
 
 
-def _known_users() -> set[str]:
+def _org_users() -> dict[str, Any]:
     data = yaml.safe_load((ROOT / "conformance" / "org.yaml").read_text(encoding="utf-8"))
-    return set((data or {}).get("users") or {})
+    return (data or {}).get("users") or {}
 
 
 def _current_user(request: Request) -> str:
     """演示假登录（接你的真实认证；body.actor 永不采信）。"""
     user = request.query_params.get("as") or request.headers.get("X-Actor") or ""
-    if user not in _known_users():
+    if user not in _org_users():
         raise HTTPException(401, "未登录（演示：?as=<org.yaml 用户>）")
     return user
 
 
+def _flow_spec() -> dict[str, Any]:
+    flow_path = ROOT / "flows" / f"{FLOW_CODE}.json"
+    return json.loads(flow_path.read_text(encoding="utf-8"))
+
+
 def _flow_input() -> dict[str, Any]:
     """从已部署的流程定义 JSON 读取语义契约 input（JSON Schema）。"""
-    flow_path = ROOT / "flows" / f"{FLOW_CODE}.json"
-    data = json.loads(flow_path.read_text(encoding="utf-8"))
-    return data.get("input") or {"type": "object", "properties": {}}
+    return _flow_spec().get("input") or {"type": "object", "properties": {}}
+
+
+def _claim_form_input() -> dict[str, Any]:
+    """H 发起表单契约：语义 input + 宿主业务字段 reason（reason 进业务表，不塞流程变量）。"""
+    base = _flow_input()
+    props = dict(base.get("properties") or {})
+    props["reason"] = {"type": "string", "title": "报销事由"}
+    required = list(dict.fromkeys([*(base.get("required") or []), "amount", "reason"]))
+    return {**base, "type": "object", "properties": props, "required": required}
+
+
+def _detail_form_input() -> dict[str, Any]:
+    base = _claim_form_input()
+    props = {
+        **(base.get("properties") or {}),
+        "reject_reason": {"type": "string", "title": "上次驳回理由"},
+    }
+    return {**base, "properties": props}
 
 
 def _check_form_layout(layout: dict[str, Any] | None) -> None:
-    """form_layout 归属主展示层：只能编排 input.properties 里已有的字段，widget 只认规格词表。"""
+    """form_layout 只能编排表单 input.properties 已有字段，widget 只认规格词表。"""
     if layout is None:
         return
     if not isinstance(layout, dict):
         raise HTTPException(422, "form_layout 须为 JSON 对象或 null")
     if layout.get("labelPosition", "top") not in ("top", "left"):
         raise HTTPException(422, "labelPosition 仅支持 top / left")
-    allowed = set((_flow_input().get("properties") or {}).keys())
+    allowed = set((_claim_form_input().get("properties") or {}).keys())
     used = set((layout.get("fields") or {}).keys())
     for sec in layout.get("sections") or []:
         used.update(sec.get("keys") or [])
     extra = sorted(used - allowed)
     if extra:
         raise HTTPException(422, f"form_layout 引用了 input.properties 之外的字段：{extra}")
-    widgets = {"input", "textarea", "amount", "number", "select", "radio",
-               "switch", "date", "user", "file", "subtable"}
+    widgets = {
+        "input",
+        "textarea",
+        "amount",
+        "number",
+        "select",
+        "radio",
+        "switch",
+        "date",
+        "user",
+        "file",
+        "subtable",
+    }
     bad = sorted(
-        key for key, cfg in (layout.get("fields") or {}).items()
+        key
+        for key, cfg in (layout.get("fields") or {}).items()
         if isinstance(cfg, dict) and cfg.get("widget") not in (None, *widgets)
     )
     if bad:
         raise HTTPException(422, f"form_layout.widget 只认规格词表，这些字段超表：{bad}")
 
 
-def create_app(db_file: str | Path | None = None, *, allow_withdraw: bool = True) -> FastAPI:
-    engine: ProcessEngine = create_engine(db_file)
+def _render_page(api_prefix: str) -> str:
+    """渲染 H 页面壳：注入当前用户的展示配置与各端点 URL（C14 同源）。"""
+    prefix = normalize_api_prefix(api_prefix)
+    users = _org_users()
+    boot = {
+        "users": list(users),
+        "user_roles": {k: (v or {}).get("roles") or [] for k, v in users.items()},
+        "action_meta": {
+            k: {"label": v.label, "group": v.group} for k, v in hostkit.ACTION_SPECS.items()
+        },
+        "node_names": {n["code"]: n["name"] for n in _flow_spec().get("nodes") or []},
+        "claim_title": "发起费用报销",
+        "claim_button": "发起报销",
+        "claim_submit_text": "提交报销",
+        "show_user_switcher": True,
+        "routes": {
+            "todos": f"{prefix}/todos",
+            "done": f"{prefix}/done",
+            "evidence": f"{prefix}/evidence",
+            "claims": "/api/claims",
+            "form_model": "/api/form-model",
+            "instance_detail": "/api/instance-detail",
+        },
+    }
+    boot_json = json.dumps(boot, ensure_ascii=False).replace("<", "\\u003c")
+    html = (ROOT / "static" / "todo-center" / "index.html").read_text(encoding="utf-8")
+    return html.replace("__BOOT_JSON__", boot_json).replace("__STATIC_PREFIX__", "/static")
+
+
+def create_app(
+    db_file: str | Path | None = None,
+    *,
+    allow_withdraw: bool = True,
+    api_prefix: str = "/api",
+    engine: ProcessEngine | None = None,
+    current_user: CurrentUser | None = None,
+) -> FastAPI:
+    active_engine = engine if engine is not None else create_engine(db_file)
+    auth = current_user or _current_user
     app = FastAPI(title="{{project_name}}")
     form_layout_store: dict[str, dict[str, Any]] = {}  # 宿主展示层独立存储（不写入引擎定义表）
 
     @app.get("/api/form-model")
     def get_form_model() -> dict[str, Any]:
-        """合并下发语义契约 input + 展示编排 form_layout（未配置时返回 null 由前端自动降级）。"""
+        """合并下发 H 发起表单 input + 展示编排 form_layout（未配置时 null 前端自动布局）。"""
         return {
             "flow_code": FLOW_CODE,
-            "input": _flow_input(),
+            "input": _claim_form_input(),
             "form_layout": form_layout_store.get(FLOW_CODE),
         }
 
     @app.put("/api/form-layout")
     def put_form_layout(body: dict[str, Any], request: Request) -> dict[str, Any]:
-        _current_user(request)
+        auth(request)
         layout = body.get("form_layout")
         _check_form_layout(layout)
         if layout is None:
@@ -91,15 +163,16 @@ def create_app(db_file: str | Path | None = None, *, allow_withdraw: bool = True
 
     @app.post("/api/claims")
     def create_claim(body: dict[str, Any], request: Request) -> dict[str, Any]:
-        applicant = _current_user(request)
+        applicant = auth(request)
+        raw_amount = body.get("amount")
         try:
-            amount = float(body.get("amount") or 0)
+            amount = float(raw_amount or 0)
         except (TypeError, ValueError) as exc:
             raise HTTPException(422, "金额须为数字") from exc
         reason = str(body.get("reason") or "").strip()
         if not math.isfinite(amount) or amount <= 0 or not reason:
             raise HTTPException(422, "金额与事由必填")
-        iid = engine.runtime.start_process(
+        iid = active_engine.runtime.start_process(
             FLOW_CODE,
             start_user=applicant,
             variables={"amount": amount, "reject_reason": ""},
@@ -107,8 +180,32 @@ def create_app(db_file: str | Path | None = None, *, allow_withdraw: bool = True
         row = create_claim_record(iid, applicant, amount, reason)
         return {"claim_no": row["claim_no"], "instance_id": iid}
 
+    @app.get("/api/instance-detail/{instance_id}")
+    def instance_detail(instance_id: str, request: Request) -> dict[str, Any]:
+        auth(request)
+        info = active_engine.runtime.get_instance(instance_id)
+        variables = active_engine.runtime.variables_of(instance_id) or {}
+        claim = get_by_instance(instance_id) or {}
+        return {
+            "instance_id": instance_id,
+            "business_key": info.business_key or claim.get("claim_no"),
+            "input": _detail_form_input(),
+            "form_layout": form_layout_store.get(FLOW_CODE),
+            "value": {
+                "amount": variables.get("amount", claim.get("amount")),
+                "reason": claim.get("reason", variables.get("reason", "")),
+                "reject_reason": variables.get("reject_reason") or "",
+            },
+        }
+
+    @app.get("/")
+    def page() -> HTMLResponse:
+        return HTMLResponse(_render_page(api_prefix))
+
     install_error_handlers(app)
-    app.include_router(build_router(engine, _current_user, allow_withdraw=allow_withdraw))
+    app.include_router(
+        build_router(active_engine, auth, allow_withdraw=allow_withdraw, api_prefix=api_prefix)
+    )
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     return app
 

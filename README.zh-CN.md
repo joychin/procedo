@@ -280,8 +280,9 @@ CLI 子命令包括无代码演示（`procedo demo`、`procedo demo-full`）、�
 - [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：装配配方、
   定义 JSON 骨架、CEL 写法规则、错误处理表和验收清单，里面的代码示例都有测试实跑验证。
 - [llms.txt](llms.txt)：给模型看的文档与扩展点索引。
-- [examples/todo_center/todo_center.py](examples/todo_center/todo_center.py)：单文件待办中心
-  参考实现（发起、待办列表、办理、审计证据页）。拷进项目改成自己的页面就能用。
+- [examples/todo_center/](examples/todo_center/)：可挂载的待办中心参考实现（发起、待办、
+  办理、证据页）——H 宿主组装文件 + 同字节 E 待办路由模块 + `static/todo-center/` 外置页面；
+  默认脚手架模板的主应用也已内置这套页面。
 - [scaffold/](scaffold/)：宿主应用脚手架，用来快速起一个新工程。
 
 用法很简单：把仓库交给 agent（或让它 clone 到本地），直接说需求，例如「用 procedo 给这个

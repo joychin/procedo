@@ -1736,3 +1736,19 @@ bytes 写进 JSON 列 flush 时报 `not JSON serializable`，SQLite 测不出—
 「三种错配」改四种（漏 `mi_completion_without_wait`）；manual 03 的 `max_retries` 口径对齐（额外再试 N 次、总尝试 N+1）。
 **1875 + 307 全绿，randomized 3 / edge 57 / needs_http 6 / needs_postgres 22（本机 Docker 已开，评审时未跑的 PG 套件补跑通过）。**
 
+**todo_center 可挂载化批（2027-01-01，周边落地顺序拍板 A 第一批）**：讨论先 designer 还是先 todo_center 及两者 server 耦合时，
+实测直接 `register_designer_routes(app, ...)` 会覆盖宿主 `ProcedoError` 异常映射与 `app.state.engine`，确认应走
+「数据同源、UI 解耦、进程内组合根组装」；用户拍板先 todo_center。本批把 E 纯 JSON 路由收敛为模板
+`app/procedo_host.py` 唯一权威源（`build_router(..., api_prefix="/api")` 返回 `APIRouter`，不写 `app.state`、
+不装全局异常表、不占 `/`，`install_error_handlers` 由宿主显式调用；注意装饰器路径参数不能用 f-string 裸写
+`{task_id}`，须 `base + "/todos/{task_id}/{action}"`），`examples/todo_center/procedo_host.py` 逐字节同步。
+富页面从内嵌 Python `HTML` 字符串外置到 `static/todo-center/{index.html,app.js,todo-center.css}`（标 H，模板为源、
+示例字节副本守卫；`index.html` 用 `__BOOT_JSON__` 注入含 `/api/todos` 的 `routes` 使 C14 同源判例照常过）。
+模板 `main.py`（H）补 `/api/instance-detail` 并把表单 `input` 补上业务 `reason`（修掉原模板 form-model 只下发 `amount`
+但 claims 强制 reason 非空导致页面发不起单的断层；reason 仍写宿主 `business.py` 不塞流程变量，默认 `form_layout`
+仍为 None 守既有测试）。示例 H 保留首行版本戳、ORG/FLOW/layout 常量，支持外部 `engine` 与 `current_user` 注入。
+默认模板 `/` 即有完整待办页，`--with todo-center` 保留兼容只多拷 `reference/todo_center` 对照。模板版本 2→3。
+设计文档 `docs/product/todo-center-mountable-design.md`；边界外档《本期建设边界》增补十五。下一批＝designer 子应用挂载。
+**验证**：默认 1912（另同步上批 `e7a870b` 已增但未进快照的 31 条基线差）、示例四套件 307、randomized 3、needs_http 6 全绿，
+模板生成项目自带 conformance 测试绿，pytest / ruff check / ruff format --check / mypy / lint-imports 五道门全绿，`uv.lock` 未改写。
+

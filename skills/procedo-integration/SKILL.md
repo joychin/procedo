@@ -609,14 +609,16 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
   入口守卫同判据，照表渲染按钮不会出现必报错项）——UI 显示「暂无可做动作」；要区分原因，
   查实例状态（`engine.runtime.get_instance(iid).state`）给「已暂停／待管理员处理」的说明。
 
-## 待办中心契约（有单文件参考实现可抄）
+## 待办中心契约（有可挂载参考实现可抄）
 
 > 周边工程（本参考实现、designer、脚手架模板）不在 wheel 里：用 `procedo assets fetch` 取 sdist 再拷改，详见下方「[周边工程怎么取](#周边工程怎么取待办中心--designer--脚手架)」。
 
-参考实现：`examples/todo_center/todo_center.py`——FastAPI + 内嵌页面的**单文件**应用，
-`uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑（经理审批→
-大额进财务候选池→知会，含发起/待办/办理/证据四个页面动作）。生成应用的待办中心照它
-抄改，必须满足六条契约：
+参考实现：`examples/todo_center/`——`todo_center.py`（**H 宿主面**：登录、单据表、发起、表单模型与实例详情、页面壳）+
+同目录 `procedo_host.py`（**E 待办路由模块**：与脚手架模板 `app/procedo_host.py` 逐字节一致，纯 JSON 端点、
+支持 `api_prefix`，可 `app.include_router(...)` 挂载）+ `static/`（外置页面壳与共享 PUI 基座）。
+`uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑（经理审批→大额进财务候选池→知会）。
+默认脚手架模板的主应用 `/` 也已内置这套富待办页面（E 路由在 `app/procedo_host.py`、页面壳在 H 的
+`app/main.py` 与 `static/todo-center/`），直接 `scaffold new` 即可使用。无论生成还是抄改，都必须满足六条契约：
 
 1. **待办按登录人过滤**：`list_tasks(assignee=当前用户)`，候选池用
    `list_tasks(candidate=当前用户, assignee="")`——`assignee=""` 才是「仍在池内」；
@@ -687,7 +689,7 @@ uv run procedo scaffold apply ./my-flow-app --from ./vendor/procedo-next --dry-r
 
 | sdist 内路径 | 是什么 | 怎么用 |
 |---|---|---|
-| `examples/todo_center/` | Web 待办中心单文件参考实现（待办 / 已办 / 撤回 / 证据 / 发起，调 `hostkit`） | 拷进你的项目改页面与业务流，或 `scaffold new --with todo-center` 自动拷入 |
+| `examples/todo_center/` | 可挂载 Web 待办中心参考实现（H `todo_center.py` + E `procedo_host.py` + 外置 `static/` 页面，调 `hostkit`） | 默认脚手架模板 `/` 已内置同源页面；单独拷改参考或 `scaffold new --with todo-center` 拷入 `reference/` 对照 |
 | `examples/org_directory/` | 组织目录参考实现（6 张 org 表独立 Base，`open_directory(url)` 装配，实现 `OrgDirectoryLike` 四方法） | 直接实现 `EngineConfig.org` 端口或拷改此示例（宿主有自己的组织表时实现端口即可）；`--with org-directory` 拷入 `reference/org_directory` |
 | `examples/rest/` | 对外 `/v2` REST 传输面参考实现（FastAPI，自带鉴权头约定与内置轮询开关） | 拷 `examples/rest/` 改路由与鉴权，或把路由逻辑移植到非 FastAPI 框架；`--with rest` 拷入 `reference/rest`（运行另装 fastapi/uvicorn，内置轮询另装 `procedo[jobs]`） |
 | `examples/web/` | 设计器后端与试算 API 参考实现（草稿用文件型 `DraftStore`，不写宿主库草稿表） | 拷 `examples/web/` 进宿主挂载 `register_designer_routes`；`--with web` 拷入 `reference/web`（运行另装 fastapi/uvicorn） |
@@ -795,4 +797,4 @@ issues = validate_definition(spec, create_registry(),
 - `docs/product/kernel-v2/sync-invocation-design.md`：同步调用 + 响应契约的设计稿（**部分作废**：顶层 `invocation` 声明、`InvocationNotSupportedError` 与 `invocation.sync.*` 校验已随同步异步收口批删除；`response` 契约与结果信封部分仍准确）
 - `docs/product/kernel-v2/assign-and-error-handling-design.md`：赋值节点与出错处理的完整语义（回滚范围、`on_exit` 不跑、校验规则、模拟故障注入）
 - `docs/integration.md`：部署、运维、日志接入
-- `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）、`todo_center/`（待办中心单文件参考实现，见上方契约）
+- `examples/`：可抄模板——`04_expense_claim.json`（报销全要素：分支+会签+驳回+传阅）、`05_timeout_reassign.json`（超时改派）、`todo_center/`（可挂载待办中心参考实现，见上方契约）

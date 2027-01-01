@@ -1,0 +1,262 @@
+"""todo_center 可挂载化回归测试（拍板 A）。
+
+设计文档：docs/product/todo-center-mountable-design.md
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from procedo.api import (
+    EngineConfig,
+    ProcedoError,
+    ProcessEngine,
+    StaticOrgDirectory,
+    create_registry,
+    load_definition,
+)
+from procedo.contrib import cel_vocabulary
+from procedo.contrib.scaffold import create_project
+
+REPO = Path(__file__).resolve().parents[1]
+TEMPLATE = REPO / "scaffold" / "templates" / "python-fastapi"
+EXAMPLE_DIR = REPO / "examples" / "todo_center"
+STATIC_NAMES = ("index.html", "app.js", "todo-center.css")
+
+
+def _load(path: Path, name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _example_module() -> ModuleType:
+    return _load(EXAMPLE_DIR / "todo_center.py", "todo_center_mountable_example")
+
+
+def _make_engine(db_file: str | Path = ":memory:") -> ProcessEngine:
+    module = _example_module()
+    org = StaticOrgDirectory.from_dict(module.ORG)
+    engine = ProcessEngine(
+        EngineConfig(
+            db_file=str(db_file),
+            org=org,
+            expression_functions=cel_vocabulary(org),
+        )
+    )
+    engine.repository.deploy(load_definition(json.dumps(module.FLOW), create_registry()))
+    return engine
+
+
+def test_e_router_and_static_shell_single_authority_and_owners() -> None:
+    """E 路由与页面壳唯一权威源在模板，参考实现持逐字节副本；E/H 归属明确。"""
+    assert (EXAMPLE_DIR / "procedo_host.py").read_bytes() == (
+        TEMPLATE / "app" / "procedo_host.py"
+    ).read_bytes()
+    for name in STATIC_NAMES:
+        assert (EXAMPLE_DIR / "static" / "todo-center" / name).read_bytes() == (
+            TEMPLATE / "static" / "todo-center" / name
+        ).read_bytes(), f"static/todo-center/{name} 与模板权威源不一致"
+
+    manifest = json.loads((TEMPLATE / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["owners"]["app/procedo_host.py"] == "engine"
+    assert manifest["owners"]["static/todo-center"] == "host"
+
+    import shutil
+
+    node = shutil.which("node")
+    if node is not None:
+        proc = subprocess.run(
+            [node, "--check", str(TEMPLATE / "static" / "todo-center" / "app.js")],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        assert proc.returncode == 0, proc.stderr
+
+
+def test_build_router_pure_json_with_prefix_never_mutates_host_app() -> None:
+    """E build_router 只产 router：不写 state、不装异常处理器、不占 / 与旧 /api 路径。"""
+    host = FastAPI()
+    host.state.engine = "HOST_SENTINEL"
+
+    @host.exception_handler(ProcedoError)
+    async def _host_error(_request: object, exc: ProcedoError) -> object:
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse(
+            status_code=409,
+            content={"error": {"code": "host.mapped", "message": str(exc)}},
+        )
+
+    @host.get("/api/boom")
+    def _boom() -> None:
+        raise ProcedoError("host boom")
+
+    module = _load(TEMPLATE / "app" / "procedo_host.py", "template_procedo_host")
+    engine = _make_engine()
+    try:
+        router = module.build_router(engine, lambda request: "u_bob", api_prefix="/work")
+        host.include_router(router)
+        assert host.state.engine == "HOST_SENTINEL"
+        with TestClient(host, raise_server_exceptions=False) as client:
+            ok = client.get("/work/todos")
+            assert ok.status_code == 200 and ok.json()["user"] == "u_bob"
+            assert client.get("/api/todos").status_code == 404
+            assert client.get("/").status_code == 404
+            assert client.get("/api/boom").json() == {
+                "error": {"code": "host.mapped", "message": "host boom"}
+            }
+            # E 抛的 HTTPException(404) 不被私装成宿主错误体；引擎 ProcedoError 则交给宿主处理器
+            missing = client.post("/work/todos/no_such_task/complete", json={})
+            assert missing.status_code == 404 and "detail" in missing.json()
+            domain_err = client.post("/work/done/no_such_task/withdraw", json={})
+            assert domain_err.status_code == 409 and "error" in domain_err.json()
+    finally:
+        engine.close()
+
+
+def test_example_coexists_with_designer_subapp_and_custom_prefix(tmp_path: Path) -> None:
+    """同一宿主进程：todo_center 自定义前缀 + designer 子应用，错误映射与 state 互不串台。"""
+    from examples.web.app import register_designer_routes
+
+    module = _example_module()
+    engine = _make_engine(tmp_path / "shared.db")
+    app = module.create_app(str(tmp_path / "tc"), engine=engine, api_prefix="/work")
+
+    designer_app = FastAPI()
+    register_designer_routes(designer_app, engine, definitions_dir=str(tmp_path / "drafts"))
+    app.mount("/designer", designer_app)
+
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            iid = client.post(
+                "/api/claims?as=u_zhang", json={"amount": 800, "reason": "出差"}
+            ).json()["instance_id"]
+            items = client.get("/work/todos?as=u_bob").json()["items"]
+            task = next(i for i in items if i["instance_id"] == iid)
+            forbidden = client.post(
+                f"/work/todos/{task['task_id']}/complete?as=u_zhang",
+                json={"actor": "u_bob"},
+            )
+            assert forbidden.status_code == 403
+            assert forbidden.json()["error"]["code"] == "host.403"
+
+            # 页面 HTML 引用同一前缀下的 todos JSON 端点（C14 同源）
+            html = client.get("/").text
+            assert "/work/todos" in html and "/static/todo-center/app.js" in html
+            assert '"/api/todos"' not in html
+
+            # 设计器子应用端点与异常处理器在 /designer 子树内工作，不影响宿主
+            assert client.get("/designer/api/node-kinds").status_code == 200
+            d404 = client.get("/designer/api/definitions/no_such_code")
+            assert d404.status_code == 404 and "detail" in d404.json()
+
+            missing_task = client.post("/work/todos/no_such/complete?as=u_bob", json={})
+            assert missing_task.status_code == 404 and "error" in missing_task.json()
+            assert getattr(app.state, "engine", None) is None
+    finally:
+        engine.close()
+
+
+def test_example_accepts_external_login_resolver(tmp_path: Path) -> None:
+    """current_user 注入后查询参数、body.actor 都不采信，actor 只取宿主登录解析结果。"""
+    module = _example_module()
+    engine = _make_engine(tmp_path / "external.db")
+    who = {"user": "u_zhang"}
+    app = module.create_app(
+        str(tmp_path / "external"), engine=engine, current_user=lambda request: who["user"]
+    )
+    try:
+        with TestClient(app) as client:
+            iid = client.post("/api/claims", json={"amount": 800, "reason": "外部身份"}).json()[
+                "instance_id"
+            ]
+            who["user"] = "u_bob"
+            task = next(
+                i for i in client.get("/api/todos").json()["items"] if i["instance_id"] == iid
+            )
+            resp = client.post(
+                f"/api/todos/{task['task_id']}/complete?as=u_zhang",
+                json={"actor": "u_zhang", "comment": "同意"},
+            )
+            assert resp.status_code == 200, resp.text
+            history = engine.history.task_history(iid)
+            assert any(row.acted_by == "u_bob" for row in history), history
+    finally:
+        engine.close()
+
+
+def test_example_static_assets_and_custom_prefix_endpoints(tmp_path: Path) -> None:
+    module = _example_module()
+    with TestClient(module.create_app(str(tmp_path), api_prefix="/work")) as client:
+        assert client.get("/static/todo-center/app.js").status_code == 200
+        assert client.get("/static/todo-center/todo-center.css").status_code == 200
+        assert client.get("/static/pui/form.js").status_code == 200
+        iid = client.post(
+            "/api/claims?as=u_zhang", json={"amount": 800, "reason": "静态资源验证"}
+        ).json()["instance_id"]
+        assert client.get("/work/todos?as=u_bob").status_code == 200
+        assert client.get(f"/work/evidence/{iid}").status_code == 200
+
+
+def test_scaffold_default_app_has_rich_ui_and_submittable_form(tmp_path: Path) -> None:
+    """默认模板（不带 --with）即有富待办页，且 form-model 字段能真正发起报销。"""
+    proj = tmp_path / "proj"
+    create_project(proj, from_dir=REPO)
+    manifest = json.loads((TEMPLATE / "manifest.json").read_text(encoding="utf-8"))
+    lock = json.loads((proj / ".procedo" / "scaffold.lock.json").read_text(encoding="utf-8"))
+    assert lock["template"]["version"] == str(manifest["version"])
+    assert lock["files"]["static/todo-center/app.js"]["owner"] == "host"
+    assert lock["files"]["app/procedo_host.py"]["owner"] == "engine"
+
+    script = r"""
+import sys
+from fastapi.testclient import TestClient
+from app.main import create_app
+
+app = create_app(sys.argv[1])
+with TestClient(app) as client:
+    html = client.get("/").text
+    assert "/static/todo-center/app.js" in html and "/api/todos" in html, html[:200]
+    assert client.get("/static/todo-center/app.js").status_code == 200
+    assert client.get("/static/todo-center/todo-center.css").status_code == 200
+
+    model = client.get("/api/form-model").json()
+    props = set(model["input"]["properties"])
+    assert {"amount", "reason"} <= props, model["input"]
+    assert model["form_layout"] is None
+
+    # 模拟真实页面：按 form-model 渲染出的必填字段填值后发起（修前此处因缺 reason 报 422）
+    payload = {k: (800 if k == "amount" else "测试表单发起") for k in model["input"]["required"]}
+    r = client.post("/api/claims?as=u_zhang", json=payload)
+    assert r.status_code == 200, r.text
+    iid = r.json()["instance_id"]
+    detail = client.get(f"/api/instance-detail/{iid}?as=u_zhang")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["value"]["amount"] == 800
+    assert detail.json()["value"]["reason"] == "测试表单发起"
+    assert any(t["instance_id"] == iid for t in client.get("/api/todos?as=u_bob").json()["items"])
+print("SCAFFOLD_TODO_OK")
+"""
+    env = dict(os.environ, PYTHONPATH=str(proj))
+    proc = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path / "gen.db")],
+        cwd=proj,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0 and "SCAFFOLD_TODO_OK" in proc.stdout, proc.stdout + proc.stderr

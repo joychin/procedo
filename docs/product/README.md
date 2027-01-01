@@ -24,6 +24,8 @@
 - [ui-system-design.md](ui-system-design.md)：配套工程统一 UI 体系（飞书 aPaaS / Semi 风，品牌深蓝 `#1456F0`）——
   `--pui-*` Token 与 `.pui-*` 纯 CSS 组件、流程设计/展示规范、`input` + `form_layout` 表单双层模型
   （`form_layout` 独立存储、合并下发、缺省自动降级）；基座落 `scaffold/templates/python-fastapi/static/pui/`（E 归属）
+- [todo-center-mountable-design.md](todo-center-mountable-design.md)：周边落地顺序（先 `todo_center` 后 `designer`）
+  与 `todo_center` E/H 可挂载化——E 路由模块单源、`static/todo-center` 独立页面壳、H 登录/业务/表单注入
 - [designer-simulation-plan.md](designer-simulation-plan.md) / [designer-plugin-plan.md](designer-plugin-plan.md)：设计器定位与模拟补全（主体已落地；批 3 排练面已于 2026-10-18 移除，见计划文首注记）
 - [kernel-v2/](kernel-v2/)：各专题设计稿——表达式数据面（expression-dataface）、变量读写面
   （variable-io-api）、等待节点（wait-node）、多实例子流程（multi-instance-call-design）、
