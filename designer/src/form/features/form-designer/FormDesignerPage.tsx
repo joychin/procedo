@@ -184,9 +184,13 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
 
   // 左侧面板"单击添加"的回调：保持引用稳定，面板才是 memo 的
   const addAtEnd = useCallback((type: ControlTypeId) => dropPalette(type, null), [dropPalette]);
+  const addDataItemAtEnd = useCallback((item: DataItem) => dropDataItem(item, null), [dropDataItem]);
   // 这个元素也要保持引用稳定：页面层因为"有没有未保存的修改"之类的状态重渲染时，
   // 不能把 DesignerDnd（连同里面的 dnd-kit 上下文、整张画布）带着一起重渲染。
-  const designerBody = useMemo(() => <DesignerBody onAdd={addAtEnd} />, [addAtEnd]);
+  const designerBody = useMemo(
+    () => <DesignerBody onAdd={addAtEnd} onAddDataItem={addDataItemAtEnd} />,
+    [addAtEnd, addDataItemAtEnd],
+  );
 
   const onBack = async () => {
     // 草稿是自动保存的，正常情况下离开前只需要把最后这一下补上

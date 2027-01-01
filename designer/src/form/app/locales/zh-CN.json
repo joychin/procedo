@@ -61,7 +61,7 @@
     "system": "系统",
     "custom": "自定义",
     "delete": "删除",
-    "deleteConfirm": "确定删除数据项「{{name}}」吗？使用它的控件会失去绑定。",
+    "deleteConfirm": "确定删除字段「{{name}}」吗？使用它的控件会失去绑定。",
     "codeRule": "以英文字母开头，只能包含字母、数字、下划线",
     "codeExists": "编码已存在",
     "empty": "还没有自定义数据项。新增后可以从左侧拖进表单。"
@@ -120,12 +120,12 @@
     "freeLayout": "自由布局",
     "layout": "布局",
     "moreSettings": "更多设置",
-    "searchDataItem": "搜索数据项",
+    "searchDataItem": "搜索字段",
     "searchControl": "搜索控件",
     "usedDataItem": "已添加",
     "pendingDataItem": "新增",
     "controlNotSupported": "这个控件要在容器里排版，会在后续阶段支持",
-    "controlExists": "这个数据项在表单里已经有对应的控件了",
+    "controlExists": "这个字段在表单里已经有对应的控件了",
     "multiSelected": "已选中 {{n}} 个控件",
     "shortcuts": "快捷键",
     "shortcutsTitle": "键盘快捷键",
@@ -187,7 +187,7 @@
       "matchAny": "任一满足",
       "noConditions": "还没有条件。不设条件时始终生效。",
       "noConditionsNeeded": "选了「始终……」，不需要再设条件。",
-      "pickItem": "选择数据项",
+      "pickItem": "选择字段",
       "value": "值",
       "pickDate": "选择日期",
       "yes": "是",
@@ -201,7 +201,7 @@
         "number": "数值",
         "date": "指定日期",
         "dynamic": "动态时间",
-        "item": "当前模型数据项",
+        "item": "当前模型字段",
         "expression": "表达式"
       },
       "date": {
@@ -226,7 +226,7 @@
       "imageCount": "最多上传",
       "imageCountUnit": "张",
       "markAll": "全选",
-      "markEmpty": "表单里还没有绑定数据项的控件"
+      "markEmpty": "表单里还没有绑定字段的控件"
     },
     "theme": {
       "labelWidth": "标题宽度（像素）",

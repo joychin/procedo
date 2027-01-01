@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { ControlTypeId } from '@/spec/types';
+import type { ControlTypeId, DataItem } from '@/spec/types';
 import { DesignerSurface } from './canvas/Designer';
 import { BatchToolbar } from './canvas/BatchToolbar';
 import { useDesigner } from './model/designerStore';
@@ -11,13 +11,19 @@ import { PalettePanel } from './panels/PalettePanel';
  * 单独成组件（并且页面层用 useMemo 把这个元素固定下来），是为了把页面头的重渲染挡在外面，
  * 详见 FormDesignerPage 里的说明。
  */
-export const DesignerBody = memo(function DesignerBody({ onAdd }: { onAdd: (type: ControlTypeId) => void }) {
+export const DesignerBody = memo(function DesignerBody({
+  onAdd,
+  onAddDataItem,
+}: {
+  onAdd: (type: ControlTypeId) => void;
+  onAddDataItem?: (item: DataItem) => void;
+}) {
   const view = useDesigner((s) => s.view);
 
   return (
     <div className="fd-body">
       <aside className="fd-left">
-        <PalettePanel onAdd={onAdd} />
+        <PalettePanel onAdd={onAdd} onAddDataItem={onAddDataItem} />
       </aside>
       <main className="fd-canvas">
         {/* 批量工具条挂在滚动容器上，sticky 才能钉在可视区顶部（多选时才渲染） */}

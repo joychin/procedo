@@ -17,7 +17,14 @@ import { useDesigner } from '../model/designerStore';
 const PAGE = 'languages.Apps.FormDesignPage';
 
 /** 左侧面板：数据项、控件两个页签。条目可以单击直接加到画布末尾，也可以拖到指定位置。 */
-export const PalettePanel = memo(function PalettePanel({ onAdd }: { onAdd: (type: ControlTypeId) => void }) {
+export const PalettePanel = memo(function PalettePanel({
+  onAdd,
+  onAddDataItem,
+}: {
+  onAdd: (type: ControlTypeId) => void;
+  /** 单击未使用的数据项：按它新建控件加到画布末尾（与「单击或拖拽添加控件」的提示一致） */
+  onAddDataItem?: (item: DataItem) => void;
+}) {
   const tf = useTf();
   return (
     <div className="fd-palette no-select">
@@ -25,7 +32,8 @@ export const PalettePanel = memo(function PalettePanel({ onAdd }: { onAdd: (type
         size="small"
         defaultActiveKey="dataItems"
         items={[
-          { key: 'dataItems', label: tf(`${PAGE}.DataItem`), children: <DataItemList /> },
+          // 术语统一（模型驱动批）：数据项在模型设计里叫「字段」，这里同叫「字段」
+          { key: 'dataItems', label: '字段', children: <DataItemList onAdd={onAddDataItem} /> },
           { key: 'controls', label: tf(`${PAGE}.Control`), children: <ControlList onAdd={onAdd} /> },
         ]}
       />
@@ -40,7 +48,7 @@ function matches(keyword: string, ...texts: string[]): boolean {
 
 // ---------- 数据项 ----------
 
-function DataItemList() {
+function DataItemList({ onAdd }: { onAdd?: (item: DataItem) => void }) {
   const { t } = useTranslation();
   const tf = useTf();
   const { dataItems } = useEditorContext();
@@ -69,13 +77,29 @@ function DataItemList() {
       </div>
       {shown.length === 0 && <div className="fd-panel-empty">{tf(`${PAGE}.noData`)}</div>}
       {shown.map((item) => (
-        <DataItemRow key={`${item.schemaCode}/${item.code}`} item={item} used={used.has(item.code)} draggable={view === 'web'} />
+        <DataItemRow
+          key={`${item.schemaCode}/${item.code}`}
+          item={item}
+          used={used.has(item.code)}
+          draggable={view === 'web'}
+          onAdd={onAdd}
+        />
       ))}
     </div>
   );
 }
 
-const DataItemRow = memo(function DataItemRow({ item, used, draggable }: { item: DataItem; used: boolean; draggable: boolean }) {
+const DataItemRow = memo(function DataItemRow({
+  item,
+  used,
+  draggable,
+  onAdd,
+}: {
+  item: DataItem;
+  used: boolean;
+  draggable: boolean;
+  onAdd?: (item: DataItem) => void;
+}) {
   const { t } = useTranslation();
   // 一个数据项只能对应一个控件，已经用掉的不能再拖；移动端沿用网页端的字段，不能单独添加
   const { attributes, listeners, setNodeRef } = useDraggable({
@@ -86,9 +110,11 @@ const DataItemRow = memo(function DataItemRow({ item, used, draggable }: { item:
   const selectKey = useDesigner((s) => s.selectKey);
   const meta = getDataItemTypeMeta(item.propertyType);
 
-  // 点一下已添加的数据项，选中画布上对应的控件
+  // 已添加的单击 = 选中画布上对应控件；未使用且能添加的单击 = 直接加到画布末尾
+  //（与画布提示「单击或拖拽添加控件」一致，不必非得拖）
   const onClick = () => {
     if (used) selectKey(item.code);
+    else if (draggable) onAdd?.(item);
   };
 
   return (
@@ -97,7 +123,7 @@ const DataItemRow = memo(function DataItemRow({ item, used, draggable }: { item:
       {...attributes}
       {...listeners}
       className={`fd-dataitem ${used ? 'fd-dataitem--used' : ''} ${item.pending ? 'fd-dataitem--pending' : ''}`}
-      title={`${item.name}（${item.code}）`}
+      title={used ? `${item.name}（${item.code}）——单击选中画布上的控件` : draggable ? `${item.name}（${item.code}）——单击添加到画布末尾，或拖到指定位置` : `${item.name}（${item.code}）`}
       onClick={onClick}
     >
       <span className="fd-dataitem__badge" style={{ background: meta?.color ?? '#f0f0f0' }}>

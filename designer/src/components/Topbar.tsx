@@ -29,9 +29,10 @@ export function Topbar() {
   // 只读(宿主嵌入):审计面——保存/撤销/重排/校验/发布全部隐藏
   const readonly = designerConfig.readonly()
 
-  // 未打开流程:编辑态顶栏留空(品牌与模式切换在外壳模式条里);只读嵌入没有模式条,品牌留在这里
+  // 未打开流程:编辑态不渲染顶栏(品牌与模式切换在外壳模式条里,空 header 会留一条白带);
+  // 只读嵌入没有模式条,品牌留在这里
   if (!defInfo || !spec) {
-    return readonly ? brandOnly() : <header className="topbar" />
+    return readonly ? brandOnly() : null
   }
   const errorCount = issues.filter((i) => i.level === 'error').length
   const warnCount = issues.filter((i) => i.level === 'warning').length

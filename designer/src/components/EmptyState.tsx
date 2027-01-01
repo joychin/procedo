@@ -48,7 +48,7 @@ export function EmptyState() {
     >
       <div className={`empty-card ${dragging ? 'ok' : ''}`}>
         <div className="logo-lg">f</div>
-        <h2>procedo 流程设计器</h2>
+        <h2>procedo 设计器 · 流程设计</h2>
         <p className="empty-sub">
           {runtime.source === 'files'
             ? `定义目录：${runtime.definitions_dir ?? ''} — 保存直接写回 JSON`

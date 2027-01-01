@@ -332,6 +332,15 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   测试：`test_web_models.py` 6 例 + `test_web_forms.py` +1；示例 web 100→107；设计稿 §7。冒烟实测全链：
   建模型→加字段→属模型建表单（数据项列模型字段）→新控件保存写回模型（`datemyd4hwaodv1z`）→流程挂模型
   （flows=[expense_claim]）→同步 1 字段→`04_expense_claim.json` variables +1。
+- **可用性审查（2027-01-01，未发版，第六批）**：按真实任务三模式走查（playwright），修四件：
+  ① **未使用字段单击没反应**（与画布「单击或拖拽添加控件」提示矛盾）→ 未使用字段单击直接加绑定
+  控件到画布末尾、已使用单击仍选中画布控件（`PalettePanel` onAddDataItem + `DataItemRow` 单击
+  分流 + 行 title 写明用法）；② 术语统一：表单设计器侧「数据项」→「字段」（Palette 页签/搜索框/
+  controlExists/markEmpty/pickItem/deleteConfirm 等 app locale 文案）；③ 页面标题「procedo ·
+  设计器」+ 流程空态 h2「procedo 设计器 · 流程设计」；④ 流程空态上方空 topbar 白带（编辑态
+  无打开流程 Topbar 不渲染；readonly 品牌条保留）。**遗留记档**：必填/显示/只读仍是条件串编辑器
+  （模型字段「必填」无一键开关）、spec/i18n 个别资产文案未逐条改、刷新回流程空态（无 router 取舍）。
+  设计稿 §8（含「审查通过无需改动」清单，下批勿重复查）。
 
 ## 下一步与挂账
 
