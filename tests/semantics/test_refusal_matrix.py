@@ -10,8 +10,9 @@
   传阅件一样都没变（拒绝不能留脏数据）。每个拒绝格子都记了拦它的是哪一类守卫。
 - 规则未定：列进 `PENDING` 并写明原因，由人拍板；不允许悄悄留空。
 
-暂停实例上的 12 个动作另有一张表：11 个必须被拒（提示语要说明「实例已暂停」），
-传阅件标记已读目前放行、规则未定（见 PENDING）。
+暂停实例上的 12 个动作另有一张表：全部必须被拒（提示语要说明「实例已暂停」）。
+2027-01-01 拍板：**实例暂停就拒绝所有动作，包括传阅件标记已读**（此前这条是唯一放行的动作，
+规则没写清；拍板后已加拦截，从 `PENDING` 转为「必须被拒绝」）。
 
 盘点结果（2027-01-01 逐格实跑并对照业务规则）：168 个格子全部有处置，未发现违反规则的拒绝或放行。
 """
@@ -230,7 +231,8 @@ for _kind in ("assigned", "cs_parallel", "assist", "consult", "candidate"):
     ALLOW.add(("claim", _kind, "assignee"))
 
 PENDING: dict[tuple[str, str, str], str] = {
-    # 目前 168 个格子都已有规则；以后若有格子「规则未定」，登记在这里并写明原因和待谁拍板。
+    # 目前没有「规则未定」的格子（暂停期间的传阅已读已于 2027-01-01 拍板归入必须拒绝）。
+    # 保留此机制：以后有规则未定的格子，登记在这里并写明原因和待谁拍板。
 }
 
 
@@ -341,23 +343,12 @@ def _paused_scene(action: str) -> Scene:
     return scene
 
 
-@pytest.mark.parametrize("action", [a for a in ACTIONS if a != "mark_cc_read"], ids=lambda v: v)
+@pytest.mark.parametrize("action", list(ACTIONS), ids=lambda v: v)
 def test_paused_instance_rejects_action_with_reason(action: str) -> None:
-    """实例暂停期间，除了传阅标记已读之外的每个动作都必须被拒，并说明「实例已暂停」。"""
+    """实例暂停期间，所有动作（含传阅件标记已读）都必须被拒，并说明「实例已暂停」。"""
     scene = _paused_scene(action)
     before = _snapshot(scene)
     with pytest.raises(TaskNotAvailableError, match="暂停") as excinfo:
         _CALLS[action](scene, scene.actor)
     assert str(excinfo.value).strip()
     assert _snapshot(scene) == before
-
-
-def test_paused_instance_cc_read_is_pending_decision() -> None:
-    """规则未定：暂停实例上传阅件仍可标记已读（现状放行）。
-
-    手册没有说传阅件的「已读」是否属于被暂停挡住的动作。这里不钉住任何一边：
-    现状是放行，是否要拦由产品拍板；拍板后把这条换成对应的断言并更新 PENDING。
-    """
-    scene = _paused_scene("mark_cc_read")
-    _CALLS["mark_cc_read"](scene, scene.actor)  # 现状：放行
-    assert scene.engine.task.list_cc_tasks(recipient="u_cc")[0].is_read is True

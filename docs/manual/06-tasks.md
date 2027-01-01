@@ -40,7 +40,7 @@ engine.task.unclaim(task_id, "u_fin1")   # 退回池子：assignee 清空，别�
 `user:` 前缀；全库 `person_key` 归一已列入 backlog（spec §5.4）。
 
 传阅件单独查：`engine.task.list_cc_tasks(recipient="u_zhang")`，读过的标记
-`engine.task.mark_cc_read(cc_id, user)`。
+`engine.task.mark_cc_read(cc_id, user)`。实例暂停或挂起期间不能标记（冻结态拒绝所有动作，包括传阅件的已读）。
 
 ## 办结与驳回
 

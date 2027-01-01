@@ -12,7 +12,7 @@ fail 动作）；中间还有两个冻结态：`paused`（人工暂停）与 `su
 
 | 动作 | 效果 |
 |---|---|
-| `runtime.pause_process(iid, actor, reason)` | 暂停：任务全动作被拦、定时器冻结顺延，数据保持快照 |
+| `runtime.pause_process(iid, actor, reason)` | 暂停：任务全动作被拦（含传阅件标记已读）、定时器冻结顺延，数据保持快照 |
 | `runtime.resume_process(iid, actor)` | 恢复运行，冻结期间到点的定时器顺延补跑 |
 | `runtime.terminate_process(iid, actor, reason)` | 终止（管理员强杀）：**级联砍树**——整实例未完令牌全撤、未结算的子实例子先父后落终态 |
 | `runtime.cancel_process(iid, actor)` | 业务取消（与 terminated 语义区分，都是终态） |

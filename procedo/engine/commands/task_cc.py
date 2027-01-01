@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from procedo.engine.pipeline.ops import CommandContext
 from procedo.errors import TaskNotAvailableError
 from procedo.persistence.orm import CcItemRow
+from procedo.runtime.lifecycle import InstanceState
 
 if TYPE_CHECKING:
     from procedo.engine.pipeline.engine import ProcessEngine
@@ -62,13 +63,18 @@ class TaskCcMixin:
         return self._engine.execute(_command)
 
     def mark_cc_read(self, cc_id: str, user: str) -> None:
-        """标记传阅件已读。"""
+        """标记传阅件已读；实例暂停 / 挂起期间拒绝（冻结态一切动作都拦，含通知）。"""
 
         def _command(ctx: CommandContext) -> None:
             row = ctx.session.get(CcItemRow, cc_id)
             if row is None or row.recipient != user:
                 raise TaskNotAvailableError(f"传阅件不存在或不属于 {user}：{cc_id}")
-            ctx.touch(self._instance(ctx, row.instance_id))
+            instance = self._instance(ctx, row.instance_id)
+            if instance.state == InstanceState.SUSPENDED.value:
+                raise TaskNotAvailableError("实例已挂起（Incident 待修复），不可标记传阅件已读")
+            if instance.state == InstanceState.PAUSED.value:
+                raise TaskNotAvailableError("实例已暂停，恢复后才可标记传阅件已读")
+            ctx.touch(instance)
             row.is_read = True
             row.read_at = ctx.engine.config.now()
 
