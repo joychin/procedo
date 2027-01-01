@@ -6,6 +6,8 @@
 
 - **AI 集成 Skill 改为接入手册（2027-01-01）**：`skills/procedo-integration/SKILL.md` 从 809 行的参考手册瘦身为约 170 行的操作指引——先读宿主代码、跟用户用业务话对齐流程、按「接进已有应用 / 从零新建」两条路走、按资产地图拿现成东西（`examples/`、`procedo.contrib`、脚手架、契约套件）、逐项长能力、按红线避坑、用场景脚本验收。字段全表与语义细节统一迁到 `docs/manual/`（预置调用器边界补进第 10 章、宿主待办六条契约补进第 13 章）；流程定义骨架一律指向 `examples/`。新增守卫 `tests/test_skill_guide.py` 钉住篇幅、指针、命令真实性与「定义不回流 skill」。对使用方式没有破坏性变化（文件路径与触发方式不变）。
 
+- **AI 集成 Skill 补三条装配坑（2027-01-01，技能改造之旅对打的产出）**：`skills/procedo-integration/SKILL.md` 增「装包与取资产时三个容易踩的坑」——①装完立刻 `pip show` / 导入双查实装版本（镜像源会静默停在旧版且不报错，旧版还可能带着已修复的校验误报）；②`procedo assets fetch` 进的 vendor 是完整 sdist，其 `examples/`、`tests/` 会被宿主项目的 pytest 收集而报错，fetch 后立刻在 pytest 配置里排除；③vendor 用完即删（测试收集污染之外，sdist 根 `AGENTS.md` 会被部分 coding agent 当作本项目说明自动读入）。新增守卫 `tests/test_skill_guide.py::test_skill_keeps_setup_pitfalls` 钉住这三条；纯文档，无 API 与行为变化。
+
 ## 0.6.0 — 同步 / 异步收口与测试方法论落地（2027-01-01）
 
 **升级前必读（相对 0.5.1 的不兼容点，`procedo.api` 升 `API_VERSION = "3.0"`）**：

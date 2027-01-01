@@ -255,6 +255,13 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   旧 `tests/test_skill_recipes.py`（skill 内示例实跑守卫）退役——示例迁出后其覆盖的引擎行为由
   `tests/semantics` 承接；新守卫 `tests/test_skill_guide.py` 钉篇幅（≤240 行）、指针存在、命令真实、
   定义 JSON 不回流 skill、示例片段可解析。
+- **AI 集成 Skill 补装配三坑（2027-01-01，未发版）**：SKILL.md 增「装包与取资产时三个容易踩的坑」——
+  装完 `pip show`/import 双查实装版本（镜像静默停在旧版且不报错、旧版还带已修的校验误报）、
+  `assets fetch` 进 vendor 后立刻排除 pytest 收集（sdist 的 examples/tests 会被收集）、vendor 用完即删
+  （sdist 根 `AGENTS.md` 会被部分 coding agent 当作本项目说明自动读入）。新增守卫
+  `test_skill_keeps_setup_pitfalls`。来源＝opencode 技能改造之旅对打（归档 `out/opencode-retrofit-20270101/`，
+  沙盒 `/tmp/procedo-retrofit-20270101`；用户 review 后坐实：0.5.1 撞上 0.6.0 已修的 reject_target
+  可达性误报，属镜像滞后的二次伤害）。
 
 ## 下一步与挂账
 

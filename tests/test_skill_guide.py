@@ -130,6 +130,13 @@ def test_skill_points_at_the_asset_map(needle: str) -> None:
     assert needle in _text(), needle
 
 
+def test_skill_keeps_setup_pitfalls() -> None:
+    """装包与取资产的三个坑不许在精简中丢失（来源：2027-01-01 技能改造之旅对打）。"""
+    text = _text()
+    for needle in ("pip show", "norecursedirs", "rm -rf vendor"):
+        assert needle in text, needle
+
+
 def test_surrounding_manual_and_release_notes_exist() -> None:
     """手册第 13 章、根目录 CHANGELOG 与产品地图状态行同步收口。"""
     root = _REPO

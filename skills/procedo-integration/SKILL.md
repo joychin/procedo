@@ -11,6 +11,12 @@ procedo 是 Python 写的审批流程引擎。分工一句话：**业务数据�
 
 网络直连 PyPI 不顺（典型是中国大陆）时：装包跟着用户配好的 pip 镜像走即可，但 `procedo assets fetch` 是自带下载器、不读 pip 配置，失败就加 `--index-url` 指到同一个镜像的 simple 地址；装包报「no version of procedo==X」多半是镜像还没同步刚发布的版本，改用官方源直连重试。资产还有一条不走 PyPI 的取法：`git clone --depth 1 --branch v<已装版本> https://gitee.com/teemo/procedo.git`——tags 与发布版本一一对应，克隆目录结构等同 fetch 产物，可直接当 `--from` 用；designer 的预构建 dist-lib 只随 sdist 分发，克隆里没有，需要时用 `assets fetch` 取 sdist。
 
+装包与取资产时三个容易踩的坑：
+
+- **装完核对实装版本**：`pip install procedo` 之后立刻跑 `pip show procedo`（或看 `procedo.__version__`）确认实际装到哪个版本。镜像源可能静默停在旧版且不报错，旧版还可能带着已修复的校验误报（验收时会看到假警告）；实装版本就是后续 `assets fetch` 取到的资产版本，两者必须一致。
+- **fetch 进 vendor 后，先把它排除出测试收集**：`assets fetch` 解开的是完整 sdist，里面的 `examples/`、`tests/` 会被 pytest 当成你项目的测试收集而报错（缺可选依赖、模块重名）。在你项目的 pytest 配置里排除：`pytest.ini` 写 `norecursedirs = .venv vendor`，或钉 `testpaths = tests`。
+- **vendor 用完即删**：它是参考资料不是项目代码（`examples/`、`docs/` 看完就够）。留在项目里有副作用——除测试收集污染外，sdist 根上的 `AGENTS.md` 会被部分 coding agent 工具当作「本项目说明」自动读入。`rm -rf vendor`，需要再看就重取。
+
 ## 先判断：这活要不要用引擎
 
 - **要**：多人多环节、会签数票、按金额或类型分流、驳回重报、超时提醒或改派、撤回、传阅、要「谁在什么时候批了」的证据。
