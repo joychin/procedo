@@ -1,4 +1,4 @@
-# procedo-reference: rest@0.5.1
+# procedo-reference: rest@0.6.0
 """REST /v2 传输面参考实现（示例侧，不进 wheel；设计器后端见 examples/web）。
 
 装配两形态：

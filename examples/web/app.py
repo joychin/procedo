@@ -1,4 +1,4 @@
-# procedo-reference: web@0.5.1
+# procedo-reference: web@0.6.0
 """FastAPI 应用工厂：组装各面路由 + 运行形态选择（会话内临时库 / 文件事实源）。
 
 设计器**不碰用户的运行时数据库**——它自己的引擎是一份进程内临时库（内存 SQLite），

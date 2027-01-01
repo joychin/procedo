@@ -166,8 +166,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 
 ## 当前快照（2027-01-01）
 
-- 当前版本 `0.5.1`（patch：第⑥批深链推进迭代化 + 回滚工作栈修复；上一发布基线 `0.5.0` tag `v0.5.0` → `9a32d0a`）；
-  **main 上已叠同步 / 异步收口三批、目标 `0.6.0`、尚未发版**（见下「同步异步收口」条）；
+- 当前版本 `0.6.0`（minor：同步 / 异步收口三批 + todo_center 可挂载化 / 工作台 / 移动端 + designer 子应用挂载 +
+  测试方法论与行为修复批；上一发布基线 `0.5.1` tag `v0.5.1`）；
   `API_VERSION = "3.0"`，`procedo.api` 公开面 **107** 符号
   （快照 `tests/test_api_surface.py`，死符号守卫 `tests/test_api_dead_symbols.py`）。
 - 内置节点 **9** 种（start / end / user_task / service_task / call_activity / cc_task / branch / assign / wait）；

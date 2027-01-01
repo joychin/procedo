@@ -395,7 +395,7 @@ the engine has no `if kind == ...` branches for routing or task logic. Adding a 
 node type means registering a `FlowNode` subclass and a `NodeBehavior` subclass — see
 [extending the engine](docs/manual/10-extend.md).
 
-Current release is 0.5.1 (pre-1.0, beta). Kernel semantics and `procedo.api` are covered
+Current release is 0.6.0 (pre-1.0, beta). Kernel semantics and `procedo.api` are covered
 by snapshot tests, but minor versions before 1.0 may still introduce breaking changes.
 The default test suite (unit, semantics, matrix, race, and black-box tests) runs with
 `uv run pytest`; `mypy --strict` and import contracts are part of the commit checks.

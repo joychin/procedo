@@ -1,4 +1,4 @@
-# procedo-reference: todo_center@0.5.1
+# procedo-reference: todo_center@0.6.0
 """待办中心参考实现（H 宿主面组装 + 同目录 E 路由模块 + 外置静态页面）。
 
 跑起来：``uv run uvicorn examples.todo_center.todo_center:app --port 8021``（仓库根目录）
