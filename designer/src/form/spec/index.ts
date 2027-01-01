@@ -103,11 +103,45 @@ export function getControlDataItemType(type: FormControlType): DataItemType {
   return getAsset(type)?.dataItemType ?? DataItemType.ShortText;
 }
 
-/** 左侧控件面板的分组 */
-export const paletteGroups = Object.entries(palette).map(([group, items]) => ({
-  group,
-  items: Object.values(items).sort((a, b) => Number(a.formControllerType) - Number(b.formControllerType)),
-}));
+/**
+ * 设计器控件面板只开放完整实现的基础控件。
+ *
+ * 原版导出的 form-palette.json 有 46 种控件，其中不少只有占位壳子（地图定位、图片、
+ * 手写签名、选人、关联表单、OCR、电子签章、AI、系统字段、网页嵌入……），运行时不做
+ * 实际的事情——面板不再提供。原始清单仍留在 form-palette.json（导出资产不手改）；
+ * 旧表单里已有的这些控件按原逻辑照常渲染、编辑，不依赖面板清单。
+ */
+const BASIC_PALETTE_TYPES = new Set<FormControlType>([
+  FormControlType.Text,
+  FormControlType.Textarea,
+  FormControlType.Date,
+  FormControlType.Number,
+  FormControlType.Radio,
+  FormControlType.Checkbox,
+  FormControlType.Dropdown,
+  FormControlType.DropdownMulti,
+  FormControlType.Logic,
+  FormControlType.Attachment,
+  FormControlType.Url,
+  FormControlType.Phone,
+  FormControlType.Time,
+  FormControlType.Group,
+  FormControlType.Sheet,
+  FormControlType.Description,
+  FormControlType.DivisionLine,
+  FormControlType.FormContainer,
+  FormControlType.Tabs,
+]);
+
+/** 左侧控件面板的分组（只保留 {@link BASIC_PALETTE_TYPES} 里的基础控件） */
+export const paletteGroups = Object.entries(palette)
+  .map(([group, items]) => ({
+    group,
+    items: Object.values(items)
+      .filter((item) => BASIC_PALETTE_TYPES.has(item.formControllerType))
+      .sort((a, b) => Number(a.formControllerType) - Number(b.formControllerType)),
+  }))
+  .filter((group) => group.items.length > 0);
 
 /** 某类控件的默认选项（深拷贝，调用方可以随意改） */
 export function getDefaultOptions(type: FormControlType): Record<string, unknown> | undefined {
