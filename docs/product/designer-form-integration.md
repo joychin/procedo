@@ -171,3 +171,54 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
   `/api/forms/{code}/runtime` 返回三字段的 input + form_layout（widget/span/placeholder
   正确）；「查看 DSL → 运行时产物」页签渲染 compiled JSON。
 
+## 6. 表单 ↔ 流程闭环：字段写回 / 版本历史 / 模板接产物（第三批，2027-01-01）
+
+### 6.1 表单字段 → 流程变量（反向同步）
+
+单向（流程变量 → 表单数据项）在第一批就有；这一批补上反向：设计表单时新加的业务字段
+（绑了数据项但流程 `variables` 里还没有）在表单设计器头部出现「同步 N 字段 → 流程变量」
+按钮（`SyncFlowButton`，只在绑定流程且确有缺的字段时出现）。点击后确认弹窗列出将追加的
+`name（label，type）`，确认即写回流程定义：
+
+- 文件模式：`/api/files` 取 → 合并 `variables` → `PUT /api/files/{file}`（同一套校验与
+  原子写，保存后流程画布重新打开即可在条件/取人公式里点到新变量）；
+- 托管模式：`GET /api/definitions/{code}` → `PUT /api/definitions/{code}` 存草稿。
+- 类型映射（`runtime/flowSync.ts`）：`string→string`、`number→number`、`boolean→boolean`、
+  `array→list`、`object→object`；已有同名变量不重复追加；不是 CEL 标识符的字段名
+  （字母/下划线开头，其余字母数字下划线）跳过并在弹窗里点名。
+- 写回后前端 `refreshFlowVars` 重拉流程变量 → 数据项面板立刻变成只读「流程变量」、
+  同步按钮消失（缺的已补齐）。
+
+### 6.2 版本历史（发布快照列表 / 预览 / 恢复为草稿）
+
+`VersionsDrawer`（头部「版本历史 (N)」按钮）：
+- 列表：每次发布追加的版本（vN、时间、控件数、备注）；
+- 「预览」：用发布快照走 `roundTripDoc` + `RuntimeForm` 只读渲染（和发布物同一条编译路径）；
+- 「恢复为草稿」：`workspaceStore.restoreSheetVersion` 把该版本内容写回草稿并重算
+  `compiled`，设计器 `load` 换文档（**历史行原样保留**，恢复后可 Ctrl+Z 再撤销草稿改动）。
+
+### 6.3 模板（scaffold python-fastapi）接设计器表单产物
+
+模板 `app/main.py` 的 `GET /api/form-model` 现在多一个可选 `node=<code>` 参数，解析顺序：
+1. 节点绑定的表单：`flows/<code>.json` 里该节点（不带 node 取 `start`）的
+   `properties.form` → 到表单目录取该 code 的记录 → `compiled` 存在即下发
+   `compiled.input + compiled.form_layout`；
+2. 不带 node 且 start 没有绑定：按 `flow_code` 匹配最新一张带 `compiled` 的表单
+   （兼容旧式流程/没连绑定卡的情形）；
+3. 都没有 / `?node=` 的节点没有绑定：**回退宿主表单**（`_claim_form_input()` +
+   `form_layout_store`），任务表单不模糊兜底。
+表单目录候选：`flows/forms/`（设计器 definitions_dir 配成 flows 目录时）或库旁 `.forms/`。
+模板 `manifest.json` 版本 6→7；宿主业务字段（`reason` 等）与业务校验口径仍归模板 main.py
+（设计器表单产物接管字段与排版）。
+
+### 6.4 验收（第三批）
+
+- 设计器 vitest **227/227**（+flowSync 3 例）；`tsc -b` 零错；build / build:lib 通过。
+- 模板侧：`tests/test_pui_base.py` 新增生成项目用例（`?node=` 任务表单、start 绑定发起表单、
+  任务节点无绑定回退宿主表单），该文件 7/7；scaffold/todo_center 相关守卫 61 绿。
+- 端到端冒烟（8911 后端 + vite + Playwright）：
+  ① 绑定流程的表单里点「同步 3 字段 → 流程变量」→ 确认 → 流程 JSON 追加 3 个变量
+  （类型/label 正确）→ 按钮消失；
+  ② 发布 v1、加控件后再发布 v2 → 「版本历史 (2)」列表（v2 4 控件 / v1 3 控件）→ 预览 v1
+  渲染当时的 3 个控件 → 恢复 v1 为草稿 → 画布回到 3 控件且状态已保存。
+

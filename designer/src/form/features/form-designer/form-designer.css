@@ -1413,3 +1413,29 @@
   color: rgba(0, 0, 0, 0.55);
   font-size: 12px;
 }
+
+/* 版本历史抽屉（表单字段→流程变量 / 历史版本批） */
+.fd-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fd-versions__row {
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fd-versions__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fd-versions__preview {
+  border-top: 1px dashed #e8e8e8;
+  padding-top: 10px;
+}

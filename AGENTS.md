@@ -183,7 +183,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 2315 通过；示例四套件 323
+- 测试规模：默认套件 2316 通过；示例四套件 323
   （org_directory 38 / rest 181 / web 100 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
@@ -292,8 +292,22 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   todo_center `/api/form-model` 消费「flow_code 匹配 + 带 compiled + updated_at 最新」的表单
   （`_compiled_form_for`，目录解析与设计器同源 `resolve_forms_dir`；内存库/拷出宿主回退
   硬编码表单）→ 新增 `tests/test_todo_center_designed_form.py` 3 例、test_web_forms 8→11 例。
-  本批 vitest **224**（+compileForm 13 例）。**留待下批**：节点级任务表单（user_task 办理
-  表单按 `properties.form` 切换）、scaffold 模板接容器。
+  本批 vitest **224**（+compileForm 13 例）。
+- **表单 ↔ 流程闭环（2027-01-01，未发版，表单设计器第三批）**：①字段写回流程变量——
+  `form/features/form-designer/runtime/flowSync.ts`（纯函数：编译产物里流程变量还没有
+  的字段 → 追加项，类型 string/number/boolean/array→list/object；非法标识符名进 skipped）
+  + `SyncFlowButton`（头部按钮：绑定流程且有缺字段才出现，确认弹窗列清单；`appendFlowVariables`
+  写回流程定义：文件 PUT `/api/files`、托管 PUT `/api/definitions`；`refreshFlowVars` 重拉）。
+  ②版本历史 `VersionsDrawer`（头部「版本历史 (N)」：发布快照列表/`roundTripDoc`+`RuntimeForm`
+  只读预览/「恢复为草稿」→ `restoreSheetVersion` 写回草稿并重算 compiled，历史行不动）。
+  ③模板（scaffold python-fastapi，manifest 6→7）`/api/form-model` 加 `?node=`：节点
+  `properties.form`（不带取 start）→ 表单目录（`flows/forms/` 或库旁 `.forms`）命中带
+  compiled 记录即下发 `compiled.input + form_layout`；任务表单只认节点精确绑定不模糊兜底；
+  无绑定回退宿主 `_claim_form_input()`+`form_layout_store`（宿主业务字段 reason 仍归模板）。
+  测试：设计器 vitest **227**（+flowSync 3 例）；`tests/test_pui_base.py` 新增生成项目用例
+  （该文件 7/7）；本批默认 2316。冒烟实测：同步 3 字段回写流程 JSON、发布 v1/v2 → 历史
+  列表 → 预览 v1 → 恢复 v1 画布回到 3 控件。**留待下批**：todo_center 页面按节点取任务表单
+  （模板 API 已支持 `?node=`）、表单版本备注编辑、多语言。
 
 ## 下一步与挂账
 

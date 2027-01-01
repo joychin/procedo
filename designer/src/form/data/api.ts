@@ -63,6 +63,55 @@ export const formApi = {
     request<{ code: string }>(`/api/forms/${encodeURIComponent(code)}`, { method: 'DELETE' }),
 }
 
+/** 表单字段 → 流程变量的追加项（反向同步：表单 → 流程） */
+export interface FlowVariableAddition {
+  name: string
+  type: 'string' | 'number' | 'boolean' | 'list' | 'object'
+  label?: string
+}
+
+/** 把表单新字段追加成绑定流程的 variables。返回真正新增的变量名（已有的同名变量原样保留）。
+ *  文件模式写回定义目录里的 JSON（走 /api/files 的校验与原子写）；托管模式写草稿。
+ *  写入失败抛错——调用方提示，不能静默当作成功。 */
+export async function appendFlowVariables(
+  flowCode: string,
+  additions: FlowVariableAddition[],
+): Promise<{ added: string[] }> {
+  const runtime = await request<{ source: 'files' | 'db' }>('/api/runtime')
+  const merge = (spec: Spec): string[] => {
+    const existing = new Set((spec.variables ?? []).map((v) => v.name))
+    const fresh = additions.filter((a) => !existing.has(a.name))
+    if (fresh.length > 0) {
+      spec.variables = [
+        ...(spec.variables ?? []),
+        ...fresh.map((a) => ({ name: a.name, type: a.type, label: a.label ?? '' })),
+      ]
+    }
+    return fresh.map((a) => a.name)
+  }
+  if (runtime.source === 'files') {
+    const { files } = await request<{ files: DefinitionFile[] }>('/api/files')
+    const hit = files.find((f) => f.valid && f.code === flowCode)
+    if (!hit) throw new Error(`流程定义不在定义目录里：${flowCode}`)
+    const detail = await request<{ spec: Spec }>(`/api/files/${encodeURIComponent(hit.file)}`)
+    const added = merge(detail.spec)
+    if (added.length === 0) return { added }
+    await request(`/api/files/${encodeURIComponent(hit.file)}`, {
+      method: 'PUT',
+      body: JSON.stringify(detail.spec),
+    })
+    return { added }
+  }
+  const detail = await request<DefinitionDetail>(`/api/definitions/${encodeURIComponent(flowCode)}`)
+  const added = merge(detail.spec)
+  if (added.length === 0) return { added }
+  await request(`/api/definitions/${encodeURIComponent(flowCode)}`, {
+    method: 'PUT',
+    body: JSON.stringify(detail.spec),
+  })
+  return { added }
+}
+
 /** 按运行形态取绑定流程的 Spec：文件模式走 /api/files（目录即事实源），托管模式走 /api/definitions。
  *  取不到（流程没部署/目录里没有）返回 null——表单设计器按「未绑定」降级，不拦设计。 */
 export async function fetchFlowSpec(flowCode: string): Promise<Spec | null> {

@@ -222,7 +222,7 @@
 | `scaffold/templates/python-fastapi/static/pui/components.css` | **唯一权威源**：`.pui-*` 基础组件与 label-value / 弹窗 | `engine`（E） |
 | `scaffold/templates/python-fastapi/static/pui/flow.css` | **唯一权威源**：节点/连线/Steps/时间线/路由审计样式 | `engine`（E） |
 | `scaffold/templates/python-fastapi/static/pui/form.js` | **唯一权威源**：`window.PUIForm`（`input + form_layout` → 编辑态或只读态 DOM、默认栅格降级、错误落 key） | `engine`（E） |
-| `scaffold/templates/python-fastapi/manifest.json` | `owners["static/pui"] = "engine"`、`owners["static/todo-center"] = "host"`、`owners["static/designer"] = "host"`、`owners["app/procedo_designer.py"] = "engine"`；模板版本推进（当前 `"6"`） | 模板内容变更，推进版本号供锁文件快进判定 |
+| `scaffold/templates/python-fastapi/manifest.json` | `owners["static/pui"] = "engine"`、`owners["static/todo-center"] = "host"`、`owners["static/designer"] = "host"`、`owners["app/procedo_designer.py"] = "engine"`；模板版本推进（当前 `"7"`） | 模板内容变更，推进版本号供锁文件快进判定 |
 | `scaffold/templates/python-fastapi/app/main.py` | 模板挂载 `StaticFiles` 到 `/static` + `GET /api/form-model` 合并下发示例；`GET /`（桌面）与 `GET /m`（移动端）共用同一 BOOT | `host`（H，`default_owner`）：新模板自带；存量已生成项目 `apply` 不会自动改 H，需按 §7.2 手工加挂载行 |
 | `scaffold/templates/python-fastapi/static/todo-center/` | **唯一权威源**：待办中心页面壳——桌面 `index.html` / `app.js` / `todo-center.css`，移动端 `mobile.html` / `mobile.js` / `mobile.css`（同一 BOOT 与 JSON 端点） | `host`（H）：页面与交互是宿主最常改的部分，`scaffold apply` 绝不自动覆盖；示例持逐字节副本，`tests/test_todo_center_mountable.py` 守卫 |
 | `examples/todo_center/static/pui/` | 参考实现的静态副本，**与模板 `static/pui/` 逐字节一致** | `tests/test_pui_base.py` 逐字节比对守卫，防两处漂移；`--with todo-center` 拷贝目录时自动一并带走 |
@@ -258,6 +258,10 @@ app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="stati
 ```
 
 - `input` 直接取流程定义的 `definition.input`（`input` 为 `null` 时返回 `{ "type": "object", "properties": {} }`，前端视同自由表单展示变量）。
+- 若宿主把设计器表单产物接进来（参考实现 `examples/todo_center` 与模板 `app/main.py` 已接）：
+  节点 `properties.form`（不带 `node` 参数取 start 节点）命中带 `compiled` 的表单记录时，
+  直接下发该编译产物的 `input + form_layout`；任务表单只认节点精确绑定，不模糊兜底；
+  都没有则回退本节的 `definition.input` + 宿主 `form_layout` 存储。
 - `form_layout` 从宿主独立存储读取（如宿主业务库 `host_form_layout(flow_code TEXT PRIMARY KEY, layout_json TEXT)` 或配置文件），**不写入引擎定义表**；无配置时返回 `null`，由 `PUIForm` 按 §6.2 自动降级渲染。
 - `PUIForm` 前端接口（原生 JS，全局 `window.PUIForm`）：
   - `PUIForm.mount(container, { input, form_layout, mode, value, errors })` → 渲染编辑表单或只读灰底格单据；

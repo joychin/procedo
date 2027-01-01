@@ -156,3 +156,103 @@ print("GENERATED_APP_OK")
         timeout=60,
     )
     assert proc.returncode == 0 and "GENERATED_APP_OK" in proc.stdout, proc.stdout + proc.stderr
+
+
+def test_generated_app_form_model_uses_designer_compiled_form(tmp_path: Path) -> None:
+    """模板接设计器表单产物：节点 properties.form 精确取（?node= 任务表单），
+    发起表单无节点绑定按 flow_code 取最新；任务节点无绑定不模糊兜底（回退宿主表单）。"""
+    proj = tmp_path / "proj"
+    create_project(proj, from_dir=REPO_ROOT)
+
+    def compiled(title: str) -> dict:
+        return {
+            "input": {
+                "type": "object",
+                "properties": {"amount": {"type": "number", "title": title}},
+                "required": ["amount"],
+            },
+            "form_layout": {
+                "version": 1,
+                "labelPosition": "top",
+                "sections": [{"key": "main", "title": "", "keys": ["amount"]}],
+                "fields": {"amount": {"widget": "amount", "span": 12}},
+            },
+            "diagnostics": [],
+        }
+
+    def record(code: str, title: str, updated_at: str) -> dict:
+        return {
+            "code": code,
+            "name": title,
+            "flow_code": "expense_claim",
+            "created_at": updated_at,
+            "updated_at": updated_at,
+            "data_items": [],
+            "compiled": compiled(title),
+            "sheet": {
+                "draft": {
+                    "attributes": {
+                        "code": code,
+                        "schemaCode": "expense_claim",
+                        "name": title,
+                        "layoutType": "horizontal",
+                        "borderMode": "open",
+                        "formFramework": 3,
+                    },
+                    "controls": {},
+                    "layout": [],
+                },
+                "published": None,
+                "history": [],
+            },
+        }
+
+    forms_dir = proj / "flows" / "forms"
+    forms_dir.mkdir(parents=True)
+    (forms_dir / "form_start.json").write_text(
+        json.dumps(record("form_start", "发起表单金额", "2027-01-01T10:00:00"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+    (forms_dir / "form_task.json").write_text(
+        json.dumps(record("form_task", "任务表单金额", "2027-01-01T11:00:00"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    flow_path = proj / "flows" / "expense_claim.json"
+    flow = json.loads(flow_path.read_text(encoding="utf-8"))
+    for node in flow["nodes"]:
+        if node["code"] == "start":
+            node.setdefault("properties", {})["form"] = "form_start"
+        elif node["code"] == "manager":
+            node.setdefault("properties", {})["form"] = "form_task"
+    flow_path.write_text(json.dumps(flow, ensure_ascii=False), encoding="utf-8")
+
+    script = r"""
+import sys
+from fastapi.testclient import TestClient
+from app.main import create_app
+
+app = create_app(sys.argv[1])
+client = TestClient(app)
+start_model = client.get("/api/form-model").json()
+assert start_model["input"]["properties"]["amount"]["title"] == "发起表单金额", start_model
+assert start_model["form_layout"]["fields"]["amount"]["widget"] == "amount"
+task_model = client.get("/api/form-model?node=manager").json()
+assert task_model["input"]["properties"]["amount"]["title"] == "任务表单金额", task_model
+# 任务节点没绑表单（branch）→ 回退宿主表单（含宿主业务字段 reason），不模糊兜底
+branch_model = client.get("/api/form-model?node=route").json()
+assert "reason" in branch_model["input"]["properties"], branch_model
+print("DESIGNER_FORM_MODEL_OK")
+"""
+    env = dict(os.environ, PYTHONPATH=str(proj))
+    proc = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path / "gen.db")],
+        cwd=proj,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0 and "DESIGNER_FORM_MODEL_OK" in proc.stdout, (
+        proc.stdout + proc.stderr
+    )

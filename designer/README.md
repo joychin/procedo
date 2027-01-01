@@ -204,6 +204,12 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
   「查看 DSL → 运行时产物」页签可实时看编译结果与诊断。宿主经
   `GET /api/forms/{code}/runtime` 取用(参考实现 `examples/todo_center` 的
   `/api/form-model` 已接:绑定本流程的表单有产物就用它,没有回退硬编码表单)。
+- **字段写回流程变量**(`SyncFlowButton` + `runtime/flowSync.ts`):表单里新加的业务字段
+  (流程 `variables` 里还没有的)在头部出现「同步 N 字段 → 流程变量」;确认后写回流程定义
+  (文件模式 PUT `/api/files`、托管模式 PUT `/api/definitions`),类型由 Schema 推
+  (string/number/boolean/list/object),写完即变只读「流程变量」。
+- **版本历史**(`VersionsDrawer`):每次「发布」追加的快照列表——只读预览(走 `roundTripDoc`
+  + `RuntimeForm`,和发布物同一条编译路径)与「恢复为草稿」(历史行不动,恢复后还能撤销)。
 
 持久化(替代原 IndexedDB):`src/form/data/workspaceStore.ts` 以 `/api/forms` 为事实源,
 对组件暴露与原版相同的 Workspace 接口;绑定流程的变量经 `fetchFlowSpec` 取(文件模式
@@ -295,6 +301,7 @@ designer/
 │               ├── canvas/  # 栅格、拖放、控件设计态、容器;runtime/ 可交互预览
 │               ├── editors/ # 属性弹窗编辑器(选项集/条件/公式/正则/单据号/页签)
 │               ├── panels/  # 左侧控件面板、右侧属性面板
+│               ├── runtime/ # 运行时产物 compileForm + 字段写回 flowSync
 │               ├── dsl/     # DSL 导出/导入/迁移/发布物编译(published)
 │               ├── styles/  # 自定义 CSS 作用域改写(scopeCss)+ 样式面板
 │               └── plugins/ # 控件插件注册表 + 4 个示例插件

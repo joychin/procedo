@@ -69,6 +69,78 @@ def _detail_form_input() -> dict[str, Any]:
     return {**base, "properties": props}
 
 
+def _designer_form_dirs(db_file: str | Path | None) -> list[Path]:
+    """设计器表单记录的候选目录（与宿主挂载设计器的方式对齐）：
+    ``flows/forms``（设计器 definitions_dir 配成 flows 目录）或库旁 ``.forms``。"""
+    dirs = [ROOT / "flows" / "forms"]
+    raw = str(db_file or "")
+    if raw and raw not in (":memory:", "sqlite:///:memory:") and "mode=memory" not in raw:
+        dirs.append(Path(raw).expanduser().resolve().parent / ".forms")
+    return [directory for directory in dirs if directory.is_dir()]
+
+
+def _read_form_record(path: Path) -> dict[str, Any] | None:
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def _compiled_of(record: dict[str, Any] | None) -> dict[str, Any] | None:
+    compiled = record.get("compiled") if record else None
+    if isinstance(compiled, dict) and isinstance(compiled.get("input"), dict) \
+            and isinstance(compiled.get("form_layout"), dict):
+        return compiled
+    return None
+
+
+def _node_form_code(node: str | None) -> str | None:
+    """节点绑定的表单 code：``?node=<code>`` 取该节点，否则取 start 节点（发起表单）。
+    绑定存节点扩展字段 ``properties.form``（设计器「发起/任务表单」卡写入 flows/*.json）。"""
+    spec = _flow_spec()
+    nodes = spec.get("nodes") or []
+    if node:
+        target = next((n for n in nodes if n.get("code") == node), None)
+    else:
+        target = next((n for n in nodes if n.get("kind") == "start"), None)
+    if not isinstance(target, dict):
+        return None
+    props = target.get("properties")
+    form = props.get("form") if isinstance(props, dict) else None
+    return form if isinstance(form, str) and form else None
+
+
+def _designer_compiled_form(node: str | None, db_file: str | Path | None) -> dict[str, Any] | None:
+    """设计器绑定表单的运行时产物（compiled）：先按节点 properties.form 精确取，
+    再按 flow_code 匹配取最新一张；都没有返回 None（调用方回退宿主表单）。"""
+    dirs = _designer_form_dirs(db_file)
+    code = _node_form_code(node)
+    if code:
+        for directory in dirs:
+            path = directory / f"{code}.json"
+            if path.is_file():
+                compiled = _compiled_of(_read_form_record(path))
+                if compiled is not None:
+                    return compiled
+    if node:
+        return None  # 任务表单只认节点 properties.form 精确绑定，不模糊兜底
+    # 发起表单（不带 node）：没有节点绑定再按 flow_code 匹配最新一张（兼容旧式流程）
+    candidates: list[tuple[str, dict[str, Any]]] = []
+    for directory in dirs:
+        for path in sorted(directory.glob("*.json")):
+            record = _read_form_record(path)
+            if not record or record.get("flow_code") != FLOW_CODE:
+                continue
+            compiled = _compiled_of(record)
+            if compiled is not None:
+                candidates.append((str(record.get("updated_at") or ""), compiled))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
 def _check_form_layout(layout: dict[str, Any] | None) -> None:
     """form_layout 只能编排表单 input.properties 已有字段，widget 只认规格词表。"""
     if layout is None:
@@ -167,14 +239,28 @@ def create_app(
     页面为 ``/designer-view?code=<定义 code>``。
     """
     active_engine = engine if engine is not None else create_engine(db_file)
+    active_db = str(db_file or getattr(active_engine.config, "db_file", "") or "")
     auth = current_user or _current_user
     app = FastAPI(title="{{project_name}}")
     form_layout_store: dict[str, dict[str, Any]] = {}  # 宿主展示层独立存储（不写入引擎定义表）
     designer_boot: dict[str, str] | None = None
 
     @app.get("/api/form-model")
-    def get_form_model() -> dict[str, Any]:
-        """合并下发 H 发起表单 input + 展示编排 form_layout（未配置时 null 前端自动布局）。"""
+    def get_form_model(node: str | None = None) -> dict[str, Any]:
+        """合并下发发起 / 任务表单（未配置 form_layout 时 null 前端自动布局）。
+
+        设计器里绑定过表单（节点 ``properties.form``，或按 flow_code 匹配到有 compiled
+        的表单记录）→ 直接下发它的运行时产物 ``input + form_layout``；没有 → 回退宿主
+        自己的 input + form_layout_store。``?node=<code>`` 取该节点的任务表单，不带取
+        start 节点的发起表单。宿主业务字段（如 reason）与业务校验口径仍归本文件。
+        """
+        compiled = _designer_compiled_form(node, active_db)
+        if compiled is not None:
+            return {
+                "flow_code": FLOW_CODE,
+                "input": compiled["input"],
+                "form_layout": compiled["form_layout"],
+            }
         return {
             "flow_code": FLOW_CODE,
             "input": _claim_form_input(),

@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, CodeOutlined, EyeOutlined, QuestionCircleOutlined, RedoOutlined, UndoOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CodeOutlined, EyeOutlined, HistoryOutlined, QuestionCircleOutlined, RedoOutlined, UndoOutlined } from '@ant-design/icons';
 import { App as AntdApp, Alert, Button, Modal, Result, Segmented, Spin, Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,8 @@ import type { DropTarget } from './model/layoutOps';
 import { useDesigner } from './model/designerStore';
 import { DesignerBody } from './DesignerBody';
 import { SchemaEditorProvider } from './SchemaEditorProvider';
+import { SyncFlowButton } from './SyncFlowButton';
+import { VersionsDrawer } from './VersionsDrawer';
 import { useDesignerShortcuts } from './useDesignerShortcuts';
 import { useShell } from '../../../shellStore';
 import './form-designer.css';
@@ -70,6 +72,9 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
   const schemaCode = useWorkspace(
     (s) => s.workspace.sheets.find((item) => item.code === sheetCode)?.schemaCode ?? '',
   );
+  // 绑定流程的 code（独立表单为空串）：只影响「同步字段 → 流程变量」按钮与数据项面板
+  const flowCode = useWorkspace((s) => s.records.find((r) => r.code === sheetCode)?.flow_code ?? '');
+  const versionCount = useWorkspace((s) => s.records.find((r) => r.code === sheetCode)?.sheet.history.length ?? 0);
   // 下面这些选择器都不会在每次编辑文档时变化，所以输入属性不会让整个页面重渲染
   const loadedCode = useDesigner((s) => s.sheetCode);
   const title = useDesigner((s) => s.doc.attributes.name);
@@ -84,6 +89,7 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
   const [publishing, setPublishing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dslOpen, setDslOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
 
   const ready = loadedCode === sheetCode;
   // 外壳双模式都保持挂载:只在表单模式接管键盘,否则 Delete/Ctrl+Z 会漏到流程画布
@@ -252,6 +258,7 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
         <span className="fd-header__status" role="status">
           {statusText}
         </span>
+        <SyncFlowButton flowCode={flowCode} />
         <div className="fd-header__spacer" />
         <Tooltip title={`${t('shell.designer.undo')} (Ctrl+Z)`}>
           <Button type="text" icon={<UndoOutlined />} disabled={!canUndo} onClick={() => useDesigner.getState().undo()} />
@@ -269,6 +276,11 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
         <Button icon={<EyeOutlined />} onClick={() => setPreview(view)}>
           {tf(`${PAGE}.preview`)}
         </Button>
+        <Tooltip title="发布快照列表：可只读预览或恢复为草稿">
+          <Button icon={<HistoryOutlined />} onClick={() => setVersionsOpen(true)}>
+            版本历史{versionCount > 0 ? ` (${versionCount})` : ''}
+          </Button>
+        </Tooltip>
         <span className="fd-header__divider" />
         <Tooltip title={t('shell.designer.shortcuts')}>
           <Button type="text" icon={<QuestionCircleOutlined />} onClick={() => setHelpOpen(true)} />
@@ -304,6 +316,7 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
       </Modal>
 
       <DslDrawer open={dslOpen} onClose={() => setDslOpen(false)} />
+      <VersionsDrawer open={versionsOpen} onClose={() => setVersionsOpen(false)} sheetCode={sheetCode} />
     </div>
   );
 }
