@@ -465,7 +465,8 @@ T 编号与测试落点对照（测试 docstring 同步按本表标注）：
 | T1/T2 | `test_withdraw_contract_v3.py::test_multiple_withdraw_rounds_append_rows_and_keep_order` |
 | T3 | `test_withdraw_contract_v3.py::test_prev_task_excludes_withdrawn_vote`（`prev_task` 维度；`node()`/复活名单由统一 `vote_criteria()` 套件覆盖） |
 | T4 | `test_withdraw_replay_guard.py::test_downstream_service_executed_reruns_on_withdraw`（另含 `test_custom_kind_withdraw_ignores_replay_safe_flag`） |
-| T5/T8 | `test_delta_batch2.py::test_withdraw_allowed_when_downstream_handled_reruns_suffix`、`test_withdraw_idempotency.py::test_parallel_countersign_withdraw_not_blocked_by_peers`、`test_withdraw_rebuild.py::test_second_withdraw_joins_the_rebuilt_token` |
+| T5 | `test_delta_batch2.py::test_withdraw_preserves_pending_parallel_sibling`（「误砍兄弟分支」的实际守卫）、`test_single_point_second_lines.py::test_withdraw_keeps_two_pending_siblings_with_buttons_and_join_waits`（第二道）。原列的三个落点里没有一个真正抓到「误砍兄弟分支」（2027-01-01 变异探针校验） |
+| T8 | `test_withdraw_idempotency.py::test_parallel_countersign_withdraw_not_blocked_by_peers`、`test_withdraw_rebuild.py::test_second_withdraw_joins_the_rebuilt_token`、`test_single_point_second_lines.py::test_withdraw_one_vote_in_three_voter_countersign_keeps_others_and_completes`（第二道） |
 | T6 | `test_withdraw_contract_v3.py::test_hook_failure_does_not_block_withdraw_and_cleans_side_effects` |
 | T7 | `test_withdraw_contract_v3.py::test_registry_r5_warns_once_for_external_work_without_on_withdraw`（WARNING 部分；`node_withdrawn` 事件由契约测试覆盖） |
 | T9/T10 | `test_withdraw_contract_v3.py` 三个 `test_serial_*`（后缀、转办/完结后、无快照回填、加签席位） |
@@ -476,6 +477,13 @@ T 编号与测试落点对照（测试 docstring 同步按本表标注）：
 | T17 | `tests/edge/test_withdraw_race.py::test_concurrent_withdraw_same_vote_exactly_once` |
 | P3-1 令牌字段契约 | `test_withdraw_events_and_guards.py::test_task_withdrawn_in_place_token_ids` |
 | T18 | 全量默认套件 + `-m randomized` 随机风暴回归 |
+| 变量不回滚（§6 第 3 条，不在 T 编号内） | `test_withdraw_blind_spots.py::test_withdraw_keeps_variables_and_rerun_reads_latest`（2027-01-01 补：变异探针发现此前无测试守） |
+| 串行会签加签人进席位名单（§8.3，不在 T 编号内） | `test_withdraw_blind_spots.py::test_withdraw_after_add_countersigner_reruns_added_signer`（2027-01-01 补：同上） |
+| 实例已终态不可撤（§5.1 校验 3） | `test_withdraw_blind_spots.py::test_withdraw_on_completed_instance_rejected_and_nothing_changes`（2027-01-01 补：撤回自己的这道检查此前无测试守，靠 `kernel.activate` 的通用终态守卫兜底） |
+
+落点对照的校验办法（2027-01-01 起）：把规则在实现里改坏，看哪些测试变红；只有列出的测试变红才算对上。
+与撤回相关、此前只有单个测试守的五条规则（咨询意见不可撤、并行兄弟分支不受牵连、同令牌撤一票只减一、
+撤回重建待办继承时限、串行会签转办后席位名单同步）已在 `test_single_point_second_lines.py` 各补第二道。
 
 `test_withdraw_replay_guard.py` 重写为正向语义钉子，保留原缺陷来源注释，不通过删测试消除红灯。
 

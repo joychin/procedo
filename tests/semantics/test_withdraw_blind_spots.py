@@ -1,21 +1,26 @@
-"""撤回规则的两个测试盲区（规则级变异探针 2027-01-01 发现）。
+"""撤回规则的三个测试盲区（把规则改坏后全量套件仍全绿，2027-01-01 发现）。
 
-探针做法：把一条已拍板的业务规则在实现里故意改坏一处，再跑全量套件；全绿说明没有测试守这条规则。
-下面两条全绿时才被发现的盲区，引擎实现本身是对的，缺的是守住规则的测试：
+做法：把一条已拍板的业务规则在实现里故意改坏一处，再跑全量套件；全绿说明没有测试守这条规则。
+下面三条的引擎实现本身都是对的，缺的是守住规则的测试：
 
 - 撤回不丢变量：改坏成「撤回时清空实例变量」后全绿。手册 06-tasks.md §withdraw 承诺
   「变量快照不回滚，重跑读取当前实例变量」。
 - 串行会签加签后席位名单补人：改坏成「加签后不补 ``serial_roster``」后全绿。实跑后果是撤回重办时
-  加签进来的人被跳过、节点直接结束（加签 × 串行会签 × 撤回 这一交互格此前无用例）。
+  加签进来的人被跳过、节点直接结束（加签 × 串行会签 × 撤回 这一组合此前无用例）。
+- 流程已完结后不可撤回：把撤回自己的那道「实例已终态」检查删掉后全绿——行为没坏，是因为引擎核心
+  另有一道通用防线（终态实例不许激活节点）兜着，但撤回自己的检查和提示语此前没有测试守。
 
-断言只看业务可见面：谁手上有什么任务、变量是什么、下游节点实际读到了什么。
+断言只看用户看得见的东西：谁手上有什么任务、变量是什么、下游节点实际读到了什么。
 """
 
 from __future__ import annotations
 
+import pytest
+
 from procedo.definitions.builder import FlowBuilder
 from procedo.definitions.node import MultiInstance
 from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError
 
 
 def _open_tasks(engine: ProcessEngine, instance_id: str) -> list[tuple[str, str | None]]:
@@ -117,3 +122,36 @@ def test_withdraw_after_add_countersigner_reruns_added_signer():
     assert _open_tasks(engine, instance_id) == [("cs", "u9")]
     complete_by("u9")
     assert _open_tasks(engine, instance_id) == [("after", "u5")]
+
+
+def test_withdraw_on_completed_instance_rejected_and_nothing_changes():
+    """流程已完结后撤回被拒，并说明原因是「实例已终态」；实例仍是已完结，不冒出新待办，已办记录不变。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("wd_completed")
+        .start()
+        .user_task("a", assignee="'u1'")
+        .user_task("b", assignee="'u2'")
+        .end()
+        .connect("start", "a")
+        .connect("a", "b")
+        .connect("b", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("wd_completed", start_user="u1")
+    task_a = engine.task.list_tasks(instance_id=instance_id)[0]
+    engine.task.complete(task_a.id, actor="u1")
+    engine.task.complete(engine.task.list_tasks(instance_id=instance_id)[0].id, actor="u2")
+    assert engine.runtime.get_instance(instance_id).state == "completed"
+    history_before = [
+        (h.activity_code, h.assignee, h.outcome) for h in engine.history.task_history(instance_id)
+    ]
+
+    with pytest.raises(TaskNotAvailableError, match="实例已终态"):
+        engine.task.withdraw(task_a.id, actor="u1")
+
+    assert engine.runtime.get_instance(instance_id).state == "completed"
+    assert _open_tasks(engine, instance_id) == []
+    assert [
+        (h.activity_code, h.assignee, h.outcome) for h in engine.history.task_history(instance_id)
+    ] == history_before
