@@ -168,6 +168,7 @@ ignore_imports = []
 [tool.ruff.lint.per-file-ignores]
 "procedo/persistence/tables/instances.py" = ["RUF012"]  # SQLAlchemy __mapper_args__ mapped_column 惯例
 "procedo/cli/*.py" = ["B008"]              # typer Argument/Option 惯例
+"scripts/mutation_probe.py" = ["E501"]     # 变异清单照抄源码片段作定位串，长行不折（折了容易改坏匹配）
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF"]

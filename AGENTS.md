@@ -16,6 +16,8 @@ uv run pytest -m randomized               # 随机结构 / 动作风暴（默认
 uv run pytest -m needs_http               # 真服务器冒烟（默认排除）
 uv run pytest -m needs_postgres           # PG 冒烟（默认排除；未设 PROCEDO_TEST_PG_URL 时自动 docker 起删容器）
 uv run pytest --cov=procedo --cov-report=term-missing   # 覆盖率＝照明指标，不作提交门禁
+uv run python scripts/mutation_probe.py list|verify|run <id>...   # 业务规则变异探针（按需跑，不进门禁；
+                                          # verify 静态自检；run 在临时副本里改坏代码并跑测试）
 uv run ruff check procedo tests examples migrations     # 静态检查
 uv run ruff format --check procedo tests examples migrations   # 格式门（提交前）
 uv run ruff format procedo tests examples migrations   # 需要时自动格式化
@@ -234,7 +236,9 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   登记清单；用五张表（动作 × 什么时候不允许做 / 动作 × 流程结构 / 节点 × 发生了什么 / 会签出口 × 各种票 / service 重试 ×
   错误 × 策略）盘规则，没有「还没探」的格子才算测全；找没列出来的规则靠成批的拒绝测试、按表引导的风暴、agent 进程内探索。
   首批把 38 条规则各改坏一次：35 条有测试守、2 条没人守、1 条靠别处防线拦住、7 条只有一个测试守——`ceb069f` + `a65e8cf`
-  补齐这些测试（`tests/semantics/test_withdraw_blind_spots.py`、`test_single_point_second_lines.py`）。改坏代码的脚本和清单还没入库。
+  补齐这些测试（`tests/semantics/test_withdraw_blind_spots.py`、`test_single_point_second_lines.py`）。
+  探针与 44 条变异清单已入库：`scripts/mutation_probe.py`（`verify` 静态自检 + `run` 临时副本改坏并跑测试），
+  守卫 `tests/test_mutation_catalogue.py`（清单失效即红灯）。
 
 ## 下一步与挂账
 
@@ -255,8 +259,9 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
    docker / webhook / CLI apply）。
 5. ~~已知未修观察：`CallActivitySpec.is_synchronous` 引擎零消费~~ → 已随同步异步收口批 1 删除，换
    `wait_for_completion` / `independent` 两属性（BPM 引擎 模型，设计期 / 部署期显式拒绝旧键）。
-6. **引擎测试方法论后续**（方法论附录 E，不挡发版）：五张表写成脚本并成批生成「必须被拒绝」的测试 → 风暴按表引导 →
-   agent 进程内探索出疑点 → 规则清单与自动检查、手册承诺句加标记、改坏代码的脚本与清单入库。
+6. **引擎测试方法论后续**（方法论附录 E，不挡发版）：四张表已盘点完（拒绝 168 格+暂停 12 格 / 结构 56 格还剩
+   15 格未探 / 节点×事件 40 点全覆盖 / service 策略 16 组合全覆盖）；探针与 44 条清单已入库。剩余：结构矩阵
+   15 格未探 → 风暴按表引导 → agent 进程内探索出疑点 → 规则清单与自动检查、手册承诺句加标记。
 
 ## 历史与留档
 

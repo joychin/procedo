@@ -60,7 +60,10 @@
 
 把第 2 步的每个反例真的改进代码里，然后跑测试。在一份临时拷贝上改，不碰工作区。拷贝的做法：
 `git archive HEAD | tar -x -C <临时目录>`，再用仓库的虚拟环境在那个目录里跑 pytest。改法是精确替换一处代码
-（先确认要替换的原文只出现一次），跑完还原。结果分四种：
+（先确认要替换的原文只出现一次），跑完还原。仓库里现成的工具是 `scripts/mutation_probe.py`（44 条变异清单）：
+`.venv/bin/python scripts/mutation_probe.py run <编号>...` 自动导出副本、改坏、跑测试、还原、出结果；
+`verify` 子命令静态检查每条变异还能不能准确定位到代码；守卫测试 `tests/test_mutation_catalogue.py`
+在清单和代码对不上时红灯。结果分四种：
 
 | 结果 | 怎么办 |
 |---|---|
@@ -212,14 +215,20 @@
 `tests/semantics/test_single_point_second_lines.py`（只有一个测试守的七条，各补第二个）。
 每条新测试都按第 4 步验证过：对应规则改坏时变红。
 
-## 附录 E：还没做的
+## 附录 E：进度与还没做的
 
-按先后：
+已完成（2027-01-01）：
+- 四张表已盘成文件并进默认套件：拒绝矩阵（`tests/semantics/test_refusal_matrix.py`，168 格 + 暂停 12 格全部有处置）、
+  结构矩阵（`test_structure_matrix.py`，56 格里 41 有测试、15 格还没探，逐格列出）、节点 × 事件
+  （`test_node_event_table.py`，40 点全覆盖）、service 策略表（`test_service_policy_table.py`，16 组合全覆盖）；
+  另有会签出口 × 票序列判定表（`test_countersign_judgement.py`，13 组合）。
+- 「把代码改坏」的脚本与 44 条变异清单入库：`scripts/mutation_probe.py` + 守卫 `tests/test_mutation_catalogue.py`。
 
-1. 把五张表写成脚本枚举出来，每个格子标「有规则 / 不适用 / 还没探」；成批生成「必须被拒绝」的测试。
-2. 随机风暴按表引导，补「动作 × 流程结构」这张表。
+还没做：
+1. 结构矩阵剩下 15 格「还没探」（转办 / 加签 / 协办 / 咨询 × 循环等边缘组合）。
+2. 随机风暴按表引导。
 3. agent 进程内探索，出疑点清单。
-4. 建规则清单和自动检查；手册承诺句加标记；「把代码改坏」的脚本和这份 38 条的清单入库。
+4. 建规则清单和自动检查；手册承诺句加标记。
 
 以后再说：scenario 投影、历史轨迹回放、MCP 面补动作工具。
 
