@@ -3,11 +3,15 @@
 9 种节点，各自会发生的事件逐格登记处置：有测试就引用测试文件（相对 tests/ 的路径），
 没有就标「还没探」并列进 UNTRIED。目标是让「还没探」的格子可见、可数。
 
-本表盘点结论（2027-01-01）：39 个事件点全部有测试守着；其中「等待节点 × 实例取消」是本次盘点
+本表盘点结论（2027-01-01）：40 个事件点全部有测试守着；其中「等待节点 × 实例取消」是本次盘点
 发现「还没探」后补上的（test_wait_node.py::test_cancel_process_closes_wait_subscription_and_job）。
 """
 
 from __future__ import annotations
+
+from pathlib import Path
+
+TESTS_DIR = Path(__file__).parent.parent
 
 NODES = (
     "start",
@@ -39,15 +43,15 @@ COVERED: list[tuple[str, str, str]] = [
     ("service_task", "出错分支（继续 / 改走）", "semantics/test_error_exit_priority.py"),
     ("service_task", "重试（次数 / 原子性 / 错误类型）", "semantics/test_service_task_retry.py"),
     ("service_task", "随级联取消", "semantics/test_terminate_cascade.py"),
-    ("call_activity", "启动子实例", "semantics/test_construct_subprocess.py"),
+    ("call_activity", "启动子实例", "suite/test_construct_subprocess.py"),
     ("call_activity", "等 / 不等子实例", "semantics/test_subprocess_sync_async.py"),
-    ("call_activity", "子实例完成回填（输出映射）", "semantics/test_construct_subprocess.py"),
+    ("call_activity", "子实例完成回填（输出映射）", "suite/test_construct_subprocess.py"),
     ("call_activity", "独立子实例不随父级联", "semantics/test_subprocess_sync_async.py"),
     ("call_activity", "取消级联子实例（撤回 / 驳回）", "semantics/test_withdraw_child_cascade.py"),
     ("cc_task", "进入发传阅件", "semantics/test_m3_task_ops.py"),
     ("cc_task", "收件人标记已读（暂停时也拦）", "semantics/test_refusal_matrix.py"),
     ("cc_task", "上游撤回后重跑再发", "semantics/test_withdraw_replay_guard.py"),
-    ("branch", "条件选线 / 默认线", "semantics/test_construct_branch.py"),
+    ("branch", "条件选线 / 默认线", "suite/test_construct_branch.py"),
     ("branch", "并行 fork", "semantics/test_delta_batch2.py"),
     ("assign", "进入赋值", "semantics/test_assign_node.py"),
     ("wait", "进入订阅 / 消息匹配推进", "semantics/test_wait_node.py"),
@@ -80,3 +84,10 @@ def test_node_event_table_cells_are_unique_and_untried_is_deliberate() -> None:
     assert len(cells) == len(set(cells)), "同一格子登记了两次"
     assert len(COVERED) == 40
     assert len(UNTRIED) == 0, "还没探的事件点变了：请同步更新本清单并说明"
+
+
+def test_node_event_table_cited_files_exist() -> None:
+    """表里引用的测试文件必须真实存在——防止改名后表还在引用旧文件。"""
+    for _, _, ref in COVERED:
+        path = TESTS_DIR / ref.split("::")[0]
+        assert path.exists(), f"引用的测试文件不存在：{ref}"
