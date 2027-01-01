@@ -25,6 +25,29 @@ for coding agents (see [Using procedo with a coding agent](#using-procedo-with-a
 
 Python 3.11+ · SQLite / PostgreSQL · MIT License
 
+## Screenshots
+
+**Process designer** — React Flow canvas with a registry-driven palette, schema-generated property
+panel, and live server-side validation. The flow shown is `04_expense_claim.json` (amount routing +
+countersign + reject rewind):
+
+<img src="docs/assets/screenshots/designer-canvas.png" alt="Process designer canvas" width="100%">
+
+Route preview / full simulation on the draft before publishing, and scenario regression that runs
+the same script file as `procedo scenario run` in CI:
+
+<img src="docs/assets/screenshots/designer-simulate.png" alt="Designer simulation results" width="380"> <img src="docs/assets/screenshots/designer-scenario.png" alt="Designer scenario regression" width="560">
+
+**To-do center** — the reference approval app (`examples/todo_center/`, also the default scaffold
+template): to-do list rendered from server-computed actions, steps timeline, and audit evidence
+taken from the engine:
+
+<img src="docs/assets/screenshots/todo-center.png" alt="To-do center" width="100%">
+
+<img src="docs/assets/screenshots/todo-center-detail.png" alt="Claim detail with engine evidence" width="100%">
+
+<img src="docs/assets/screenshots/todo-center-mobile.png" alt="Mobile to-do center" width="300">
+
 ## Quick start
 
 ### Install

@@ -23,6 +23,24 @@ Python 进程，也可以独立部署成 REST `/v2` 服务或 MCP 服务（MCP 2
 
 Python 3.11+ · SQLite / PostgreSQL · MIT License
 
+## 截图
+
+**流程设计器**——React Flow 画布：注册表驱动的节点面板、按 schema 生成的属性表单、服务端实时校验闭环。图中示例为 `04_expense_claim.json`（金额分流 + 会签 + 驳回回退）：
+
+<img src="docs/assets/screenshots/designer-canvas.png" alt="流程设计器画布" width="100%">
+
+发布前在草稿上做路由预演 / 完整模拟，以及场景回归（与 CI 里 `procedo scenario run` 跑同一份脚本文件）：
+
+<img src="docs/assets/screenshots/designer-simulate.png" alt="设计器完整模拟结果" width="380"> <img src="docs/assets/screenshots/designer-scenario.png" alt="设计器场景回归" width="560">
+
+**待办中心**——审批参考应用（`examples/todo_center/`，也是脚手架默认模板）：按服务端 `available_actions` 渲染的待办、流程 Steps 与引擎证据：
+
+<img src="docs/assets/screenshots/todo-center.png" alt="待办中心" width="100%">
+
+<img src="docs/assets/screenshots/todo-center-detail.png" alt="报销单详情与引擎证据" width="100%">
+
+<img src="docs/assets/screenshots/todo-center-mobile.png" alt="待办中心移动端" width="300">
+
 ## 快速开始
 
 ### 安装
