@@ -38,6 +38,39 @@ engine.register_handler("make_payment", make_payment)
 > 不要另起线程/长阻塞调用引擎。SQLite 单写者：命令内做写操作（含目录写）
 > 不要试图另开事务绕开外层——那会直接 `database is locked`。
 
+## 预置调用器：`sql_execute` / `http_request`
+
+`procedo.contrib.callers` 里有 `sql_execute` / `http_request` 两个**实现例子**（不是引擎
+契约，按需拷改）。它们是普通 handler，经 `engine.register_handler` 注册后节点上写 `action` 即可：
+
+```python
+from procedo.contrib.callers import http_request, sql_execute
+engine.register_handler("sql_execute", sql_execute(target_engine))              # 宿主在引擎侧建好 Engine
+engine.register_handler("http_request", http_request(httpx.Client(headers=AUTH)))  # 凭据只在 Client 上
+```
+
+```json
+{ "code": "mark_paid", "kind": "service_task", "action": "sql_execute",
+  "params": { "sql": "update orders set status = :status where id = :id",
+              "params": {"status": "paid", "id": "$order_id"}, "write_to": "db" } }
+```
+
+- 参数里以 `$` 开头的字符串按变量名取实例变量（`"$order_id"`）；SQL 的 `:name` 走驱动绑定，别拼接。
+- 结果写进 `write_to` 指定的变量：`sql_execute` 是 `{"rows": [...], "rowcount": n}`（列值归一成 JSON
+  能装的形态：时间 → ISO 字符串、`NUMERIC` → 整数 / 小数、UUID / 字节 → 字符串；要精确金额在 SQL 里
+  `cast(... as text)`），`http_request` 是 `{"status_code", "headers", "body"}`（非 2xx 缺省算失败——
+  不跟随跳转，3xx 也算——交给 `on_error`）。
+- **`sql_execute` 的事务形态看传入物**：传 `Engine`＝目标库上的**独立事务**，SQL 提交即生效，之后流程
+  失败回滚不了它——节点配了 `retry` 时，失败的尝试可能已经提交，非幂等的 UPDATE 会重复执行（调用器
+  不做幂等）；要与流程同生共死就传 `lambda ctx: ctx.session.connection()`。流程库是默认 SQLite 文件库
+  且目标就是它自己时，传独立 `Engine` 做写操作会撞外层未提交事务的写锁（`database is locked`）——
+  同库一律走 `ctx.session.connection()`。
+- **凭据只从宿主配置来**：流程定义里只有业务参数，密码 / Token 不进流程图；宿主 Client 上的
+  请求头优先于流程参数里的同名头。`http_request` 需要 `pip install "procedo[callers]"`（httpx）。
+- **不做留痕**：引擎与调用器都不发事件、不写审计——要审计就在自己的 handler 里做。
+  `sql_execute` 允许任意 SQL（含增删改）：生产用独立账号 + 最小权限，把「能部署流程定义」
+  当「有数据库写权限」管。`http_request` 不限制出网：SSRF 风险归宿主，建议在网络层限制引擎进程出网。
+
 ## 声明式钩子
 
 不想写自定义节点、只想在节点进出时干点小事（打标、留痕、发通知），用钩子。

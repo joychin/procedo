@@ -97,6 +97,38 @@ uv run python -m examples.mcp.server    # stdio 形态（源码/sdist 根目录�
 场景回归：`procedo scenario run <定义.json> <场景.json> [--deploy] [-v]`——
 退出码 0 全绿 / 1 断言失败 / 2 脚本或引擎错误（CI 直接据此判红绿）。
 
+### 场景脚本长什么样
+
+一份脚本走一条业务路：`steps` 按动作推进，`assertions` 只断言用户看得见的事实
+（终态、已办行、变量、选中边、还停在哪）。完整示例见
+`examples/04_expense_scenario.json` 与 `examples/05_timeout_scenario.json`，最小形状：
+
+```json
+{"name": "小额直通", "start_user": "u_zhang", "variables": {"amount": 20000},
+ "steps": [
+   {"node": "submit", "by": "u_zhang", "action": "complete"},
+   {"node": "manager", "by": "u_manager", "action": "complete"}],
+ "assertions": [{"type": "final_state", "equals": "completed"}]}
+```
+
+- `steps` 每步 `node` + `by` + `action`（`complete` / `reject` / …），可带 `comment` 与 `variables`；
+  `{"clock": {"advance_minutes": 7200}}` 推虚拟时钟，让超时类 Job 当场兑现。
+- 断言六型（`type` 决定含义，其余键是条件）：
+
+| `type` | 写法 | 断的是什么 |
+|---|---|---|
+| `final_state` | `{"type": "final_state", "equals": "completed"}` | 脚本走完后实例的状态 |
+| `visited` | `{"type": "visited", "contains": ["sign"]}` / `"not_contains": [...]` | 走过 / 没走过哪些节点 |
+| `task` | `{"type": "task", "node": "sign", "outcome": "agree", "count": 2}` | 已办行；`node` / `outcome` / `by` / `count` 给几个按几个筛 |
+| `variable` | `{"type": "variable", "name": "amount", "equals": 60000}` | 变量终值；比较写 `{"op": ">", "value": 50000}` |
+| `route` | `{"type": "route", "node": "route", "selected": "route->sign"}` | 某节点选中了哪条边；边 id＝`起点->终点` |
+| `pending` | `{"type": "pending", "node": "submit"}` / `{"type": "pending", "empty": true}` | 走完后还停着哪个节点的待办 / 一个待办都不剩 |
+
+- 脚本走完时实例没到终态也算通过（「会签一人驳回」本来就停在员工的待办上），
+  靠 `pending` 断言钉住；输出末行写明终态。
+- 输出末尾有**覆盖照明**：哪个节点/连线没被测到会列出来，照着补脚本。
+  `--deploy` 先发布再跑；`-v` 打印逐步执行表。
+
 另有 web 内部面参考示例（`examples/web/`，流程设计器的后端）与前端设计器
 （`designer/`），那是流程的审阅与模拟测试工具（发布前拿证据、运行后审计回看），
 不属于运行集成面——详见 `designer/README.md`。

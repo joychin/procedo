@@ -123,7 +123,7 @@ examples/             模板 JSON + 剧本 + 参考工程（todo_center / org_di
 designer/             流程设计器前端（React Flow + zustand + Vite，源码分发；dist-lib 由 hatch_sdist_hook 现构进 sdist）
 scaffold/templates/   python-fastapi 脚手架模板（含 pui 纯 CSS 组件）
 conformance/          契约套件的流程与组织样例（flows/ org.yaml）
-skills/procedo-integration/   AI 集成 Skill（SKILL.md；配方有实跑守卫 tests/test_skill_recipes.py）
+skills/procedo-integration/   AI 接入引导（SKILL.md＝操作手册：接入顺序 / 资产地图 / 能力菜单 / 红线；指针与篇幅守卫 tests/test_skill_guide.py）
 migrations/           Alembic：0001_baseline 与 create_all 同源 … 单 head 0013_instance_independent
 docs/                 manual/(13 章) API.md integration.md product/(范围权威) agents-history.md
 docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档，.gitignore 不入库
@@ -161,7 +161,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   专题设计稿同在 `docs/product/kernel-v2/`。
 - 接口与集成：`docs/API.md`（公开面参考）、`docs/integration.md`（表结构 / 迁移 / 超时调度 / 日志 / 部署）、
   `docs/manual/`（13 章使用者手册）、`llms.txt`（AI 入口索引）。
-- AI 集成配方：`skills/procedo-integration/SKILL.md`。
+- AI 接入引导：`skills/procedo-integration/SKILL.md`（怎么读宿主、跟用户对齐、拿现成资产、验收；字段/语义等技术细节在 `docs/manual/`）。
 - 语义基准来自闭源产品的行为对拍（clean-room：只对齐行为，不搬代码 / 命名；出处材料仅本地留档）。
 
 ## 当前快照（2027-01-01）
@@ -181,7 +181,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1902 通过（收集 1933，31 按 marker 默认排除）；示例四套件 312
+- 测试规模：默认套件 2292 通过（收集 2323，31 按 marker 默认排除）；示例四套件 312
   （org_directory 38 / rest 181 / web 89 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
@@ -246,6 +246,13 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   （描述 0 相对链接、无 `<picture>`）；干净 venv 从官方源 `/simple/` 实装冒烟通过（`__version__=0.6.0`；
   暂停后 `mark_cc_read` 被拒 → 恢复 → 办结走完）。本机用 `uv pip install` 装刚发布的包若报
   「no version of procedo==X」→ 换全新 `UV_CACHE_DIR` + `--index-url https://pypi.org/simple/` 即可。
+- **AI 集成 Skill 改为接入手册（2027-01-01，未发版）**：`skills/procedo-integration/SKILL.md` 从 809 行
+  参考手册瘦身为约 170 行操作指引（先读宿主 → 用业务话对齐 → 已有应用/从零新建两条路 → 资产地图
+  examples/contrib/scaffold → 能力菜单 → 红线 → 验收与文档指针）。技术细节归 `docs/manual/`：
+  预置调用器边界补进第 10 章、宿主待办六条契约补进第 13 章；`examples/README.md` 的六条契约链接改指第 13 章。
+  旧 `tests/test_skill_recipes.py`（skill 内示例实跑守卫）退役——示例迁出后其覆盖的引擎行为由
+  `tests/semantics` 承接；新守卫 `tests/test_skill_guide.py` 钉篇幅（≤240 行）、指针存在、命令真实、
+  定义 JSON 不回流 skill、示例片段可解析。
 
 ## 下一步与挂账
 

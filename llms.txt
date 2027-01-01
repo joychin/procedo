@@ -19,10 +19,12 @@
 
 ## AI / coding agent 入口（集成首选）
 
-- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：**集成技能**——
-  装配配方（可直接抄）/ 定义 JSON 骨架 / CEL 取人与条件四条铁律 / 任务动作模型 / 错误处理表 /
-  待办中心六条契约 / 流程图两层（Mermaid 与 designer 源码嵌入）/ 验收与收尾清单。
-  每条配方经 API 探针实跑验证。让 agent「用 procedo 做审批流」，先读这个。
+- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：**接入引导**（操作手册，
+  不是参考手册）——先读宿主代码、跟用户用业务话对齐流程、按「已接入 / 从零建」两条路走、
+  用资产地图拿现成东西（examples / contrib / 脚手架）、逐项长能力、按红线避坑、用场景脚本验收。
+  字段全表与语义细节在 `docs/manual/`。让 agent「给应用加审批流」，先读这个。
+- [examples/README.md](examples/README.md)：可抄资产索引（流程模板 / 场景脚本 / 参考工程 / demo），
+  按「你要什么」取用。
 - [examples/todo_center/](examples/todo_center/)：可挂载待办中心参考实现（H 组装文件 +
   E 路由模块 `procedo_host.py` + 外置 `static/todo-center/` 页面；默认脚手架模板已内置同源页面：
   桌面 `/` 与移动端 `/m` 共用同一 BOOT 与 JSON 端点）。

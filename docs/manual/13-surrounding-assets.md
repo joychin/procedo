@@ -65,6 +65,23 @@ procedo assets fetch --dest ./vendor/proc-next --version 0.5.1 --index-url https
 | `http_status_for(exc)` / `problem_body(exc)` | 引擎 `ProcedoError` 家族 → HTTP 状态码与统一错误体 `{"error": {code, message, details}}`（与对外 REST `/v2` 共用 `_http_errors` 映射） |
 | `evidence(engine, instance_id)` | 一次性取审计三面：`task_history` / `route_decisions` / `events` |
 
+### 宿主待办面的六条契约
+
+自己写待办页（或改造参考实现）时，这六条是「没把引擎用歪」的最小口径；契约套件的 C1–C6
+逐条对应（见下一节）：
+
+1. **待办按登录人过滤**：`list_tasks(assignee=当前用户)`；候选池用
+   `list_tasks(candidate=当前用户, assignee="")`——`assignee=""` 才是「仍在池内」，
+   不传会把别人已认领的任务也列出来。永远服务端过滤，前端不自行筛选。
+2. **动作按钮只从 `available_actions` 渲染**——包括空集：任务被软挂起（如等咨询意见交回）
+   或实例暂停、挂起时动作表为空，UI 显示「暂无可做动作」，不要自己猜。
+3. **候选池任务先 `claim` 再办**。「没认领就办」让引擎的候选守卫答（409，文案指路）；
+   「办别人的任务」应用层答 403。
+4. **驳回理由必填**，且经 `variables` 回写（如 `reject_reason`）——重报后申请人要能看到。
+5. **`actor` 取自你的登录态**，绝不收客户端裸传。
+6. **办事的人 ≠ 被指派的人一律 403**——引擎按设计不做这个校验（见 `docs/integration.md`
+   「部署前置条件」），你的应用必须拦。
+
 ## 三、可执行契约套件 `conformance`
 
 自定义待办后端/前端、改造参考实现或从模板起步时，用套件验证「我的宿主没把引擎用歪」。oracle 一律查引擎真值（不采信宿主接口自述）。

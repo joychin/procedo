@@ -1,7 +1,8 @@
 """待办中心参考实现（examples/todo_center）的契约测试。
 
-六条契约逐条钉住（SKILL「待办中心契约」同源）＋证据页三面＋咨询持有从消费侧验证
-（available_actions 咨询软挂起修正，多智能体对打 2026-12-28 发现②的第一消费方）。
+六条契约逐条钉住（单源：docs/manual/13-surrounding-assets.md「宿主待办面的六条契约」）＋证据页三面＋
+咨询持有从消费侧验证（available_actions 咨询软挂起修正，多智能体对打 2026-12-28
+发现②的第一消费方）。
 """
 
 from __future__ import annotations

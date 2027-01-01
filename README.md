@@ -297,9 +297,10 @@ list. Note that CLI help output is currently in Chinese.
 If a coding agent is building your application, the repo includes assets meant to be
 read or copied by the agent:
 
-- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md): assembly
-  recipes, a definition JSON skeleton, CEL rules, an error-handling table, and an
-  acceptance checklist. Every recipe is checked against the real API in tests.
+- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md): an integration
+  playbook — read the host app first, agree the flow with the user in business terms, wire
+  the engine with ready-made assets (`examples/`, `procedo.contrib`, the scaffold), and
+  verify with scenario scripts. Deep reference lives in `docs/manual/`.
 - [llms.txt](llms.txt): a compact index of the docs and extension points for LLMs.
 - [examples/todo_center/](examples/todo_center/): mountable to-do reference app (start,
   to-do list, act, audit evidence), with a thin host `todo_center.py`, a reusable E task

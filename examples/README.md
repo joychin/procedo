@@ -28,8 +28,8 @@
 `reference/` 后再改（`--with` 支持 `todo-center` / `org-directory` / `rest` / `web` / `mcp`）：
 
 - [todo_center/](todo_center/todo_center.py)：**待办中心单文件参考实现**——FastAPI + 内嵌页面，
-  `uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑；六条契约与
-  证据页见 [skills/procedo-integration/SKILL.md](../skills/procedo-integration/SKILL.md)。
+  `uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑；六条宿主契约与
+  证据页见 [docs/manual/13-surrounding-assets.md](../docs/manual/13-surrounding-assets.md)。
 - [org_directory/](org_directory/store.py)：**DB 版组织目录参考实现**——6 张独立 org 表，
   用 `from examples.org_directory import open_directory` 打开独立目录库，或 `DirectoryStore(engine.session_factory)`
   与引擎共用会话工厂；也可 `scaffold --with org-directory` 拷入（见目录内 README）。

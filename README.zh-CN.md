@@ -277,8 +277,9 @@ CLI 子命令包括无代码演示（`procedo demo`、`procedo demo-full`）、�
 
 如果你正在用 coding agent 写应用，仓库里备好了几份可以直接给它读或拷走改的资产：
 
-- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：装配配方、
-  定义 JSON 骨架、CEL 写法规则、错误处理表和验收清单，里面的代码示例都有测试实跑验证。
+- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：接入引导——
+  先读宿主、跟用户用业务话对齐流程、用现成资产（`examples/`、`procedo.contrib`、脚手架）
+  把第一单跑起来、逐项长出会签/分流/驳回/超时，最后用场景脚本验收；技术细节在 `docs/manual/`。
 - [llms.txt](llms.txt)：给模型看的文档与扩展点索引。
 - [examples/todo_center/](examples/todo_center/)：可挂载的待办中心参考实现（发起、待办、
   办理、证据页）——H 宿主组装文件 + 同字节 E 待办路由模块 + `static/todo-center/` 外置页面；
