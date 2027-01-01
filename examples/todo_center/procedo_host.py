@@ -106,6 +106,20 @@ def build_router(
             "items": [i.model_dump(mode="json") for i in hostkit.done_list(engine, user)],
         }
 
+    @router.get(f"{base}/cc")
+    def cc(request: Request) -> dict[str, Any]:
+        user = current_user(request)
+        return {
+            "user": user,
+            "items": [i.model_dump(mode="json") for i in hostkit.cc_list(engine, user)],
+        }
+
+    @router.post(base + "/cc/{cc_id}/read")
+    def cc_read(cc_id: str, request: Request) -> dict[str, Any]:
+        actor = current_user(request)
+        engine.task.mark_cc_read(cc_id, actor)
+        return {"ok": True}
+
     @router.get(base + "/evidence/{instance_id}")
     def evidence(instance_id: str) -> dict[str, Any]:
         return hostkit.evidence(engine, instance_id).model_dump(mode="json")

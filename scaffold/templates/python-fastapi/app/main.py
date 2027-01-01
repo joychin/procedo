@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,10 @@ from procedo.api import ProcessEngine
 from procedo.contrib import hostkit
 
 FLOW_CODE = "expense_claim"
+
+
+def _iso(moment: datetime | None) -> str:
+    return moment.isoformat() if moment is not None else ""
 
 
 def _org_users() -> dict[str, Any]:
@@ -103,13 +108,19 @@ def _render_page(api_prefix: str) -> str:
     """渲染 H 页面壳：注入当前用户的展示配置与各端点 URL（C14 同源）。"""
     prefix = normalize_api_prefix(api_prefix)
     users = _org_users()
+    spec = _flow_spec()
+    nodes = spec.get("nodes") or []
     boot = {
         "users": list(users),
         "user_roles": {k: (v or {}).get("roles") or [] for k, v in users.items()},
         "action_meta": {
             k: {"label": v.label, "group": v.group} for k, v in hostkit.ACTION_SPECS.items()
         },
-        "node_names": {n["code"]: n["name"] for n in _flow_spec().get("nodes") or []},
+        "node_names": {n["code"]: n["name"] for n in nodes},
+        "node_kinds": {n["code"]: n["kind"] for n in nodes},
+        "node_order": [n["code"] for n in nodes],
+        "flow_code": FLOW_CODE,
+        "flow_name": spec.get("name") or FLOW_CODE,
         "claim_title": "发起费用报销",
         "claim_button": "发起报销",
         "claim_submit_text": "提交报销",
@@ -117,8 +128,10 @@ def _render_page(api_prefix: str) -> str:
         "routes": {
             "todos": f"{prefix}/todos",
             "done": f"{prefix}/done",
+            "cc": f"{prefix}/cc",
             "evidence": f"{prefix}/evidence",
             "claims": "/api/claims",
+            "my_instances": "/api/my-instances",
             "form_model": "/api/form-model",
             "instance_detail": "/api/instance-detail",
         },
@@ -196,7 +209,48 @@ def create_app(
                 "reason": claim.get("reason", variables.get("reason", "")),
                 "reject_reason": variables.get("reject_reason") or "",
             },
+            "instance": {
+                "state": info.state,
+                "start_user": info.start_user,
+                "started_at": _iso(info.started_at),
+                "finished_at": _iso(info.finished_at),
+                "business_key": info.business_key or claim.get("claim_no") or "",
+                "definition_code": info.definition_code,
+            },
+            # 令牌面：会签票数进度（approve_count/item_count）与未完结当前节点
+            "tokens": [
+                token.model_dump(mode="json")
+                for token in active_engine.history.tokens(instance_id)
+            ],
         }
+
+    @app.get("/api/my-instances")
+    def my_instances(request: Request) -> dict[str, Any]:
+        """我发起的（H 侧按登录人过滤：实例列表 API 无 start_user 过滤维）。"""
+        user = auth(request)
+        items: list[dict[str, Any]] = []
+        for info in active_engine.history.instances(limit=200):
+            if info.start_user != user:
+                continue
+            claim = get_by_instance(info.id) or {}
+            pending = active_engine.task.list_tasks(instance_id=info.id)
+            items.append(
+                {
+                    "instance_id": info.id,
+                    "business_key": info.business_key or claim.get("claim_no") or "",
+                    "applicant": info.start_user,
+                    "state": info.state,
+                    "started_at": _iso(info.started_at),
+                    "finished_at": _iso(info.finished_at),
+                    "current_nodes": [
+                        {"code": task.activity_code, "name": task.name} for task in pending
+                    ],
+                    "amount": claim.get("amount"),
+                }
+            )
+            if len(items) >= 50:
+                break
+        return {"user": user, "items": items}
 
     @app.get("/")
     def page() -> HTMLResponse:

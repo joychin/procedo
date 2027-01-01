@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 __all__ = [
     "ActionSpec",
+    "CcItem",
     "Decision",
     "DoneItem",
     "EventItem",
@@ -38,6 +39,11 @@ class TodoItem(BaseModel):
     claimable: bool = False  # True＝仍在候选池、需先认领
     priority: int = 50
     due_at: datetime | None = None
+    created_at: datetime | None = None  # 任务到达时刻（列表展示时长/排序）
+    # 实例侧事实（宿主列表直接展示，不必逐条再查实例）
+    instance_state: str = ""  # running/completed/paused/suspended/terminated/cancelled/failed
+    business_key: str = ""
+    start_user: str = ""
 
 
 class DoneItem(BaseModel):
@@ -59,6 +65,27 @@ class DoneItem(BaseModel):
     # 行级事实：审批类 + agree + 本人经办 + 该票未撤过。实例级（暂停/挂起/终态）
     # 仍由引擎 withdraw 拒绝——hostkit 不替引擎预判。
     withdrawable: bool = False
+    # 实例侧事实（列表展示单号/发起人，不必逐条再查实例）
+    business_key: str = ""
+    start_user: str = ""
+
+
+class CcItem(BaseModel):
+    """一条传阅件（``cc_task`` 进入即生成的通知行；已读由宿主标记）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cc_id: str
+    instance_id: str
+    activity_code: str
+    title: str
+    recipient: str
+    is_read: bool = False
+    read_at: datetime | None = None
+    created_at: datetime | None = None
+    # 实例侧事实（列表展示单号/发起人）
+    business_key: str = ""
+    start_user: str = ""
 
 
 class Decision(BaseModel):
@@ -99,6 +126,7 @@ class HistoryItem(BaseModel):
     at: str = ""
     task_id: str = ""
     acted_by: str = ""
+    task_type: str = ""  # approval/assist/consult/…（表决行判定：approval + agree/reject）
 
 
 class RouteItem(BaseModel):
@@ -108,6 +136,9 @@ class RouteItem(BaseModel):
 
     edges: list[dict[str, Any]] = []
     selected: list[str] = []
+    at: str = ""  # 决策发生时刻（审计表「时刻」列）
+    source: str = ""  # 来源节点编码（分支出边/接错路由的所在节点）
+    mode: str = ""  # 路由模式（first_match / all_match / …）
 
 
 class EventItem(BaseModel):

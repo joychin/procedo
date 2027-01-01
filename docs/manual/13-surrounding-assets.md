@@ -136,7 +136,11 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.1 --with todo-cen
 不写 `app.state` 或全局异常表）、`app/main.py`（H 登录/发起/表单/详情/HTML 壳组装）、`static/todo-center/`
 （H 页面壳 `index.html`/`app.js`/`todo-center.css`）与 `static/pui/`（E 共享 UI 基座）、
 `conformance/` world 副本、`procedo-conformance.json` 与模板自带测试 `tests/test_conformance.py`。
-默认起服务后访问 `/` 就是完整待办中心，无需再 `--with todo-center`。
+默认起服务后访问 `/` 就是完整待办中心，无需再 `--with todo-center`：四个视图（我的待办 / 我的已办 /
+我发起的 / 抄送我的）+ 流程证据检索；详情含横向流程进度（按令牌轨迹）、只读单据（`PUIForm`）、
+路由审计表（时刻 / 来源节点 / 条件公式 / 求值 / 选中线）、会签票数进度与审批记录时间线；
+按钮严格按服务端 `available_actions` 渲染，传阅件独立于待办、已读显式标记（`GET {api_prefix}/cc`、
+`POST {api_prefix}/cc/{cc_id}/read`；H 另提供 `GET /api/my-instances` 与详情里的 `instance`/`tokens`）。
 
 `--with` 可重复或逗号分隔（六项可选，拷入目录均不含其 `tests/`）：
 - `todo-center`：额外把 sdist 的 `examples/todo_center/` 独立参考实现拷进项目 `reference/todo_center/`（H 归属，

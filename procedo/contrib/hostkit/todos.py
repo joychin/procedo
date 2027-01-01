@@ -2,14 +2,30 @@
 
 from __future__ import annotations
 
-from procedo.api import ProcessEngine, TaskInfo
+from procedo.api import InstanceInfo, InstanceNotFoundError, ProcessEngine, TaskInfo
 from procedo.contrib.hostkit.guard import same_person
 from procedo.contrib.hostkit.models import DoneItem, TodoItem
 
 __all__ = ["done_list", "todo_list"]
 
 
-def _todo(task: TaskInfo, *, claimable: bool) -> TodoItem:
+def _instance_facts(engine: ProcessEngine, instance_ids: set[str]) -> dict[str, InstanceInfo]:
+    """按实例取业务事实（business_key / 发起人 / 状态）。
+
+    列表展示需要单号与发起人；实例按主键单查（N＝不同实例数，通常远小于全量），
+    查无静默跳过——单行数据异常不该让整页列表崩。
+    """
+    facts: dict[str, InstanceInfo] = {}
+    for instance_id in instance_ids:
+        try:
+            facts[instance_id] = engine.runtime.get_instance(instance_id)
+        except InstanceNotFoundError:
+            continue
+    return facts
+
+
+def _todo(task: TaskInfo, *, claimable: bool, facts: dict[str, InstanceInfo]) -> TodoItem:
+    instance = facts.get(task.instance_id)
     return TodoItem(
         task_id=task.id,
         instance_id=task.instance_id,
@@ -21,6 +37,10 @@ def _todo(task: TaskInfo, *, claimable: bool) -> TodoItem:
         claimable=claimable,
         priority=task.priority,
         due_at=task.due_at,
+        created_at=task.created_at,
+        instance_state=instance.state if instance is not None else "",
+        business_key=(instance.business_key or "") if instance is not None else "",
+        start_user=instance.start_user if instance is not None else "",
     )
 
 
@@ -32,9 +52,10 @@ def todo_list(engine: ProcessEngine, user: str, *, limit: int | None = None) -> 
     """
     assigned = engine.task.list_tasks(assignee=user, limit=limit)
     pool = engine.task.list_tasks(candidate=user, assignee="", limit=limit)
-    items = [_todo(task, claimable=False) for task in assigned]
+    facts = _instance_facts(engine, {task.instance_id for task in [*assigned, *pool]})
+    items = [_todo(task, claimable=False, facts=facts) for task in assigned]
     seen = {item.task_id for item in items}
-    items.extend(_todo(task, claimable=True) for task in pool if task.id not in seen)
+    items.extend(_todo(task, claimable=True, facts=facts) for task in pool if task.id not in seen)
     return items
 
 
@@ -48,6 +69,7 @@ def done_list(engine: ProcessEngine, user: str, *, limit: int = 200) -> list[Don
     """
     rows = engine.history.task_history(assignee=user, limit=limit)
     withdrawn = {row.task_id for row in rows if row.outcome == "withdrawn"}
+    facts = _instance_facts(engine, {row.instance_id for row in rows})
     return [
         DoneItem(
             history_id=row.id,
@@ -67,6 +89,10 @@ def done_list(engine: ProcessEngine, user: str, *, limit: int = 200) -> list[Don
                 and same_person(row.acted_by, user)
                 and row.task_id not in withdrawn
             ),
+            business_key=(facts[row.instance_id].business_key or "")
+            if row.instance_id in facts
+            else "",
+            start_user=facts[row.instance_id].start_user if row.instance_id in facts else "",
         )
         for row in rows
     ]

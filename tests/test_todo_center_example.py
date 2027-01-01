@@ -190,6 +190,75 @@ def test_consult_hold_shows_empty_actions(client: TestClient):
     assert "complete" in freed["available_actions"]
 
 
+def test_todo_items_carry_instance_facts(client: TestClient):
+    """待办行自带实例侧事实（单号/发起人/状态/到达时刻），列表不必逐条再查实例。"""
+    instance_id = _submit(client)
+    item = _manager_task(client, instance_id)
+    assert item["business_key"].startswith("BX-")
+    assert item["start_user"] == "u_zhang"
+    assert item["instance_state"] == "running"
+    assert item["created_at"]
+
+
+def test_my_instances_face_filters_by_login_user(client: TestClient):
+    """我发起的：按登录人过滤，带单号/状态/当前节点（H 端点，与待办列表同一实例源）。"""
+    instance_id = _submit(client)
+    mine = client.get("/api/my-instances?as=u_zhang").json()["items"]
+    row = next(i for i in mine if i["instance_id"] == instance_id)
+    assert row["business_key"].startswith("BX-")
+    assert row["state"] == "running"
+    assert [n["code"] for n in row["current_nodes"]] == ["manager"]
+    assert client.get("/api/my-instances?as=u_bob").json()["items"] == []
+    assert client.get("/api/my-instances").status_code == 401
+
+
+def test_instance_detail_exposes_instance_summary_and_tokens(client: TestClient):
+    """实例详情带令牌面（会签票数进度 / 当前未完结节点）与实例摘要。"""
+    instance_id = _submit(client, amount=8800)
+    detail = client.get(f"/api/instance-detail/{instance_id}?as=u_bob").json()
+    assert detail["instance"]["state"] == "running"
+    assert detail["instance"]["start_user"] == "u_zhang"
+    assert detail["instance"]["business_key"].startswith("BX-")
+    assert detail["tokens"], "令牌面不能为空"
+    manager = next(t for t in detail["tokens"] if t["activity_code"] == "manager")
+    assert manager["state"] == "unfinished" and manager["item_count"] == 1
+
+
+def test_cc_face_lists_and_marks_read(client: TestClient):
+    """抄送我的：传阅件独立于待办；已读由收件人显式标记，他人标记被引擎拒（409）。"""
+    instance_id = _submit(client)  # 小额默认路径：经理批完 → 知会发起人
+    task = _manager_task(client, instance_id)
+    assert (
+        client.post(
+            f"/api/todos/{task['task_id']}/complete?as=u_bob", json={"comment": "同意"}
+        ).status_code
+        == 200
+    )
+    cc = client.get("/api/cc?as=u_zhang").json()
+    assert len(cc["items"]) == 1
+    item = cc["items"][0]
+    assert item["instance_id"] == instance_id
+    assert item["activity_code"] == "notify"
+    assert item["is_read"] is False
+    assert item["business_key"].startswith("BX-")
+    assert client.get("/api/cc").status_code == 401
+    assert client.post(f"/api/cc/{item['cc_id']}/read?as=u_bob", json={}).status_code == 409
+    assert client.post(f"/api/cc/{item['cc_id']}/read?as=u_zhang", json={}).status_code == 200
+    assert client.get("/api/cc?as=u_zhang").json()["items"][0]["is_read"] is True
+
+
+def test_evidence_route_decision_carries_time_and_source(client: TestClient):
+    """证据面：路由审计表「时刻/来源节点」列来自引擎真值；已办带 task_type。"""
+    instance_id = _submit(client)
+    task = _manager_task(client, instance_id)
+    client.post(f"/api/todos/{task['task_id']}/complete?as=u_bob", json={"comment": "同意"})
+    data = client.get(f"/api/evidence/{instance_id}").json()
+    first = data["route_decisions"][0]
+    assert first["source"] == "start"
+    assert first["at"] and first["mode"]
+    assert data["task_history"][0]["task_type"] == "approval"
+
+
 def test_version_stamp_matches_package() -> None:
     """版本戳守卫：scaffold 靠文件首行判断参考实现是否随包更新（批 1）。"""
     import procedo

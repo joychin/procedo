@@ -1,6 +1,7 @@
 # Procedo 配套工程统一 UI 体系设计（ui-system-design）
 
 > 状态：**已实施完成**（2026-12-31 逐条拍板 5 项；四批全部落地：批 1 设计文档 `4812b84`、批 2 `static/pui` 基座 `1b50f72`、批 3 参考实现换肤 `33b46c1`、批 4 设计器 Token 映射收口）。  
+> 2027-01-01 待办中心工作台完善批按本文落地（四视图：待办/已办/我发起的/抄送我的；富列表、横向 Steps、路由审计表、会签票数进度、传阅已读；`static/todo-center` 仍属 H，页面壳实现见 `examples/todo_center/static/todo-center/`）。  
 > 范围：周边工程（FastAPI 脚手架模板 `python-fastapi`、参考实现 `examples/todo_center`、流程设计器 `designer/`）的共享视觉 Token、`.pui-*` 纯 CSS 组件、表单渲染与流程画布/展示规范。  
 > 不碰内核语义：本设计**不修改** `procedo/` 内核执行、契约校验与公开面符号；表单语义直接复用引擎既有 `definition.input`（JSON Schema 2020-12）。  
 > 关联文档：[surrounding-delivery-design.md](surrounding-delivery-design.md)（E/H 归属、sdist 分发与锁文件规则权威）、[designer-plugin-plan.md](designer-plugin-plan.md)（设计器定位）。  

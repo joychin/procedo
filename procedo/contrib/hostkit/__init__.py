@@ -13,11 +13,13 @@
 from __future__ import annotations
 
 from procedo.contrib.hostkit.actions import ACTION_SPECS, describe_actions, validate_hidden
+from procedo.contrib.hostkit.cc import cc_list
 from procedo.contrib.hostkit.errors import http_status_for, problem_body
 from procedo.contrib.hostkit.evidence import evidence
 from procedo.contrib.hostkit.guard import may_act, same_person
 from procedo.contrib.hostkit.models import (
     ActionSpec,
+    CcItem,
     Decision,
     DoneItem,
     EventItem,
@@ -31,6 +33,7 @@ from procedo.contrib.hostkit.todos import done_list, todo_list
 __all__ = [
     "ACTION_SPECS",
     "ActionSpec",
+    "CcItem",
     "Decision",
     "DoneItem",
     "EventItem",
@@ -38,6 +41,7 @@ __all__ = [
     "HistoryItem",
     "RouteItem",
     "TodoItem",
+    "cc_list",
     "describe_actions",
     "done_list",
     "evidence",

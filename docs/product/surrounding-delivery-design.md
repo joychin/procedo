@@ -113,11 +113,12 @@ exclude = [
 
 | 模块 | 签名 | 回收的引擎面知识 |
 |---|---|---|
-| `todos.py` | `todo_list(engine, user, *, limit=None) -> list[TodoItem]` | assigned ∪ claimable 的组合与去重；`assignee=""` 才是「仍在池内」 |
+| `todos.py` | `todo_list(engine, user, *, limit=None) -> list[TodoItem]` | assigned ∪ claimable 的组合与去重；`assignee=""` 才是「仍在池内」；行内带实例事实（`business_key`/`start_user`/`instance_state`/`created_at`） |
 | `todos.py` | `done_list(engine, user, *, limit=200)` | 已办查询（`history.task_history(assignee=…)`，`engine/history_service.py:115`） |
+| `cc.py` | `cc_list(engine, user) -> list[CcItem]` | 传阅件（`cc_task` 通知行）收件人视角 + 已读事实（`task.list_cc_tasks(recipient=…)`），新→旧 |
 | `actions.py` | `ACTION_SPECS: dict[str, ActionSpec]`、`describe_actions(available, *, hidden=())` | 动作中文标签、引擎必填入参、work/dispatch 分组 |
 | `guard.py` | `may_act(task, actor, action) -> Decision` | 403 判据：assignee 非空且 ≠ actor → 拒；未认领且非 claim → 放行让引擎候选守卫答 409 |
-| `evidence.py` | `evidence(engine, instance_id) -> EvidenceView` | 证据三面（已办 / 路由决策 / 事件）聚合与归一 |
+| `evidence.py` | `evidence(engine, instance_id) -> EvidenceView` | 证据三面（已办 / 路由决策 / 事件）聚合与归一；`RouteItem` 带 `at`/`source`/`mode`、`HistoryItem` 带 `task_type` |
 | `errors.py` | `http_status_for(exc)`、`problem_body(exc)` | 与 REST 共用同一张映射表 |
 | `cards.py` | `card_receipt(outcome)` | 引擎结果 → IM 回执语义（成功 / 已处理 / 请重试 / 无权） |
 

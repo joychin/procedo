@@ -73,6 +73,14 @@ def test_e_router_and_static_shell_single_authority_and_owners() -> None:
     assert manifest["owners"]["app/procedo_host.py"] == "engine"
     assert manifest["owners"]["static/todo-center"] == "host"
 
+    # 页面壳四视图 + 证据检索；业务端点全部从 BOOT.routes 注入（不写死 /api 前缀）
+    html = (TEMPLATE / "static" / "todo-center" / "index.html").read_text(encoding="utf-8")
+    for nav in ("todo", "done", "mine", "cc", "evidence"):
+        assert f'data-nav="{nav}"' in html
+    app_js = (TEMPLATE / "static" / "todo-center" / "app.js").read_text(encoding="utf-8")
+    for hardcoded in ("'/api/todos'", '"/api/todos"', "/api/cc", "/api/my-instances"):
+        assert hardcoded not in app_js, f"app.js 写死了端点路径：{hardcoded}"
+
     import shutil
 
     node = shutil.which("node")
@@ -113,6 +121,7 @@ def test_build_router_pure_json_with_prefix_never_mutates_host_app() -> None:
         with TestClient(host, raise_server_exceptions=False) as client:
             ok = client.get("/work/todos")
             assert ok.status_code == 200 and ok.json()["user"] == "u_bob"
+            assert client.get("/work/cc").status_code == 200
             assert client.get("/api/todos").status_code == 404
             assert client.get("/").status_code == 404
             assert client.get("/api/boom").json() == {
@@ -247,6 +256,10 @@ with TestClient(app) as client:
     assert detail.status_code == 200, detail.text
     assert detail.json()["value"]["amount"] == 800
     assert detail.json()["value"]["reason"] == "测试表单发起"
+    assert detail.json()["tokens"], "实例详情须带令牌面"
+    mine = client.get("/api/my-instances?as=u_zhang").json()
+    assert any(item["instance_id"] == iid for item in mine["items"])
+    assert client.get("/api/cc?as=u_zhang").status_code == 200
     assert any(t["instance_id"] == iid for t in client.get("/api/todos?as=u_bob").json()["items"])
 print("SCAFFOLD_TODO_OK")
 """

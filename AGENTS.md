@@ -172,8 +172,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1912；示例四套件 307（org_directory 38 / rest 181 / web 84 / mcp 4）；randomized 3、
-  needs_http 6、needs_postgres 22。
+- 测试规模：默认套件 1887 通过（收集 1918，31 按 marker 默认排除）；示例四套件 307
+  （org_directory 38 / rest 181 / web 84 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
@@ -190,8 +190,18 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - **todo_center 可挂载化（拍板 A 首批已落地，未发版）**：E 纯 JSON 待办路由单源在模板 `app/procedo_host.py`
   （`build_router(..., api_prefix="/api")` 只返 router，不写 state / 异常表 / `/`；`install_error_handlers` 宿主显式调），
   参考实现 `examples/todo_center/procedo_host.py` 与 `static/todo-center/` 为逐字节副本（守卫测试钉住）；H 管登录、
-  业务单据、表单/详情与 HTML 壳，`static/todo-center` 标 H、模板版本 `3`；默认模板 `/` 内置完整待办页面，
+  业务单据、表单/详情与 HTML 壳，`static/todo-center` 标 H；默认模板 `/` 内置完整待办页面，
   `--with todo-center` 仅另拷 `reference/` 对照。设计：`docs/product/todo-center-mountable-design.md`。
+- **todo_center 工作台完善（2027-01-01，未发版，模板版本 `3`→`4`）**：按 `ui-system-design.md` §4/§5.3/§6、
+  参考飞书 aPaaS 待办中心补齐四视图（待办 / 已办 / 我发起的 / 抄送我的）与流程证据检索——下划线筛选 Tab、
+  节点 kind 图标、单号/发起人/到期倒计时、横向 Steps 按令牌轨迹着色（驳回重跑 `×N`）、路由审计表
+  （时刻/来源节点/条件公式/求值/选中线）、会签票数进度（只计审批类 agree/reject）、审批记录统计 + 头像时间线、
+  冻结态提示、主按钮 + 「更多操作」下拉。数据面：hostkit 新增 `cc_list`/`CcItem` 与列表行实例事实
+  （`business_key`/`start_user`/`instance_state`/`created_at`）、证据 `RouteItem.at/source/mode` 与
+  `HistoryItem.task_type`；E 路由新增 `GET {api_prefix}/cc`、`POST {api_prefix}/cc/{cc_id}/read`；
+  H 新增 `GET /api/my-instances`、详情追加 `instance`/`tokens`；BOOT 增 `node_kinds/node_order/flow_name` 与
+  `routes.cc/my_instances`，`app.js` 只认 BOOT.routes、不写死 `/api/...`（C14 守卫补断言）。
+  `examples/todo_center/static/todo-center/` 与模板逐字节同步；`API_VERSION` 与公开面 107 符号不变。
 
 ## 下一步与挂账
 

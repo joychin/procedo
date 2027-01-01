@@ -12,85 +12,122 @@
 <body class="procedo-ui">
 <header class="tc-topbar">
   <div class="tc-brand">
-    <span class="tc-logo">
-      <svg class="pui-icon" width="16" height="16" viewBox="0 0 16 16" style="stroke:#fff">
-        <rect x="2" y="2" width="12" height="4" rx="1.2"></rect>
-        <rect x="2" y="10" width="12" height="4" rx="1.2"></rect>
+    <span class="tc-logo" aria-hidden="true">
+      <svg class="pui-icon" viewBox="0 0 16 16">
+        <rect x="2.2" y="2.2" width="11.6" height="3.8" rx="1.1"></rect>
+        <rect x="2.2" y="10" width="11.6" height="3.8" rx="1.1"></rect>
       </svg>
     </span>
     <span class="tc-title">Procedo 待办中心</span>
-    <span class="pui-tag pui-tag-gray pui-mono">todo_center</span>
+    <span class="pui-tag pui-tag-gray pui-mono" id="flowTag">todo_center</span>
   </div>
   <div class="tc-top-right" id="userBar">
-    <span class="pui-muted" style="font-size:12.5px">演示登录</span>
-    <select id="userSelect" class="pui-select"
-      style="width:196px;height:30px;font-size:13px"></select>
+    <span class="tc-login-hint">演示登录</span>
+    <select id="userSelect" class="pui-select tc-user-select" aria-label="切换演示登录用户"></select>
     <span class="pui-tag pui-tag-blue" id="roleTag">employee</span>
   </div>
 </header>
+
 <div class="tc-body">
-  <aside class="tc-sider">
+  <aside class="tc-sider" aria-label="工作台导航">
     <div class="tc-nav-sec">工作台</div>
     <button class="tc-nav on" data-nav="todo">
       <svg class="pui-icon" viewBox="0 0 16 16">
         <path d="M3 2.5h10v11H3z"></path><path d="M5.5 6h5M5.5 9h5"></path>
       </svg>
-      <span>我的待办</span><span class="tc-cnt" id="cntTodo">0</span>
+      <span class="tc-nav-t">我的待办</span><span class="tc-cnt" id="cntTodo">0</span>
     </button>
     <button class="tc-nav" data-nav="done">
       <svg class="pui-icon" viewBox="0 0 16 16">
         <circle cx="8" cy="8" r="5.5"></circle><path d="M5.5 8l1.8 1.8L10.8 6"></path>
       </svg>
-      <span>我的已办</span><span class="tc-cnt" id="cntDone">0</span>
+      <span class="tc-nav-t">我的已办</span><span class="tc-cnt" id="cntDone">0</span>
+    </button>
+    <button class="tc-nav" data-nav="mine">
+      <svg class="pui-icon" viewBox="0 0 16 16">
+        <path d="M8 2.5l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.2 4.6 13l.7-3.8L2.5 6.5l3.8-.5z"></path>
+      </svg>
+      <span class="tc-nav-t">我发起的</span><span class="tc-cnt" id="cntMine">0</span>
+    </button>
+    <button class="tc-nav" data-nav="cc">
+      <svg class="pui-icon" viewBox="0 0 16 16">
+        <rect x="2.5" y="3.5" width="11" height="9" rx="1.5"></rect>
+        <path d="M3 4.5l5 4 5-4"></path>
+      </svg>
+      <span class="tc-nav-t">抄送我的</span><span class="tc-cnt" id="cntCc">0</span>
+      <span class="tc-unread" id="ccUnread" hidden></span>
     </button>
     <div class="tc-nav-sec">单据与审计</div>
-    <button class="tc-nav" id="btnNewClaim">＋ 发起报销</button>
-    <button class="tc-nav" data-nav="evidence">流程证据检索</button>
+    <button class="tc-nav" id="btnNewClaim">
+      <svg class="pui-icon" viewBox="0 0 16 16">
+        <path d="M8 3v10M3 8h10"></path>
+      </svg>
+      <span class="tc-nav-t" id="btnNewClaimText">发起报销</span>
+    </button>
+    <button class="tc-nav" data-nav="evidence">
+      <svg class="pui-icon" viewBox="0 0 16 16">
+        <circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path>
+      </svg>
+      <span class="tc-nav-t">流程证据检索</span>
+    </button>
     <div class="tc-side-note">
-      <div style="font-weight:600;color:var(--pui-text);margin-bottom:4px">宿主六条契约</div>
-      按登录人过滤待办；按钮仅取 available_actions；候选池先认领再办；驳回必填理由；
-      actor 认登录态；越权一律 403。
+      <div class="tc-side-note-t">宿主六条契约</div>
+      登录人过滤 · 动作只取 available_actions · 候选池先认领 ·
+      驳回必填理由 · actor 取登录态 · 越权 403
     </div>
   </aside>
+
   <main class="tc-main">
     <div class="tc-pagehd">
-      <div>
+      <div class="tc-pagehd-l">
         <h1 id="pageTitle">我的待办</h1>
-        <p class="tc-sub" id="pageSub">assigned ∪ claimable，由服务端按当前登录人过滤</p>
+        <p class="tc-sub" id="pageSub">assigned ∪ claimable，服务端按当前登录人过滤</p>
       </div>
       <div class="tc-hd-right" id="listToolbar">
-        <input id="kw" class="pui-input" style="width:220px;height:30px;font-size:13px"
-          placeholder="搜索节点名 / 编码 / instance_id">
-        <button class="pui-btn pui-btn-sm" id="btnRefresh" style="height:30px">刷新</button>
+        <div class="tc-search">
+          <svg class="pui-icon tc-search-ic" viewBox="0 0 16 16">
+            <circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path>
+          </svg>
+          <input id="kw" class="pui-input tc-search-in"
+            placeholder="搜索节点 / 单号 / 发起人 / 实例">
+        </div>
+        <button class="pui-btn pui-btn-sm" id="btnRefresh">刷新</button>
       </div>
     </div>
 
     <div class="tc-workspace" id="listView">
-      <section class="pui-card tc-list-pane">
-        <div class="tc-list-tabs" id="listFilterTabs">
-          <button class="tc-pill on" data-filter="all">全部</button>
-          <button class="tc-pill" data-filter="pool">候选池</button>
-        </div>
+      <section class="pui-card tc-list-pane" aria-label="记录列表">
+        <div class="pui-tabs tc-filter-tabs" id="listFilterTabs"></div>
         <div id="listItems" class="tc-items"></div>
+        <div class="tc-list-ft" id="listFoot"></div>
       </section>
       <section class="pui-card tc-detail-pane" id="detailPane">
-        <div class="pui-empty" style="padding-top:180px">在左侧选择记录查看单据、流程与证据</div>
+        <div class="tc-placeholder">
+          <svg class="tc-placeholder-ic" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="8" y="10" width="32" height="8" rx="2"></rect>
+            <rect x="8" y="24" width="32" height="8" rx="2"></rect>
+            <path d="M14 30h12M14 16h12"></path>
+          </svg>
+          <div class="tc-placeholder-t">在左侧选择一条记录</div>
+          <div class="tc-placeholder-s">查看单据、流程进度与审批记录</div>
+        </div>
       </section>
     </div>
 
     <div class="pui-card" id="evView" hidden>
       <div class="pui-card-hd">按 instance_id 检索运行证据</div>
       <div class="pui-card-bd">
-        <div style="display:flex;gap:10px;max-width:560px">
+        <div class="tc-ev-search">
           <input id="iidInput" class="pui-input pui-mono"
-            placeholder="例如 01J...（也可在待办详情中直接查看）">
+            placeholder="例如 01J...（详情页也直接展示同一证据面）">
           <button class="pui-btn pui-btn-primary" id="btnLoadEv">查询</button>
         </div>
-        <div id="evResult" style="margin-top:16px"></div>
+        <div id="evResult" class="tc-ev-result"></div>
       </div>
     </div>
   </main>
 </div>
+
 <div id="modalRoot" class="procedo-ui"></div>
 <div id="toastRoot" class="procedo-ui pui-toast-wrap"></div>
 

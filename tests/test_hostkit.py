@@ -57,6 +57,7 @@ FLOW: dict[str, object] = {
             "assignee": "manager_of(initiator)",
             "reject_target": "start",
         },
+        {"code": "notify", "name": "知会", "kind": "cc_task", "recipients": ["initiator"]},
         {
             "code": "pool",
             "name": "候选池",
@@ -67,7 +68,8 @@ FLOW: dict[str, object] = {
     ],
     "flows": [
         {"source": "start", "target": "review"},
-        {"source": "review", "target": "pool"},
+        {"source": "review", "target": "notify"},
+        {"source": "notify", "target": "pool"},
         {"source": "pool", "target": "end"},
     ],
 }
@@ -167,6 +169,10 @@ def test_todo_list_is_assigned_union_claimable(engine: ProcessEngine) -> None:
     assert [item.activity_code for item in mine] == ["review"]
     assert mine[0].claimable is False
     assert "complete" in mine[0].available_actions
+    # 列表行直接携带实例侧事实（单号/发起人/实例状态），前端不再逐条查实例
+    assert mine[0].start_user == "u_zhang"
+    assert mine[0].instance_state == "running"
+    assert mine[0].created_at is not None
 
     dispatch_task_action(
         engine, mine[0].task_id, "complete", actor="u_bob", step={"comment": "同意"}
@@ -224,6 +230,25 @@ def test_withdraw_rejects_other_actor_and_second_attempt(engine: ProcessEngine) 
 # ── 证据三面 / 错误映射 / 卡片回执 ──────────────────────────────────────────
 
 
+def test_cc_list_marks_read_and_carries_instance_facts(engine: ProcessEngine) -> None:
+    """传阅面：收件人视角、未读事实、已读标记；他人看不到（且不能标记）。"""
+    _start(engine)
+    review = hostkit.todo_list(engine, "u_bob")[0]
+    dispatch_task_action(
+        engine, review.task_id, "complete", actor="u_bob", step={"comment": "同意"}
+    )
+    items = hostkit.cc_list(engine, "u_zhang")
+    assert [item.activity_code for item in items] == ["notify"]
+    assert items[0].is_read is False
+    assert items[0].start_user == "u_zhang"
+    assert hostkit.cc_list(engine, "u_bob") == []
+
+    engine.task.mark_cc_read(items[0].cc_id, "u_zhang")
+    assert hostkit.cc_list(engine, "u_zhang")[0].is_read is True
+    with pytest.raises(TaskNotAvailableError):
+        engine.task.mark_cc_read(items[0].cc_id, "u_bob")
+
+
 def test_evidence_three_faces(engine: ProcessEngine) -> None:
     instance_id = _start(engine)
     review = hostkit.todo_list(engine, "u_bob")[0]
@@ -234,7 +259,12 @@ def test_evidence_three_faces(engine: ProcessEngine) -> None:
     assert view.state == "running"
     assert view.task_history[0].node == "review"
     assert view.task_history[0].acted_by == "u_bob"
+    assert view.task_history[0].task_type == "approval"  # 表决行判定维度
     assert view.route_decisions
+    # 审计表「时刻 / 来源节点」列有真值（不是前端编的）
+    assert view.route_decisions[0].at
+    assert view.route_decisions[0].source == "start"
+    assert view.route_decisions[0].mode
     assert view.events
 
 
