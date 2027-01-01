@@ -157,3 +157,51 @@ def test_form_surface_works_without_definitions_dir(db_client: TestClient) -> No
     assert db_client.put("/api/forms/solo_form", json=solo).status_code == 200
     listing = db_client.get("/api/forms").json()
     assert [item["code"] for item in listing["forms"]] == ["solo_form"]
+
+
+# ---------- 运行时产物（compiled → /runtime） ----------
+
+_COMPILED = {
+    "input": {
+        "type": "object",
+        "properties": {"amount": {"type": "number", "title": "报销金额"}},
+        "required": ["amount"],
+    },
+    "form_layout": {
+        "version": 1,
+        "labelPosition": "top",
+        "sections": [{"key": "main", "title": "", "keys": ["amount"]}],
+        "fields": {"amount": {"widget": "amount", "span": 12}},
+    },
+    "diagnostics": [],
+}
+
+
+def test_form_runtime_returns_compiled_artifact(client: TestClient) -> None:
+    """宿主取运行时表单：记录里的 compiled 原样投影（input + form_layout + 诊断）。"""
+    saved = client.put("/api/forms/expense_form", json=_record("expense_form", compiled=_COMPILED))
+    assert saved.status_code == 200
+    runtime = client.get("/api/forms/expense_form/runtime")
+    assert runtime.status_code == 200
+    body = runtime.json()
+    assert body["code"] == "expense_form"
+    assert body["input"] == _COMPILED["input"]
+    assert body["form_layout"] == _COMPILED["form_layout"]
+    assert body["diagnostics"] == []
+
+
+def test_form_runtime_absent_without_compiled(client: TestClient) -> None:
+    """没保存过（无 compiled）→ 404 并把原因说清楚，不是静默给空表单。"""
+    assert client.put("/api/forms/bare_form", json=_record("bare_form")).status_code == 200
+    resp = client.get("/api/forms/bare_form/runtime")
+    assert resp.status_code == 404
+    assert "保存一次" in resp.json()["detail"]
+    assert client.get("/api/forms/nope/runtime").status_code == 404
+
+
+def test_form_compiled_shape_checked(client: TestClient) -> None:
+    """compiled 带病（缺 form_layout / diagnostics 非数组）→ 422，不落盘。"""
+    broken = {**_COMPILED, "form_layout": "not-an-object"}
+    assert client.put("/api/forms/f1", json=_record("f1", compiled=broken)).status_code == 422
+    broken2 = {**_COMPILED, "diagnostics": "warning"}
+    assert client.put("/api/forms/f1", json=_record("f1", compiled=broken2)).status_code == 422

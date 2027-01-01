@@ -8,6 +8,7 @@
 import { request } from '../../api'
 import type { DefinitionDetail, DefinitionFile, Spec } from '../../types'
 import type { DataItem, SheetContent } from '@/spec/types'
+import type { CompiledForm } from '@/features/form-designer/runtime/compileForm'
 
 /** 已发布版本（发布时把草稿编译成 DSL 存进来，见 features/form-designer/dsl/published.ts） */
 export type PublishedSheet = SheetContent & {
@@ -27,6 +28,9 @@ export interface FormRecord {
   updated_at: string
   /** 已保存的数据项（画布上推导出的 pending 项在保存表单草稿时一并落进来） */
   data_items: DataItem[]
+  /** 运行时产物：保存/发布时由 compileForm(草稿) 现算（input + form_layout + 诊断）。
+   *  宿主经 GET /api/forms/{code}/runtime 取用，交给 PUIForm 渲染。 */
+  compiled?: CompiledForm | null
   sheet: {
     draft: SheetContent
     published: PublishedSheet | null

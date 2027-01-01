@@ -49,6 +49,7 @@ EXPECTED: set[str] = {
     # 展示编排层），文档落 <definitions_dir>/forms/<code>.json，流程经 properties.form 引用
     "GET /api/forms",
     "GET /api/forms/{code}",
+    "GET /api/forms/{code}/runtime",
     "PUT /api/forms/{code}",
     "DELETE /api/forms/{code}",
 }

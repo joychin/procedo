@@ -78,14 +78,15 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
 
 ## 3. 边界（本批不做的）
 
-- **todo_center / PUIForm 渲染表单设计器的产物**：表单文档是 SheetContent（控件树），
-  要落到 `input + form_layout`（§6 双层模型）需要一层编译。DSL 编译器已在（`dsl/published.ts`），
-  缺的是 SheetContent → `form_layout` v1 的映射与 `input` 从数据项生成。下一批做。
+- ~~**todo_center / PUIForm 渲染表单设计器的产物**~~ → **同日第二批已落地（见 §5）**。
+- **节点级任务表单（user_task 的办理表单）**：本批只接了发起表单（`/api/form-model`）；
+  待办详情/办理页仍是参考实现自带的固定表单，「按当前节点 `properties.form` 切任务表单」
+  留待下批。
 - **表单版本历史的 UI**：发布 DSL 已存进版本记录，但没有版本列表/回滚页面（原版也没有）。
 - **多语言**：原版 en/zh-TW 语言包在（spec/i18n），但资产是中文求值导出的，多语言要
   重做导出——沿用原版的「暂不做」结论。
-- **scaffold 模板**：模板仍走 dist-lib 嵌入只读审计面；表单模式只在 edit 态出现，模板
-  侧接线随「todo_center 渲染表单」批一起。
+- **scaffold 模板**：模板的 `form-model` 仍走自己的 `form_layout_store`（ui-system-design §7.3）；
+  把「设计器表单产物」接进模板留待下批（参考实现 examples/todo_center 已先接）。
 
 ## 4. 验收记录（2027-01-01）
 
@@ -99,3 +100,74 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
   编辑、保存落 `<definitions_dir>/forms/<code>.json`；流程画布 start 节点绑定卡选表单 →
   保存后 `properties.form` 回写流程 JSON；「设计表单」按钮从流程跳进表单设计器，返回后
   流程画布状态原样。
+
+## 5. 运行时产物：表单设计器 → PUIForm（第二批，2027-01-01 同日落地）
+
+第一批解决了「表单有地方画」，这一批解决「画出来的表单运行时真的能渲染」。
+
+### 5.1 编译层：`SheetContent` → `input` + `form_layout` v1
+
+`designer/src/form/features/form-designer/runtime/compileForm.ts` 是纯函数（无时间戳，
+同一份文档任何时候编译出的字节相同）。目标契约就是 ui-system-design §6 的
+`input`（JSON Schema 2020-12）+ `form_layout` v1，渲染器是脚手架/参考实现共用的
+`static/pui/form.js`（PUIForm）——不另造一套运行时。
+
+映射口径（按 PUIForm 封闭词表，`WIDGETS` 11 个）：
+
+| 画布控件 | JSON Schema | widget |
+|---|---|---|
+| 单行文本 / 电话 / 超链接 / 时间 | string | input |
+| 长文本 | string | textarea |
+| 日期 | string + format date | date |
+| 数值 / 评分 | number | number |
+| 逻辑 | boolean | switch |
+| 单选 / 下拉 | string + enum | **select**（不是 radio：PUIForm 词表里有 radio 但没有渲染分支，会退化成纯文本框；select 有选项、取值回读闭环） |
+| 附件 | array + format file | file |
+| 人员单选 / 部门单选 | string | user |
+| 子表 | array`<object>`（列控件 → properties；数值列 number，其余 string） | subtable |
+| 金额扩展插件 | number | amount |
+| 系统控件（单据号/创建人/时间戳……）与纯展示/布局控件 | 不进 input（静默跳过） | — |
+| 多选 / 关联表单 / 图片 / 地址 / 公式等没有对应 widget 的业务控件 | **跳过并产诊断**（不猜不硬凑） | — |
+
+其它规则：
+- 字段名 = 控件绑定的数据项编码（与流程变量同名——D4 的延续）；标题取 `options.name`。
+- `requiredFormula` 只认静态 `'true'` 进 `input.required`；条件必填如实告警
+  （`conditional-required`），不猜测求值。
+- `span` 取控件 `options.span`（24 栅格）；缺省回落 PUIForm 的 defaultSpan
+  （textarea/subtable 24，其余 12）。
+- 选项取 `optionsSet.custom`（value + 显示名 → `enum` + `fields.props.options`）；
+  数据字典/业务模型依赖后端 → 字段照出、下拉为空并告警 `options-unresolved`。
+- 嵌套容器 / 标签页按画布顺序拍平；分组标题控件切成 `sections`；同数据项重复绑定
+  → 后者跳过并告警 `duplicate-field`。
+- 诊断（`diagnostics`）只有 `warning`/`error` 两级，随产物一起存、一起下发。
+
+### 5.2 存下来 + 发出去
+
+- 表单记录多一个 `compiled` 字段：前端保存草稿/发布时现算（`workspaceStore` 的
+  `saveSheetDraft` / `publishSheet` 里调 `compileForm`）；`form_routes.py` 的
+  `_RECORD_KEYS` 放行并校验形状（缺 input/form_layout/diagnostics → 422）。
+- `GET /api/forms/{code}/runtime` → `{code, input, form_layout, diagnostics}`（记录
+  `compiled` 的直接投影；没有 compiled → 404 并提示「在设计器里保存一次即生成」）。
+- 设计器「查看 DSL」抽屉加「运行时产物」页签：实时编译预览 + 诊断列表（和保存时写进
+  记录的同一个纯函数——所见即所存）。
+
+### 5.3 待办中心消费（`examples/todo_center`）
+
+`/api/form-model` 现在先找「绑定本流程（`flow_code` 匹配）、带 `compiled`、`updated_at`
+最新」的表单记录，有就下发它的 `input + form_layout`；没有就回退参考实现自带的
+硬编码表单（旧行为与旧测试不动）。表单目录解析与设计器子应用同源
+（`examples.web.form_routes.resolve_forms_dir`：引擎库是文件时落库旁 `.forms`）；
+内存库/拷出宿主没有 examples.web 时按「未绑定」回退，不猜路径。
+
+### 5.4 验收（第二批）
+
+- vitest **224/224**（原 211 + 编译层 13 例）；`tsc -b` 零错；`npm run build` /
+  `build:lib` 通过。
+- Python：`examples/web/tests/test_web_forms.py` 8→11 例（/runtime 投影、无 compiled 404、
+  compiled 形状 422）；契约冻结清单 +1 端点（`GET /api/forms/{code}/runtime`）；
+  新增 `tests/test_todo_center_designed_form.py` 3 例（无绑定回退 / 绑定生效 /
+  只认匹配且最新）。；五道门全绿（隔离树 HEAD+本批）。
+- 冒烟实测（8911 后端 + vite + Playwright）：打开既有表单加一个数值控件 → 保存 →
+  `/api/forms/{code}/runtime` 返回三字段的 input + form_layout（widget/span/placeholder
+  正确）；「查看 DSL → 运行时产物」页签渲染 compiled JSON。
+

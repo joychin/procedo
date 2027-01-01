@@ -189,6 +189,45 @@ def _iso(moment: datetime | None) -> str:
     return moment.isoformat() if moment is not None else ""
 
 
+def _compiled_form_for(flow_code: str, engine: ProcessEngine) -> dict[str, Any] | None:
+    """绑定该流程的表单的运行时产物（compiled）。没有/不可用返回 None（调用方回退硬编码表单）。
+
+    表单目录解析与设计器子应用同源（``examples.web.form_routes.resolve_forms_dir``）：
+    引擎库是文件时落库旁 ``.forms``（参考实现 create_app 的 DB 在 work 目录下）；内存库时
+    设计器自己落临时目录、宿主看不见——按「未绑定」处理，不猜也不泄漏目录。
+    """
+    try:
+        from examples.web.form_routes import resolve_forms_dir
+    except ImportError:
+        return None
+    session_db = str(engine.config.db_file or engine.config.db_url or "")
+    memory = session_db in (":memory:", "sqlite:///:memory:") or "mode=memory" in session_db
+    if not session_db or memory:
+        return None
+    root = resolve_forms_dir(None, None, session_db)
+    if not root.is_dir():
+        return None
+    candidates: list[tuple[str, dict[str, Any]]] = []
+    for path in sorted(root.glob("*.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or record.get("flow_code") != flow_code:
+            continue
+        compiled = record.get("compiled")
+        if (
+            isinstance(compiled, dict)
+            and isinstance(compiled.get("input"), dict)
+            and isinstance(compiled.get("form_layout"), dict)
+        ):
+            candidates.append((str(record.get("updated_at") or ""), compiled))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
 def _render_page(
     api_prefix: str,
     normalize_prefix: Callable[[str], str],
@@ -295,6 +334,15 @@ def create_app(
 
     @app.get("/api/form-model")
     def form_model() -> dict[str, Any]:
+        # 设计器里绑定本流程并保存过的表单 → 用它的运行时产物（input + form_layout）；
+        # 没有绑定表单则回退参考实现自带的硬编码表单（旧行为不变）
+        compiled = _compiled_form_for(FLOW["code"], active_engine)
+        if compiled is not None:
+            return {
+                "flow_code": FLOW["code"],
+                "input": compiled["input"],
+                "form_layout": compiled["form_layout"],
+            }
         return {
             "flow_code": FLOW["code"],
             "input": START_FORM_INPUT,

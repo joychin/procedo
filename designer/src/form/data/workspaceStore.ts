@@ -15,6 +15,7 @@ import { FormControlType, DataItemType } from '@/spec/enums';
 import type { BizSchema, ControlTypeId, DataItem, Sheet, SheetContent, SheetVersion } from '@/spec/types';
 import { genCode } from './ids';
 import { fetchFlowSpec, formApi, type FormRecord, type PublishedSheet } from './api';
+import { compileForm } from '@/features/form-designer/runtime/compileForm';
 
 /** 保留 procedo 版的 Workspace 形状，apps/workflows 两片恒空（本设计器没有应用/流程实体） */
 export interface Workspace {
@@ -216,6 +217,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // 存一份拷贝：draft 是 store 里正被编辑的文档，不能反过来冻住它
       await mutateRecord(code, (record) => {
         record.sheet.draft = JSON.parse(JSON.stringify(draft)) as SheetContent;
+        // 运行时产物随草稿现算：宿主（todo_center 等）读 compiled 渲染表单
+        record.compiled = compileForm(record.sheet.draft);
       });
     },
 
@@ -232,6 +235,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
           dsl,
         };
         record.sheet.history.push(published);
+        record.compiled = compileForm(record.sheet.draft);
         record.sheet.published = {
           ...record.sheet.draft,
           version,

@@ -174,7 +174,8 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
 | DELETE | `/api/definitions/{code}/scenario` | 删除场景文件 |
 | POST | `/api/definitions/{code}/scenarios/run` | 直跑脚本（`{script, spec?}`，零副作用；CI/临时验证口） |
 | GET  | `/api/forms` | **表单清单**（`<forms_dir>/*.json`；坏文件如实列出 valid=false） |
-| GET  | `/api/forms/{code}` | 表单文档全量记录（草稿 + 已发布 + 版本历史 + 数据项） |
+| GET  | `/api/forms/{code}` | 表单文档全量记录（草稿 + 已发布 + 版本历史 + 数据项 + 运行时产物 compiled） |
+| GET  | `/api/forms/{code}/runtime` | **运行时表单产物**（`compiled.input` + `compiled.form_layout` + 诊断；宿主把 input/form_layout 交给 PUIForm 渲染；无 compiled → 404 提示先保存） |
 | PUT  | `/api/forms/{code}` | 保存表单（新建/覆盖同一操作；code 与文件名一致性 + 文档形状检查；原子写） |
 | DELETE | `/api/forms/{code}` | 删除表单 |
 
@@ -197,6 +198,12 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
   编译成 DSL 存版本记录(`compileSheet`,发布物是声明不是代码)。
 - **自定义 CSS**:表单级/控件级各一段,选择器自动改写到该表单作用域(`scopeCss`)。
 - **可交互预览**:预览与发布走同一条编译路径(`roundTripDoc`),看到的即发布的。
+- **运行时产物**(`runtime/compileForm.ts`,纯函数):表单文档 → `input`(JSON Schema)+
+  `form_layout` v1(ui-system-design §6,PUIForm 渲染)。保存/发布时随记录落盘
+  `compiled` 字段;无对应 widget 的控件(多选/关联表单…)不进产物并产诊断——
+  「查看 DSL → 运行时产物」页签可实时看编译结果与诊断。宿主经
+  `GET /api/forms/{code}/runtime` 取用(参考实现 `examples/todo_center` 的
+  `/api/form-model` 已接:绑定本流程的表单有产物就用它,没有回退硬编码表单)。
 
 持久化(替代原 IndexedDB):`src/form/data/workspaceStore.ts` 以 `/api/forms` 为事实源,
 对组件暴露与原版相同的 Workspace 接口;绑定流程的变量经 `fetchFlowSpec` 取(文件模式

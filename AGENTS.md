@@ -183,8 +183,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 2293 通过；示例四套件 320
-  （org_directory 38 / rest 181 / web 97 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
+- 测试规模：默认套件 2315 通过；示例四套件 323
+  （org_directory 38 / rest 181 / web 100 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
@@ -279,8 +279,21 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   `npm run test`。dev 高度链：index.html 补 `html,body,#root{height:100%}`（守卫只管 index.css；
   lib 嵌入宿主自给挂载点高度，不受影响）；antd `App` 包裹层用 `.procedo-designer-host` 接高度链
   （css 守卫要求顶层选择器以 `.procedo-designer` 开头）。设计稿与验收记录
-  `docs/product/designer-form-integration.md`；**下批挂账**：todo_center/PUIForm 渲染表单产物
-  （SheetContent → `input + form_layout` 编译）。
+  `docs/product/designer-form-integration.md`；运行时产物第二批已落地（见下一 bullet）。
+- **表单运行时产物（2027-01-01，未发版，表单设计器第二批）**：
+  `designer/src/form/features/form-designer/runtime/compileForm.ts` 纯函数把表单文档编译成
+  `input`(JSON Schema)+ `form_layout` v1（ui-system-design §6；PUIForm 渲染）；映射口径见
+  设计稿 §5——单选/下拉统一落 `select`（PUIForm 词表有 radio 但无渲染分支，会退化成纯文本）；
+  多选/关联表单等无 widget 控件跳过并产诊断；条件必填只告警不进 `input.required`；
+  span 取控件 `options.span`、缺省回落 PUIForm defaultSpan；分组标题切 sections。
+  表单记录加 `compiled` 字段（`workspaceStore` 保存/发布时现算；`form_routes._RECORD_KEYS`
+  放行并校验形状）→ 新端点 `GET /api/forms/{code}/runtime`（契约冻结清单 +1，无 compiled
+  → 404 提示先保存）；「查看 DSL」抽屉加「运行时产物」页签（实时编译 + 诊断）。
+  todo_center `/api/form-model` 消费「flow_code 匹配 + 带 compiled + updated_at 最新」的表单
+  （`_compiled_form_for`，目录解析与设计器同源 `resolve_forms_dir`；内存库/拷出宿主回退
+  硬编码表单）→ 新增 `tests/test_todo_center_designed_form.py` 3 例、test_web_forms 8→11 例。
+  本批 vitest **224**（+compileForm 13 例）。**留待下批**：节点级任务表单（user_task 办理
+  表单按 `properties.form` 切换）、scaffold 模板接容器。
 
 ## 下一步与挂账
 

@@ -8,6 +8,7 @@ import { fromDsl, reviewImportedDoc } from '../dsl/fromDsl';
 import { migrateDsl } from '../dsl/migrate';
 import { toDsl, toDslJson } from '../dsl/toDsl';
 import type { DslDiagnostic } from '../dsl/types';
+import { compileForm } from '../runtime/compileForm';
 
 /**
  * 表单 DSL 面板：把画布实时翻译成 DSL，可以复制 / 下载，也可以把一份 DSL 导入回画布。
@@ -18,7 +19,7 @@ import type { DslDiagnostic } from '../dsl/types';
 export function DslDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const { message, modal } = AntdApp.useApp();
-  const [tab, setTab] = useState<'view' | 'import'>('view');
+  const [tab, setTab] = useState<'view' | 'import' | 'runtime'>('view');
   const [importText, setImportText] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -34,6 +35,10 @@ export function DslDrawer({ open, onClose }: { open: boolean; onClose: () => voi
 
   const nodeCount = useMemo(() => Object.keys(controls).length, [controls]);
   const pluginAlert = exported.dsl.plugins?.length ?? 0;
+
+  // 运行时表单产物（与保存时写进表单记录 compiled 的是同一个纯函数）
+  const compiled = useMemo(() => compileForm({ attributes, controls, layout }), [attributes, controls, layout]);
+  const runtimeText = useMemo(() => JSON.stringify(compiled, null, 2), [compiled]);
 
   const copy = useCallback(async () => {
     try {
@@ -125,13 +130,14 @@ export function DslDrawer({ open, onClose }: { open: boolean; onClose: () => voi
           <Segmented
             size="small"
             value={tab}
-            onChange={(next) => setTab(next as 'view' | 'import')}
+            onChange={(next) => setTab(next as 'view' | 'import' | 'runtime')}
             options={[
               { value: 'view', label: t('shell.designer.dsl.title') },
               { value: 'import', label: t('shell.designer.dsl.import') },
+              { value: 'runtime', label: '运行时产物' },
             ]}
           />
-          {tab === 'view' ? (
+          {tab === 'view' && (
             <>
               <Tooltip title={t('shell.designer.dsl.copy')}>
                 <Button icon={<CopyOutlined />} onClick={() => void copy()} />
@@ -140,7 +146,19 @@ export function DslDrawer({ open, onClose }: { open: boolean; onClose: () => voi
                 <Button icon={<DownloadOutlined />} onClick={download} />
               </Tooltip>
             </>
-          ) : (
+          )}
+          {tab === 'runtime' && (
+            <Tooltip title="复制运行时产物 JSON">
+              <Button
+                icon={<CopyOutlined />}
+                onClick={() => {
+                  void navigator.clipboard.writeText(runtimeText).catch(() => undefined);
+                  message.success('已复制');
+                }}
+              />
+            </Tooltip>
+          )}
+          {tab === 'import' && (
             <Button type="primary" icon={<ImportOutlined />} onClick={applyImport} disabled={!importText.trim()}>
               {t('shell.designer.dsl.importApply')}
             </Button>
@@ -148,7 +166,28 @@ export function DslDrawer({ open, onClose }: { open: boolean; onClose: () => voi
         </Space>
       }
     >
-      {tab === 'view' ? (
+      {tab === 'runtime' ? (
+        <div className="fd-dsl">
+          <Alert
+            type="info"
+            showIcon
+            message="运行时表单产物（input + form_layout v1）：保存表单时随记录落盘，宿主经 /api/forms/{code}/runtime 取给 PUIForm 渲染。"
+          />
+          {compiled.diagnostics.length > 0 && (
+            <ul className="fd-dsl__diagnostics">
+              {compiled.diagnostics.map((item, index) => (
+                <li key={`${item.code}-${index}`} className={`fd-dsl__diagnostic fd-dsl__diagnostic--${item.level}`}>
+                  <Tag color={item.level === 'error' ? 'red' : 'orange'}>{item.level === 'error' ? '错误' : '提示'}</Tag>
+                  {item.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          <pre className="fd-dsl__code" data-testid="runtime-output">
+            {runtimeText}
+          </pre>
+        </div>
+      ) : tab === 'view' ? (
         <div className="fd-dsl">
           <Alert
             type="info"

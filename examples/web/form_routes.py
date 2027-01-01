@@ -27,7 +27,16 @@ __all__ = ["register_form_routes", "resolve_forms_dir"]
 # 与草稿同款的小写标识符约定；表单 code 会出现在流程 JSON 的 properties.form 里
 CODE_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
-_RECORD_KEYS = ("code", "name", "flow_code", "created_at", "updated_at", "data_items", "sheet")
+_RECORD_KEYS = (
+    "code",
+    "name",
+    "flow_code",
+    "created_at",
+    "updated_at",
+    "data_items",
+    "compiled",
+    "sheet",
+)
 
 
 def _validate_record(code: str, body: Any) -> dict[str, Any]:
@@ -55,6 +64,17 @@ def _validate_record(code: str, body: Any) -> dict[str, Any]:
         )
     if body.get("data_items") is not None and not isinstance(body.get("data_items"), list):
         raise HTTPException(status_code=422, detail="data_items 必须是数组")
+    compiled = body.get("compiled")
+    if compiled is not None and not (
+        isinstance(compiled, dict)
+        and isinstance(compiled.get("input"), dict)
+        and isinstance(compiled.get("form_layout"), dict)
+        and isinstance(compiled.get("diagnostics"), list)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="compiled 须含 input/form_layout/diagnostics（设计器保存时现算的运行时产物）",
+        )
     unknown = set(body) - set(_RECORD_KEYS)
     if unknown:
         raise HTTPException(status_code=422, detail=f"未知字段：{'、'.join(sorted(unknown))}")
@@ -117,6 +137,30 @@ def register_form_routes(app: FastAPI, forms_dir: str | Path) -> None:
         if not isinstance(data, dict) or data.get("code") != code:
             raise HTTPException(status_code=422, detail=f"表单记录损坏：{code}")
         return data
+
+    @app.get("/api/forms/{code}/runtime")
+    def get_form_runtime(code: str) -> dict[str, Any]:
+        """运行时表单产物：表单记录 compiled 字段的直接投影。
+
+        宿主（todo_center / 模板 app 的 /api/form-model）取它交给 PUIForm 渲染。
+        表单还没有 compiled（没在设计器里保存过）→ 404，提示先保存一次。
+        """
+        path = resolve_json_path(root, f"{code}.json")
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail=f"表单不存在：{code}")
+        record = read_json(path)
+        compiled = record.get("compiled") if isinstance(record, dict) else None
+        if not isinstance(compiled, dict):
+            raise HTTPException(
+                status_code=404,
+                detail=f"表单 {code} 还没有运行时产物——在表单设计器里保存一次即生成",
+            )
+        return {
+            "code": code,
+            "input": compiled.get("input"),
+            "form_layout": compiled.get("form_layout"),
+            "diagnostics": compiled.get("diagnostics") or [],
+        }
 
     @app.put("/api/forms/{code}")
     def put_form(code: str, body: dict[str, Any]) -> dict[str, Any]:
