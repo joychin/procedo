@@ -9,6 +9,8 @@ procedo 是 Python 写的审批流程引擎。分工一句话：**业务数据�
 
 这份指引教你怎么把引擎接进用户已有的系统，或者在引擎上从零长出一个系统。字段全表、表达式、异常、部署这些技术细节在 `docs/manual/`，本文只在需要时指路。文中的 `examples/`、`docs/` 在仓库和 sdist 里；只在 pip 装了包时，用 `procedo assets fetch --dest ./vendor/procedo-src` 取一份（取回来的目录里就带 `examples/` 与 `docs/`，下文路径相对它或仓库根）。
 
+网络直连 PyPI 不顺（典型是中国大陆）时：装包跟着用户配好的 pip 镜像走即可，但 `procedo assets fetch` 是自带下载器、不读 pip 配置，失败就加 `--index-url` 指到同一个镜像的 simple 地址；装包报「no version of procedo==X」多半是镜像还没同步刚发布的版本，改用官方源直连重试。资产还有一条不走 PyPI 的取法：`git clone --depth 1 --branch v<已装版本> https://gitee.com/teemo/procedo.git`——tags 与发布版本一一对应，克隆目录结构等同 fetch 产物，可直接当 `--from` 用；designer 的预构建 dist-lib 只随 sdist 分发，克隆里没有，需要时用 `assets fetch` 取 sdist。
+
 ## 先判断：这活要不要用引擎
 
 - **要**：多人多环节、会签数票、按金额或类型分流、驳回重报、超时提醒或改派、撤回、传阅、要「谁在什么时候批了」的证据。

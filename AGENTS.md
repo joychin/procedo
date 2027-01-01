@@ -58,6 +58,8 @@ CI（`.github/workflows/`，`tests/test_workflows_yaml.py` 守卫 YAML 可解析
 
 - conventional commits（`feat:` / `fix:` / `test:` / `docs:` / `chore:`），每任务一提交。
 - **五道门全绿才允许提交**：pytest + ruff check + ruff format --check + mypy + lint-imports。
+- **发版后同步 Gitee 镜像**：`https://gitee.com/teemo/procedo`（main 与 tags 一并推；Gitee 网页端「强制同步」可一键）。
+  SKILL 与 scaffold 指引已把它写成大陆网络的资产获取通道——不同步＝装新包拿旧 examples，`procedo validate` 会语义错位。
 - 回归测试（修 bug 配套的测试）命名或注释须带来源（issue 号 / 批次号 / 走查发现）——让测试携带「我为什么存在」。
 - 难块（会签 / 驳回 / 推进门等）测试先行，先红后绿。
 - **行为测试照《引擎测试方法论》写**（`docs/product/testing-methodology.md`，正文一屏、末尾有自查清单）：
