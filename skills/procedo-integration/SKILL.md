@@ -618,7 +618,9 @@ engine.task.get_task(t.id)      # 查不到/已办结 → 返回 None（先判 N
 支持 `api_prefix`，可 `app.include_router(...)` 挂载）+ `static/`（外置页面壳与共享 PUI 基座）。
 `uv run uvicorn examples.todo_center.todo_center:app --port 8021` 直接跑（经理审批→大额进财务候选池→知会）。
 默认脚手架模板的主应用 `/` 也已内置这套富待办页面（E 路由在 `app/procedo_host.py`、页面壳在 H 的
-`app/main.py` 与 `static/todo-center/`），直接 `scaffold new` 即可使用。无论生成还是抄改，都必须满足六条契约：
+`app/main.py` 与 `static/todo-center/`），直接 `scaffold new` 即可使用；移动端入口 `/m`
+（`static/todo-center/mobile.{html,css,js}`）与桌面端共用同一 BOOT 与 JSON 端点（同源数据）。
+无论生成还是抄改，都必须满足六条契约：
 
 1. **待办按登录人过滤**：`list_tasks(assignee=当前用户)`，候选池用
    `list_tasks(candidate=当前用户, assignee="")`——`assignee=""` 才是「仍在池内」；

@@ -162,7 +162,9 @@ def _iso(moment: datetime | None) -> str:
     return moment.isoformat() if moment is not None else ""
 
 
-def _render_page(api_prefix: str, normalize_prefix: Callable[[str], str]) -> str:
+def _render_page(
+    api_prefix: str, normalize_prefix: Callable[[str], str], page: str = "index.html"
+) -> str:
     prefix = normalize_prefix(api_prefix)
     boot = {
         "users": list(ORG["users"]),
@@ -191,7 +193,7 @@ def _render_page(api_prefix: str, normalize_prefix: Callable[[str], str]) -> str
         },
     }
     boot_json = json.dumps(boot, ensure_ascii=False).replace("<", "\\u003c")
-    html = (STATIC_DIR / "todo-center" / "index.html").read_text(encoding="utf-8")
+    html = (STATIC_DIR / "todo-center" / page).read_text(encoding="utf-8")
     return html.replace("__BOOT_JSON__", boot_json).replace("__STATIC_PREFIX__", "/static")
 
 
@@ -286,6 +288,17 @@ def create_app(
             "tokens": [
                 token.model_dump(mode="json") for token in active_engine.history.tokens(instance_id)
             ],
+            # 未完结待办（会签待投名单 / 当前节点办理人）；冻结态同样列出（动作表为空）
+            "pending": [
+                {
+                    "task_id": task.id,
+                    "activity_code": task.activity_code,
+                    "name": task.name,
+                    "task_type": task.task_type,
+                    "assignee": task.assignee,
+                }
+                for task in active_engine.task.list_tasks(instance_id=instance_id)
+            ],
         }
 
     @app.get("/api/my-instances")
@@ -319,6 +332,11 @@ def create_app(
     @app.get("/")
     def index() -> HTMLResponse:
         return HTMLResponse(_render_page(api_prefix, host.normalize_api_prefix))
+
+    @app.get("/m")
+    def mobile_page() -> HTMLResponse:
+        """移动端 H5 入口（同一 BOOT / 同一 JSON 端点，仅页面壳不同）。"""
+        return HTMLResponse(_render_page(api_prefix, host.normalize_api_prefix, "mobile.html"))
 
     host.install_error_handlers(app)
     app.include_router(

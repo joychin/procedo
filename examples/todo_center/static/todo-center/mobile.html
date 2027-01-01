@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F5F6F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Procedo 待办中心</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%231456F0'/><rect x='4' y='4' width='8' height='3' rx='1' fill='%23fff'/><rect x='4' y='9' width='8' height='3' rx='1' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="__STATIC_PREFIX__/pui/tokens.css">
+<link rel="stylesheet" href="__STATIC_PREFIX__/todo-center/mobile.css">
+</head>
+<body class="procedo-ui tc-mobile">
+<div class="app" id="app">
+  <div class="views" id="views">
+    <section class="view on" data-view="todo">
+      <div class="hd">
+        <div>
+          <p class="hd-eyebrow" id="todoEyebrow">待办中心</p>
+          <h1 class="hd-title" id="todoTitle">待办</h1>
+          <p class="hd-sub" id="todoSub"></p>
+        </div>
+        <button class="icon-btn" id="btnStart" aria-label="发起">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
+        </button>
+      </div>
+      <div class="filters" id="todoFilters" role="tablist" aria-label="按状态筛选">
+        <button class="ftab on" data-f="all" role="tab" aria-selected="true">
+          全部<span class="n" id="cAll">0</span>
+        </button>
+        <button class="ftab" data-f="assigned" role="tab" aria-selected="false">
+          待我<span class="n" id="cAssigned">0</span>
+        </button>
+        <button class="ftab" data-f="pool" role="tab" aria-selected="false">
+          候选池<span class="n" id="cPool">0</span>
+        </button>
+        <button class="ftab" data-f="cc" role="tab" aria-selected="false">
+          抄送<span class="n" id="cCc">0</span><span class="fdot" id="ccDot" hidden></span>
+        </button>
+      </div>
+      <div class="scroll" id="todoScroll">
+        <div class="list" id="todoList"></div>
+      </div>
+    </section>
+
+    <section class="view" data-view="done">
+      <div class="hd">
+        <div>
+          <p class="hd-eyebrow">已办</p>
+          <h1 class="hd-title">办过的单据</h1>
+          <p class="hd-sub" id="doneSub">按办理时间倒序</p>
+        </div>
+      </div>
+      <div class="scroll"><div class="list" id="doneList"></div></div>
+    </section>
+
+    <section class="view" data-view="mine">
+      <div class="hd">
+        <div>
+          <p class="hd-eyebrow">我发起的</p>
+          <h1 class="hd-title">我的单据</h1>
+          <p class="hd-sub" id="mineSub"></p>
+        </div>
+      </div>
+      <div class="scroll"><div class="list" id="mineList"></div></div>
+    </section>
+
+    <section class="view" data-view="me">
+      <div class="scroll">
+        <div class="me-hd" id="meHead"></div>
+        <div class="me-body">
+          <div class="sec" id="idSec">
+            <p class="sec-t">演示身份</p>
+            <div id="idList"></div>
+            <p class="help">切换身份后，待办、已办、抄送与我发起的都按该用户重新查询服务端。</p>
+          </div>
+          <div class="sec">
+            <p class="sec-t">关于</p>
+            <p class="note">Procedo 待办中心移动端入口：与桌面端共用同一套 JSON 端点（同源数据），
+              视觉遵循 Procedo UI 体系（品牌深蓝 #1456F0），触摸控件按 44px 放大，
+              表单语义沿用流程定义的 <span class="pui-mono">input</span> 契约与
+              <span class="pui-mono">form_layout</span> 展示编排。</p>
+            <a class="me-link" id="lnkDesktop" href="/">在桌面端打开待办中心 ›</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="tabbar" aria-label="主导航">
+    <button class="tab on" data-tab="todo">
+      <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4.5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"></path><path d="M9 10h6M9 14h6M9 18h4"></path></svg>
+      待办
+      <span class="tab-badge" id="tabTodoDot" hidden></span>
+    </button>
+    <button class="tab" data-tab="done">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+      已办
+    </button>
+    <button class="tab" data-tab="mine">
+      <svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4 6.7 19.1l1-5.8L3.5 9.2l5.9-.9z"></path></svg>
+      我发起
+    </button>
+    <button class="tab" data-tab="me">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20c.8-3.6 3.8-6 7.5-6s6.7 2.4 7.5 6"></path></svg>
+      我的
+    </button>
+  </nav>
+
+  <section class="page" data-page="detail" aria-label="审批详情">
+    <div class="page-hd">
+      <button class="icon-btn plain" id="dtBack" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <span class="title" id="dtTitle">审批详情</span>
+      <button class="icon-btn plain" id="dtMore" aria-label="更多操作">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"></circle><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"></circle></svg>
+      </button>
+    </div>
+    <div class="dt-scroll" id="dtBody"></div>
+    <div id="dtBar"></div>
+  </section>
+
+  <section class="page" data-page="start" aria-label="发起单据">
+    <div class="page-hd">
+      <button class="icon-btn plain" id="stBack" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <span class="title" id="stTitle">发起</span>
+      <span></span>
+    </div>
+    <div class="dt-scroll" id="stBody">
+      <div class="alert err hidden" id="stAlert" role="alert"></div>
+      <div class="dt-card" id="stForm"></div>
+    </div>
+    <div class="actbar">
+      <button class="btn primary full" id="stSubmit">提交</button>
+    </div>
+  </section>
+
+  <div class="mask" id="mask"></div>
+  <div id="sheetHost"></div>
+  <div class="toast-wrap" id="toastWrap" role="status" aria-live="polite"></div>
+</div>
+
+<script>window.TODO_CENTER_BOOT = __BOOT_JSON__;</script>
+<script src="__STATIC_PREFIX__/todo-center/mobile.js"></script>
+</body>
+</html>

@@ -104,8 +104,8 @@ def _check_form_layout(layout: dict[str, Any] | None) -> None:
         raise HTTPException(422, f"form_layout.widget 只认规格词表，这些字段超表：{bad}")
 
 
-def _render_page(api_prefix: str) -> str:
-    """渲染 H 页面壳：注入当前用户的展示配置与各端点 URL（C14 同源）。"""
+def _render_page(api_prefix: str, page: str = "index.html") -> str:
+    """渲染 H 页面壳（桌面 / 移动共用一个 BOOT）：注入身份展示与各端点 URL（C14 同源）。"""
     prefix = normalize_api_prefix(api_prefix)
     users = _org_users()
     spec = _flow_spec()
@@ -137,7 +137,7 @@ def _render_page(api_prefix: str) -> str:
         },
     }
     boot_json = json.dumps(boot, ensure_ascii=False).replace("<", "\\u003c")
-    html = (ROOT / "static" / "todo-center" / "index.html").read_text(encoding="utf-8")
+    html = (ROOT / "static" / "todo-center" / page).read_text(encoding="utf-8")
     return html.replace("__BOOT_JSON__", boot_json).replace("__STATIC_PREFIX__", "/static")
 
 
@@ -222,6 +222,17 @@ def create_app(
                 token.model_dump(mode="json")
                 for token in active_engine.history.tokens(instance_id)
             ],
+            # 未完结待办（会签待投名单 / 当前节点办理人）；冻结态同样列出（动作表为空）
+            "pending": [
+                {
+                    "task_id": task.id,
+                    "activity_code": task.activity_code,
+                    "name": task.name,
+                    "task_type": task.task_type,
+                    "assignee": task.assignee,
+                }
+                for task in active_engine.task.list_tasks(instance_id=instance_id)
+            ],
         }
 
     @app.get("/api/my-instances")
@@ -255,6 +266,11 @@ def create_app(
     @app.get("/")
     def page() -> HTMLResponse:
         return HTMLResponse(_render_page(api_prefix))
+
+    @app.get("/m")
+    def mobile_page() -> HTMLResponse:
+        """移动端 H5 入口（同一 BOOT / 同一 JSON 端点，仅页面壳不同）。"""
+        return HTMLResponse(_render_page(api_prefix, "mobile.html"))
 
     install_error_handlers(app)
     app.include_router(

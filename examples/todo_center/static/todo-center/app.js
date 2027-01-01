@@ -136,7 +136,10 @@
     const clean = String(user || '').replace(/^(user|org):/, '');
     const seg = clean.split(/[_:.]/).filter(Boolean).pop() || clean || '?';
     const cjk = /[\u4e00-\u9fa5]/.test(seg);
-    const text = cjk ? seg.slice(-2) : seg.slice(0, 2).toUpperCase();
+    let text;
+    if (cjk) text = seg.slice(-2);
+    else if (/[a-z].*\d$/i.test(seg)) text = (seg.charAt(0) + seg.slice(-1)).toUpperCase();
+    else text = seg.slice(0, 2).toUpperCase();
     let h = 0;
     for (let i = 0; i < clean.length; i += 1) h = (h * 31 + clean.charCodeAt(i)) | 0;
     return `<span class="tc-avatar tc-av-${Math.abs(h) % 6}">${esc(text)}</span>`;
@@ -171,10 +174,17 @@
     return r.json();
   }
   function rolesOf(u) { return USER_ROLES[u] || []; }
+  function updateMobileLink() {
+    const link = $('lnkMobile');
+    if (!link) return;
+    link.href = (BOOT.show_user_switcher === false || !me)
+      ? '/m' : '/m?as=' + encodeURIComponent(me);
+  }
 
   function initUsers() {
     const initAs = new URLSearchParams(location.search).get('as');
     me = USERS.includes(initAs) ? initAs : (USERS[0] || '');
+    updateMobileLink();
     if (BOOT.show_user_switcher === false) {
       $('userBar').style.display = 'none';
       return;
@@ -190,6 +200,7 @@
       detailState = null;
       selectedKey = null;
       $('roleTag').textContent = rolesOf(me).join(' / ');
+      updateMobileLink();
       loadAll();
     };
   }

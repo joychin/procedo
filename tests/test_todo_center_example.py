@@ -222,6 +222,21 @@ def test_instance_detail_exposes_instance_summary_and_tokens(client: TestClient)
     assert detail["tokens"], "令牌面不能为空"
     manager = next(t for t in detail["tokens"] if t["activity_code"] == "manager")
     assert manager["state"] == "unfinished" and manager["item_count"] == 1
+    # 未完结待办（会签待投名单 / 当前办理人）：移动端会签行与桌面详情共用
+    assert [(p["activity_code"], p["assignee"]) for p in detail["pending"]] == [
+        ("manager", "u_bob")
+    ]
+
+
+def test_mobile_entry_shares_boot_and_static_shell(client: TestClient):
+    """移动端入口 /m：同一 BOOT（同源端点）与独立页面壳，静态资源可达。"""
+    page = client.get("/m")
+    assert page.status_code == 200
+    assert "/api/todos" in page.text  # BOOT 注入同一 todos 端点（C14 同源）
+    assert "/static/todo-center/mobile.js" in page.text
+    assert "/static/pui/tokens.css" in page.text
+    assert client.get("/static/todo-center/mobile.js").status_code == 200
+    assert client.get("/static/todo-center/mobile.css").status_code == 200
 
 
 def test_cc_face_lists_and_marks_read(client: TestClient):

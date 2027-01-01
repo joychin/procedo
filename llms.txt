@@ -24,7 +24,8 @@
   待办中心六条契约 / 流程图两层（Mermaid 与 designer 源码嵌入）/ 验收与收尾清单。
   每条配方经 API 探针实跑验证。让 agent「用 procedo 做审批流」，先读这个。
 - [examples/todo_center/](examples/todo_center/)：可挂载待办中心参考实现（H 组装文件 +
-  E 路由模块 `procedo_host.py` + 外置 `static/todo-center/` 页面；默认脚手架模板已内置同源页面）。
+  E 路由模块 `procedo_host.py` + 外置 `static/todo-center/` 页面；默认脚手架模板已内置同源页面：
+  桌面 `/` 与移动端 `/m` 共用同一 BOOT 与 JSON 端点）。
 
 ## 使用者文档（示例全部实跑验证）
 

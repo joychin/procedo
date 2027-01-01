@@ -1,7 +1,7 @@
 # Procedo 配套工程统一 UI 体系设计（ui-system-design）
 
 > 状态：**已实施完成**（2026-12-31 逐条拍板 5 项；四批全部落地：批 1 设计文档 `4812b84`、批 2 `static/pui` 基座 `1b50f72`、批 3 参考实现换肤 `33b46c1`、批 4 设计器 Token 映射收口）。  
-> 2027-01-01 待办中心工作台完善批按本文落地（四视图：待办/已办/我发起的/抄送我的；富列表、横向 Steps、路由审计表、会签票数进度、传阅已读；`static/todo-center` 仍属 H，页面壳实现见 `examples/todo_center/static/todo-center/`）。  
+> 2027-01-01 待办中心工作台完善批按本文落地（四视图：待办/已办/我发起的/抄送我的；富列表、横向 Steps、路由审计表、会签票数进度、传阅已读；`static/todo-center` 仍属 H，页面壳实现见 `examples/todo_center/static/todo-center/`）；移动端入口 `/m`（`mobile.{html,css,js}`：底部四 Tab 待办/已办/我发起/我的 + 全屏详情与底部 Sheet，共用同一 BOOT 与 JSON 端点）。  
 > 范围：周边工程（FastAPI 脚手架模板 `python-fastapi`、参考实现 `examples/todo_center`、流程设计器 `designer/`）的共享视觉 Token、`.pui-*` 纯 CSS 组件、表单渲染与流程画布/展示规范。  
 > 不碰内核语义：本设计**不修改** `procedo/` 内核执行、契约校验与公开面符号；表单语义直接复用引擎既有 `definition.input`（JSON Schema 2020-12）。  
 > 关联文档：[surrounding-delivery-design.md](surrounding-delivery-design.md)（E/H 归属、sdist 分发与锁文件规则权威）、[designer-plugin-plan.md](designer-plugin-plan.md)（设计器定位）。  
@@ -222,10 +222,11 @@
 | `scaffold/templates/python-fastapi/static/pui/components.css` | **唯一权威源**：`.pui-*` 基础组件与 label-value / 弹窗 | `engine`（E） |
 | `scaffold/templates/python-fastapi/static/pui/flow.css` | **唯一权威源**：节点/连线/Steps/时间线/路由审计样式 | `engine`（E） |
 | `scaffold/templates/python-fastapi/static/pui/form.js` | **唯一权威源**：`window.PUIForm`（`input + form_layout` → 编辑态或只读态 DOM、默认栅格降级、错误落 key） | `engine`（E） |
-| `scaffold/templates/python-fastapi/manifest.json` | `owners["static/pui"] = "engine"`；模板版本 `"1"` → `"2"` | 模板内容变更，推进版本号供锁文件快进判定 |
-| `scaffold/templates/python-fastapi/app/main.py` | 模板挂载 `StaticFiles` 到 `/static` + `GET /api/form-model` 合并下发示例 | `host`（H，`default_owner`）：新模板自带；存量已生成项目 `apply` 不会自动改 H，需按 §7.2 手工加挂载行 |
+| `scaffold/templates/python-fastapi/manifest.json` | `owners["static/pui"] = "engine"`、`owners["static/todo-center"] = "host"`；模板版本推进（当前 `"5"`） | 模板内容变更，推进版本号供锁文件快进判定 |
+| `scaffold/templates/python-fastapi/app/main.py` | 模板挂载 `StaticFiles` 到 `/static` + `GET /api/form-model` 合并下发示例；`GET /`（桌面）与 `GET /m`（移动端）共用同一 BOOT | `host`（H，`default_owner`）：新模板自带；存量已生成项目 `apply` 不会自动改 H，需按 §7.2 手工加挂载行 |
+| `scaffold/templates/python-fastapi/static/todo-center/` | **唯一权威源**：待办中心页面壳——桌面 `index.html` / `app.js` / `todo-center.css`，移动端 `mobile.html` / `mobile.js` / `mobile.css`（同一 BOOT 与 JSON 端点） | `host`（H）：页面与交互是宿主最常改的部分，`scaffold apply` 绝不自动覆盖；示例持逐字节副本，`tests/test_todo_center_mountable.py` 守卫 |
 | `examples/todo_center/static/pui/` | 参考实现的静态副本，**与模板 `static/pui/` 逐字节一致** | `tests/test_pui_base.py` 逐字节比对守卫，防两处漂移；`--with todo-center` 拷贝目录时自动一并带走 |
-| `examples/todo_center/static/todo_center.{css,js}` | 待办中心工作台业务页样式与交互 | 宿主面参考代码（随目录整体复制），非 E 基座 |
+| `examples/todo_center/static/todo-center/` | 参考实现的桌面 / 移动页面壳副本，**与模板逐字节一致** | 同上；`--with todo-center` 随目录整体复制 |
 | `designer/src/index.css` | 末尾追加 `.procedo-designer` Token 映射块（品牌蓝 `#1456F0` 等） | 受 `tests/test_designer_css_scope.py` 逐条顶层选择器作用域守卫 |
 
 ### 7.2 宿主接入方式

@@ -172,7 +172,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1887 通过（收集 1918，31 按 marker 默认排除）；示例四套件 307
+- 测试规模：默认套件 1888 通过（收集 1919，31 按 marker 默认排除）；示例四套件 307
   （org_directory 38 / rest 181 / web 84 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
@@ -202,6 +202,13 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   H 新增 `GET /api/my-instances`、详情追加 `instance`/`tokens`；BOOT 增 `node_kinds/node_order/flow_name` 与
   `routes.cc/my_instances`，`app.js` 只认 BOOT.routes、不写死 `/api/...`（C14 守卫补断言）。
   `examples/todo_center/static/todo-center/` 与模板逐字节同步；`API_VERSION` 与公开面 107 符号不变。
+- **todo_center 移动端入口 `/m`（2027-01-01，未发版，模板版本 `4`→`5`）**：H 路由 `GET /m` 与桌面共用同一
+  BOOT 与 JSON 端点；页面壳 `static/todo-center/mobile.{html,css,js}`（H，模板为权威源、示例逐字节副本）——
+  底部四 Tab（待办 / 已办 / 我发起 / 我的）、待办内 全部/待我/候选池/抄送 筛选、全屏详情（Steps、会签逐人票行、
+  候选池提示、只读单据、路由决策、时间线）、底部动作条与 Sheet（拒绝必填 / 转发协办咨询加签 / 放弃认领 /
+  传阅已知悉 / 撤回）、动态发起表单（`/api/form-model`）。`GET /api/instance-detail/{id}` 追加 `pending`
+  （未完结待办：会签待投名单 / 当前办理人）；桌面顶栏加「手机端」入口。测试守卫：移动壳逐字节副本、
+  `mobile.js` 语法与不写死端点、自定义前缀下 `/m` 同源、生成项目 `/m` 可达。
 
 ## 下一步与挂账
 

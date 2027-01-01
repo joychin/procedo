@@ -30,7 +30,7 @@ from procedo.contrib.scaffold import create_project
 REPO = Path(__file__).resolve().parents[1]
 TEMPLATE = REPO / "scaffold" / "templates" / "python-fastapi"
 EXAMPLE_DIR = REPO / "examples" / "todo_center"
-STATIC_NAMES = ("index.html", "app.js", "todo-center.css")
+STATIC_NAMES = ("index.html", "app.js", "todo-center.css", "mobile.html", "mobile.js", "mobile.css")
 
 
 def _load(path: Path, name: str) -> ModuleType:
@@ -77,21 +77,26 @@ def test_e_router_and_static_shell_single_authority_and_owners() -> None:
     html = (TEMPLATE / "static" / "todo-center" / "index.html").read_text(encoding="utf-8")
     for nav in ("todo", "done", "mine", "cc", "evidence"):
         assert f'data-nav="{nav}"' in html
-    app_js = (TEMPLATE / "static" / "todo-center" / "app.js").read_text(encoding="utf-8")
+    mobile_html = (TEMPLATE / "static" / "todo-center" / "mobile.html").read_text(encoding="utf-8")
+    for tab in ("todo", "done", "mine", "me"):
+        assert f'data-tab="{tab}"' in mobile_html
     for hardcoded in ("'/api/todos'", '"/api/todos"', "/api/cc", "/api/my-instances"):
-        assert hardcoded not in app_js, f"app.js 写死了端点路径：{hardcoded}"
+        for name in ("app.js", "mobile.js"):
+            text = (TEMPLATE / "static" / "todo-center" / name).read_text(encoding="utf-8")
+            assert hardcoded not in text, f"{name} 写死了端点路径：{hardcoded}"
 
     import shutil
 
     node = shutil.which("node")
     if node is not None:
-        proc = subprocess.run(
-            [node, "--check", str(TEMPLATE / "static" / "todo-center" / "app.js")],
-            capture_output=True,
-            text=True,
-            timeout=20,
-        )
-        assert proc.returncode == 0, proc.stderr
+        for name in ("app.js", "mobile.js"):
+            proc = subprocess.run(
+                [node, "--check", str(TEMPLATE / "static" / "todo-center" / name)],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            assert proc.returncode == 0, (name, proc.stderr)
 
 
 def test_build_router_pure_json_with_prefix_never_mutates_host_app() -> None:
@@ -167,6 +172,11 @@ def test_example_coexists_with_designer_subapp_and_custom_prefix(tmp_path: Path)
             assert "/work/todos" in html and "/static/todo-center/app.js" in html
             assert '"/api/todos"' not in html
 
+            # 移动端入口用同一 BOOT / 同一前缀端点
+            mobile = client.get("/m").text
+            assert "/work/todos" in mobile and "/static/todo-center/mobile.js" in mobile
+            assert '"/api/todos"' not in mobile
+
             # 设计器子应用端点与异常处理器在 /designer 子树内工作，不影响宿主
             assert client.get("/designer/api/node-kinds").status_code == 200
             d404 = client.get("/designer/api/definitions/no_such_code")
@@ -212,12 +222,15 @@ def test_example_static_assets_and_custom_prefix_endpoints(tmp_path: Path) -> No
     with TestClient(module.create_app(str(tmp_path), api_prefix="/work")) as client:
         assert client.get("/static/todo-center/app.js").status_code == 200
         assert client.get("/static/todo-center/todo-center.css").status_code == 200
+        assert client.get("/static/todo-center/mobile.js").status_code == 200
+        assert client.get("/static/todo-center/mobile.css").status_code == 200
         assert client.get("/static/pui/form.js").status_code == 200
         iid = client.post(
             "/api/claims?as=u_zhang", json={"amount": 800, "reason": "静态资源验证"}
         ).json()["instance_id"]
         assert client.get("/work/todos?as=u_bob").status_code == 200
         assert client.get(f"/work/evidence/{iid}").status_code == 200
+        assert client.get("/m").status_code == 200
 
 
 def test_scaffold_default_app_has_rich_ui_and_submittable_form(tmp_path: Path) -> None:
@@ -241,6 +254,11 @@ with TestClient(app) as client:
     assert "/static/todo-center/app.js" in html and "/api/todos" in html, html[:200]
     assert client.get("/static/todo-center/app.js").status_code == 200
     assert client.get("/static/todo-center/todo-center.css").status_code == 200
+    mobile_page = client.get("/m")
+    assert mobile_page.status_code == 200
+    assert "/static/todo-center/mobile.js" in mobile_page.text
+    assert client.get("/static/todo-center/mobile.js").status_code == 200
+    assert client.get("/static/todo-center/mobile.css").status_code == 200
 
     model = client.get("/api/form-model").json()
     props = set(model["input"]["properties"])
@@ -257,6 +275,7 @@ with TestClient(app) as client:
     assert detail.json()["value"]["amount"] == 800
     assert detail.json()["value"]["reason"] == "测试表单发起"
     assert detail.json()["tokens"], "实例详情须带令牌面"
+    assert {p["activity_code"] for p in detail.json()["pending"]} == {"manager"}
     mine = client.get("/api/my-instances?as=u_zhang").json()
     assert any(item["instance_id"] == iid for item in mine["items"])
     assert client.get("/api/cc?as=u_zhang").status_code == 200

@@ -21,10 +21,19 @@
     <span class="tc-title">Procedo 待办中心</span>
     <span class="pui-tag pui-tag-gray pui-mono" id="flowTag">todo_center</span>
   </div>
-  <div class="tc-top-right" id="userBar">
-    <span class="tc-login-hint">演示登录</span>
-    <select id="userSelect" class="pui-select tc-user-select" aria-label="切换演示登录用户"></select>
-    <span class="pui-tag pui-tag-blue" id="roleTag">employee</span>
+  <div class="tc-top-right">
+    <a class="tc-link-btn" id="lnkMobile" href="/m" title="移动端待办中心（同一数据源）">
+      <svg class="pui-icon" viewBox="0 0 16 16">
+        <rect x="4" y="1.8" width="8" height="12.4" rx="1.6"></rect>
+        <path d="M7 12.4h2"></path>
+      </svg>
+      <span>手机端</span>
+    </a>
+    <div class="tc-user-box" id="userBar">
+      <span class="tc-login-hint">演示登录</span>
+      <select id="userSelect" class="pui-select tc-user-select" aria-label="切换演示登录用户"></select>
+      <span class="pui-tag pui-tag-blue" id="roleTag">employee</span>
+    </div>
   </div>
 </header>
 

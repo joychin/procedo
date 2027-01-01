@@ -16,7 +16,15 @@ body.procedo-ui { margin: 0; background: var(--pui-bg); }
 }
 .procedo-ui .tc-logo .pui-icon { color: #fff; stroke: #fff; }
 .procedo-ui .tc-title { font-size: 15px; font-weight: 600; letter-spacing: .2px; white-space: nowrap; }
-.procedo-ui .tc-top-right { display: flex; align-items: center; gap: 10px; }
+.procedo-ui .tc-top-right { display: flex; align-items: center; gap: 12px; }
+.procedo-ui .tc-user-box { display: flex; align-items: center; gap: 10px; }
+.procedo-ui .tc-link-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px;
+  border: 1px solid var(--pui-border-ctrl); border-radius: var(--pui-r);
+  background: var(--pui-white); color: var(--pui-text); font-size: 12.5px; text-decoration: none;
+}
+.procedo-ui .tc-link-btn:hover { border-color: var(--pui-brand-line); color: var(--pui-brand); }
+.procedo-ui .tc-link-btn .pui-icon { color: currentColor; }
 .procedo-ui .tc-login-hint { font-size: 12.5px; color: var(--pui-sub); }
 .procedo-ui .tc-user-select { width: 196px; height: 30px; font-size: 13px; }
 

@@ -140,7 +140,9 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.1 --with todo-cen
 我发起的 / 抄送我的）+ 流程证据检索；详情含横向流程进度（按令牌轨迹）、只读单据（`PUIForm`）、
 路由审计表（时刻 / 来源节点 / 条件公式 / 求值 / 选中线）、会签票数进度与审批记录时间线；
 按钮严格按服务端 `available_actions` 渲染，传阅件独立于待办、已读显式标记（`GET {api_prefix}/cc`、
-`POST {api_prefix}/cc/{cc_id}/read`；H 另提供 `GET /api/my-instances` 与详情里的 `instance`/`tokens`）。
+`POST {api_prefix}/cc/{cc_id}/read`；H 另提供 `GET /api/my-instances` 与详情里的 `instance`/`tokens`/`pending`）。
+移动端访问 `/m`：底部四 Tab（待办 / 已办 / 我发起 / 我的）+ 全屏详情页与底部 Sheet，控件按 44px 触摸标准放大；
+与桌面端共用同一 `BOOT` 与 JSON 端点（`static/todo-center/mobile.{html,css,js}`，H 归属可自由改）。
 
 `--with` 可重复或逗号分隔（六项可选，拷入目录均不含其 `tests/`）：
 - `todo-center`：额外把 sdist 的 `examples/todo_center/` 独立参考实现拷进项目 `reference/todo_center/`（H 归属，

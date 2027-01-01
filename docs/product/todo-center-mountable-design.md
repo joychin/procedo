@@ -59,12 +59,15 @@
 
 ### H 归属（宿主可改，`apply` 绝不自动覆盖）
 
-- `app/main.py`（示例对应 `todo_center.py`）：业务与页面组装。
+- `app/main.py`（示例对应 `todo_center.py`）：业务与页面组装；`GET /`（桌面）与 `GET /m`（移动端）
+  共用同一个 BOOT 与同一套 JSON 端点。
 - `static/todo-center/`（在 `manifest.json` 显式标 `"host"`）：
   - `index.html`（仅 `__STATIC_PREFIX__` 与 `__BOOT_JSON__` 两个占位符；内联
     `window.TODO_CENTER_BOOT = __BOOT_JSON__` 使 HTML 本身含 `/api/todos` 路由引用，满足 C14）
   - `app.js`（从 Python 字符串外置的原生 JS，全部请求 URL 从 `BOOT.routes` 取，不写死 `/api`）
   - `todo-center.css`
+  - `mobile.html` / `mobile.js` / `mobile.css`（移动端页面壳：底部四 Tab、全屏详情、底部 Sheet；
+    同样只认 `BOOT.routes`，数据与桌面端同源）
   - 模板为副本源，`examples/todo_center/static/todo-center/` 持逐字节副本，测试守卫一致性。
 
 为什么 `static/todo-center/` 标 H 而不是 E：页面壳与交互文案是宿主最常改的部分；若标 E，
