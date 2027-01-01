@@ -394,7 +394,20 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
   启动完成后重开；文件被删/模式变了静默落回空态。深链 `definitionCode` 优先；readonly 嵌入
   不参与恢复。实测：模型详情刷新回详情、流程 04 刷新直接重开 `04_expense_claim.json`。
 
-### 10.5 验收（第七批）
+### 10.5 样式注入顺序修复（用户反馈「表单设计器样式丢了」）
+
+**根因**：`index.css` 开头有全局重置 `.procedo-designer, .procedo-designer *{ margin:0; padding:0 }`，
+而 `main.tsx` / `embed.tsx` 把 `import './index.css'` 写在 `App` 之后——ESM 按声明顺序求值，
+`form-designer.css`（App 图里 `FormDesignerPage` 引入）先注入、`index.css` 后注入；同特异性
+（0,1,0）规则「后注入者胜」，于是 `.fd-item{padding:4px 8px}` 这类规则被重置清零，表单设计器
+看起来像掉了样式（画布控件挤在一起、面板行无内边距；右面板 property.css 特异性较高未受影响，
+更显得局部怪异）。第一批迁移时就埋着，控件少时不明显。
+**修法**：`main.tsx` / `embed.tsx` 把 `import './index.css'` 提到最前（重置先注入、组件样式后
+注入），`index.css` 本身与 CSS 作用域守卫都不用动。验证：装饰顺序 index.css(43) < form 样式(45)、
+`.fd-item` computed padding 回到 `4px 8px`、画布白卡/面板间距恢复。**改 import 顺序时别再把
+index.css 挪回 App 后面**。
+
+### 10.6 验收（第七批）
 
 - 设计器 vitest **236**（+rules 2、compileForm 4、sessionMemory 3）；tsc 零错；build / build:lib 通过。
 - Python 代码未动（静态门 + 默认套件 2318 保持绿）。

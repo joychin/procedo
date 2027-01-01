@@ -11,10 +11,12 @@
  * 实际请求即 `/designer/api/...`。传 `'/api'` 会拼成 `/api/api/...`（configureDesigner 会告警）。
  */
 
+// index.css 先于 App 引入：全局重置（.procedo-designer *）必须先于表单设计器样式注入，
+// 同特异性后者胜（顺序反了会把 .fd-* 的 padding/margin 全清零）
+import './index.css'
 import { createRoot, type Root } from 'react-dom/client'
 import { configureDesigner, type DesignerMode } from './config'
 import App from './App'
-import './index.css'
 
 export type MountOptions = {
   /** 引擎 API 前缀 = `/api` 之前的前缀（同域根路径留空；挂子路径如 '/designer'） */

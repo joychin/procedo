@@ -368,6 +368,11 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   实测：开关落盘→预览星号+提交必填→runtime 级联 `required:['amount']`→刷新回模型详情/流程重开 04。
   **注意**：并行会话同日在 `446a7f3` 做了控件面板瘦身（spec/index.ts）；本批改的是运行规则与
   壳层，文件不重叠（AGENTS/设计稿正文合并）。
+- **样式注入顺序修复（2027-01-02，用户反馈「表单设计器样式丢了」）**：根因＝`main.tsx`/`embed.tsx`
+  把 `import './index.css'` 写在 `App` 之后，index.css 的全局重置 `.procedo-designer *{margin:0;padding:0}`
+  后注入、同特异性压掉 `form-designer.css` 的 `.fd-item{padding:4px 8px}` 等规则（迁移起就埋着，
+  控件多才显眼）。修法：index.css 提到最前（重置先注入）。**别把 index.css 挪回 App 后面**；
+  CSS 作用域守卫只查 index.css 文本，管不到注入顺序。设计稿 §10.5。
 ## 下一步与挂账
 
 1. ~~第⑥批：深直通链推进递归迭代化~~ **已落地（2026-12-31，专项文档有实施状态头）**。
