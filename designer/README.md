@@ -210,6 +210,8 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
   (string/number/boolean/list/object),写完即变只读「流程变量」。
 - **版本历史**(`VersionsDrawer`):每次「发布」追加的快照列表——只读预览(走 `roundTripDoc`
   + `RuntimeForm`,和发布物同一条编译路径)与「恢复为草稿」(历史行不动,恢复后还能撤销)。
+  「发布」改为确认弹窗,可填版本备注(≤100 字),备注随快照落进 `history[].remarks` 并在
+  版本历史列表显示。
 
 持久化(替代原 IndexedDB):`src/form/data/workspaceStore.ts` 以 `/api/forms` 为事实源,
 对组件暴露与原版相同的 Workspace 接口;绑定流程的变量经 `fetchFlowSpec` 取(文件模式

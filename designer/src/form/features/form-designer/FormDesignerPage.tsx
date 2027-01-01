@@ -1,5 +1,5 @@
 import { ArrowLeftOutlined, CodeOutlined, EyeOutlined, HistoryOutlined, QuestionCircleOutlined, RedoOutlined, UndoOutlined } from '@ant-design/icons';
-import { App as AntdApp, Alert, Button, Modal, Result, Segmented, Spin, Tooltip } from 'antd';
+import { App as AntdApp, Alert, Button, Input, Modal, Result, Segmented, Spin, Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTf } from '@/app/i18nUtils';
@@ -205,20 +205,41 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
     });
   };
 
-  const onPublish = async () => {
+  const onPublish = () => {
     const code = useDesigner.getState().sheetCode;
     if (!code) return;
-    if (!(await persistDesigner(schemaCode))) {
-      message.error(t('shell.designer.saveFailed'));
-      return;
-    }
-    setPublishing(true);
-    try {
-      const version = await useWorkspace.getState().publishSheet(code);
-      message.success(tf(`${PAGE}.successTips.versionFormPublish`, { version: version.version }));
-    } finally {
-      setPublishing(false);
-    }
+    // 发布备注（可选）：写进版本快照，版本历史列表里看得到
+    let remarks = '';
+    modal.confirm({
+      title: '发布表单',
+      content: (
+        <div>
+          <p>发布会把当前草稿记为一个版本快照（含表单 DSL 与运行时产物），版本历史里可预览、可恢复。</p>
+          <Input
+            placeholder="版本备注（可选，显示在版本历史里）"
+            maxLength={100}
+            onChange={(e) => {
+              remarks = e.target.value;
+            }}
+          />
+        </div>
+      ),
+      okText: '发布',
+      cancelText: '取消',
+      onOk: async () => {
+        if (!(await persistDesigner(schemaCode))) {
+          message.error(t('shell.designer.saveFailed'));
+          return;
+        }
+        setPublishing(true);
+        try {
+          const version = await useWorkspace.getState().publishSheet(code, remarks.trim() || undefined);
+          message.success(tf(`${PAGE}.successTips.versionFormPublish`, { version: version.version }));
+        } finally {
+          setPublishing(false);
+        }
+      },
+    });
   };
 
   if (!ready) {
@@ -288,7 +309,7 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
         <Button loading={saving} onClick={() => void save()}>
           {tf(`${PAGE}.save`)}
         </Button>
-        <Button type="primary" loading={publishing} onClick={() => void onPublish()}>
+        <Button type="primary" loading={publishing} onClick={onPublish}>
           {tf(`${PAGE}.publish`)}
         </Button>
       </header>

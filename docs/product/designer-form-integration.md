@@ -211,6 +211,17 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
 模板 `manifest.json` 版本 6→7；宿主业务字段（`reason` 等）与业务校验口径仍归模板 main.py
 （设计器表单产物接管字段与排版）。
 
+### 6.5 收尾（第四批，同日）
+
+- **发布备注**：设计器「发布」改为确认弹窗（可填版本备注，最多 100 字）——备注随版本快照存进
+  `history[].remarks`，版本历史列表直接显示。发布动作本身仍走 `persistDesigner` + `publishSheet`。
+- **todo_center 详情页接设计器表单产物**：`/api/instance-detail/{id}` 在 flow 绑定表单有
+  `compiled` 时，`input` 沿用 `compiled.input` 并补宿主业务字段 `reject_reason`
+  （「上次驳回理由」的回显是宿主契约，不要求设计器表单画这一列；PUIForm 把不在 sections 里
+  的字段归入「其他信息」组），`form_layout` 用 `compiled.form_layout`；无产物回退硬编码
+  `DETAIL_FORM_INPUT/DETAIL_LAYOUT`（旧行为不变）。配合发起页同一张表单——设计一张含
+  `amount`/`reason` 字段（从流程变量拖入）的表单，待办中心发起页与详情页都渲染它。
+
 ### 6.4 验收（第三批）
 
 - 设计器 vitest **227/227**（+flowSync 3 例）；`tsc -b` 零错；build / build:lib 通过。
@@ -221,4 +232,7 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
   （类型/label 正确）→ 按钮消失；
   ② 发布 v1、加控件后再发布 v2 → 「版本历史 (2)」列表（v2 4 控件 / v1 3 控件）→ 预览 v1
   渲染当时的 3 个控件 → 恢复 v1 为草稿 → 画布回到 3 控件且状态已保存。
+- 第四批：`tests/test_todo_center_designed_form.py` 3→5 例（详情页用 compiled 并回显
+  reject_reason / 无产物回退详情硬编码）；设计器 vitest 227、tsc 零错、build / build:lib 通过；
+  发布备注弹窗真机走查。
 

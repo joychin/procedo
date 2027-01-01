@@ -189,6 +189,16 @@ def _iso(moment: datetime | None) -> str:
     return moment.isoformat() if moment is not None else ""
 
 
+def _detail_from_compiled(compiled: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """详情页（只读单据）用设计器表单：input 沿用编译产物并补宿主业务字段 reject_reason
+    （驳回理由回显是宿主契约，不要求设计器表单里画这一列；PUIForm 会把不在 sections 里的
+    字段归入「其他信息」组）。"""
+    base = compiled["input"]
+    props = dict(base.get("properties") or {})
+    props.setdefault("reject_reason", {"type": "string", "title": "上次驳回理由"})
+    return {**base, "type": "object", "properties": props}, compiled["form_layout"]
+
+
 def _compiled_form_for(flow_code: str, engine: ProcessEngine) -> dict[str, Any] | None:
     """绑定该流程的表单的运行时产物（compiled）。没有/不可用返回 None（调用方回退硬编码表单）。
 
@@ -355,11 +365,16 @@ def create_app(
         info = active_engine.runtime.get_instance(instance_id)
         variables = active_engine.runtime.variables_of(instance_id) or {}
         claim = next((c for c in claims.values() if c["instance_id"] == instance_id), None)
+        compiled = _compiled_form_for(FLOW["code"], active_engine)
+        if compiled is not None:
+            detail_input, detail_layout = _detail_from_compiled(compiled)
+        else:
+            detail_input, detail_layout = DETAIL_FORM_INPUT, DETAIL_LAYOUT
         return {
             "instance_id": instance_id,
             "business_key": info.business_key or (claim or {}).get("claim_no", ""),
-            "input": DETAIL_FORM_INPUT,
-            "form_layout": DETAIL_LAYOUT,
+            "input": detail_input,
+            "form_layout": detail_layout,
             "value": {
                 "amount": variables.get("amount", (claim or {}).get("amount")),
                 "reason": (claim or {}).get("reason", variables.get("reason", "")),

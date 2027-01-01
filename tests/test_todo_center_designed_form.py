@@ -148,3 +148,41 @@ def test_form_model_ignores_unbound_and_uncompiled_and_prefers_latest(client):
     model = test_client.get("/api/form-model").json()
     assert model["input"]["properties"]["amount"]["title"] == "新版金额"
     assert list(model["input"]["properties"]) == ["amount", "reason", "urgent"]
+
+
+def test_instance_detail_uses_compiled_form_and_keeps_reject_reason(client):
+    """详情页（只读单据）优先用设计器表单产物：input 沿用 compiled 并补宿主业务字段
+    reject_reason（驳回理由回显是宿主契约），value 照旧按 amount/reason/reject_reason 回填。"""
+    loaded, test_client, work = client
+    created = test_client.post("/api/claims?as=u_zhang", json={"amount": 800, "reason": "团建"})
+    assert created.status_code == 200, created.text
+    iid = created.json()["instance_id"]
+
+    compiled = _compiled_form_layout()
+    _write_form(
+        work,
+        "form_expense",
+        flow_code=loaded.FLOW["code"],
+        updated_at="2027-01-01T10:00:00",
+        compiled=compiled,
+    )
+
+    detail = test_client.get(f"/api/instance-detail/{iid}?as=u_zhang").json()
+    props = detail["input"]["properties"]
+    assert props["amount"]["title"] == "报销金额"
+    assert props["reason"]["title"] == "报销事由"
+    # 宿主业务字段不要求设计器表单里画这一列——详情页仍能回显驳回理由
+    assert props["reject_reason"] == {"type": "string", "title": "上次驳回理由"}
+    assert detail["form_layout"] == compiled["form_layout"]
+    assert detail["value"]["amount"] == 800
+    assert detail["value"]["reason"] == "团建"
+
+
+def test_instance_detail_falls_back_without_compiled_form(client):
+    """没有设计器表单产物：详情页保持硬编码 DETAIL_FORM_INPUT / DETAIL_LAYOUT（旧行为）。"""
+    loaded, test_client, _work = client
+    created = test_client.post("/api/claims?as=u_zhang", json={"amount": 500, "reason": "办公"})
+    iid = created.json()["instance_id"]
+    detail = test_client.get(f"/api/instance-detail/{iid}?as=u_zhang").json()
+    assert detail["input"] == loaded.DETAIL_FORM_INPUT
+    assert detail["form_layout"] == loaded.DETAIL_LAYOUT

@@ -183,7 +183,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 2316 通过；示例四套件 323
+- 测试规模：默认套件 2318 通过；示例四套件 323
   （org_directory 38 / rest 181 / web 100 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
@@ -306,8 +306,14 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   无绑定回退宿主 `_claim_form_input()`+`form_layout_store`（宿主业务字段 reason 仍归模板）。
   测试：设计器 vitest **227**（+flowSync 3 例）；`tests/test_pui_base.py` 新增生成项目用例
   （该文件 7/7）；本批默认 2316。冒烟实测：同步 3 字段回写流程 JSON、发布 v1/v2 → 历史
-  列表 → 预览 v1 → 恢复 v1 画布回到 3 控件。**留待下批**：todo_center 页面按节点取任务表单
-  （模板 API 已支持 `?node=`）、表单版本备注编辑、多语言。
+  列表 → 预览 v1 → 恢复 v1 画布回到 3 控件。
+- **表单收尾（2027-01-01，未发版，第四批）**：① 设计器「发布」改确认弹窗可填版本备注
+  （≤100 字 → `history[].remarks`，版本历史列表显示）；② todo_center 详情页
+  `/api/instance-detail/{id}` 接设计器表单产物——有 compiled 时 input 沿用 compiled 并补
+  宿主业务字段 `reject_reason`（PUIForm 归入「其他信息」组）、form_layout 用 compiled；
+  无产物回退 `DETAIL_FORM_INPUT/DETAIL_LAYOUT`。`tests/test_todo_center_designed_form.py`
+  3→5 例。**留待下批**：todo_center 页面按节点取任务表单（模板 API 已支持 `?node=`）、
+  多语言（原版结论暂不做）。
 
 ## 下一步与挂账
 
