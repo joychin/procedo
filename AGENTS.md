@@ -237,8 +237,15 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   错误 × 策略）盘规则，没有「还没探」的格子才算测全；找没列出来的规则靠成批的拒绝测试、按表引导的风暴、agent 进程内探索。
   首批把 38 条规则各改坏一次：35 条有测试守、2 条没人守、1 条靠别处防线拦住、7 条只有一个测试守——`ceb069f` + `a65e8cf`
   补齐这些测试（`tests/semantics/test_withdraw_blind_spots.py`、`test_single_point_second_lines.py`）。
-  探针与 44 条变异清单已入库：`scripts/mutation_probe.py`（`verify` 静态自检 + `run` 临时副本改坏并跑测试），
-  守卫 `tests/test_mutation_catalogue.py`（清单失效即红灯）。
+  探针与 52 条变异清单已入库：`scripts/mutation_probe.py`（`verify` 静态自检 + `run` 临时副本改坏并跑测试），
+  守卫 `tests/test_mutation_catalogue.py`（清单失效即红灯）。其后「agent 进程内对抗探索」复核 8 条疑点：
+  6 条真缺陷已修（`44af7d4`：空目标/咨询误拦协办/转办并席/换棒时限/驳回裸断言/直派 unclaim 按钮），
+  2 条按拍板落地（`e6321b9`：暂停恢复顺延 due_at、会签入口即否决按驳回退回）。
+- **0.6.0 已发布（2027-01-01）**：tag `v0.6.0`（版本提交 `77859c6`）；GitHub Release 触发 publish
+  （run 53101797377：test + publish 双绿，OIDC + 数字证明上传）；PyPI `/simple/` 与 JSON API 均已见 0.6.0
+  （描述 0 相对链接、无 `<picture>`）；干净 venv 从官方源 `/simple/` 实装冒烟通过（`__version__=0.6.0`；
+  暂停后 `mark_cc_read` 被拒 → 恢复 → 办结走完）。本机用 `uv pip install` 装刚发布的包若报
+  「no version of procedo==X」→ 换全新 `UV_CACHE_DIR` + `--index-url https://pypi.org/simple/` 即可。
 
 ## 下一步与挂账
 
