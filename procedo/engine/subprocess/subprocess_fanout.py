@@ -60,6 +60,17 @@ def start_mi_children(ctx: NodeContext, spec: CallActivitySpec, row: Any, defini
         )
         for extra, index in iterations
     ]
+    # 实例级时限与直发同权：每个子实例各自物化（instance_deadline.py）
+    from procedo.engine.services.instance_deadline import materialize_instance_deadline
+
+    for child in children:
+        materialize_instance_deadline(
+            ctx,
+            child,
+            definition.deadline,
+            simulated=child.simulated,
+            now=ctx.kernel.config.now,
+        )
     for child in children:
         _activate_child(ctx, spec, definition, child)
 

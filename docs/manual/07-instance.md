@@ -116,7 +116,9 @@ engine.runtime.resolve_incident(incident_id, action="retry", actor="ops")
   `node_cancelled`/`task_cancelled` 带 `by=incident:skip`）——等于管理员越权放行，慎用。
 - **孤儿故障单**：实例的第一个节点就失败时实例没有落库，故障单指向一个不存在的
   实例 id；`cancel/fail/skip` 都会报「流程实例不存在」，只有 `resume`/`retry`
-  能把它关掉（REST 与 MCP 同理）。
+  能把它关掉（REST 与 MCP 同理）。经父流程调起的子流程首节点就炸同样整笔回滚，
+  此时外层 + 子各留一张孤儿单（共 2 张），同样用 `resume`/`retry` 处置——
+  契约行为：修好 handler 后 `retry` 是文档化恢复路径。
 
 上面例子修好 handler 后 `retry`：
 

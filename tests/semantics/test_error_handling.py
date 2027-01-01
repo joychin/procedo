@@ -287,6 +287,51 @@ def test_handled_error_drops_segment_events_and_deferred_incidents():
     assert engine.runtime.list_incidents() == []  # 嵌套失败不再于提交后补落孤儿故障单
 
 
+def test_child_first_node_boom_rolls_back_start_leaves_contracted_orphan_incidents():
+    """子流程首节点即炸：整笔回滚 + 契约化孤儿故障单（对抗探索判读：合规不改）。
+
+    来源：方法论第二批子流程族探索疑点——发起失败（实例行回滚）后故障单以独立
+    事务照落，单实例形态 1 张、子流程形态翻倍成 2 张。判读＝**契约行为**：
+    外层孤儿单被 `test_nested_command.py::test_nested_failure_propagated_records_
+    single_incident`（「受害实例 + 外层孤儿」两条 open）与 REST 契约
+    `test_orphan_incident_skip_is_409_not_500` 明文钉住，manual 07 记载
+    resume / retry 可关——宿主修好 handler 后 retry 是文档化恢复路径。
+    本测试钉住子流程形态的同一契约（条数＝外层 + 子，各 1），防误「清理」。
+    """
+    engine = ProcessEngine()
+
+    def boom(ctx, params) -> None:  # type: ignore[no-untyped-def]
+        raise RuntimeError("子流程第一步就炸")
+
+    engine.register_handler("boom", boom)
+    engine.repository.deploy(
+        FlowBuilder("orphan_child")
+        .start()
+        .service_task("boom_step", "第一步", action="boom")
+        .end("e")
+        .connect("start", "boom_step")
+        .connect("boom_step", "e")
+        .build()
+    )
+    engine.repository.deploy(
+        FlowBuilder("orphan_parent")
+        .start()
+        .call_activity("call_child", "调子", process_code="orphan_child")
+        .end("ok")
+        .connect("start", "call_child")
+        .connect("call_child", "ok")
+        .build()
+    )
+
+    with pytest.raises(EngineExecutionError):
+        engine.runtime.start_process("orphan_parent", start_user="u1")
+
+    assert engine.runtime.list_instances() == []  # 整笔回滚：父子实例都不落库
+    incidents = engine.runtime.list_incidents()
+    assert len(incidents) == 2  # 外层孤儿 + 子侧孤儿（契约形态，manual 07）
+    assert all(row["state"] == "open" for row in incidents)
+
+
 def test_rollback_restores_variable_history_snapshot():
     """出错段回滚后，命令尾不得把「撤销」记成一次反向改动。
 

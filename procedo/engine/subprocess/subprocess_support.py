@@ -137,6 +137,16 @@ def start_sub_process(ctx: NodeContext, spec: CallActivitySpec) -> None:
         independent=spec.independent,  # 创建时定格：父定义之后改版不影响已存在的子
     )
     ctx.session.add(child)
+    # 实例级时限与直发同权：子定义声明了 deadline 就照常物化（instance_deadline.py）
+    from procedo.engine.services.instance_deadline import materialize_instance_deadline
+
+    materialize_instance_deadline(
+        ctx,
+        child,
+        definition.deadline,
+        simulated=child.simulated,
+        now=ctx.kernel.config.now,
+    )
     ctx.session.flush()
     ctx.kernel.record_event(
         DomainEvent.PROCESS_STARTED,

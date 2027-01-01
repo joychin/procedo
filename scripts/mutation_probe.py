@@ -430,6 +430,47 @@ MUTANTS: dict[str, tuple[str, str, str, str]] = {
         "        return\n",
         "    pass  # MUTANT：否决侧出口照旧走正常出线\n",
     ),
+    # ---- 结构矩阵边缘格补齐批 2027-01-01（方法论第二批）----
+    "F9": (
+        "咨询·挂起按链根圈定（有人在咨询≠所有任务都跟着挂起）",
+        "procedo/engine/services/task_service.py",
+        "                    consult_held=(row.root_task_id or row.id) in held_roots,\n",
+        "                    consult_held=len(held_roots) > 0,  # MUTANT：有咨询在办就挂起所有任务\n",
+    ),
+    "F10": (
+        "驳回·撤回重建待办上无驳回目标是干净领域拒绝（不是挂起+无节点定位故障单）",
+        "procedo/tasks/reject_flow.py",
+        "            raise TaskNotAvailableError(\n"
+        '                f"任务 {task_id} 无可用驳回目标（节点未配置 reject_target 且令牌无来源节点），"\n'
+        '                "不可驳回；可办结或转办"\n'
+        "            )\n",
+        '            raise RejectTargetMissing(f"任务 {task_id} 无可用驳回目标")  # MUTANT：整笔挂起\n',
+    ),
+    "F11": (
+        "时限·call_activity 子实例的实例级时限照常物化（与直发同权）",
+        "procedo/engine/subprocess/subprocess_support.py",
+        "    materialize_instance_deadline(\n"
+        "        ctx,\n"
+        "        child,\n"
+        "        definition.deadline,\n"
+        "        simulated=child.simulated,\n"
+        "        now=ctx.kernel.config.now,\n"
+        "    )\n",
+        "    pass  # MUTANT：子实例的实例级时限不物化（静默丢弃）\n",
+    ),
+    "F12": (
+        "时限·按数据展开的每个 MI 子实例各自物化实例级时限",
+        "procedo/engine/subprocess/subprocess_fanout.py",
+        "    for child in children:\n"
+        "        materialize_instance_deadline(\n"
+        "            ctx,\n"
+        "            child,\n"
+        "            definition.deadline,\n"
+        "            simulated=child.simulated,\n"
+        "            now=ctx.kernel.config.now,\n"
+        "        )\n",
+        "    pass  # MUTANT：MI 子实例的实例级时限不物化（静默丢弃）\n",
+    ),
 }
 
 

@@ -176,7 +176,13 @@ class RejectMixin:
             target or (spec.reject_target if spec else None) or token.source_activity_code
         )
         if not reject_target:
-            raise RejectTargetMissing(f"任务 {task_id} 无可用驳回目标")
+            # 领域拒绝而非引擎错误（修前 RejectTargetMissing＝技术故障：整笔挂起+
+            # 无节点定位故障单）。典型触发：撤回重建 / 管理员激活的手动名单令牌
+            # 无来源节点——按钮列了驳回，按下去必须是一笔干净拒绝，不是挂起。
+            raise TaskNotAvailableError(
+                f"任务 {task_id} 无可用驳回目标（节点未配置 reject_target 且令牌无来源节点），"
+                "不可驳回；可办结或转办"
+            )
         token.approval_exit = "reject"
         # 声明式 on_exit 补齐：修前驳回路径
         # 静默跳过宿主钩子。行为侧 on_exit 的剩余待办撤销已由下方 node_rejected

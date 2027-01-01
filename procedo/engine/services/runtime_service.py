@@ -147,36 +147,18 @@ class RuntimeService(
             ctx.suppress_events = True
         # 变量留痕：出生 before 显式播种为空——发起变量记 birth 行（old=None）
         ctx.variable_before[instance.id] = {}
-        # 实例时限物化——按 after_minutes 折算 deadline_at（自然时间）
-        if definition.deadline is not None:
-            from datetime import timedelta
+        # 实例时限物化——按 after_minutes 折算 deadline_at（自然时间）；
+        # 与子实例创建共用同一条管线（instance_deadline.py）
+        from procedo.engine.services.instance_deadline import materialize_instance_deadline
 
-            from procedo.persistence.orm import JobRow
-
-            instance.deadline_at = self._engine.config.now() + timedelta(
-                minutes=definition.deadline.after_minutes
-            )
+        materialize_instance_deadline(
+            ctx,
+            instance,
+            definition.deadline,
+            simulated=simulated,
+            now=self._engine.config.now,
+        )
         ctx.session.flush()
-        if definition.deadline is not None:
-            import uuid as _uuid
-
-            from procedo.persistence.orm import JobRow
-
-            ctx.session.add(
-                JobRow(
-                    id=_uuid.uuid4().hex,
-                    job_type="timer",
-                    # 模拟域置 virtual：真实调度器不可见，由虚拟时钟兑现
-                    state="virtual" if simulated else "scheduled",
-                    created_at=self._engine.config.now(),  # 与 run_at 同钟
-                    run_at=instance.deadline_at,
-                    instance_id=instance.id,
-                    payload={
-                        "kind": "instance_deadline",
-                        "strategy": definition.deadline.strategy.value,
-                    },
-                )
-            )
         kernel = self._engine.kernel_for(ctx)
         started_payload: dict[str, Any] = {
             "definition_code": code,

@@ -19,6 +19,10 @@
 
 其中：咨询 × 并行会签此前只有人数上限测试碰过组合；转办 × 阈值会签此前只有「撤回后的重建令牌上转办」
 间接碰过；协办 × 串行会签已有「不吞下一棒」测试，本文件从办结收口角度补第二道。
+
+**2027-01-01 方法论第二批**：最后 15 格「还没探」（驳回 × 循环；转办 / 加签 / 协办 / 咨询
+× 并行分支 / 子流程 / 多实例子流程 / 循环）已在 `test_structure_matrix_edges.py` 逐格补上规则测试，
+`UNTRIED` 现为空。矩阵的「都测到了」＝56 格全部登记为有测试。
 """
 
 from __future__ import annotations
@@ -172,31 +176,90 @@ _COVERED = [
     ("add_countersigner", "call_subprocess", "本文件新增"),
     ("consult", "threshold_cs", "本文件新增"),
     ("assist", "parallel_cs", "本文件新增"),
+    # —— 2027-01-01 方法论第二批：15 个「还没探」格子补齐（test_structure_matrix_edges.py）——
+    (
+        "reject",
+        "loop",
+        "test_structure_matrix_edges.py::test_reject_in_loop_second_round_returns_to_source_and_reruns",
+    ),
+    (
+        "transfer",
+        "parallel_branch",
+        "test_structure_matrix_edges.py::test_transfer_in_parallel_branch_leaves_sibling_arm_untouched",
+    ),
+    (
+        "transfer",
+        "mi_subprocess",
+        "test_structure_matrix_edges.py::test_transfer_in_one_mi_child_leaves_other_children_untouched",
+    ),
+    (
+        "transfer",
+        "loop",
+        "test_structure_matrix_edges.py::test_transfer_in_loop_does_not_carry_to_next_round",
+    ),
+    (
+        "add_countersigner",
+        "parallel_branch",
+        "test_structure_matrix_edges.py::test_add_countersigner_in_parallel_branch_only_grows_that_arm",
+    ),
+    (
+        "add_countersigner",
+        "mi_subprocess",
+        "test_structure_matrix_edges.py::test_add_countersigner_in_one_mi_child_leaves_other_children_untouched",
+    ),
+    (
+        "add_countersigner",
+        "loop",
+        "test_structure_matrix_edges.py::test_add_countersigner_in_loop_does_not_carry_to_next_round",
+    ),
+    (
+        "assist",
+        "parallel_branch",
+        "test_structure_matrix_edges.py::test_assist_in_parallel_branch_does_not_block_and_is_cancelled_on_complete",
+    ),
+    (
+        "assist",
+        "call_subprocess",
+        "test_structure_matrix_edges.py::test_assist_in_call_subprocess_stays_inside_child_and_is_cancelled",
+    ),
+    (
+        "assist",
+        "mi_subprocess",
+        "test_structure_matrix_edges.py::test_assist_in_one_mi_child_does_not_leak_to_siblings",
+    ),
+    (
+        "assist",
+        "loop",
+        "test_structure_matrix_edges.py::test_assist_in_loop_is_cancelled_when_round_ends",
+    ),
+    (
+        "consult",
+        "parallel_branch",
+        "test_structure_matrix_edges.py::test_consult_in_parallel_branch_holds_only_that_arm",
+    ),
+    (
+        "consult",
+        "call_subprocess",
+        "test_structure_matrix_edges.py::test_consult_in_call_subprocess_holds_child_not_parent",
+    ),
+    (
+        "consult",
+        "mi_subprocess",
+        "test_structure_matrix_edges.py::test_consult_in_one_mi_child_does_not_hold_siblings",
+    ),
+    (
+        "consult",
+        "loop",
+        "test_structure_matrix_edges.py::test_consult_in_loop_is_not_replayed_in_next_round",
+    ),
 ]
 TESTS: dict[tuple[str, str], str] = {
     (action, structure): ref for action, structure, ref in _COVERED
 }
 
 # 还没探的格子：允许存在，但必须登记；下一批补。
-UNTRIED: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("reject", "loop"),
-        ("transfer", "parallel_branch"),
-        ("transfer", "mi_subprocess"),
-        ("transfer", "loop"),
-        ("add_countersigner", "parallel_branch"),
-        ("add_countersigner", "mi_subprocess"),
-        ("add_countersigner", "loop"),
-        ("assist", "parallel_branch"),
-        ("assist", "call_subprocess"),
-        ("assist", "mi_subprocess"),
-        ("assist", "loop"),
-        ("consult", "parallel_branch"),
-        ("consult", "call_subprocess"),
-        ("consult", "mi_subprocess"),
-        ("consult", "loop"),
-    }
-)
+# 2027-01-01 方法论第二批：15 格已全部补齐（见 test_structure_matrix_edges.py），现为空。
+UNTRIED: frozenset[tuple[str, str]] = frozenset()
 
 
 def test_structure_matrix_has_no_unlisted_cell() -> None:
@@ -210,7 +273,8 @@ def test_structure_matrix_has_no_unlisted_cell() -> None:
 def test_structure_matrix_untried_set_is_deliberate() -> None:
     """「还没探」的集合要人改代码才能变——防止格子被悄悄漏掉或悄悄增加。"""
     assert len(ACTIONS) * len(STRUCTURES) == len(TESTS) + len(UNTRIED)
-    assert len(UNTRIED) == 15, "还没探的格子数变了：请同步更新本清单并说明"
+    assert not UNTRIED, "还没探的格子应逐一补测试并迁进 _COVERED"
+    assert len(_COVERED) == len(TESTS), "同一格子重复登记：_COVERED 里出现了重复的 (动作, 结构)"
 
 
 def _task_of(engine: ProcessEngine, instance_id: str, assignee: str):
