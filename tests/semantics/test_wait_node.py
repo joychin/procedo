@@ -385,6 +385,28 @@ def test_terminate_closes_subscription_and_job():
         assert jobs == []  # 到时 Job 随 on_cancel 清理
 
 
+def test_cancel_process_closes_wait_subscription_and_job():
+    """实例取消（业务取消）时，等待节点的订阅与定时任务一并作废；迟到的消息不再投递。"""
+    engine, _clock = _clock_engine()
+    instance_id = _deploy_and_start(
+        engine, _wait_flow(message={"name": "m1"}, timeout={"after_minutes": 5})
+    )
+    engine.runtime.cancel_process(instance_id, actor="u_ops")
+    assert engine.runtime.get_instance(instance_id).state == "cancelled"
+    assert _open_subscriptions(engine, instance_id) == []
+    with engine.session_factory() as session:
+        from procedo.persistence.orm import JobRow
+
+        jobs = list(
+            session.scalars(
+                select(JobRow).where(JobRow.instance_id == instance_id, JobRow.state == "scheduled")
+            ).all()
+        )
+        assert jobs == []
+    assert engine.messages.publish_message("m1", payload={"a": 1}) is False
+    assert engine.jobs.tick() == 0
+
+
 def test_any_join_race_closes_loser_subscription():
     engine, _clock = _clock_engine()
     definition = (
