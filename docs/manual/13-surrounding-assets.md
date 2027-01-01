@@ -201,6 +201,12 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.1             #
 
 - **轻量只读图**：`procedo graph flows/x.json` 输出 Mermaid flowchart 文本（圆角起止、菱形分支、条件标签、默认边虚线），适合贴 Markdown/PR，不可回导。
 - **交互设计器 `designer/`**：React Flow 前端 + `examples/web/` 参考后端的 `register_designer_routes` API（把 `examples/web/` 拷进宿主挂载）。
+  推荐把设计器 API 挂成**独立子应用**（`app.mount('/designer', create_designer_app(engine))`）：路由 / state / 错误处理器都隔离在
+  `/designer` 子树内，不覆盖宿主自己的错误映射；前端 `mountProcedoDesigner` 的 `apiBase` 传 `/api` **之前**的前缀
+  （同域根路径 `''`，挂在 `/designer` 就传 `'/designer'`）。脚手架模板的 `app/procedo_designer.py` 提供 `mount_designer`
+  把子应用、`designer/dist-lib` 产物与只读页面 `/designer-view?code=<定义>` 一次挂好，产物目录用
+  `PROCEDO_DESIGNER_LIB` 显式指定（不再按文件位置猜仓库路径）；参考实现 `examples/todo_center` 的实例详情页带
+  「查看流程图」入口。
   三种接法：
   1. **拷源码改造**（推荐要改 UI 时）：`cp -r <sdist>/designer ./designer`（不带 `node_modules`，进去 `npm install && npm run dev` 或 `npm run build:lib`）。
   2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js` 等 2 个产物），直接拷贝静态文件或用 `mountProcedoDesigner` 挂载。

@@ -1,6 +1,7 @@
 # todo_center 可挂载化与 designer 后续集成设计（2027-01-01 拍板 A）
 
-> 状态：**已拍板（选项 A），首批 `todo_center` 可挂载化已落地**；`designer` 子应用挂载为下一批。
+> 状态：**已拍板（选项 A），两批均已落地（2027-01-01）**：首批 `todo_center` 可挂载化
+> （提交 `0ffa1b1`/`3ff5b7f`/`3fb4584`），第二批 `designer` 子应用挂载与详情跳转（本文件 §5）。
 > 范围归属：《本期建设边界》增补十五；周边交付总原则仍见 `surrounding-delivery-design.md`，
 > 不改「周边不进 wheel、随 sdist 分发、参考实现归宿主拷改」的既定拍板，`API_VERSION` 不变。
 
@@ -89,17 +90,28 @@ reference 副本主要供对照或单独拷改参考。
 写引擎变量、`reason` 写宿主业务表。默认 `form_layout` 仍为 `None`（未配置时前端 `PUIForm` 自动布局），
 保持既有 `PUT /api/form-layout` 与 `test_pui_base` 契约不变。
 
-## 5. 下一批 `designer` 子应用挂载方案（本批不动代码）
+## 5. `designer` 子应用挂载（2027-01-01 已落地）
 
-- 宿主新建独立子 FastAPI 实例 `designer_app`，调用现有 `register_designer_routes(designer_app, engine, ...)`，
-  再 `app.mount("/designer", designer_app)`。子应用的路由、`app.state`、`ProcedoError` 处理器都在子树内，
-  不污染外层宿主（已用 TestClient 实测验证：子应用 404 `{"detail":...}` 与宿主 409 `{"error":...}` 各自保留，
-  外层 `app.state.engine` 不变）。
-- 前端配置 `mountProcedoDesigner(el, { apiBase: '/designer', mode: 'readonly', definitionCode })`：
-  配合 `api.ts` 自带的 `/api/...` 路径，实际请求正好是 `/designer/api/...`。
-- `dist-lib` 静态目录由宿主组合根显式挂载（修正现在靠 `__file__.parents[2]` 猜 sdist 根目录的做法）。
-- 修正 `embed.tsx` 注释与 SKILL 的 `apiBase` 误写示例，并把跨页跳转接成「todo_center 详情 → 只读设计器」
-  的 URL 链接，不互相嵌 React 组件或共享前端 store。
+- **后端**：`examples/web/app.py` 增 `create_designer_app(engine, ...)`——独立子 FastAPI 内调
+  `register_designer_routes`，宿主 `app.mount("/designer", designer_app)` 后路由 / `app.state` /
+  `ProcedoError` 处理器都在子树内，不污染外层宿主（TestClient 实测：子应用 404 `{"detail":...}`
+  与宿主 409 `{"error":...}` 各自保留，外层 `app.state.engine` 不变）。
+- **前端**：`mountProcedoDesigner(el, { apiBase: '/designer', mode: 'readonly', definitionCode })`；
+  `apiBase` 口径 = `/api` 之前的前缀（`api.ts` 各 URL 自带 `/api`），误写 `/api` 会拼成
+  `/api/api/...` 并在 `configureDesigner` 里告警；配置每次从缺省值复位，不跨挂载粘滞。
+- **dist-lib**：`examples/web.app.create_app(designer_lib_dir=...)` / `PROCEDO_DESIGNER_LIB`
+  显式给产物目录（删除 `__file__.parents[2]` 猜仓库根）；目录不存在直接报错。
+- **宿主接线助手**：模板 `app/procedo_designer.py`（E，示例 `examples/todo_center/procedo_designer.py`
+  逐字节副本）的 `mount_designer` 把「子应用 + `/designer-lib` + 只读页面 `/designer-view?code=<code>`」
+  收成一次调用；后端注册函数与产物目录都由宿主显式传入，两者都就位才返回 `BOOT.designer`
+  （详情页链接的数据源），避免死入口。
+- **页面壳**：`static/designer/view.html`（H，模板与示例逐字节）只做三件事：加载 dist-lib、
+  读 `?code=`、`mountProcedoDesigner(... apiBase: '__DESIGNER_API_BASE__' ...)`；占位符由宿主替换。
+- **跨页跳转**：todo_center 桌面详情头与移动详情卡在 `BOOT.designer` 就位时渲染「查看流程图 ↗」，
+  纯 URL 跳转（不互相嵌 React 组件、不共享前端 store），URL 只从 `BOOT.designer.view` 取。
+- **验证**：新增 `examples/web/tests/test_web_designer_app.py`、`tests/test_todo_center_mountable.py`
+  五例（子应用隔离 / 显式产物目录 / BOOT 与只读页 / 详情定义 code / 生成项目 `designer_register` 接线）；
+  浏览器实测 `todo_center` 详情 → `/designer-view?code=expense_claim` 只读设计器加载 v1 发布版。
 
 ## 6. 验收口径
 

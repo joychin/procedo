@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.business import create_claim_record, get_by_instance
+from app.procedo_designer import mount_designer
 from app.procedo_engine import ROOT, create_engine
 from app.procedo_host import CurrentUser, build_router, install_error_handlers, normalize_api_prefix
 from procedo.api import ProcessEngine
@@ -104,7 +106,9 @@ def _check_form_layout(layout: dict[str, Any] | None) -> None:
         raise HTTPException(422, f"form_layout.widget 只认规格词表，这些字段超表：{bad}")
 
 
-def _render_page(api_prefix: str, page: str = "index.html") -> str:
+def _render_page(
+    api_prefix: str, page: str = "index.html", designer: dict[str, str] | None = None
+) -> str:
     """渲染 H 页面壳（桌面 / 移动共用一个 BOOT）：注入身份展示与各端点 URL（C14 同源）。"""
     prefix = normalize_api_prefix(api_prefix)
     users = _org_users()
@@ -135,6 +139,8 @@ def _render_page(api_prefix: str, page: str = "index.html") -> str:
             "form_model": "/api/form-model",
             "instance_detail": "/api/instance-detail",
         },
+        # 只读设计器入口：宿主配了后端+前端产物才有值（见 create_app 的 designer_* 参数）
+        "designer": designer,
     }
     boot_json = json.dumps(boot, ensure_ascii=False).replace("<", "\\u003c")
     html = (ROOT / "static" / "todo-center" / page).read_text(encoding="utf-8")
@@ -148,11 +154,23 @@ def create_app(
     api_prefix: str = "/api",
     engine: ProcessEngine | None = None,
     current_user: CurrentUser | None = None,
+    designer_register: Callable[[FastAPI, ProcessEngine], Any] | None = None,
+    designer_lib_dir: str | Path | None = None,
+    designer_api_prefix: str = "/designer",
 ) -> FastAPI:
+    """组装 H 应用；可选把只读设计器挂成独立子应用。
+
+    ``designer_register``：设计器后端注册函数（``(app, engine)`` 签名；拷入 ``examples/web``
+    后按实际包路径导入 ``register_designer_routes``，需要时可先 ``functools.partial`` 固定
+    ``definitions_dir`` 等参数）；``designer_lib_dir``（或 ``PROCEDO_DESIGNER_LIB``）：
+    ``designer/dist-lib`` 前端产物目录。两者都给才在详情页露出「查看流程图」入口，
+    页面为 ``/designer-view?code=<定义 code>``。
+    """
     active_engine = engine if engine is not None else create_engine(db_file)
     auth = current_user or _current_user
     app = FastAPI(title="{{project_name}}")
     form_layout_store: dict[str, dict[str, Any]] = {}  # 宿主展示层独立存储（不写入引擎定义表）
+    designer_boot: dict[str, str] | None = None
 
     @app.get("/api/form-model")
     def get_form_model() -> dict[str, Any]:
@@ -265,18 +283,26 @@ def create_app(
 
     @app.get("/")
     def page() -> HTMLResponse:
-        return HTMLResponse(_render_page(api_prefix))
+        return HTMLResponse(_render_page(api_prefix, designer=designer_boot))
 
     @app.get("/m")
     def mobile_page() -> HTMLResponse:
         """移动端 H5 入口（同一 BOOT / 同一 JSON 端点，仅页面壳不同）。"""
-        return HTMLResponse(_render_page(api_prefix, "mobile.html"))
+        return HTMLResponse(_render_page(api_prefix, "mobile.html", designer=designer_boot))
 
     install_error_handlers(app)
     app.include_router(
         build_router(active_engine, auth, allow_withdraw=allow_withdraw, api_prefix=api_prefix)
     )
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+    designer_boot = mount_designer(
+        app,
+        active_engine,
+        register_routes=designer_register,
+        lib_dir=designer_lib_dir,
+        static_dir=ROOT / "static",
+        api_prefix=designer_api_prefix,
+    )
     return app
 
 

@@ -12,6 +12,9 @@
   const FLOW_NAME = BOOT.flow_name || BOOT.flow_code || 'todo_center';
   // 端点一律由宿主注入（HTML 内联 BOOT）——页面不猜 /api 前缀（支持挂载到自定义前缀）
   const ROUTES = BOOT.routes || {};
+  // 只读设计器入口（可选）：{view, api_base} 由宿主在「后端+前端产物都就位」时注入；
+  // 纯 URL 跳转，不嵌 React、不共享前端 store。
+  const DESIGNER = BOOT.designer || null;
 
   const STATE_MAP = {
     running: ['blue', '进行中'], completed: ['green', '已完成'], paused: ['orange', '已暂停'],
@@ -126,6 +129,13 @@
   function taskTypeTag(type) {
     if (!type || type === 'approval') return '';
     return tag('gray', TASK_TYPE[type] || type);
+  }
+  /* 只读设计器 URL（同源页面跳转）：宿主未配设计器或实例没有定义 code 时不出入口 */
+  function designerLinkHtml(definitionCode) {
+    if (!DESIGNER || !DESIGNER.view || !definitionCode) return '';
+    const href = DESIGNER.view + '?code=' + encodeURIComponent(definitionCode);
+    return `<a class="tc-flow-link" href="${esc(href)}" target="_blank" rel="noopener" ` +
+      'title="在只读设计器里查看流程图">查看流程图 ↗</a>';
   }
   function nodeIconHtml(code) {
     const kind = kindOf(code);
@@ -713,6 +723,8 @@
     if (inst.started_at) meta.push(`<span>发起于 ${esc(fmtFull(inst.started_at))}</span>`);
     if (inst.finished_at) meta.push(`<span>结束于 ${esc(fmtFull(inst.finished_at))}</span>`);
     meta.push(`<span>实例 <b class="pui-mono">${esc(it.instance_id)}</b></span>`);
+    const flowLink = designerLinkHtml(inst.definition_code);
+    if (flowLink) meta.push(flowLink);
     const frozen = inst.state === 'paused' || inst.state === 'suspended';
     const frozenNote = frozen
       ? `<div class="pui-alert ${inst.state === 'suspended' ? 'pui-alert-err' : 'pui-alert-warn'} tc-frozen-alert">` +
@@ -1005,6 +1017,7 @@
       `<span>实例 <b class="pui-mono">${esc(iid)}</b></span>` +
       ((fi.instance || {}).started_at
         ? `<span>发起于 ${esc(fmtFull(fi.instance.started_at))}</span>` : '') +
+      designerLinkHtml((fi.instance || {}).definition_code) +
       `</div></div><div class="tc-d-body"><div class="tc-steps-box">${stepsHtml(doc)}</div>` +
       `${tabsHtml(doc, evTab, 'ev')}<div class="tc-tab-body"></div></div></div>`;
     const tabs = $('evTabs');

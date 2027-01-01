@@ -13,6 +13,8 @@
   const NODE_ORDER = BOOT.node_order || [];
   const FLOW_NAME = BOOT.flow_name || BOOT.flow_code || 'todo_center';
   const ROUTES = BOOT.routes || {};
+  // 只读设计器入口（可选）：宿主在后端+前端产物都就位时注入；纯 URL 跳转
+  const DESIGNER = BOOT.designer || null;
 
   const STATE_MAP = {
     running: ['blue', '进行中'], completed: ['green', '已完成'], paused: ['orange', '已暂停'],
@@ -123,6 +125,12 @@
     return parts.join('.');
   }
   function shortId(id) { return String(id || '').slice(0, 10) + '…'; }
+  function designerLinkHtml(definitionCode) {
+    if (!DESIGNER || !DESIGNER.view || !definitionCode) return '';
+    const href = DESIGNER.view + '?code=' + encodeURIComponent(definitionCode);
+    return `<a class="dt-flow-link" href="${esc(href)}" target="_blank" rel="noopener">` +
+      '查看流程图 ↗</a>';
+  }
   function nodeName(code) { return NODE_NAMES[code] || code || '—'; }
   function kindOf(code) { return NODE_KINDS[code] || 'user_task'; }
   function tag(cls, text) { return `<span class="pui-tag pui-tag-${cls}">${esc(text)}</span>`; }
@@ -716,13 +724,15 @@
     const amount = (value.amount != null && !isNaN(Number(value.amount)))
       ? fmtMoney(value.amount) : (biz || shortId(d.item.instance_id));
     const stTag = stateTag(inst.state || d.ev.state);
+    const flowLink = designerLinkHtml(inst.definition_code);
     return `<div class="dt-card"><div class="dt-row1">` +
       `<span>${esc(FLOW_NAME)}</span>` +
       `<span class="code">${esc(biz || '—')}</span>${stTag}</div>` +
       `<div class="dt-amt">${esc(amount)}</div>` +
       `<div class="dt-meta">${esc(inst.start_user || d.item.start_user || '—')} 发起` +
       `${inst.started_at ? ' · ' + esc(fmtFull(inst.started_at)) : ''}` +
-      `<br><span class="pui-mono">${esc(d.item.instance_id)}</span></div></div>`;
+      `<br><span class="pui-mono">${esc(d.item.instance_id)}</span></div>` +
+      (flowLink ? `<div class="dt-flow">${flowLink}</div>` : '') + '</div>';
   }
   function detailAlertsHtml(d) {
     const parts = [];

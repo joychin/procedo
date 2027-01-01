@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -64,6 +65,12 @@ def test_e_router_and_static_shell_single_authority_and_owners() -> None:
     assert (EXAMPLE_DIR / "procedo_host.py").read_bytes() == (
         TEMPLATE / "app" / "procedo_host.py"
     ).read_bytes()
+    assert (EXAMPLE_DIR / "procedo_designer.py").read_bytes() == (
+        TEMPLATE / "app" / "procedo_designer.py"
+    ).read_bytes()
+    assert (EXAMPLE_DIR / "static" / "designer" / "view.html").read_bytes() == (
+        TEMPLATE / "static" / "designer" / "view.html"
+    ).read_bytes()
     for name in STATIC_NAMES:
         assert (EXAMPLE_DIR / "static" / "todo-center" / name).read_bytes() == (
             TEMPLATE / "static" / "todo-center" / name
@@ -71,7 +78,9 @@ def test_e_router_and_static_shell_single_authority_and_owners() -> None:
 
     manifest = json.loads((TEMPLATE / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["owners"]["app/procedo_host.py"] == "engine"
+    assert manifest["owners"]["app/procedo_designer.py"] == "engine"
     assert manifest["owners"]["static/todo-center"] == "host"
+    assert manifest["owners"]["static/designer"] == "host"
 
     # 页面壳四视图 + 证据检索；业务端点全部从 BOOT.routes 注入（不写死 /api 前缀）
     html = (TEMPLATE / "static" / "todo-center" / "index.html").read_text(encoding="utf-8")
@@ -84,6 +93,15 @@ def test_e_router_and_static_shell_single_authority_and_owners() -> None:
         for name in ("app.js", "mobile.js"):
             text = (TEMPLATE / "static" / "todo-center" / name).read_text(encoding="utf-8")
             assert hardcoded not in text, f"{name} 写死了端点路径：{hardcoded}"
+
+    # 只读设计器：页面壳占位符由宿主替换；链接 URL 只从 BOOT.designer 取，不写死页面路径
+    view = (TEMPLATE / "static" / "designer" / "view.html").read_text(encoding="utf-8")
+    assert "__DESIGNER_LIB_PREFIX__" in view and "__DESIGNER_API_BASE__" in view
+    assert "mode: 'readonly'" in view and "definitionCode: code || null" in view
+    for name in ("app.js", "mobile.js"):
+        text = (TEMPLATE / "static" / "todo-center" / name).read_text(encoding="utf-8")
+        assert "BOOT.designer" in text and "designerLinkHtml" in text
+        assert "/designer-view" not in text, f"{name} 写死了设计器页面路径"
 
     import shutil
 
@@ -147,7 +165,8 @@ def test_example_coexists_with_designer_subapp_and_custom_prefix(tmp_path: Path)
 
     module = _example_module()
     engine = _make_engine(tmp_path / "shared.db")
-    app = module.create_app(str(tmp_path / "tc"), engine=engine, api_prefix="/work")
+    # 本用例手工挂设计师子应用，关掉参考实现的缺省挂载（避免同一路径两个 mount）
+    app = module.create_app(str(tmp_path / "tc"), engine=engine, api_prefix="/work", designer=False)
 
     designer_app = FastAPI()
     register_designer_routes(designer_app, engine, definitions_dir=str(tmp_path / "drafts"))
@@ -242,6 +261,8 @@ def test_scaffold_default_app_has_rich_ui_and_submittable_form(tmp_path: Path) -
     assert lock["template"]["version"] == str(manifest["version"])
     assert lock["files"]["static/todo-center/app.js"]["owner"] == "host"
     assert lock["files"]["app/procedo_host.py"]["owner"] == "engine"
+    assert lock["files"]["app/procedo_designer.py"]["owner"] == "engine"
+    assert lock["files"]["static/designer/view.html"]["owner"] == "host"
 
     script = r"""
 import sys
@@ -292,3 +313,130 @@ print("SCAFFOLD_TODO_OK")
         timeout=60,
     )
     assert proc.returncode == 0 and "SCAFFOLD_TODO_OK" in proc.stdout, proc.stdout + proc.stderr
+
+
+def test_example_mounts_designer_subapp_and_readonly_view(tmp_path: Path) -> None:
+    """详情 → 只读设计器：子应用 /designer、页面 /designer-view、BOOT 同源注入。"""
+    module = _example_module()
+    engine = _make_engine(tmp_path / "designer.db")
+    lib = tmp_path / "dist-lib"
+    lib.mkdir()
+    (lib / "procedo-designer.es.js").write_text("// lib\n", encoding="utf-8")
+    (lib / "procedo-designer.css").write_text("/* lib */\n", encoding="utf-8")
+    app = module.create_app(
+        str(tmp_path / "tc"), engine=engine, api_prefix="/work", designer_lib_dir=str(lib)
+    )
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            # 设计器 API 在 /designer 子树内，读到宿主同源引擎的已发布定义
+            assert client.get("/designer/api/node-kinds").status_code == 200
+            definition = client.get("/designer/api/definitions/expense_claim")
+            assert definition.status_code == 200
+            assert definition.json()["published_version"] == 1
+
+            # 桌面 / 移动 BOOT 注入同一个只读入口；页面壳显式挂载产物目录
+            boot_designer = '"designer": {"view": "/designer-view", "api_base": "/designer"}'
+            assert boot_designer in client.get("/").text
+            assert boot_designer in client.get("/m").text
+            view = client.get("/designer-view?code=expense_claim")
+            assert view.status_code == 200
+            assert "apiBase: '/designer'" in view.text
+            assert "mode: 'readonly'" in view.text
+            assert "/designer-lib/procedo-designer.es.js" in view.text
+            assert client.get("/designer-lib/procedo-designer.es.js").status_code == 200
+
+            # 详情返回实例绑定的定义 code——页面「查看流程图」链接的数据来源
+            iid = client.post(
+                "/api/claims?as=u_zhang", json={"amount": 800, "reason": "设计器"}
+            ).json()["instance_id"]
+            detail = client.get(f"/api/instance-detail/{iid}?as=u_zhang")
+            assert detail.json()["instance"]["definition_code"] == "expense_claim"
+
+            # 设计器 404 用子应用错误体；宿主错误映射 / state 不被覆盖
+            d404 = client.get("/designer/api/definitions/no_such_code")
+            assert d404.status_code == 404 and "detail" in d404.json()
+            host404 = client.post("/work/todos/no_such/complete?as=u_bob", json={})
+            assert host404.status_code == 404 and "error" in host404.json()
+            assert getattr(app.state, "engine", None) is None
+    finally:
+        engine.close()
+
+
+def test_example_designer_link_hidden_without_frontend_assets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """只挂后端没有前端产物：API 可用但不出链接、不注册页面（避免死入口）。"""
+    monkeypatch.delenv("PROCEDO_DESIGNER_LIB", raising=False)
+    module = _example_module()
+    engine = _make_engine(tmp_path / "designer_api.db")
+    app = module.create_app(str(tmp_path / "tc"), engine=engine, api_prefix="/work")
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            assert client.get("/designer/api/node-kinds").status_code == 200
+            assert client.get("/designer-view").status_code == 404
+            for path in ("/", "/m"):
+                assert '"designer": null' in client.get(path).text
+    finally:
+        engine.close()
+
+
+def test_example_designer_can_be_disabled(tmp_path: Path) -> None:
+    module = _example_module()
+    engine = _make_engine(tmp_path / "no_designer.db")
+    app = module.create_app(str(tmp_path / "tc"), engine=engine, api_prefix="/work", designer=False)
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            assert client.get("/designer/api/node-kinds").status_code == 404
+            assert '"designer": null' in client.get("/").text
+    finally:
+        engine.close()
+
+
+def test_scaffold_generated_app_wires_designer_when_host_provides_backend(
+    tmp_path: Path,
+) -> None:
+    """生成项目：宿主传注册函数 + dist-lib 即得子应用/只读页/详情入口；缺省不启用。"""
+    proj = tmp_path / "proj"
+    create_project(proj, from_dir=REPO)
+    lib = tmp_path / "dist-lib"
+    lib.mkdir()
+    (lib / "procedo-designer.es.js").write_text("// lib\n", encoding="utf-8")
+    script = r"""
+import sys
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from app.main import create_app
+
+def register(sub: FastAPI, engine) -> None:
+    @sub.get('/api/ping')
+    def ping():
+        return {'ok': True, 'engine': engine is not None}
+
+app = create_app(sys.argv[1], designer_register=register, designer_lib_dir=sys.argv[2])
+with TestClient(app) as client:
+    assert client.get('/designer/api/ping').json() == {'ok': True, 'engine': True}
+    view = client.get('/designer-view?code=expense_claim')
+    assert view.status_code == 200, view.text
+    assert "apiBase: '/designer'" in view.text and "mode: 'readonly'" in view.text
+    assert client.get('/designer-lib/procedo-designer.es.js').text == '// lib\n'
+    boot = client.get('/').text
+    assert '"designer": {"view": "/designer-view", "api_base": "/designer"}' in boot, boot[:300]
+
+# 缺省不启用：没有链接、没有子应用、没有页面
+plain = create_app(sys.argv[1] + '.plain')
+with TestClient(plain) as client:
+    assert client.get('/designer-view').status_code == 404
+    assert '"designer": null' in client.get('/').text
+print('SCAFFOLD_DESIGNER_OK')
+"""
+    env = {k: v for k, v in os.environ.items() if k != "PROCEDO_DESIGNER_LIB"}
+    env["PYTHONPATH"] = str(proj)
+    proc = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path / "gen.db"), str(lib)],
+        cwd=proj,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0 and "SCAFFOLD_DESIGNER_OK" in proc.stdout, proc.stdout + proc.stderr

@@ -1,10 +1,14 @@
 /** 插件挂载入口(设计器插件计划批 C1):npm 包的公开面。
  *
- * 宿主三行代码嵌入只读审计视图::
+ * 宿主三行代码嵌入只读审计视图（mode 缺省 readonly）::
  *
  *     import { mountProcedoDesigner } from '@procedo/designer'
  *     import '@procedo/designer/style.css'
- *     mountProcedoDesigner('#audit', { apiBase: '/api', mode: 'readonly', definitionCode: 'leave' })
+ *     mountProcedoDesigner('#audit', { apiBase: '', mode: 'readonly', definitionCode: 'leave' })
+ *
+ * apiBase 是 `/api` **之前**的前缀（api.ts 里每个 URL 自带 `/api/...`）：同域根路径留空；
+ * 宿主把设计器 API 挂在子路径（如 `app.mount('/designer', designer_app)`）时传 `'/designer'`，
+ * 实际请求即 `/designer/api/...`。传 `'/api'` 会拼成 `/api/api/...`（configureDesigner 会告警）。
  */
 
 import { createRoot, type Root } from 'react-dom/client'
@@ -13,9 +17,9 @@ import App from './App'
 import './index.css'
 
 export type MountOptions = {
-  /** 引擎 API 前缀(同域留空;跨域/网关代理给完整前缀) */
+  /** 引擎 API 前缀 = `/api` 之前的前缀（同域根路径留空；挂子路径如 '/designer'） */
   apiBase?: string
-  /** edit(默认,开发态全功能) | readonly(审计面:画布只读+无编辑动作) */
+  /** edit(开发态全功能) | readonly(缺省,审计面:画布只读+无编辑动作) */
   mode?: DesignerMode
   /** 深链定义 code:挂载后直接打开(缺省=定义列表) */
   definitionCode?: string | null

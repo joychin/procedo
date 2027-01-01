@@ -23,11 +23,26 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     ...init,
   })
   const text = await resp.text()
-  const body = text ? JSON.parse(text) : null
+  let body: any = null
+  if (text) {
+    try {
+      body = JSON.parse(text)
+    } catch {
+      // 网关错误页/代理 502 可能是 HTML：不能先 JSON.parse 再判 ok——
+      // 否则语法错误会盖掉真实状态码。JSON 响应体却解析失败时才直接报错。
+      if (resp.ok) throw new Error(`响应不是 JSON（HTTP ${resp.status}）：${text.slice(0, 120)}`)
+    }
+  }
   if (!resp.ok) {
     const detail = body?.detail
-    const err = new Error(typeof detail === 'string' ? detail : JSON.stringify(detail ?? resp.statusText))
-    ;(err as any).payload = detail
+    const message =
+      typeof detail === 'string'
+        ? detail
+        : detail != null
+          ? JSON.stringify(detail)
+          : body?.error?.message || text.slice(0, 200) || resp.statusText
+    const err = new Error(message)
+    ;(err as any).payload = detail ?? body
     ;(err as any).status = resp.status
     throw err
   }

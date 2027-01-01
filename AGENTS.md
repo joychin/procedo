@@ -26,6 +26,7 @@ uv run python examples/ai_review_demo.py  # 自定义节点 demo
 # 设计器（开发模式）：后端是示例工程，引擎缺省进程内内存库，定义事实源=JSON 目录
 PROCEDO_DEFINITIONS_DIR=./examples PROCEDO_ORG=./examples/org.yaml \
   uv run uvicorn examples.web.app:app --port 8901
+# 可选：PROCEDO_DESIGNER_LIB=./designer/dist-lib 挂 /designer-demo（先 npm run build:lib）
 cd designer && npm ci && npm run dev      # 前端 http://localhost:5173，/api 代理到 8901
 ```
 
@@ -172,8 +173,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1888 通过（收集 1919，31 按 marker 默认排除）；示例四套件 307
-  （org_directory 38 / rest 181 / web 84 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
+- 测试规模：默认套件 1892 通过（收集 1923，31 按 marker 默认排除）；示例四套件 312
+  （org_directory 38 / rest 181 / web 89 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
@@ -209,6 +210,19 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   传阅已知悉 / 撤回）、动态发起表单（`/api/form-model`）。`GET /api/instance-detail/{id}` 追加 `pending`
   （未完结待办：会签待投名单 / 当前办理人）；桌面顶栏加「手机端」入口。测试守卫：移动壳逐字节副本、
   `mobile.js` 语法与不写死端点、自定义前缀下 `/m` 同源、生成项目 `/m` 可达。
+- **designer 子应用挂载集成（2027-01-01，未发版，模板版本 `5`→`6`）**：`examples/web` 增
+  `create_designer_app(engine)`——独立子 FastAPI；`app.mount("/designer", ...)` 后路由 / `app.state` /
+  `ProcedoError` 处理器隔离在子树内，不污染宿主。`create_app(designer_lib_dir=...)` / `PROCEDO_DESIGNER_LIB`
+  显式挂 `/designer-lib` 与 `/designer-demo`（删 `__file__.parents[2]` 猜仓库根；目录不存在直接报错）。
+  模板 E 新件 `app/procedo_designer.py`（示例 `examples/todo_center/procedo_designer.py` 逐字节副本）：
+  `mount_designer` 组合「子应用 + 前端产物 + 只读页面 `/designer-view?code=<code>`」，注册函数与产物目录由
+  宿主显式传入，两者都就位才下发 `BOOT.designer`；模板 H 新件 `static/designer/view.html`。
+  todo_center 桌面详情头 / 移动详情卡在 `BOOT.designer` 就位时渲染「查看流程图 ↗」（纯 URL 跳转，URL 只从
+  BOOT 取，不嵌 React / 不共享 store）；`examples/todo_center.create_app` 缺省挂设计器（仓库内 `examples/web`，
+  拷出后可用 `designer_register` 注入）。设计器前端：`apiBase` 口径修正为 `/api` **之前**的前缀（误写 `/api`
+  时 console.warn）、`configureDesigner` 每次从缺省值复位（修跨挂载粘滞）、非 JSON 错误体保留 HTTP 状态与
+  文本片段；顺带修 `examples/web/json_files.resolve_json_path` 根符号链接误判（macOS `/var`→`/private/var`，
+  内存库缺省草稿根曾把合法 code 报 400「路径越界」）。
 
 ## 下一步与挂账
 
@@ -220,10 +234,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
    钩子与事件顺序全部逐帧对齐；全量套件 + randomized 100 迭代 + edge 竞态 + examples 四套件 + 五道门全绿。
    `test_deep_chain_guard.py` 改钉「长链可跑完」（300 节点 × 栈上限 600、千节点），
    `RecursionError → EngineExecutionError` 兜底保留为残余递归最后防线（`ops.py` 注释同步）。
-2. **周边下一批：`designer` 子应用挂载集成**（2027-01-01 拍板 A 第二批，见
-   `docs/product/todo-center-mountable-design.md` §5）：独立子 FastAPI `app.mount("/designer", ...)`、
-   前端 `apiBase: '/designer'`、`dist-lib` 静态路径显式传入挂载（去掉 `__file__.parents[2]` 猜路径）、
-   修正 `apiBase` 误写示例，并接 `todo_center` 详情 → 只读设计器的 URL 跳转。
+2. ~~周边下一批：`designer` 子应用挂载集成~~ **已落地（2027-01-01，见上「当前快照」；设计稿
+   `docs/product/todo-center-mountable-design.md` §5 已改为落地实录）**。下一步周边方向待拍板（暂无挂账）。
 3. **`person_key` 归一批**（2026-12-31 拍板进 backlog、暂不改运行代码）：`unclaim` 认领人核对、
    换棒 `handled_assignees` 过滤、`serial_roster_of` 回填 / 席位去重的拼写敏感问题。
 4. 口头挂账（未落设计文档）：批量审批进 0.6.0（发版是否等它就绪未拍，见同步异步实施方案 §6「方案外未拍」）；`tasks/` 改名暂缓。

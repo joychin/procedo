@@ -1752,3 +1752,25 @@ bytes 写进 JSON 列 flush 时报 `not JSON serializable`，SQLite 测不出—
 **验证**：默认 1912（另同步上批 `e7a870b` 已增但未进快照的 31 条基线差）、示例四套件 307、randomized 3、needs_http 6 全绿，
 模板生成项目自带 conformance 测试绿，pytest / ruff check / ruff format --check / mypy / lint-imports 五道门全绿，`uv.lock` 未改写。
 
+**designer 子应用挂载集成（2027-01-01，周边落地顺序拍板 A 第二批）**：接上批「下一批＝designer 子应用挂载」。先复核拍板文档
+§1 记录的断层：直接 `register_designer_routes(宿主 app, ...)` 会覆盖宿主 `ProcedoError` 映射（409 `{"error":...}` 变 422
+`{"detail":...}`）与 `app.state.engine`，所以本批把「独立子应用」定为唯一推荐接法：`examples/web.app.create_designer_app(engine)`
+返回子 FastAPI，宿主 `app.mount('/designer', ...)`，/api 路由、state、异常表全部隔离。前端 apiBase 口径统一为「/api 之前的前缀」：
+`api.ts` 的 URL 自带 `/api/...`，同域根留空、挂 `/designer` 传 `'/designer'`；`embed.tsx` 注释与 SKILL 的 `'/api'` 误写修正，
+`configureDesigner` 改为每次从缺省值复位（修 2026-12-28 review 记的跨挂载粘滞）并给 `apiBase` 以 `/api` 结尾的误写加 console.warn；
+`api.ts` 遇网关 HTML 错误页不再先 `JSON.parse` 盖掉真实状态码。`create_app` 的 dist-lib 托管改为显式 `designer_lib_dir` /
+`PROCEDO_DESIGNER_LIB`（删 `__file__.parents[2]` 猜仓库根，目录不存在抛 `ProcedoError`）。为让宿主接线可复制，模板新增 E 件
+`app/procedo_designer.py`（`mount_designer`：子应用 + `/designer-lib` 静态 + `static/designer/view.html` 渲染的
+`/designer-view?code=<code>`；注册函数/产物目录都显式传入，两者都就位才返回 `BOOT.designer`，避免死入口），示例
+`examples/todo_center/procedo_designer.py` 逐字节同步；`static/designer/view.html` 标 H，模板/示例逐字节。todo_center 桌面详情头
+`docHeaderHtml` 与移动详情卡 `detailHeadHtml` 在 `BOOT.designer` 就位时渲染「查看流程图 ↗」，URL 只从 BOOT 取
+（`app.js`/`mobile.js` 不写死 `/designer-view`）；示例 `create_app` 缺省挂设计器（仓库内 `examples/web`，`designer_register`
+可注入；脚本方式启动时把仓库根补进 sys.path）。模板版本 5→6，`API_VERSION` 与公开面 107 符号不变。
+**实施中撞到的真缺陷**：内存库 + 未配定义目录时缺省草稿根取 `tempfile.mkdtemp()` 原始路径，macOS `/var`→`/private/var`
+符号链接下 `(root/name).resolve().parent != root`，`GET /api/definitions/<合法 code>` 被报 400「路径越界」；`resolve_json_path`
+改为先归一 root 再比较（新增 `test_web_files.py` 符号链接根回归）。
+**验证**：默认套件 1892（收集 1923，31 默认排除；+4：子应用 + BOOT + 只读页、无产物不出链接、`designer=False`、生成项目接线）、
+示例四套件 312（web 89，+5：4 子应用/产物/坏目录 + 1 符号链接根）、randomized 3；ruff check/format、mypy、lint-imports 五道门全绿；
+`cd designer && npm run build:lib` 绿；Playwright 实测 todo_center 桌面/移动详情「查看流程图」链接
+`href=/designer-view?code=expense_claim`，页面加载只读设计器（顶栏「只读·发布版」、v1 已发布、画布六节点），console 仅 favicon 404。
+

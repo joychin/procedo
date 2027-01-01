@@ -653,15 +653,22 @@ designer（React Flow 画布：流程图、实例令牌链、时间线、路由�
 **源码分发**——仓库 `designer/` 目录就是全部源码，直接拷进你的应用改造（它是给
 开发者改的，不是装的黑盒）。接法两步：
 
-1. 后端把设计器 API 面挂进你的 FastAPI：
-   设计器后端为示例工程（不在 wheel）：先 `procedo assets fetch` 取 sdist 或拷 `examples/web/` 进宿主，再 `from <拷贝包>.app import register_designer_routes` 挂载
-   （与你装配好的引擎同源——自定义函数/节点全跟着走）；
-2. 前端 `mountProcedoDesigner('#el', { apiBase: '/api', mode: 'readonly', definitionCode: 'expense_claim' })`
-   （`designer/src/embed.tsx`；`readonly` 是缺省安全态）。
+1. 后端把设计器 API 挂成独立子应用：
+   设计器后端为示例工程（不在 wheel）：先 `procedo assets fetch` 取 sdist 或拷 `examples/web/` 进宿主，再
+   `from <拷贝包>.app import create_designer_app; app.mount('/designer', create_designer_app(engine))`
+   （与你装配好的引擎同源——自定义函数/节点全跟着走；路由 / `app.state` / 错误处理器隔离在 `/designer`
+   子树内，不覆盖宿主自己的错误映射与 state；直接 `register_designer_routes(宿主 app, ...)` 会覆盖它们）；
+2. 前端 `mountProcedoDesigner('#el', { apiBase: '/designer', mode: 'readonly', definitionCode: 'expense_claim' })`
+   （`designer/src/embed.tsx`；`readonly` 是缺省安全态）。**`apiBase` 是 `/api` 之前的前缀**——`api.ts`
+   各 URL 自带 `/api/...`：同域根路径留空 `''`，API 挂在 `/designer` 就传 `'/designer'`（实际请求
+   `/designer/api/...`），传 `'/api'` 会拼成 `/api/api/...`。
 
 三条边界须知（`register_designer_routes` docstring 同文）：设计器的**模拟实例写宿主库**，
-不想要就传一个内存引擎给它；CORS 与鉴权归宿主中间件；前端要自己 `npm run build:lib`
-或直接以 Vite 源码方式集成。
+不想要就传一个内存引擎给它；CORS 与鉴权归宿主中间件（`readonly` 是 UI 模式不是鉴权）；
+前端产物用 `npm run build:lib`（或 sdist 内预构建的 `designer/dist-lib/`）由宿主**显式**挂静态目录。
+脚手架模板的 `app/procedo_designer.py` 已把「子应用 + 产物挂载 + 只读页面 `/designer-view?code=<code>` +
+待办详情入口」收成一个 `mount_designer`，产物目录用 `PROCEDO_DESIGNER_LIB` 指定；参考实现
+`examples/todo_center` 的详情页即带「查看流程图」链接。
 
 
 ## 周边工程怎么取（待办中心 / designer / 脚手架）

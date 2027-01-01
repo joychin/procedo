@@ -12,9 +12,9 @@
     PROCEDO_DEFINITIONS_DIR=./examples PROCEDO_ORG=./examples/org.yaml \
         uv run uvicorn examples.web.app:app
 
-    # 宿主挂载（自己装配好引擎——扩展点全跟引擎走）：
-    from examples.web.app import register_designer_routes
-    register_designer_routes(app, engine, definitions_dir=None)
+    # 宿主挂载（自己装配好引擎——扩展点全跟引擎走；子应用隔离宿主 state/错误映射）：
+    from examples.web.app import create_designer_app
+    app.mount("/designer", create_designer_app(engine, definitions_dir=None))
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from .preview_routes import register_preview_routes
 from .scenario_routes import register_scenario_routes
 
 # "app" 为惰性属性(模块 __getattr__ 按需创建,import 无副作用),不在 __all__
-__all__ = ["create_app", "register_designer_routes"]
+__all__ = ["create_app", "create_designer_app", "register_designer_routes"]
 
 DEFAULT_DB = ":memory:"
 
@@ -119,12 +119,41 @@ def register_designer_routes(
         return {"status": "ok"}
 
 
+def create_designer_app(
+    engine: ProcessEngine,
+    *,
+    definitions_dir: str | Path | None = None,
+    vocabulary_source: str | None = None,
+    drafts_dir: str | Path | None = None,
+) -> FastAPI:
+    """创建可挂载的设计器子应用：``app.mount("/designer", create_designer_app(engine, ...))``。
+
+    与直接 ``register_designer_routes(宿主 app, ...)`` 的区别是**隔离**：路由、``app.state``
+    （engine / drafts / db_url）与 ``ProcedoError`` 异常处理器都落在子应用里，宿主的
+    错误映射（如 409 ``{"error": ...}``）与 ``app.state.engine`` 不被覆盖。
+
+    前端把 ``apiBase`` 配成挂载前缀（如 ``'/designer'``，实际请求 ``/designer/api/...``）。
+    若干边界与 :func:`register_designer_routes` 相同：模拟实例写传入引擎的库；CORS /
+    鉴权 / 生命周期归宿主；``readonly`` 是 UI 模式不是鉴权，写端点须由宿主网关拦截。
+    """
+    sub = FastAPI(title="procedo designer API", version=procedo.__version__)
+    register_designer_routes(
+        sub,
+        engine,
+        definitions_dir=definitions_dir,
+        vocabulary_source=vocabulary_source,
+        drafts_dir=drafts_dir,
+    )
+    return sub
+
+
 def create_app(
     db_file: str | Path | None = None,
     *,
     definitions_dir: str | Path | None = None,
     vocabulary: ExpressionFunctions | None = None,
     drafts_dir: str | Path | None = None,
+    designer_lib_dir: str | Path | None = None,
 ) -> FastAPI:
     """创建独立进程应用。
 
@@ -144,6 +173,10 @@ def create_app(
     **不装配，任何用了自定义取人函数的流程在设计器里都跑不起来**（求值报未声明
     函数）。配了组织目录时缺省装 ``contrib.cel_vocabulary``——与 contrib 文档里
     给宿主的写法一致；其余情况要求显式给，不偷偷补一套。
+
+    ``designer_lib_dir``（或 ``PROCEDO_DESIGNER_LIB``）：``npm run build:lib`` 产出的
+    前端产物目录。显式给了才挂 ``/designer-lib`` 与只读嵌入示例页 ``/designer-demo``——
+    **不按文件位置猜仓库根**（拷到宿主项目后猜路径必错）。
     """
     # PROCEDO_DB 是宿主运行时的库；设计器有意不读它。设了就是误用——
     # 明说一句，别让人以为自己的运行库被设计器碰了。
@@ -187,14 +220,19 @@ def create_app(
             allow_headers=["*"],
         )
 
-    # 插件库托管（单进程 demo 模式）：designer/dist-lib 存在时挂载——
-    # 先 `npm run build:lib`，再起服务即得 /designer-demo 只读嵌入示例页
-    # 仓库内演示便利：dist-lib 存在才挂；拷到宿主项目无此目录时自动跳过
-    lib_dir = Path(__file__).resolve().parents[2] / "designer" / "dist-lib"
-    if lib_dir.is_dir():
+    # 插件库托管（单进程 demo 模式）：前端产物目录**显式**给（参数 > 环境变量），
+    # 不按 __file__ 猜仓库根——修前靠 parents[2] 定位，拷到宿主项目必错。
+    raw_lib = designer_lib_dir or os.environ.get("PROCEDO_DESIGNER_LIB")
+    if raw_lib:
+        lib_dir = Path(raw_lib).expanduser().resolve()
+        if not lib_dir.is_dir():
+            raise ProcedoError(
+                f"设计器前端产物目录不存在：{lib_dir}（先 `cd designer && npm run build:lib`，"
+                "或指向 sdist 里的 designer/dist-lib）"
+            )
         from fastapi.staticfiles import StaticFiles
 
-        app.mount("/designer-lib", StaticFiles(directory=lib_dir), name="designer-lib")
+        app.mount("/designer-lib", StaticFiles(directory=str(lib_dir)), name="designer-lib")
 
         @app.get("/designer-demo", response_class=HTMLResponse)
         def designer_demo(code: str | None = None) -> str:

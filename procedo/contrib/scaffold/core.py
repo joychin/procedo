@@ -224,7 +224,9 @@ def create_project(
             f"后拷 ./procedo-src/designer/，或 git clone --depth 1 --branch v{src_ver} "
             "https://github.com/joychin/procedo。"
             "版本读源 designer/package.json；只读嵌入需 npm install && npm run build:lib"
-            "（或直接用 sdist 内预构建的 dist-lib）。"
+            "（或直接用 sdist 内预构建的 dist-lib）；模板 app/procedo_designer.py 的"
+            " mount_designer 已备好子应用/只读页面接线——把 dist-lib 目录设"
+            " PROCEDO_DESIGNER_LIB 并挂上设计器后端即启用。"
         )
 
     write_lock(target_path, lock)

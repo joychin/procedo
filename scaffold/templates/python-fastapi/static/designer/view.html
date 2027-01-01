@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流程图 · 只读审计</title>
+<link rel="stylesheet" href="__DESIGNER_LIB_PREFIX__/procedo-designer.css">
+<style>html, body, #designer-root { margin: 0; height: 100%; }</style>
+</head>
+<body>
+<div id="designer-root"></div>
+<script type="module">
+  import { mountProcedoDesigner } from '__DESIGNER_LIB_PREFIX__/procedo-designer.es.js'
+  // 只读审计页：深链 code 来自待办详情；apiBase 是挂载前缀（前端 URL 自带 /api/...）。
+  const code = new URLSearchParams(location.search).get('code')
+  mountProcedoDesigner('#designer-root', {
+    apiBase: '__DESIGNER_API_BASE__',
+    mode: 'readonly',
+    definitionCode: code || null,
+  })
+</script>
+</body>
+</html>

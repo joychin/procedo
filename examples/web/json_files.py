@@ -45,8 +45,12 @@ def resolve_json_path(root: Path, file_name: str) -> Path:
         raise HTTPException(status_code=400, detail=f"非法文件名：{file_name!r}")
     if not file_name.endswith(FILE_SUFFIX):
         raise HTTPException(status_code=400, detail=f"只接受 {FILE_SUFFIX} 文件：{file_name!r}")
-    path = (root / file_name).resolve()
-    if path.parent != root:
+    # 根也要归一再比较：macOS /var → /private/var 是符号链接，临时草稿根若原样
+    # 取 mkdtemp 路径，(root/name).resolve() 的 parent 永不等于未归一的 root，
+    # 合法草稿文件名会被误判「路径越界」（内存库 + 未配定义目录时的缺省路径）。
+    resolved_root = root.resolve()
+    path = (resolved_root / file_name).resolve()
+    if path.parent != resolved_root:
         raise HTTPException(status_code=400, detail=f"路径越界：{file_name!r}")
     return path
 

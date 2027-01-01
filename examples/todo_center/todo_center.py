@@ -9,7 +9,9 @@
   ``input``/``form_layout`` 拼装、实例详情业务字段合并与 HTML 壳渲染；
 - 同目录 ``procedo_host.py`` 是 **E 引擎路由模块**，与脚手架模板 ``app/procedo_host.py``
   逐字节一致（守卫测试禁止两份漂移），提供 ``build_router`` / ``install_error_handlers``；
-- ``static/todo-center/`` 与 ``static/pui/`` 是外置前端页面与共享 UI 基座。
+- 同目录 ``procedo_designer.py`` 是 **E 设计器挂载助手**（与模板 ``app/procedo_designer.py``
+  逐字节一致）：宿主显式传入设计器后端注册函数与前端产物目录，挂出只读设计器；
+- ``static/todo-center/``、``static/designer/`` 与 ``static/pui/`` 是外置前端页面与共享 UI 基座。
 
 待办中心六条契约（逐条落实，测试 tests/test_todo_center_example.py）：
 1. 待办按登录人过滤；2. 按钮只取 available_actions；3. 候选池先 claim 再办；
@@ -22,6 +24,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import math
+import sys
 import tempfile
 from collections.abc import Callable
 from datetime import datetime
@@ -151,6 +154,30 @@ def _host_module() -> Any:
     return module
 
 
+def _designer_module() -> Any:
+    """加载同目录设计器挂载助手（E 模块，与模板逐字节一致）。"""
+    path = Path(__file__).resolve().with_name("procedo_designer.py")
+    spec = importlib.util.spec_from_file_location("todo_center_procedo_designer", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _default_designer_register() -> Callable[[FastAPI, ProcessEngine], Any] | None:
+    """仓库内默认设计器后端（examples/web）；参考实现拷出后可用 designer_register 注入。"""
+    # 以脚本方式运行（python examples/todo_center/todo_center.py）时 sys.path[0] 是脚本目录，
+    # 仓库根不在路径上——先补上，否则同一文件两种启动方式一边有设计器一边没有。
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / "examples" / "web" / "app.py").is_file() and str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    try:
+        from examples.web.app import register_designer_routes
+    except ImportError:
+        return None
+    return register_designer_routes
+
+
 def _current_user(request: Request) -> str:
     user = request.query_params.get("as") or request.headers.get("X-Actor") or ""
     if user not in ORG["users"]:
@@ -163,7 +190,10 @@ def _iso(moment: datetime | None) -> str:
 
 
 def _render_page(
-    api_prefix: str, normalize_prefix: Callable[[str], str], page: str = "index.html"
+    api_prefix: str,
+    normalize_prefix: Callable[[str], str],
+    page: str = "index.html",
+    designer: dict[str, str] | None = None,
 ) -> str:
     prefix = normalize_prefix(api_prefix)
     boot = {
@@ -191,6 +221,7 @@ def _render_page(
             "form_model": "/api/form-model",
             "instance_detail": "/api/instance-detail",
         },
+        "designer": designer,
     }
     boot_json = json.dumps(boot, ensure_ascii=False).replace("<", "\\u003c")
     html = (STATIC_DIR / "todo-center" / page).read_text(encoding="utf-8")
@@ -204,9 +235,19 @@ def create_app(
     api_prefix: str = "/api",
     engine: ProcessEngine | None = None,
     current_user: Callable[[Request], str] | None = None,
+    designer: bool = True,
+    designer_register: Callable[[FastAPI, ProcessEngine], Any] | None = None,
+    designer_lib_dir: str | Path | None = None,
+    designer_api_prefix: str = "/designer",
 ) -> FastAPI:
-    """组装 H 应用；传入外部 ``engine`` 时调用方负责已部署流程与引擎生命周期。"""
+    """组装 H 应用；传入外部 ``engine`` 时调用方负责已部署流程与引擎生命周期。
+
+    ``designer``（缺省开）把设计器挂成独立子应用 ``/designer``，详情页出现「查看流程图」
+    只读入口；``designer_register`` 缺省用仓库内 ``examples/web``，参考实现拷出后由宿主注入；
+    ``designer_lib_dir``（或 ``PROCEDO_DESIGNER_LIB``）是前端产物目录，没有则不挂页面/链接。
+    """
     host = _host_module()
+    designer_host = _designer_module()
     if engine is None:
         work = Path(db_dir or tempfile.mkdtemp(prefix="todo_center_"))
         org = StaticOrgDirectory.from_dict(ORG)
@@ -331,18 +372,39 @@ def create_app(
 
     @app.get("/")
     def index() -> HTMLResponse:
-        return HTMLResponse(_render_page(api_prefix, host.normalize_api_prefix))
+        return HTMLResponse(
+            _render_page(api_prefix, host.normalize_api_prefix, designer=designer_boot)
+        )
 
     @app.get("/m")
     def mobile_page() -> HTMLResponse:
         """移动端 H5 入口（同一 BOOT / 同一 JSON 端点，仅页面壳不同）。"""
-        return HTMLResponse(_render_page(api_prefix, host.normalize_api_prefix, "mobile.html"))
+        return HTMLResponse(
+            _render_page(
+                api_prefix, host.normalize_api_prefix, "mobile.html", designer=designer_boot
+            )
+        )
 
     host.install_error_handlers(app)
     app.include_router(
         host.build_router(active_engine, auth, allow_withdraw=allow_withdraw, api_prefix=api_prefix)
     )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    register = designer_register
+    if designer and register is None:
+        register = _default_designer_register()
+    designer_boot = (
+        designer_host.mount_designer(
+            app,
+            active_engine,
+            register_routes=register,
+            lib_dir=designer_lib_dir,
+            static_dir=STATIC_DIR,
+            api_prefix=designer_api_prefix,
+        )
+        if designer
+        else None
+    )
     return app
 
 

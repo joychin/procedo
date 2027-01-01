@@ -9,9 +9,9 @@ React + TypeScript + React Flow 实现的 procedo 流程界面。定位(2026-10-
 
 ```
 ┌──────────────┐  PUT/POST(JSON)   ┌───────────────────┐   四服务    ┌────────────┐
-│  designer/   │ ────────────────→ │ procedo/contrib/web │ ─────────→ │  引擎内核   │
-│  React Flow  │ ←──────────────── │  (薄 FastAPI 传输层)│            │ repository  │
-│  纯视图+编辑  │  JSON(Spec/Issues)│  无业务逻辑         │            │ validate…   │
+│  designer/   │ ────────────────→ │ examples/web      │ ─────────→ │  引擎内核   │
+│  React Flow  │ ←──────────────── │ (薄 FastAPI 传输层)│            │ repository  │
+│  纯视图+编辑  │  JSON(Spec/Issues)│ 无业务逻辑         │            │ validate…   │
 └──────────────┘                   └───────────────────┘            └────────────┘
 ```
 
@@ -41,16 +41,20 @@ npm run dev        # http://localhost:5173,/api 代理到 8901
 取人函数的流程连模拟都跑不起来(求值报未声明函数)。原则:**扩展跟着引擎走,
 不跟着面走**。
 
-**宿主挂载(推荐,零配置)**——自己装配好引擎,一行挂上,函数/handler/自定义节点
-全跟引擎来,不需要再配任何东西:
+**宿主挂载(推荐,零配置)**——自己装配好引擎,挂上独立子应用,函数/handler/自定义节点
+全跟引擎来,且设计器的路由 / `app.state` / `ProcedoError` 处理器都隔离在 `/designer`
+子树内,不覆盖宿主自己的错误映射与 state:
 
 ```python
 # 设计器后端为示例工程（不在 wheel），拷入宿主后按实际包路径导入
-from examples.web.app import register_designer_routes
-register_designer_routes(app, engine)   # 宿主 FastAPI + 宿主引擎
+from examples.web.app import create_designer_app
+
+designer_app = create_designer_app(engine, definitions_dir=...)  # 独立子 FastAPI
+app.mount('/designer', designer_app)                             # 前端 apiBase 传 '/designer'
 ```
 
 注意:模拟实例会写传入引擎的库(simulated 隔离);CORS/鉴权/生命周期归宿主。
+`readonly` 只是前端的 UI 模式——设计器 API 的写端点零鉴权，凭据与拦截归宿主网关。
 
 **独立进程**——`PROCEDO_SETUP=模块` 一次配齐四钩子(全可选):
 
@@ -174,10 +178,29 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
 </script>
 ```
 
-- 配置面:`apiBase`(API 前缀,同域留空) / `mode: 'edit' | 'readonly'`(缺省 readonly:
+- 配置面:`apiBase` / `mode: 'edit' | 'readonly'`(缺省 readonly:
   画布不可编辑、调色板/属性面板/保存/发布隐藏,保留试运行与场景) /
   `definitionCode`(深链直开)。
-- 单进程 demo:dist-lib 存在时引擎自动托管,`/designer-demo?code=xxx` 即嵌入示例页。
+  **`apiBase` 是 `/api` 之前的前缀**——`api.ts` 里每个请求 URL 自带 `/api/...`：
+  同域根路径留空 `''`；宿主把设计器 API 挂在子路径（或 `app.mount('/designer', designer_app)`）
+  时传 `'/designer'`（实际请求 `/designer/api/...`）。传 `'/api'` 会拼成 `/api/api/...`，
+  `configureDesigner` 会对这种误写打 console.warn。每次配置都从缺省值复位，不沿用上次挂载的配置。
+- 宿主子应用挂载（不污染宿主 state / 错误映射 / 路由）：
+
+  ```python
+  from fastapi import FastAPI
+  from examples.web.app import create_designer_app   # 或 register_designer_routes(designer_app, engine, ...)
+
+  designer_app: FastAPI = create_designer_app(engine, definitions_dir=...)  # 独立子 FastAPI
+  app.mount('/designer', designer_app)                                       # 设计器 API → /designer/api/...
+  app.mount('/designer-lib', StaticFiles(directory=lib_dir))                 # 前端产物目录显式传入
+  # 页面：mountProcedoDesigner(el, { apiBase: '/designer', mode: 'readonly', definitionCode })
+  ```
+
+  `readonly` 是 UI 模式，不是鉴权——设计器 API 的写端点由宿主网关注入凭证与拦截。
+- 单进程 demo：`PROCEDO_DESIGNER_LIB=./designer/dist-lib` 时 `examples.web.app:create_app`
+  显式挂载该目录到 `/designer-lib` 并提供 `/designer-demo?code=xxx` 嵌入示例页（不设则自动跳过，
+  不猜路径）。
 - 契约纪律:扩展消费的 `/api` 面由 `tests/test_web_api_surface.py` 冻结(增删=显式动作)。
 
 ## 目录

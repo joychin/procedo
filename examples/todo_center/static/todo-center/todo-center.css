@@ -25,6 +25,9 @@ body.procedo-ui { margin: 0; background: var(--pui-bg); }
 }
 .procedo-ui .tc-link-btn:hover { border-color: var(--pui-brand-line); color: var(--pui-brand); }
 .procedo-ui .tc-link-btn .pui-icon { color: currentColor; }
+/* 详情头「查看流程图」：只读设计器的 URL 入口（BOOT.designer 就位才渲染） */
+.procedo-ui .tc-flow-link { color: var(--pui-brand); font-size: 12px; text-decoration: none; }
+.procedo-ui .tc-flow-link:hover { text-decoration: underline; }
 .procedo-ui .tc-login-hint { font-size: 12.5px; color: var(--pui-sub); }
 .procedo-ui .tc-user-select { width: 196px; height: 30px; font-size: 13px; }
 

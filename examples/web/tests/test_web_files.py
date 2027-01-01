@@ -10,9 +10,11 @@ import json
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from examples.web.app import create_app
+from examples.web.json_files import resolve_json_path
 from procedo.api import load_definition
 
 EXAMPLES = Path(__file__).resolve().parents[2]
@@ -328,3 +330,21 @@ def test_demo_page_escapes_script_close_tag() -> None:
     page = _demo_page(malicious)
     assert "</script><img" not in page
     assert "\\u003c/script\\u003e" in page
+
+
+def test_resolve_json_path_normalizes_symlinked_root(tmp_path: Path) -> None:
+    """草稿根的符号链接（macOS /var → /private/var）不得让合法文件名被判越界。
+
+    回归来源：todo_center 详情 → 只读设计器（2027-01-01）——内存库且未配定义目录时，
+    缺省草稿根取 mkdtemp 原始路径，未归一时 ``(root/name).resolve().parent != root``，
+    ``GET /api/definitions/<合法 code>`` 被误报 400「路径越界」。
+    """
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    path = resolve_json_path(link, "expense_claim.json")
+    assert path.parent == real.resolve()
+    with pytest.raises(HTTPException) as excinfo:
+        resolve_json_path(link, "../escape.json")
+    assert excinfo.value.status_code == 400

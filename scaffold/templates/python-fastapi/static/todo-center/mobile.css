@@ -288,6 +288,11 @@
   margin: 10px 0 4px; font-variant-numeric: tabular-nums; word-break: break-all;
 }
 .tc-mobile .dt-meta { font-size: 12.5px; color: var(--pui-sub); line-height: 1.6; }
+.tc-mobile .dt-flow { margin-top: 6px; }
+.tc-mobile .dt-flow-link {
+  display: inline-flex; align-items: center; min-height: 36px;
+  color: var(--pui-brand); font-size: 13px; text-decoration: none;
+}
 
 /* 横向步骤条（当前节点右侧线灰、左侧已完成绿） */
 .tc-mobile .steps { display: flex; padding-top: 2px; }
