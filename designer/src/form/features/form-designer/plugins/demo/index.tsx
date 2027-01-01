@@ -186,7 +186,7 @@ const sectionNote: ControlPlugin = {
   version: '1.0.0',
   dataItem: false,
   fullRow: true,
-  defaults: { text: '这里可以写一段说明，不占用数据项。', tone: 'info' },
+  defaults: { text: '这里可以写一段说明，不占用字段。', tone: 'info' },
   properties: [
     {
       title: '说明内容',

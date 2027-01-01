@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesigner } from '../model/designerStore';
+import { useWorkspace } from '@/data/workspaceStore';
 import { fromDsl, reviewImportedDoc } from '../dsl/fromDsl';
 import { migrateDsl } from '../dsl/migrate';
 import { toDsl, toDslJson } from '../dsl/toDsl';
@@ -36,8 +37,15 @@ export function DslDrawer({ open, onClose }: { open: boolean; onClose: () => voi
   const nodeCount = useMemo(() => Object.keys(controls).length, [controls]);
   const pluginAlert = exported.dsl.plugins?.length ?? 0;
 
-  // 运行时表单产物（与保存时写进表单记录 compiled 的是同一个纯函数）
-  const compiled = useMemo(() => compileForm({ attributes, controls, layout }), [attributes, controls, layout]);
+  // 运行时表单产物（与保存时写进表单记录 compiled 的是同一个纯函数）。
+  // 带上 schema 的字段（模型字段 / 旧口径表单数据项）：字段级必填、默认值同样生效
+  const schemaItems = useWorkspace(
+    useShallow((s) => s.workspace.dataItems.filter((item) => item.schemaCode === attributes.schemaCode)),
+  );
+  const compiled = useMemo(
+    () => compileForm({ attributes, controls, layout }, schemaItems),
+    [attributes, controls, layout, schemaItems],
+  );
   const runtimeText = useMemo(() => JSON.stringify(compiled, null, 2), [compiled]);
 
   const copy = useCallback(async () => {

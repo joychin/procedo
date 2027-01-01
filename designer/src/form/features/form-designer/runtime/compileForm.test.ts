@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FormControlType } from '@/spec/enums';
-import type { FormControl, SheetContent } from '@/spec/types';
+import type { DataItem, FormControl, SheetContent } from '@/spec/types';
 import { compileForm } from './compileForm';
 import { demoPlugins } from '../plugins/demo';
 import { registerControlPlugins } from '../plugins/registry';
@@ -269,5 +269,59 @@ describe('compileForm——必填与重复字段', () => {
     expect(out.input).toEqual({ type: 'object', properties: {}, required: [] });
     expect(out.form_layout.sections).toEqual([{ key: 'main', title: '', keys: [] }]);
     expect(out.diagnostics).toEqual([]);
+  });
+});
+
+describe('compileForm——模型字段级规则（接通运行时）', () => {
+  const field = (code: string, extra: Partial<DataItem> = {}): DataItem => ({
+    code,
+    schemaCode: 'expense',
+    name: code,
+    propertyType: 0,
+    isSystem: false,
+    ...extra,
+  });
+  const fields: DataItem[] = [
+    field('amount', { name: '报销金额', propertyType: 2, requiredFormula: 'true' }),
+    field('reason', { name: '报销事由', requiredFormula: '[amount] 大于等于 100', verifyFormula: '[reason] 不为空' }),
+    field('note', { name: '备注', defaultValue: '默认说明' }),
+  ];
+
+  it('字段级必填为静态 true → 控件没配也进 input.required（模型上配一次，所有表单生效）', () => {
+    const out = compileForm(
+      doc([control('amount', FormControlType.Number, { span: 12 })], [row('amount')]),
+      fields,
+    );
+    expect(out.input.required).toEqual(['amount']);
+    expect(out.diagnostics).toEqual([]);
+  });
+
+  it('默认值：控件没配回落字段默认值；控件配了以控件为准', () => {
+    const out = compileForm(
+      doc(
+        [
+          control('note', FormControlType.Text, { span: 12 }),
+          control('reason', FormControlType.Text, { span: 12, defaultValue: '手填' }),
+        ],
+        [row('note', 'reason')],
+      ),
+      fields,
+    );
+    expect(out.input.properties.note.default).toBe('默认说明');
+    expect(out.input.properties.reason.default).toBe('手填');
+  });
+
+  it('字段级条件必填 → 不静默猜测：不进 required，产出 conditional-required 告警', () => {
+    const out = compileForm(
+      doc([control('reason', FormControlType.Text, { span: 24 })], [row('reason')]),
+      fields,
+    );
+    expect(out.input.required).toEqual([]);
+    expect(out.diagnostics.map((d) => d.code)).toEqual(['conditional-required']);
+  });
+
+  it('不传字段（旧调用）行为不变：字段级必填不生效', () => {
+    const out = compileForm(doc([control('amount', FormControlType.Number, { span: 12 })], [row('amount')]));
+    expect(out.input.required).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import { App as AntdApp, Button } from 'antd';
 import { memo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
-import type { SheetContent, SheetViewType } from '@/spec/types';
+import type { DataItem, SheetContent, SheetViewType } from '@/spec/types';
 import { spanOf } from '../../model/layoutOps';
 import { useDataLocale } from '../../model/options';
 import { CustomStyleHost, formScopeClass } from '../../styles/CustomStyleHost';
@@ -20,12 +20,21 @@ import { createRuntime } from './runtimeStore';
  * 文档由调用方传进来（`doc`），不从设计器 store 里读：设计器预览传当前草稿，
  * 已发布版本预览传"DSL 编译出来的文档"。同一个渲染器吃两种来源，这正是解释器路线要的。
  */
-export function RuntimeForm({ doc, view }: { doc: SheetContent; view: SheetViewType }) {
+export function RuntimeForm({
+  doc,
+  view,
+  fields,
+}: {
+  doc: SheetContent;
+  view: SheetViewType;
+  /** 模型字段（字段级必填/校验规则）：传了就在预览里和控件级规则合并生效 */
+  fields?: readonly DataItem[];
+}) {
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
   const scope = formScopeClass(doc.attributes.code);
   // 预览期间文档不会变，取值状态每次进入预览新建一份
-  const [runtime] = useState(() => createRuntime(doc));
+  const [runtime] = useState(() => createRuntime(doc, fields));
 
   const submit = () => {
     const passed = runtime.getState().validate();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FormControlType } from '@/spec/enums';
-import type { FormControl } from '@/spec/types';
-import { computedValues, evaluateFormula, evaluateRule, initialValueOf, rulesOf } from './rules';
+import type { DataItem, FormControl } from '@/spec/types';
+import { computedValues, evaluateFormula, evaluateRule, fieldRulesByControl, initialValueOf, rulesOf } from './rules';
 
 const control = (key: string, type: FormControlType, options: Record<string, unknown> = {}): FormControl => ({ key, type, options });
 
@@ -98,5 +98,39 @@ describe('规则求值（可交互预览用）', () => {
     expect(rules2.note!.visible).toBe(false);
     expect(rules2.ro!.readonly).toBe(false);
     expect(rulesOf(controls, { a: '', b: 2 }).req!.required).toBe(false);
+  });
+});
+
+describe('模型字段级规则（必填/校验）与控件级合并', () => {
+  const field = (code: string, extra: Partial<DataItem> = {}): DataItem => ({
+    code,
+    schemaCode: 'expense',
+    name: code,
+    propertyType: 0,
+    isSystem: false,
+    ...extra,
+  });
+
+  it('fieldRulesByControl：按绑定字段编码索引（dataItemName 优先，否则控件 key）', () => {
+    const controls: Record<string, FormControl> = {
+      amount: control('amount', FormControlType.Number),
+      other: control('other', FormControlType.Number, { dataItemName: 'cost' }),
+    };
+    const fields = [
+      field('amount', { requiredFormula: 'true', verifyFormula: '[amount] 大于等于 1' }),
+      field('cost', { requiredFormula: 'true' }),
+    ];
+    const out = fieldRulesByControl(controls, fields);
+    expect(out.required).toEqual({ amount: 'true', other: 'true' });
+    expect(out.verify).toEqual({ amount: '[amount] 大于等于 1' });
+  });
+
+  it('rulesOf 合并：字段级必填条件为真时 required=true（控件自己没配也算）', () => {
+    const controls: Record<string, FormControl> = { a: control('a', FormControlType.Text) };
+    expect(rulesOf(controls, {}, { a: 'true' }).a!.required).toBe(true);
+    expect(rulesOf(controls, { b: 1 }, { a: '[b] 大于等于 5' }).a!.required).toBe(false);
+    expect(rulesOf(controls, { b: 6 }, { a: '[b] 大于等于 5' }).a!.required).toBe(true);
+    // 不传字段规则照旧
+    expect(rulesOf(controls, {}).a!.required).toBe(false);
   });
 });

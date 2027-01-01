@@ -330,11 +330,10 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
 「查看 DSL → 运行时产物」页签；业务模型区块（挂/换/解绑 + 同步 N 字段 + 全同步提示）；
 表单/模型加载失败态（错误文案 + 重试）。
 
-**遗留（已知不修，记录在案）**：
-- 「必填/显示/只读条件」仍是 procedo 的条件串编辑器（进阶用法）——模型字段的「必填」
-  没有一键开关，得在「必填条件」弹窗里配静态真值；后续可加简化开关。
-- 个别控件属性文案来自 spec/i18n 导出资产（如「绑定数据项编码」），未逐条改（资产不手改原则）。
-- 浏览器刷新回到流程空态（无 router/URL 状态，嵌包形态有意取舍）。
+**遗留（同日二批已修，见 §10）**：
+- ~~模型字段「必填」没有一键开关~~ → §10.1
+- ~~控件属性文案里的「数据项」~~ → §10.3 术语覆盖层
+- ~~浏览器刷新回到流程空态~~ → §10.4 刷新恢复（无 router 不变，用 localStorage 记位置）
 
 ## 9. 控件面板瘦身（2027-01-02）
 
@@ -351,4 +350,55 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
 据此过滤分组（`spec/form-palette.json` 是导出资产保持原样）；旧表单里已有的非白名单控件
 仍按原逻辑加载、渲染、编辑——只是面板不再提供新建。守卫
 `designer/src/form/spec/palette.test.ts` 钉住面板清单与「假控件不进面板」。
+
+## 10. 遗留修复批（第七批，2027-01-02）
+
+### 10.1 模型字段「必填」一键开关
+
+- 模型详情字段表「必填」列：静态必填一个 Switch 切换（写 `requiredFormula: 'true'` / 清掉），
+  tooltip 说明条件必填去「属性 → 必填条件」配；系统字段不给开关（系统控件不进运行时产物）。
+- 新建字段弹窗加「必填」勾选（`requiredFormula='true'` 一起落盘）。
+
+### 10.2 模型字段级规则接通表单 / 运行时
+
+字段在模型上配一次（必填/默认值/校验规则），所有用它的表单与运行产物都生效——**编译期合并，
+不改写表单文档**：
+
+- **运行时产物**：`compileForm(doc, schemaFields?)`——字段级 `requiredFormula` 静态 `'true'`
+  与控件级取或进 `input.required`（字段级条件式只告警 `conditional-required` 不猜）；
+  默认值控件级优先、没配回落字段 `defaultValue`。`workspaceStore` 保存/发布/恢复版本三处
+  编译都传 `schemaFieldsFor(record)`（模型字段 + 旧口径表单数据项）；`DslDrawer` 实时编译同口径。
+- **可交互预览**：`RuntimeForm` 收 `fields`（设计器预览传 `useSchemaDataItems`、版本历史预览按
+  版本 schema 取）；`rules.ts` 加 `fieldRulesByControl`（控件 key → 字段级 required/verify 串）
+  + `rulesOf(controls, values, fieldRequired?)` 或合并；`runtimeStore` 校验先用控件级校验
+  规则、没配回落字段级 `verifyFormula`。模型上点必填 → 预览立刻红星 + 提交报「此项为必填项」。
+- **级联重算（冒烟撞出的真缺陷）**：模型字段一变（开关/属性/删除），`recompileModelForms`
+  立刻把该模型下所有表单的 `compiled` 重算并 PUT——否则改必填要等每张表单各自再保存一次
+  运行时产物才更新。实测：模型开关 → 该表单 `/api/forms/{code}/runtime` 立刻
+  `required: ['amount']`。
+
+### 10.3 术语覆盖层
+
+`ui/property/terminology.ts` 的 `relabel`：界面读取处把「数据项」字样替换成「字段」——
+覆盖属性面板标签（描述符里的「绑定数据项编码」→「绑定字段编码」等）与弹窗标题，**spec 导出
+资产原样不动**；另清 `FormulaEditor`（插入字段 / 公式错误文案）、demo 插件说明、
+`compileForm` 两条诊断文案。
+
+### 10.4 刷新恢复（上次所在模式 / 打开的对象）
+
+`src/sessionMemory.ts`（localStorage 两把键 `procedo.designer.shell.v1` / `flow.v1`，读出的值
+做形状校验，坏数据当没有；隐私模式写不进不拦）：
+- **shell**：模式 + 打开的表单/模型 code（`shellStore` 初始化读、每次切换写）——刷新后模型
+  详情 / 表单设计器直接回到原处；
+- **flow**：`App` 订阅 `defInfo` 变化记引用（文件按 `fileName`、库按 `code`，本地文件不记），
+  启动完成后重开；文件被删/模式变了静默落回空态。深链 `definitionCode` 优先；readonly 嵌入
+  不参与恢复。实测：模型详情刷新回详情、流程 04 刷新直接重开 `04_expense_claim.json`。
+
+### 10.5 验收（第七批）
+
+- 设计器 vitest **236**（+rules 2、compileForm 4、sessionMemory 3）；tsc 零错；build / build:lib 通过。
+- Python 代码未动（静态门 + 默认套件 2318 保持绿）。
+- Playwright 实测：模型详情必填开关 → 落盘 `requiredFormula:'true'`；表单预览出现必填星号、
+  提交报「此项为必填项」；开关来回切后 `/api/forms/{code}/runtime` 立刻 `required:['amount']`
+  （级联重算）；刷新回模型详情；流程打开 04 后刷新直接重开；系统字段必填列显示「—」。
 

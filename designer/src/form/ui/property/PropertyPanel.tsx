@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { relabel } from './terminology';
 import type { PropertyConduct } from '@/spec';
 import { PropertyTip, renderInput, tipOf } from './Inputs';
 import './property.css';
@@ -58,7 +59,7 @@ export function PropertyPanel({ groups, values, onChange, onPatch, onCommit, dis
             {group.items.map(({ key, descriptor }) => {
               const options = (descriptor.options ?? {}) as Record<string, unknown>;
               const required = !!(options.regexps as { required?: unknown } | undefined)?.required;
-              const label = descriptor.label ?? descriptor.title ?? key;
+              const label = relabel(descriptor.label ?? descriptor.title) ?? key;
               const tip = tipOf(descriptor);
               // 整行的说明文字这类字段没有标签，标签列也不画
               const hasLabel = descriptor.span !== 'full' || descriptor.label !== undefined || descriptor.title !== undefined || !!tip;

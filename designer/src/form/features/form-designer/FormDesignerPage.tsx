@@ -14,7 +14,7 @@ import { roundTripDoc } from './dsl/published';
 import { registerFormDesignerEditors } from './editors';
 import { demoPlugins } from './plugins/demo';
 import { registerControlPlugins } from './plugins/registry';
-import { pendingDataItems } from './model/dataItems';
+import { pendingDataItems, useSchemaDataItems } from './model/dataItems';
 import { createControl, defaultControlType } from './model/factory';
 import type { DropTarget } from './model/layoutOps';
 import { useDesigner } from './model/designerStore';
@@ -327,7 +327,7 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
                 <Button onClick={() => setPreview(null)}>{t('shell.designer.exitPreview')}</Button>
               </div>
               <div className={`fd-preview__stage fd-preview__stage--${preview}`}>
-                <DesignerPreview view={preview} />
+                <DesignerPreview view={preview} schemaCode={schemaCode} />
               </div>
             </div>
           ) : (
@@ -362,9 +362,11 @@ function ViewIcon({ icon, title }: { icon: string; title: string }) {
  * 单独一个组件是为了让"订阅 doc"只发生在预览期间——页面本身不能订阅 doc，
  * 否则每次编辑都会把整页（连同画布）带着重渲染。
  */
-function DesignerPreview({ view }: { view: SheetViewType }) {
+function DesignerPreview({ view, schemaCode }: { view: SheetViewType; schemaCode: string }) {
   const { t } = useTranslation();
   const doc = useDesigner((s) => s.doc);
+  // 模型字段级规则（必填/校验）：预览与运行时产物同口径合并生效
+  const fields = useSchemaDataItems(schemaCode);
   const { doc: previewDoc, diagnostics, fellBack } = useMemo(() => roundTripDoc(doc), [doc]);
   const warnings = diagnostics.filter((item) => item.level !== 'error');
   return (
@@ -373,7 +375,7 @@ function DesignerPreview({ view }: { view: SheetViewType }) {
       {!fellBack && warnings.length > 0 && (
         <Alert type="info" showIcon message={t('shell.designer.preview.dslWarnings')} description={warnings.map((item) => item.message).join('；')} />
       )}
-      <RuntimeForm doc={previewDoc} view={view} />
+      <RuntimeForm doc={previewDoc} view={view} fields={fields} />
     </>
   );
 }

@@ -14,7 +14,7 @@
  */
 
 import { FormControlType } from '@/spec/enums';
-import type { FormControl, SheetContent } from '@/spec/types';
+import type { DataItem, FormControl, SheetContent } from '@/spec/types';
 import { localize, normalizeOptionsSet } from '../model/options';
 import { boundDataItemName } from '../model/dataItems';
 import { isPluginType, pluginIdOf } from '../plugins/registry';
@@ -208,13 +208,16 @@ function subtableSchema(control: FormControl, controls: Record<string, FormContr
 
 // ---------- 编译 ----------
 
-export function compileForm(doc: SheetContent): CompiledForm {
+export function compileForm(doc: SheetContent, schemaFields?: readonly DataItem[]): CompiledForm {
   const diagnostics: RuntimeDiagnostic[] = [];
   const properties: Record<string, Record<string, unknown>> = {};
   const required: string[] = [];
   const fields: Record<string, RuntimeLayoutField> = {};
   const sections: Array<{ key: string; title: string; keys: string[] }> = [];
   const seen = new Set<string>();
+  // 模型字段（字段级规则）：字段级必填/默认值在这里和控件级合并——模型上配一次，
+  // 所有用这个字段的表单在运行时都生效
+  const fieldByCode = new Map((schemaFields ?? []).map((item) => [item.code, item]));
 
   const entries: Entry[] = [];
   walkRows(doc.layout, doc.controls, entries);
@@ -242,12 +245,12 @@ export function compileForm(doc: SheetContent): CompiledForm {
         level: 'warning',
         key,
         code: 'duplicate-field',
-        message: `「${title}」与前面的字段共用数据项 ${name}，重复的一份未编译`,
+        message: `「${title}」与前面的字段共用字段名 ${name}，重复的一份未编译`,
       });
       continue;
     }
 
-    const built = buildField(control, name, title, doc.controls, diagnostics);
+    const built = buildField(control, name, title, doc.controls, diagnostics, fieldByCode.get(name));
     if (!built) continue;
 
     seen.add(name);
@@ -282,25 +285,30 @@ interface BuiltField {
   props?: Record<string, unknown>;
 }
 
+const isStaticTrue = (value: unknown): boolean => typeof value === 'string' && value.trim() === 'true';
+const isConditional = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '' && value.trim() !== 'true' && value.trim() !== 'false';
+
 function buildField(
   control: FormControl,
   name: string,
   title: string,
   controls: Record<string, FormControl>,
   diagnostics: RuntimeDiagnostic[],
+  field?: DataItem,
 ): BuiltField | null {
-  // 必填：requiredFormula 只认静态 'true'；条件必填如实告警而不是猜测
-  let required = false;
-  const rule = control.options.requiredFormula;
-  if (typeof rule === 'string') {
-    const text = rule.trim();
-    if (text === 'true') required = true;
-    else if (text && text !== 'false') {
+  // 必填：控件级与模型字段级合并——任一静态 'true' 即必填；条件式如实告警而不是猜测
+  const controlRule = control.options.requiredFormula;
+  const fieldRule = field?.requiredFormula;
+  const required = isStaticTrue(controlRule) || isStaticTrue(fieldRule);
+  if (!required) {
+    const conditional = isConditional(controlRule) ? controlRule : isConditional(fieldRule) ? fieldRule : null;
+    if (conditional) {
       diagnostics.push({
         level: 'warning',
         key: control.key,
         code: 'conditional-required',
-        message: `「${title}」的必填是条件规则（${text}），input.required 只收静态必填——运行时不会标红星`,
+        message: `「${title}」的必填是条件规则（${conditional.trim()}），input.required 只收静态必填——运行时不会标红星`,
       });
     }
   }
@@ -316,7 +324,7 @@ function buildField(
         level: 'warning',
         key: control.key,
         code: 'empty-subtable',
-        message: `子表「${title}」没有可渲染的列（列须绑定数据项），不会出现在运行时表单里`,
+        message: `子表「${title}」没有可渲染的列（列须绑定字段），不会出现在运行时表单里`,
       });
     }
     return {
@@ -376,7 +384,9 @@ function buildField(
   }
 
   const property: Record<string, unknown> = { ...shape.schema, title };
-  const defaultValue = defaultValueFor(shape.schema.type, control.options.defaultValue);
+  // 默认值：控件级优先，没配时回落模型字段的默认值
+  let defaultValue = defaultValueFor(shape.schema.type, control.options.defaultValue);
+  if (defaultValue === undefined) defaultValue = defaultValueFor(shape.schema.type, field?.defaultValue);
   if (defaultValue !== undefined) property.default = defaultValue;
   return { property, widget: shape.widget, required };
 }

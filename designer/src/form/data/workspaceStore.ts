@@ -196,6 +196,30 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     return get().records.find((r) => schemaCodeOf(r) === schemaCode);
   }
 
+  /** 表单的字段全集（模型字段 + 旧口径表单自己的数据项）：编译与预览按字段级规则用 */
+  function schemaFieldsFor(record: FormRecord): DataItem[] {
+    const model = get().models.find((m) => m.code === schemaCodeOf(record));
+    return [...(model?.fields ?? []), ...record.data_items];
+  }
+
+  /** 模型字段变了：级联重算该模型下所有表单的运行时产物（compiled）并落盘。
+   *  字段级必填/默认值改了要立刻在运行时生效，不能等每张表单各自再保存一次。 */
+  async function recompileModelForms(modelCode: string): Promise<void> {
+    const forms = get().records.filter((r) => schemaCodeOf(r) === modelCode);
+    if (forms.length === 0) return;
+    const recompiled: FormRecord[] = [];
+    for (const form of forms) {
+      const record = JSON.parse(JSON.stringify(form)) as FormRecord;
+      record.compiled = compileForm(record.sheet.draft, schemaFieldsFor(record));
+      record.updated_at = new Date().toISOString();
+      await run(() => formApi.put(record));
+      recompiled.push(record);
+    }
+    const byCode = new Map(recompiled.map((r) => [r.code, r]));
+    const records = get().records.map((r) => byCode.get(r.code) ?? r);
+    set((state) => ({ records, workspace: assembleWorkspace(records, state.models) }));
+  }
+
   return {
     status: 'loading',
     error: null,
@@ -272,7 +296,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       await mutateRecord(code, (record) => {
         record.sheet.draft = JSON.parse(JSON.stringify(draft)) as SheetContent;
         // 运行时产物随草稿现算：宿主（todo_center 等）读 compiled 渲染表单
-        record.compiled = compileForm(record.sheet.draft);
+        record.compiled = compileForm(record.sheet.draft, schemaFieldsFor(record));
       });
     },
 
@@ -289,7 +313,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
           dsl,
         };
         record.sheet.history.push(published);
-        record.compiled = compileForm(record.sheet.draft);
+        record.compiled = compileForm(record.sheet.draft, schemaFieldsFor(record));
         record.sheet.published = {
           ...record.sheet.draft,
           version,
@@ -315,6 +339,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         }
         record.updated_at = new Date().toISOString();
         await putModel(record);
+        await recompileModelForms(schemaCode);
         return;
       }
       // 旧口径：表单记录自己的 data_items
@@ -338,6 +363,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         record.fields = record.fields.filter((i) => i.code !== code);
         record.updated_at = new Date().toISOString();
         await putModel(record);
+        await recompileModelForms(schemaCode);
         return;
       }
       const record = recordOfSchema(schemaCode);
@@ -364,7 +390,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         const hit = record.sheet.history.find((item) => item.version === version);
         if (!hit) throw new Error(`版本不存在：v${version}`);
         record.sheet.draft = JSON.parse(JSON.stringify(hit.content)) as SheetContent;
-        record.compiled = compileForm(record.sheet.draft);
+        record.compiled = compileForm(record.sheet.draft, schemaFieldsFor(record));
       });
     },
 

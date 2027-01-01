@@ -104,6 +104,11 @@ export function VersionsDrawer({
 
 function VersionPreview({ content }: { content: SheetContent }) {
   const { doc, diagnostics } = useMemo(() => roundTripDoc(content), [content]);
+  const schemaCode = content.attributes?.schemaCode ?? '';
+  // 字段级规则（模型字段）：预览同样合并生效
+  const fields = useWorkspace(
+    useShallow((s) => s.workspace.dataItems.filter((item) => item.schemaCode === schemaCode)),
+  );
   const warnings = diagnostics.filter((item) => item.level !== 'error');
   return (
     <div className="fd-versions__preview">
@@ -112,7 +117,7 @@ function VersionPreview({ content }: { content: SheetContent }) {
           {warnings.map((item) => item.message).join('；')}
         </Typography.Text>
       )}
-      <RuntimeForm doc={doc} view="web" />
+      <RuntimeForm doc={doc} view="web" fields={fields} />
     </div>
   );
 }

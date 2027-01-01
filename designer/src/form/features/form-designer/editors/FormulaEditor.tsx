@@ -46,7 +46,7 @@ export const FormulaEditor: ModalEditorComponent = ({ values, commit, fieldKey }
         <Select
           size="small"
           style={{ width: 220 }}
-          placeholder="插入数据项"
+          placeholder="插入字段"
           showSearch
           optionFilterProp="label"
           value={null}
@@ -94,7 +94,7 @@ function evaluate(formula: string, defaultValue: string): { ok: boolean; value?:
   if (!/^[\w\s{}().,!&|=<>"'+\-*/%?:[\]]*$/.test(formula)) return { ok: false, error: '包含不支持的字符' };
   const expr = formula.replace(/\{(\w+)\}/g, (_m, code: string) => `__v_${code}`);
   if (/\b(?!(?:true|false|null)\b)[A-Za-z_]/.test(expr.replace(/__v_\w+/g, ''))) {
-    return { ok: false, error: '公式里有未知标识符：数据项请用花括号包起来' };
+    return { ok: false, error: '公式里有未知标识符：字段请用花括号包起来' };
   }
   const names = [...formula.matchAll(/\{(\w+)\}/g)].map((m) => `__v_${m[1]}`);
   try {

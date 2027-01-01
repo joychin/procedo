@@ -13,6 +13,7 @@ import { i18n } from './form/app/i18n'
 import { useStore } from './store'
 import { designerConfig } from './config'
 import { useShell } from './shellStore'
+import { readFlow, writeFlow } from './sessionMemory'
 import { FormMode } from './FormMode'
 import { ModelMode } from './ModelMode'
 import { EmptyState } from './components/EmptyState'
@@ -134,11 +135,41 @@ export default function App() {
   const mode = useShell((s) => s.mode)
   const readonly = designerConfig.readonly()
   useEffect(() => {
-    void bootstrap()
+    const bootPrompt = bootstrap()
     // 深链:配置了 definitionCode 时挂载后直接打开该定义(审计插件常用入口)
     const code = designerConfig.definitionCode()
-    if (code) void useStore.getState().openDefinition(code)
-  }, [bootstrap])
+    if (code) {
+      void useStore.getState().openDefinition(code)
+    } else if (!readonly) {
+      // 刷新恢复(可用性批):上次开着流程的,启动完成后重开(文件按 fileName,库按 code;
+      // 文件被删/模式变了就静默落回空态,不弹错打扰)
+      void bootPrompt.then(async () => {
+        const saved = readFlow()
+        if (!saved || useStore.getState().spec) return
+        try {
+          if (saved.source === 'file' && saved.fileName) await useStore.getState().openFile(saved.fileName)
+          else if (saved.source === 'db') await useStore.getState().openDefinition(saved.code)
+        } catch {
+          /* 上次的流程不在了 → 留在空态 */
+        }
+      })
+    }
+    // 有打开/关闭流程动作时记下引用，供刷新恢复
+    if (readonly) return
+    return useStore.subscribe((state, prev) => {
+      if (state.defInfo === prev.defInfo) return
+      const info = state.defInfo
+      if (!info || info.source === 'local') {
+        writeFlow(null)
+        return
+      }
+      writeFlow({
+        source: info.source,
+        fileName: info.source === 'file' ? info.fileName : null,
+        code: info.code,
+      })
+    })
+  }, [bootstrap, readonly])
 
   // 只读审计形态(宿主嵌入缺省):没有表单模式,行为与迁移前完全一致
   if (readonly) return <FlowDesigner />

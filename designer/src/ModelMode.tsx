@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   App as AntdApp,
   Button,
+  Checkbox,
   Empty,
   Form,
   Input,
@@ -17,8 +18,10 @@ import {
   Popconfirm,
   Select,
   Space,
+  Switch,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
@@ -240,6 +243,7 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
   const model = useWorkspace((s) => s.models.find((m) => m.code === code) ?? null);
   const records = useWorkspace((s) => s.records);
   const removeDataItem = useWorkspace((s) => s.removeDataItem);
+  const upsertDataItems = useWorkspace((s) => s.upsertDataItems);
   const createForm = useWorkspace((s) => s.createForm);
   const updateModel = useWorkspace((s) => s.updateModel);
   const linkFlowModel = useWorkspace((s) => s.linkFlowModel);
@@ -363,8 +367,21 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
             },
             {
               title: '必填',
-              width: 70,
-              render: (_, item) => (item.requiredFormula === 'true' ? '是' : '—'),
+              width: 84,
+              render: (_, item) =>
+                item.isSystem ? (
+                  '—'
+                ) : (
+                  <Tooltip title="静态必填：任何用这个字段的表单里都必填（条件必填在「属性 → 必填条件」里配）">
+                    <Switch
+                      size="small"
+                      checked={item.requiredFormula === 'true'}
+                      onChange={(checked) =>
+                        void upsertDataItems(code, [{ ...item, requiredFormula: checked ? 'true' : undefined }])
+                      }
+                    />
+                  </Tooltip>
+                ),
             },
             {
               title: '默认值',
@@ -501,7 +518,7 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
   );
 }
 
-/** 新建字段：名称 / 编码 / 类型（默认值、必填、校验规则在「属性」里配） */
+/** 新建字段：名称 / 编码 / 类型 / 必填（默认值、显示/只读/校验条件在「属性」里配） */
 function CreateFieldModal({
   modelCode,
   existingCodes,
@@ -513,7 +530,7 @@ function CreateFieldModal({
 }) {
   const { message } = AntdApp.useApp();
   const upsertDataItems = useWorkspace((s) => s.upsertDataItems);
-  const [form] = Form.useForm<{ name: string; code: string; propertyType: number }>();
+  const [form] = Form.useForm<{ name: string; code: string; propertyType: number; required?: boolean }>();
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
@@ -521,7 +538,13 @@ function CreateFieldModal({
     setBusy(true);
     try {
       await upsertDataItems(modelCode, [
-        { code: values.code, name: values.name, propertyType: values.propertyType as DataItem['propertyType'], isSystem: false },
+        {
+          code: values.code,
+          name: values.name,
+          propertyType: values.propertyType as DataItem['propertyType'],
+          isSystem: false,
+          ...(values.required ? { requiredFormula: 'true' } : {}),
+        },
       ]);
       message.success('已新建字段');
       onClose();
@@ -545,7 +568,7 @@ function CreateFieldModal({
       onOk={() => void submit()}
       destroyOnHidden
     >
-      <Form form={form} layout="vertical" preserve={false} initialValues={{ propertyType: 0 }}>
+      <Form form={form} layout="vertical" preserve={false} initialValues={{ propertyType: 0, required: false }}>
         <Form.Item name="name" label="名称" rules={[{ required: true, whitespace: true, message: '给字段起个名字' }]}>
           <Input maxLength={50} placeholder="如：报销金额" autoFocus />
         </Form.Item>
@@ -568,6 +591,9 @@ function CreateFieldModal({
         </Form.Item>
         <Form.Item name="propertyType" label="类型" rules={[{ required: true }]}>
           <Select options={typeOptions} showSearch optionFilterProp="label" />
+        </Form.Item>
+        <Form.Item name="required" valuePropName="checked">
+          <Checkbox>必填（任何用这个字段的表单里都必填）</Checkbox>
         </Form.Item>
       </Form>
     </Modal>

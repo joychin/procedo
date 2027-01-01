@@ -6,6 +6,7 @@ import { useState, type ComponentType } from 'react';
 import type { PropertyConduct } from '@/spec';
 import { InputMethod } from '@/spec/enums';
 import { getModalEditor, usePropertyModal } from './ModalHost';
+import { relabel } from './terminology';
 import { normalizeOptionsSet } from './optionsSet';
 
 /**
@@ -327,7 +328,7 @@ function ModalInput({ value, descriptor, values, fieldKey, onPatch, disabled }: 
   const open = () => {
     host.open({
       attrType,
-      title: descriptor.label ?? attrType,
+      title: relabel(descriptor.label) ?? attrType,
       values,
       fieldKey,
       editor: editor ?? undefined,

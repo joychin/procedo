@@ -1,5 +1,5 @@
 import { FormControlType } from '@/spec/enums';
-import type { FormControl } from '@/spec/types';
+import type { DataItem, FormControl } from '@/spec/types';
 import { dateRangeOf, parseConditions, parseDynamic, type Condition, type DateRange } from './conditions';
 
 /**
@@ -250,14 +250,51 @@ function hasRule(expr: unknown): expr is string {
   return typeof expr === 'string' && expr.trim() !== '';
 }
 
-/** 每个控件的显示 / 必填 / 只读 */
-export function rulesOf(controls: Record<string, FormControl>, values: RuntimeValues): Record<string, ControlRules> {
+/**
+ * 模型字段级规则按控件 key 索引（模型驱动批）：控件绑了字段（dataItemName 优先，
+ * 否则控件 key）就取字段上的 requiredFormula / verifyFormula 条件串——模型上配一次，
+ * 所有用这个字段的表单在预览里同样生效。
+ */
+export function fieldRulesByControl(
+  controls: Record<string, FormControl>,
+  fields: readonly DataItem[] | undefined,
+): { required: Record<string, string>; verify: Record<string, string> } {
+  const required: Record<string, string> = {};
+  const verify: Record<string, string> = {};
+  if (!fields || fields.length === 0) return { required, verify };
+  const byCode = new Map(fields.map((field) => [field.code, field]));
+  for (const control of Object.values(controls)) {
+    const bound =
+      typeof control.options.dataItemName === 'string' && control.options.dataItemName
+        ? control.options.dataItemName
+        : control.key;
+    const field = byCode.get(bound);
+    if (!field) continue;
+    if (typeof field.requiredFormula === 'string' && field.requiredFormula.trim()) {
+      required[control.key] = field.requiredFormula;
+    }
+    if (typeof field.verifyFormula === 'string' && field.verifyFormula.trim()) {
+      verify[control.key] = field.verifyFormula;
+    }
+  }
+  return { required, verify };
+}
+
+/** 每个控件的显示 / 必填 / 只读。fieldRequired（可选）：字段级必填条件串，与控件级取或 */
+export function rulesOf(
+  controls: Record<string, FormControl>,
+  values: RuntimeValues,
+  fieldRequired?: Record<string, string>,
+): Record<string, ControlRules> {
   const rules: Record<string, ControlRules> = {};
   for (const control of Object.values(controls)) {
     const display = control.options.displayFormula;
+    const ownRequired = hasRule(control.options.requiredFormula) && evaluateRule(control.options.requiredFormula, values);
+    const fieldFormula = fieldRequired?.[control.key];
+    const fieldRequiredHit = hasRule(fieldFormula) && evaluateRule(fieldFormula, values);
     rules[control.key] = {
       visible: control.options.visible === false ? false : hasRule(display) ? evaluateRule(display, values) : true,
-      required: hasRule(control.options.requiredFormula) ? evaluateRule(control.options.requiredFormula, values) : false,
+      required: ownRequired || fieldRequiredHit,
       readonly: isReadonly(control, values),
     };
   }

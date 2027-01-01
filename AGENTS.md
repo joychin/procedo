@@ -350,6 +350,24 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   过滤；`spec/form-palette.json` 导出资产保持原样），旧表单里已有的这些控件照常加载/渲染/编辑；
   守卫 `designer/src/form/spec/palette.test.ts`（3 例）。
 
+- **遗留修复批（2027-01-02，未发版，第七批）**：修上一批记档的三件遗留 + 接通模型字段规则：
+  ① **模型字段「必填」一键开关**（`ModelMode.tsx` 字段表 Switch 写 `requiredFormula: 'true'`/清空，
+  系统字段不给开关；新建字段弹窗加必填勾选）；② **模型字段级规则接通表单/运行时**——
+  `compileForm(doc, schemaFields?)`：字段级静态必填与控件级或合并进 `input.required`（条件式
+  告警）、默认值控件级优先回落字段默认；`workspaceStore` 三处编译传 `schemaFieldsFor(record)`
+  （模型字段+旧口径表单数据项）、DslDrawer 实时编译同口径；预览 `RuntimeForm fields` +
+  `rules.ts fieldRulesByControl`/`rulesOf` 第三参 + `runtimeStore` verify 回落字段级规则
+  （模型点必填 → 预览红星 + 提交「此项为必填项」）；**模型字段变更级联重算该模型下所有表单
+  `compiled` 并落盘**（`recompileModelForms`——冒烟撞出的真缺陷：改必填不重算，要等每张表单
+  再保存才生效）；③ **术语覆盖层** `ui/property/terminology.ts`（`relabel` 把界面上的「数据项」
+  换成「字段」，盖属性面板标签与弹窗标题，**spec 资产不动**）+ FormulaEditor/demo/compileForm
+  诊断文案；④ **刷新恢复** `src/sessionMemory.ts`（localStorage 记 shell 模式+打开对象、flow
+  引用按 fileName/code；App 订阅 defInfo 记录、启动后重开、失败静默落空态；深链优先、readonly
+  不参与）。测试：vitest **239**（+12：rules 2、compileForm 4、sessionMemory 3、并行批 palette 3；
+  vitest include 放宽到 `src/**`，`sessionMemory.test.ts` 曾因在 src/ 顶层被漏跑）；设计稿 §10。
+  实测：开关落盘→预览星号+提交必填→runtime 级联 `required:['amount']`→刷新回模型详情/流程重开 04。
+  **注意**：并行会话同日在 `446a7f3` 做了控件面板瘦身（spec/index.ts）；本批改的是运行规则与
+  壳层，文件不重叠（AGENTS/设计稿正文合并）。
 ## 下一步与挂账
 
 1. ~~第⑥批：深直通链推进递归迭代化~~ **已落地（2026-12-31，专项文档有实施状态头）**。

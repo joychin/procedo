@@ -8,6 +8,7 @@
  */
 
 import { create } from 'zustand'
+import { readShell, writeShell } from './sessionMemory'
 
 export type ShellMode = 'model' | 'flow' | 'form'
 
@@ -24,11 +25,29 @@ type ShellState = {
   openModel: (modelCode: string | null) => void
 }
 
-export const useShell = create<ShellState>()((set) => ({
-  mode: 'flow',
-  sheetCode: null,
-  modelCode: null,
-  setMode: (mode) => set({ mode }),
-  openForm: (sheetCode) => set({ mode: 'form', sheetCode }),
-  openModel: (modelCode) => set({ mode: 'model', modelCode }),
-}))
+// 刷新恢复：初始值取上次记住的模式/打开对象（没有就落流程空态）
+const initial = readShell()
+
+export const useShell = create<ShellState>()((set, get) => {
+  const remember = () => {
+    const { mode, sheetCode, modelCode } = get()
+    writeShell({ mode, sheetCode, modelCode })
+  }
+  return {
+    mode: initial?.mode ?? 'flow',
+    sheetCode: initial?.sheetCode ?? null,
+    modelCode: initial?.modelCode ?? null,
+    setMode: (mode) => {
+      set({ mode })
+      remember()
+    },
+    openForm: (sheetCode) => {
+      set({ mode: 'form', sheetCode })
+      remember()
+    },
+    openModel: (modelCode) => {
+      set({ mode: 'model', modelCode })
+      remember()
+    },
+  }
+})
