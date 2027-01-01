@@ -58,11 +58,12 @@ CI（`.github/workflows/`，`tests/test_workflows_yaml.py` 守卫 YAML 可解析
 - **五道门全绿才允许提交**：pytest + ruff check + ruff format --check + mypy + lint-imports。
 - 回归测试（修 bug 配套的测试）命名或注释须带来源（issue 号 / 批次号 / 走查发现）——让测试携带「我为什么存在」。
 - 难块（会签 / 驳回 / 推进门等）测试先行，先红后绿。
-- **行为测试按《引擎测试方法论》走**（`docs/product/testing-methodology.md`，2027-01-01 拍板）：新增或修改节点 / 节点动作 /
-  计算规则时，先写规则卡片（一个正例 + 漏做·越界·多做三种反例，操作面的按钮 / 时限也要想到），按规则类型选测法，
-  断言只看业务可见面（待办形状含按钮、已办时间线、变量、事件序列、路由决策、时限、令牌线），Python 测试先行；
-  改了某操作的实现后用变异探针证明钉住（按需跑、不进提交门禁；**只有一条测试变红的规则必须补第二道**）。
-  探索发现的疑点立卡片入账本，不把观察到的行为直接固化成断言。
+- **行为测试照《引擎测试方法论》写**（`docs/product/testing-methodology.md`，正文一屏、末尾有自查清单）：
+  先用一句业务话写出这条测试守的规则——「在什么情况下，谁做了什么之后，什么必须发生、什么必须不变」；
+  想三种做错的后果（该做的没做 / 动了不该动的 / 做多了）和用户看得见的东西（按钮、到期时间、提示语）；
+  只断言用户看得见的东西，至少带一条「没发生什么」；用 Python 直接写；
+  写完把实现按反例改坏一次，确认测试会红（按需做，不进提交门禁；只有一个测试守的规则要补第二个）。
+  不要把探索时看到的行为直接写成断言。
 - 公开面 `procedo.api` 增删符号是显式动作：同步 `tests/test_api_surface.py` 快照 + 在本文件「当前快照」记一笔；
   `API_VERSION` 增符号＝minor、破坏＝major；插件侧 `REQUIRES_PROCEDO_API` **主版本必须同步**（升 major 后八处声明逐一升级
   ——`procedo/contrib` 六处 + `examples/rest`、`examples/web`；守卫钉主版本：`tests/test_plugin_compat.py`，口径单源
@@ -178,7 +179,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1901 通过（收集 1932，31 按 marker 默认排除）；示例四套件 312
+- 测试规模：默认套件 1902 通过（收集 1933，31 按 marker 默认排除）；示例四套件 312
   （org_directory 38 / rest 181 / web 89 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
@@ -228,14 +229,12 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   时 console.warn）、`configureDesigner` 每次从缺省值复位（修跨挂载粘滞）、非 JSON 错误体保留 HTTP 状态与
   文本片段；顺带修 `examples/web/json_files.resolve_json_path` 根符号链接误判（macOS `/var`→`/private/var`，
   内存库缺省草稿根曾把合法 code 报 400「路径越界」）。
-- **引擎测试方法论第二版（2027-01-01 拍板，首批已落地、未发版）**：`docs/product/testing-methodology.md`——目标是
-  「把业务规则层面的问题都测试掉」，拆成发现与防回归两半；用五张矩阵（动作 × 前置状态 / 动作 × 结构 / 节点 × 事件 /
-  出口公式 × 票事件 / service 重试 × 错误 × 策略）把规则空间盘成格子，「都测试掉」＝没有「待探」格；拒绝格批量生成、
-  按矩阵引导风暴、agent 进程内对抗探索产疑点；规则卡片（正例 + 三种反例）+ 变异探针证明钉住。拍板②改为 Python 测试先行
-  （scenario 后置为投影）、④改为探索产疑点（取消轨迹格式与重放器）。规则级变异探针已量 38 条（撤回 16 / 操作面 4 /
-  节点·计算·service 各 2 / 其余动作族 12）：35 钉住、1 有兜底、**2 真漏洞**（撤回不丢变量；串行会签加签 × 撤回重办
-  含加签人）、7 单点防守。首批 `ceb069f` + `a65e8cf` 补齐这 9 条用例（`tests/semantics/test_withdraw_blind_spots.py`、
-  `test_single_point_second_lines.py`），每条新用例都经探针验证在对应变异下变红；探针脚本与变异清单尚未入库。
+- **引擎测试方法论（2027-01-01 拍板，首批已落地、未发版）**：`docs/product/testing-methodology.md`——目标是把业务规则
+  层面的问题都测到。做法：每条规则写成一句话 → 配一个正例、三个反例 → 只断言用户看得见的东西 → 把实现改坏、确认测试会红 →
+  登记清单；用五张表（动作 × 什么时候不允许做 / 动作 × 流程结构 / 节点 × 发生了什么 / 会签出口 × 各种票 / service 重试 ×
+  错误 × 策略）盘规则，没有「还没探」的格子才算测全；找没列出来的规则靠成批的拒绝测试、按表引导的风暴、agent 进程内探索。
+  首批把 38 条规则各改坏一次：35 条有测试守、2 条没人守、1 条靠别处防线拦住、7 条只有一个测试守——`ceb069f` + `a65e8cf`
+  补齐这些测试（`tests/semantics/test_withdraw_blind_spots.py`、`test_single_point_second_lines.py`）。改坏代码的脚本和清单还没入库。
 
 ## 下一步与挂账
 
@@ -256,10 +255,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
    docker / webhook / CLI apply）。
 5. ~~已知未修观察：`CallActivitySpec.is_synchronous` 引擎零消费~~ → 已随同步异步收口批 1 删除，换
    `wait_for_completion` / `independent` 两属性（BPM 引擎 模型，设计期 / 部署期显式拒绝旧键）。
-6. **引擎测试方法论后续批次**（方法论 §11 第 2–5 批，均不挡发版）：五张矩阵脚本化枚举 + 拒绝格批量生成 →
-   按矩阵引导风暴补效果格 → agent 进程内对抗探索出疑点卡片 → 账本（挂在 `tests/suite/features.py` 登记机制上、粒度下沉、
-   扩扫描到 `tests/semantics`）+ 手册锚点 + 业务可见面断言助手 + 探针与变异清单入库（默认排除的 marker）；
-   scenario 投影与 golden trace 后置。
+6. **引擎测试方法论后续**（方法论附录 E，不挡发版）：五张表写成脚本并成批生成「必须被拒绝」的测试 → 风暴按表引导 →
+   agent 进程内探索出疑点 → 规则清单与自动检查、手册承诺句加标记、改坏代码的脚本与清单入库。
 
 ## 历史与留档
 

@@ -34,11 +34,9 @@
   部署校验（deploy-validation-design）、模拟试跑（simulation-dryrun-design）、
   候选表达式（candidate-expression-design）、行业对拍基准（delta-industry-benchmark）、
   CEL PoC 决策（p0-1-cel-poc）、开放面设计（openface-plugin-design）
-- [testing-methodology.md](testing-methodology.md)：**引擎测试方法论（第二版，2027-01-01 拍板）**——目标是
-  「把业务规则层面的问题都测试掉」，拆成发现与防回归两半；五张矩阵当骨架（动作 × 前置状态 / 动作 × 结构 / 节点 × 事件 /
-  出口公式 × 票事件 / service 重试 × 错误 × 策略），规则卡片（正例 + 漏做·越界·多做三种反例），断言只看七个业务可见面，
-  变异探针证明钉住，agent 进程内对抗探索产疑点；Python 测试先行、scenario 后置为投影。
-  **首批已落地**（两个真漏洞 + 七个单点防守共 9 条用例）；后续批次见其 §11
+- [testing-methodology.md](testing-methodology.md)：**引擎测试方法论（2027-01-01 拍板）**——每条业务规则写成一句话，
+  配一个正例和三个反例；测试只断言用户看得见的东西；写完把实现改坏，确认测试会红；用五张表盘规则是否列全。
+  正文一屏，证据与拍板记录在附录；首批已补 10 条测试
 - [kernel-v2-plan.md](kernel-v2-plan.md)：内核 v2 实施排期（历史）
 
 ## 已归档（被取代，只为追溯）
