@@ -8,6 +8,7 @@ import { api } from '../api'
 import { useStore } from '../store'
 import { SchemaForm, requiredFieldErrors, type FieldOverride } from './SchemaForm'
 import { ProcessSettings } from './ProcessSettings'
+import { FormBindingCard } from './FormBindingCard'
 import { Icon } from './FlowNodes'
 
 export function RightPanel() {
@@ -124,6 +125,7 @@ function PropsTab() {
         <div className="field-label"><span>activity_code</span></div>
         <input value={node.code} disabled />
       </div>
+      {(node.kind === 'start' || node.kind === 'user_task') && <FormBindingCard node={node} />}
       {incoming.length >= 2 && (
         <AdvancePolicyField
           node={node}

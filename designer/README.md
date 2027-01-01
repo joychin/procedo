@@ -1,9 +1,19 @@
-# procedo Designer(流程设计器)
+# procedo Designer(流程 + 表单设计器)
 
-React + TypeScript + React Flow 实现的 procedo 流程界面。定位(2026-10-16 拍板)＝**流程的信任面**:
-① **可视化检视**——AI 能审,人看一眼仍不可替代;② **调整编辑**——不是主战场,保留全套能力;
-③ **模拟测试**——发布前拿证据(路由预演/整图模拟,补全计划见 `docs/product/designer-simulation-plan.md`)。
-画布/表单仍是 **Spec(模板 JSON)的编辑视图**,与 CLI / API / AI 写路径等价。
+React + TypeScript 实现的 procedo 设计界面,**流程 / 表单双模式**(统一外壳,一个页面一支品牌):
+
+- **流程设计**(React Flow)——定位(2026-10-16 拍板)＝**流程的信任面**:
+  ① **可视化检视**——AI 能审,人看一眼仍不可替代;② **调整编辑**——不是主战场,保留全套能力;
+  ③ **模拟测试**——发布前拿证据(路由预演/整图模拟,补全计划见 `docs/product/designer-simulation-plan.md`)。
+  画布仍是 **Spec(模板 JSON)的编辑视图**,与 CLI / API / AI 写路径等价。
+- **表单设计**(2027-01-01 自 procedo 表单设计器 React 重写版整体迁移,见
+  `docs/product/designer-form-integration.md`)——46 种控件、嵌套布局(容器/标签页/子表)、
+  属性面板、显示/必填/只读/校验规则、可交互预览、自定义 CSS、控件插件、表单 DSL(发布物)。
+  表单文档不是引擎语义:引擎三边界只认 `definition.input`(ui-system-design §6 表单双层模型),
+  表单经节点扩展字段 `properties.form` 被流程引用,文档落 `/api/forms`。
+
+两模式共享同一品牌条与运行形态;双面板都保持挂载、切走时隐藏——流程画布的缩放/撤销
+历史与表单草稿互不干扰。只读审计嵌入(readonly)没有表单模式。
 
 ## 架构原则
 
@@ -163,6 +173,38 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
 | PUT  | `/api/definitions/{code}/scenario` | 写场景文件（校验脚本形状后原子落盘，进 git） |
 | DELETE | `/api/definitions/{code}/scenario` | 删除场景文件 |
 | POST | `/api/definitions/{code}/scenarios/run` | 直跑脚本（`{script, spec?}`，零副作用；CI/临时验证口） |
+| GET  | `/api/forms` | **表单清单**（`<forms_dir>/*.json`；坏文件如实列出 valid=false） |
+| GET  | `/api/forms/{code}` | 表单文档全量记录（草稿 + 已发布 + 版本历史 + 数据项） |
+| PUT  | `/api/forms/{code}` | 保存表单（新建/覆盖同一操作；code 与文件名一致性 + 文档形状检查；原子写） |
+| DELETE | `/api/forms/{code}` | 删除表单 |
+
+表单目录解析（`resolve_forms_dir`）与草稿同构：显式 `forms_dir` > `<definitions_dir>/forms/` >
+文件库同级 `.forms` > 每实例临时目录。
+
+## 表单设计器（form/ 子树）
+
+迁移自 procedo 表单设计器 React 重写版（纯前端版→服务端持久化版），能力清单：
+
+- **46 种控件**（基础/高级/系统/布局）+ 4 个示例插件（扩展控件机制见
+  `src/form/features/form-designer/plugins/`）；控件可拖进容器、标签页各页、子表列。
+- **属性面板**由导出的描述符驱动（`src/form/spec/`，来自原版资产，勿手改）；
+  显示/必填/只读/校验沿用原版条件字符串（`[数据项] 操作符 值`,`&&`/`||` 连接）。
+- **数据项面板合并绑定流程的变量**：表单绑定流程后（新建时选,或经流程节点
+  `properties.form` 引用),左侧数据项列出该流程 `variables` 的映射(文本/数字/是否/多选),
+  标「流程变量」只读;拖入即成绑定控件——**表单字段与流程变量同名**,连线条件/取人公式
+  直接引用。控件画出来但还没保存的数据项按 pending 顶上来,保存表单时一并落盘。
+- **表单 DSL**:工具栏「查看 DSL」导出/导入(诊断式,往返字节等价有单测);「发布」把草稿
+  编译成 DSL 存版本记录(`compileSheet`,发布物是声明不是代码)。
+- **自定义 CSS**:表单级/控件级各一段,选择器自动改写到该表单作用域(`scopeCss`)。
+- **可交互预览**:预览与发布走同一条编译路径(`roundTripDoc`),看到的即发布的。
+
+持久化(替代原 IndexedDB):`src/form/data/workspaceStore.ts` 以 `/api/forms` 为事实源,
+对组件暴露与原版相同的 Workspace 接口;绑定流程的变量经 `fetchFlowSpec` 取(文件模式
+`/api/files`、托管模式 `/api/definitions` 双形态自适应)。
+
+流程侧入口:节点属性面板的「发起表单 / 任务表单」卡(`FormBindingCard`)——绑定存进
+节点 `properties.form`(FlowNode 扩展字段,引擎零改动),「设计表单」按钮直接跳到表单模式
+打开该表单,返回后流程画布原样保留。
 
 ## 源码嵌入(`@procedo/designer`)
 
@@ -208,24 +250,45 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
 ```
 designer/
 ├── src/
-│   ├── api.ts               # fetch 封装
+│   ├── api.ts               # fetch 封装(request 导出给表单子树复用)
 │   ├── store.ts             # zustand:Spec 状态 + 历史(undo/redo)+ 手动保存(dirty 标记)/校验防抖
+│   ├── shellStore.ts        # 统一外壳:流程/表单双模式切换(无 router,双面板常驻隐藏)
+│   ├── FormMode.tsx         # 表单模式:表单列表(FormHome)+ 设计器挂载点 + 新建(可绑流程)
 │   ├── adapter.ts           # Spec → React Flow 元素派生(带内容签名缓存,未变元素不重渲染) + 条件摘要
 │   ├── edgeInsert.ts        # 「节点插入连线中间」几何判定(smoothstep 路径采样找最近线)
 │   ├── types.ts             # 与 pydantic 模型同构的类型
-│   ├── App.tsx              # 设计器常驻壳(未打开流程时画布区为空态)
-│   ├── main.tsx / index.css # 入口与样式
-│   └── components/
-│       ├── EmptyState.tsx          # 空态:打开/拖入入口
-│       ├── OpenDialog.tsx          # 打开流程:目录/库里的定义 + 新建 + 本地文件(拖入/粘贴)
-│       ├── Canvas.tsx              # 画布(受控渲染)
-│       ├── FlowNodes.tsx           # 自定义节点(矩形/圆/菱形)+ 连线(点击连线/条件标签)
-│       ├── Palette.tsx             # registry 驱动调色板
-│       ├── RightPanel.tsx          # 属性 / Spec JSON / 校验 三 Tab
-│       ├── SchemaForm.tsx          # JSON Schema 递归表单
-│       ├── Topbar.tsx              # 生命周期状态 + 发布入口
-│       ├── PublishDialog.tsx       # 发布确认(错误拦截/警告提示)
-│       ├── DryRunDialog.tsx        # 试运行:路由预演 + 完整模拟(控制面四键)
-│       ├── ScenarioDialog.tsx      # 场景回归:只读运行(<code>.scenario.json)
-│       ├── ConnectMenu.tsx         # 拖线到空白处的快捷新建菜单
-│       └── DevErrorBoundary.tsx    # 开发期错误边界```
+│   ├── App.tsx              # 统一外壳入口(模式条 + 双面板;readonly 只出流程面板)
+│   ├── main.tsx / index.css # 入口与样式(流程侧;外壳样式同文件尾部)
+│   ├── components/          # 流程设计器组件(见下)
+│   │   ├── EmptyState.tsx          # 空态:打开/拖入入口
+│   │   ├── OpenDialog.tsx          # 打开流程:目录/库里的定义 + 新建 + 本地文件(拖入/粘贴)
+│   │   ├── Canvas.tsx              # 画布(受控渲染)
+│   │   ├── FlowNodes.tsx           # 自定义节点(矩形/圆/菱形)+ 连线(点击连线/条件标签)
+│   │   ├── Palette.tsx             # registry 驱动调色板
+│   │   ├── RightPanel.tsx          # 属性 / Spec JSON / 校验 三 Tab
+│   │   ├── FormBindingCard.tsx     # start/user_task 的表单绑定卡(properties.form)
+│   │   ├── SchemaForm.tsx          # JSON Schema 递归表单
+│   │   ├── Topbar.tsx              # 生命周期状态 + 发布入口
+│   │   ├── PublishDialog.tsx       # 发布确认(错误拦截/警告提示)
+│   │   ├── DryRunDialog.tsx        # 试运行:路由预演 + 完整模拟(控制面四键)
+│   │   ├── ScenarioDialog.tsx      # 场景回归:只读运行(<code>.scenario.json)
+│   │   ├── ConnectMenu.tsx         # 拖线到空白处的快捷新建菜单
+│   │   └── DevErrorBoundary.tsx    # 开发期错误边界
+│   └── form/                # 表单设计器子树(自 procedo 重写版迁移;'@' 别名指向这里)
+│       ├── app/             # i18n(zh-CN)+ 外壳文案
+│       ├── assets/          # 图标字体(aufontAll)
+│       ├── spec/            # 控件注册表/属性描述符/调色板/枚举(导出资产,勿手改)
+│       ├── ui/              # 属性面板引擎(描述符 → 输入组件,弹窗宿主)
+│       ├── data/            # api(/api/forms 客户端 + fetchFlowSpec)+ workspaceStore(服务端事实源)
+│       ├── dataItems/       # 数据项属性弹窗(流程变量项只读)
+│       └── features/
+│           ├── history.ts   # immer patches 撤销重做
+│           └── form-designer/
+│               ├── model/   # store、布局操作、条件解析、规则求值、主题、controlMeta
+│               ├── canvas/  # 栅格、拖放、控件设计态、容器;runtime/ 可交互预览
+│               ├── editors/ # 属性弹窗编辑器(选项集/条件/公式/正则/单据号/页签)
+│               ├── panels/  # 左侧控件面板、右侧属性面板
+│               ├── dsl/     # DSL 导出/导入/迁移/发布物编译(published)
+│               ├── styles/  # 自定义 CSS 作用域改写(scopeCss)+ 样式面板
+│               └── plugins/ # 控件插件注册表 + 4 个示例插件
+```

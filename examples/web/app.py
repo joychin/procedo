@@ -39,6 +39,7 @@ from .definition_routes import FORM_EXCLUDE as FORM_EXCLUDE
 from .definition_routes import register_definition_routes
 from .drafts import DraftStore, resolve_drafts_dir
 from .file_routes import register_file_routes, register_runtime_routes
+from .form_routes import register_form_routes, resolve_forms_dir
 from .meta_routes import register_meta_routes
 from .preview_routes import register_preview_routes
 from .scenario_routes import register_scenario_routes
@@ -58,6 +59,7 @@ def register_designer_routes(
     definitions_dir: str | Path | None = None,
     vocabulary_source: str | None = None,
     drafts_dir: str | Path | None = None,
+    forms_dir: str | Path | None = None,
 ) -> None:
     """把设计器 /api 面挂进宿主 FastAPI（与 REST 的 register_rest_routes 对称）。
 
@@ -97,6 +99,9 @@ def register_designer_routes(
     if drafts_dir is not None or not hasattr(app.state, "drafts"):
         dir_arg = str(definitions_dir) if definitions_dir else None
         app.state.drafts = DraftStore(resolve_drafts_dir(dir_arg, drafts_dir, session_db))
+    # 表单文档（/api/forms）与草稿同构解析：<definitions_dir>/forms 或库旁 .forms；
+    # 表单不是引擎语义（ui-system-design §6 展示编排层），无目录时落临时目录
+    register_form_routes(app, resolve_forms_dir(dir_arg, forms_dir, session_db))
 
     register_definition_routes(app, engine)
     register_preview_routes(app, engine)
@@ -125,6 +130,7 @@ def create_designer_app(
     definitions_dir: str | Path | None = None,
     vocabulary_source: str | None = None,
     drafts_dir: str | Path | None = None,
+    forms_dir: str | Path | None = None,
 ) -> FastAPI:
     """创建可挂载的设计器子应用：``app.mount("/designer", create_designer_app(engine, ...))``。
 
@@ -143,6 +149,7 @@ def create_designer_app(
         definitions_dir=definitions_dir,
         vocabulary_source=vocabulary_source,
         drafts_dir=drafts_dir,
+        forms_dir=forms_dir,
     )
     return sub
 
@@ -153,6 +160,7 @@ def create_app(
     definitions_dir: str | Path | None = None,
     vocabulary: ExpressionFunctions | None = None,
     drafts_dir: str | Path | None = None,
+    forms_dir: str | Path | None = None,
     designer_lib_dir: str | Path | None = None,
 ) -> FastAPI:
     """创建独立进程应用。
@@ -201,6 +209,7 @@ def create_app(
         definitions_dir=files_dir,
         vocabulary_source=vocabulary_source,
         drafts_dir=drafts_dir,
+        forms_dir=forms_dir,
     )
 
     # CORS 显式开：缺省不挂——开发流走 vite

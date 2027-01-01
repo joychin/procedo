@@ -839,3 +839,20 @@
 .procedo-designer .fnode.selected {
   border-color: #1456f0; box-shadow: 0 0 0 3px rgba(20, 86, 240, 0.16);
 }
+
+/* ── 统一外壳(表单设计器迁移批):模式条 + 双模式面板 ───────────────── */
+.procedo-designer.designer-shell{ height: 100%; display: flex; flex-direction: column; }
+.procedo-designer .modebar{ display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-bottom: 1px solid #e5eaf1; background: #fff; flex: none; }
+.procedo-designer .modebar .brand-name{ font-weight: 700; font-size: 14px; color: #1456f0; letter-spacing: 0.2px; }
+.procedo-designer .modebar-tabs{ display: flex; gap: 4px; margin-left: 10px; }
+.procedo-designer .modebar-tab{ border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 3px 12px; font-size: 13px; color: #5a6b82; }
+.procedo-designer .modebar-tab:hover{ background: #f2f6fb; }
+.procedo-designer .modebar-tab.on{ background: #e8f0fe; color: #1456f0; font-weight: 600; }
+.procedo-designer .shell-pane{ flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.procedo-designer .shell-pane > *{ flex: 1; min-height: 0; }
+.procedo-designer .shell-pane.is-hidden{ display: none; }
+.procedo-designer .form-home{ padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; height: 100%; overflow: auto; background: #fff; }
+.procedo-designer .form-home__head{ display: flex; align-items: center; justify-content: space-between; }
+.procedo-designer .form-bind{ display: flex; gap: 6px; align-items: center; }
+.procedo-designer .form-bind select{ flex: 1; min-width: 0; }
+.procedo-designer-host{ height: 100%; }

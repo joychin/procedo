@@ -45,6 +45,12 @@ EXPECTED: set[str] = {
     "PUT /api/definitions/{code}/scenario",
     "DELETE /api/definitions/{code}/scenario",
     "POST /api/definitions/{code}/scenarios/run",
+    # 表单设计器批（2027-01-01）：表单文档 CRUD——表单不是引擎语义（ui-system-design §6
+    # 展示编排层），文档落 <definitions_dir>/forms/<code>.json，流程经 properties.form 引用
+    "GET /api/forms",
+    "GET /api/forms/{code}",
+    "PUT /api/forms/{code}",
+    "DELETE /api/forms/{code}",
 }
 
 

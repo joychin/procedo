@@ -1,0 +1,1799 @@
+{
+  "0": {
+    "name": "Label",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": ""
+      },
+      "type": 0
+    }
+  },
+  "1": {
+    "name": "Text",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "visible": true,
+        "dataItemName": "",
+        "dataItemType": "",
+        "dictionaryData": "",
+        "widgetType": "",
+        "tips": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyCondition": "",
+        "readonlyFormula": false,
+        "defaultValue": "",
+        "regexp": "",
+        "regexpText": "",
+        "placeholder": "请输入",
+        "maxLength": 200,
+        "noRepeat": "",
+        "dataLinkage": "",
+        "shortTextStitch": "",
+        "isScan": false,
+        "labelVisible": true,
+        "style": "",
+        "span": "",
+        "labelAlign": "",
+        "verifyFormula": "",
+        "aiAutoFill": "",
+        "remarks": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 1
+    }
+  },
+  "2": {
+    "name": "Textarea",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "defaultValue": "",
+        "textAreaType": "longText",
+        "maxLength": 2000,
+        "currentMaxLength": 2000000,
+        "placeholder": "请输入",
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "shortTextStitch": "",
+        "regexp": "",
+        "regexpText": "",
+        "verifyFormula": "",
+        "aiAutoFill": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 2
+    }
+  },
+  "3": {
+    "name": "Date",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "defaultValue": "none",
+        "dataItemDefault": "",
+        "format1": "",
+        "syncFormate": true,
+        "format": "YYYY-MM-DD",
+        "minDate": "",
+        "maxDate": "",
+        "verifyFormula": "",
+        "dataLinkage": "",
+        "shortTextStitch": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "noRepeat": "",
+        "aiAutoFill": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 3
+    }
+  },
+  "4": {
+    "name": "Number",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "defaultValue": "",
+        "placeholder": "请输入",
+        "format1": "",
+        "format": "integer",
+        "syncFormate": true,
+        "shortTextStitch": "",
+        "verifyFormula": "",
+        "aiAutoFill": "",
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "noRepeat": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 4
+    }
+  },
+  "5": {
+    "name": "Radio",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "defaultValue": "",
+        "options": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "direction": "horizontal",
+        "dataLinkage": "",
+        "displaySetting": "showSelected",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "maxLength": 200,
+        "aiAutoFill": "",
+        "displayFormulaHiddenEmpty": false,
+        "optionsSet": {
+          "dictionary": {},
+          "optionsType": "custom",
+          "custom": [
+            {
+              "code": "option1",
+              "name_i18n": "{\"zh\":\"选项一\"}",
+              "value": "选项一"
+            },
+            {
+              "code": "option2",
+              "name_i18n": "{\"zh\":\"选项二\"}",
+              "value": "选项二"
+            }
+          ],
+          "businessModel": {}
+        }
+      },
+      "type": 5
+    }
+  },
+  "6": {
+    "name": "Checkbox",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "defaultValue": "",
+        "options": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "direction": "horizontal",
+        "dataLinkage": "",
+        "displaySetting": "showSelected",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "aiAutoFill": "",
+        "displayFormulaHiddenEmpty": false,
+        "optionsSet": {
+          "dictionary": {},
+          "optionsType": "custom",
+          "custom": [
+            {
+              "code": "option1",
+              "name_i18n": "{\"zh\":\"选项一\"}",
+              "value": "选项一"
+            },
+            {
+              "code": "option2",
+              "name_i18n": "{\"zh\":\"选项二\"}",
+              "value": "选项二"
+            }
+          ],
+          "businessModel": {}
+        }
+      },
+      "type": 6
+    }
+  },
+  "7": {
+    "name": "Dropdown",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "defaultValue": "",
+        "options": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "displayEmpty": true,
+        "emptyValue": "请选择",
+        "multi": false,
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "maxLength": 200,
+        "aiAutoFill": "",
+        "displayFormulaHiddenEmpty": false,
+        "optionsSet": {
+          "dictionary": {},
+          "optionsType": "custom",
+          "custom": [
+            {
+              "code": "option1",
+              "name_i18n": "{\"zh\":\"选项一\"}",
+              "value": "选项一"
+            },
+            {
+              "code": "option2",
+              "name_i18n": "{\"zh\":\"选项二\"}",
+              "value": "选项二"
+            }
+          ],
+          "businessModel": {}
+        }
+      },
+      "type": 7
+    }
+  },
+  "8": {
+    "name": "Logic",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "defaultValue": true,
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "readonlyFormula": false,
+        "verifyFormula": "",
+        "noRepeat": "",
+        "aiAutoFill": ""
+      },
+      "type": 8
+    }
+  },
+  "9": {
+    "name": "Attachment",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "readonlyCondition": "",
+        "limit": "200M",
+        "batch": true,
+        "onUpload": "",
+        "onDelete": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "fileTypes": "",
+        "dataLinkage": "",
+        "displayTemplate": true,
+        "templateFile": "",
+        "labelVisible": true,
+        "limitNumber": "unlimited",
+        "fileNumber": 1,
+        "verifyFormula": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 9
+    }
+  },
+  "10": {
+    "name": "Image",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "readonlyCondition": "",
+        "limit": "200M",
+        "batch": true,
+        "onUpload": "",
+        "onDelete": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "number": "batch",
+        "addWatermark": false,
+        "watermarkFontSize": "",
+        "imageQuality": 30,
+        "compressible": false,
+        "onlyShoot": false,
+        "dataLinkage": "",
+        "labelVisible": true,
+        "verifyFormula": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 10
+    }
+  },
+  "11": {
+    "name": "Location",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "range": "",
+        "displayMode": "accurate",
+        "autoGetLocation": "false",
+        "defaultValue": "",
+        "showSearch": false,
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "verifyFormula": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 11
+    }
+  },
+  "12": {
+    "name": "DateRange",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": null,
+        "visible": true,
+        "style": null,
+        "tips": "",
+        "displayFormula": "",
+        "displayFormulaHiddenEmpty": false,
+        "onChange": null,
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "defaultValue": "none",
+        "dataItemDefault": "",
+        "format1": "YYYY-MM-DD",
+        "format": "YYYY-MM-DD",
+        "minDate": "",
+        "maxDate": "",
+        "verifyFormula": ""
+      },
+      "type": 12
+    }
+  },
+  "13": {
+    "name": "NumberRange",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": null,
+        "visible": true,
+        "style": null,
+        "tips": "",
+        "displayFormula": "",
+        "displayFormulaHiddenEmpty": false,
+        "onChange": null,
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "defaultValue": null,
+        "placeholder": "请输入",
+        "computeFormula": "",
+        "format1": "integer",
+        "format": "integer",
+        "verifyFormula": "",
+        "isFlag": false
+      },
+      "type": 13
+    }
+  },
+  "14": {
+    "name": "Address",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "locationType": "pp-cc-aa",
+        "addressDetail": "true",
+        "showEmpty": "false",
+        "emptyValue": "请选择",
+        "autoGetLocation": "false",
+        "dataLinkage": "",
+        "defaultValue": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "verifyFormula": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 14
+    }
+  },
+  "15": {
+    "name": "Signature",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "readonlyCondition": "",
+        "limit": "200M",
+        "batch": true,
+        "onUpload": "",
+        "onDelete": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "allowToUseLatestSign": true,
+        "allowToUploadSign": true,
+        "dataLinkage": "",
+        "labelVisible": true,
+        "verifyFormula": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 15
+    }
+  },
+  "17": {
+    "name": "Url",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "visible": true,
+        "dataItemName": "",
+        "dataItemType": "",
+        "dictionaryData": "",
+        "widgetType": "",
+        "tips": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyCondition": "",
+        "readonlyFormula": false,
+        "defaultValue": "",
+        "regexp": "",
+        "regexpText": "",
+        "placeholder": "请输入",
+        "openWith": "newTab",
+        "maxLength": 200,
+        "noRepeat": "",
+        "dataLinkage": "",
+        "shortTextStitch": "",
+        "isScan": false,
+        "labelVisible": true,
+        "style": "",
+        "span": "",
+        "labelAlign": "",
+        "verifyFormula": "",
+        "remarks": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 17
+    }
+  },
+  "18": {
+    "name": "TimeRange",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": null,
+        "visible": true,
+        "style": null,
+        "tips": "",
+        "displayFormula": "",
+        "displayFormulaHiddenEmpty": false,
+        "onChange": null,
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "defaultValue": "none",
+        "dataItemDefault": "",
+        "format1": "HH:mm:ss",
+        "format": "HH:mm:ss",
+        "minDate": "",
+        "maxDate": "",
+        "verifyFormula": ""
+      },
+      "type": 18
+    }
+  },
+  "19": {
+    "name": "DropdownMulti",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "defaultValue": "",
+        "options": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "displayEmpty": true,
+        "emptyValue": "请选择",
+        "multi": true,
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "aiAutoFill": "",
+        "displayFormulaHiddenEmpty": false,
+        "optionsSet": {
+          "dictionary": {},
+          "optionsType": "custom",
+          "custom": [
+            {
+              "code": "option1",
+              "name_i18n": "{\"zh\":\"选项一\"}",
+              "value": "选项一"
+            },
+            {
+              "code": "option2",
+              "name_i18n": "{\"zh\":\"选项二\"}",
+              "value": "选项二"
+            }
+          ],
+          "businessModel": {}
+        }
+      },
+      "type": 19
+    }
+  },
+  "24": {
+    "name": "Phone",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "visible": true,
+        "dataItemName": "",
+        "dataItemType": "",
+        "widgetType": "",
+        "tips": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyCondition": "",
+        "readonlyFormula": false,
+        "defaultValue": "",
+        "regexp": "/^1[3|4|5|6|7|8|9][0-9]{9}$/",
+        "regexpText": "{\"en\":\"Please enter a valid mobile phone number\",\"zh\":\"请输入一个有效手机号码\"}",
+        "placeholder": "请输入",
+        "maxLength": 200,
+        "noRepeat": "",
+        "dataLinkage": "",
+        "shortTextStitch": "",
+        "labelVisible": true,
+        "style": "",
+        "span": "",
+        "labelAlign": "",
+        "verifyFormula": "",
+        "aiAutoFill": "",
+        "remarks": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 24
+    }
+  },
+  "28": {
+    "name": "Time",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "defaultValue": "none",
+        "dataItemDefault": "",
+        "format": "HH:mm",
+        "format1": "HH:mm",
+        "syncFormate": true,
+        "aiAutoFill": "",
+        "verifyFormula": "",
+        "dataLinkage": "",
+        "shortTextStitch": "",
+        "noRepeat": "",
+        "readonlyCondition": "",
+        "labelVisible": true,
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 28
+    }
+  },
+  "50": {
+    "name": "StaffSelector",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "multi": "false",
+        "deptVisible": "user",
+        "defaultValue": [],
+        "defaultValueType": "",
+        "orgRoot": [],
+        "departmentLevels": {},
+        "orgRootValueType": "",
+        "limitDeptSelectionRanges": [],
+        "roles": "",
+        "mappings": "",
+        "displayType": "tag",
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "selectMode": "popup",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 50
+    }
+  },
+  "51": {
+    "name": "StaffMultiSelector",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "multi": "true",
+        "deptVisible": "user",
+        "defaultValue": [],
+        "defaultValueType": "",
+        "orgRoot": [],
+        "departmentLevels": {},
+        "orgRootValueType": "",
+        "limitDeptSelectionRanges": [],
+        "roles": "",
+        "mappings": "",
+        "displayType": "tag",
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "selectMode": "popup",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 51
+    }
+  },
+  "60": {
+    "name": "DepartmentSelector",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "multi": "false",
+        "deptVisible": "org",
+        "defaultValue": [],
+        "defaultValueType": "",
+        "orgRoot": [],
+        "departmentLevels": {},
+        "orgRootValueType": "",
+        "limitDeptSelectionRanges": [],
+        "roles": "",
+        "mappings": "",
+        "displayType": "tag",
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "selectMode": "popup",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 60
+    }
+  },
+  "61": {
+    "name": "DepartmentMultiSelector",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "multi": "true",
+        "deptVisible": "org",
+        "defaultValue": [],
+        "defaultValueType": "",
+        "orgRoot": [],
+        "departmentLevels": {},
+        "orgRootValueType": "",
+        "limitDeptSelectionRanges": [],
+        "roles": "",
+        "mappings": "",
+        "displayType": "tag",
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "selectMode": "popup",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 61
+    }
+  },
+  "62": {
+    "name": "StaffDeptMixed",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "deptVisible": "all",
+        "defaultValue": [],
+        "defaultValueType": "",
+        "orgRoot": [],
+        "departmentLevels": {},
+        "orgRootValueType": "",
+        "limitDeptSelectionRanges": [],
+        "multi": "true",
+        "roles": "",
+        "mappings": "",
+        "displayType": "tag",
+        "dataLinkage": "",
+        "labelVisible": true,
+        "readonlyCondition": "",
+        "selectMode": "popup",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "displayFormulaHiddenEmpty": false
+      },
+      "type": 62
+    }
+  },
+  "70": {
+    "name": "ApprovalOpinion",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": null,
+        "visible": true,
+        "style": null,
+        "tips": "",
+        "displayFormula": "",
+        "requiredFormula": "",
+        "readonlyCondition": "",
+        "limit": "5M",
+        "batch": true,
+        "displayTemplate": true,
+        "templateFile": "",
+        "showUpload": false,
+        "showTextOpinion": false,
+        "showSignature": false,
+        "fileTypes": null
+      },
+      "type": 70
+    }
+  },
+  "80": {
+    "name": "RelevanceForm",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "visible": true,
+        "dataItemName": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "tips": "",
+        "searchFormula": "",
+        "displayFormula": "",
+        "schemaCode": "",
+        "showStyle": "list",
+        "queryCode": "",
+        "displayField": "",
+        "relativePropertyMatchCode": "",
+        "mappings": "",
+        "conditions": "",
+        "mobileConditions": "",
+        "linkMode": true,
+        "selectMode": [
+          "popup"
+        ],
+        "showField": [],
+        "isAuthorize": true,
+        "defaultVal": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyCondition": "",
+        "readonlyFormula": false,
+        "isScan": false,
+        "dataLinkage": "",
+        "labelVisible": true,
+        "style": "",
+        "span": "",
+        "labelAlign": "",
+        "verifyFormula": "",
+        "noRepeat": "",
+        "treeStartFromRoot": true,
+        "subTableCode": "",
+        "remarks": "",
+        "displayFormulaHiddenEmpty": false,
+        "mainTableCode": "",
+        "relativeMainPropertyMatchCode": ""
+      },
+      "type": 80
+    }
+  },
+  "81": {
+    "name": "RelevanceFormEx",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "visible": true,
+        "dataItemName": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "tips": "",
+        "searchFormula": "",
+        "displayFormula": "",
+        "schemaCode": "",
+        "queryCode": "",
+        "displayField": "",
+        "relativePropertyMatchCode": "",
+        "mappings": "",
+        "conditions": "",
+        "mobileConditions": "",
+        "linkMode": true,
+        "selectMode": "popup",
+        "showField": [],
+        "isAuthorize": true,
+        "defaultVal": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyCondition": "",
+        "readonlyFormula": false,
+        "isScan": false,
+        "dataLinkage": "",
+        "labelVisible": true,
+        "style": "",
+        "span": "",
+        "labelAlign": "",
+        "verifyFormula": "",
+        "treeStartFromRoot": true,
+        "remarks": "",
+        "displayFormulaHiddenEmpty": false,
+        "mainTableCode": "",
+        "relativeMainPropertyMatchCode": ""
+      },
+      "type": 81
+    }
+  },
+  "82": {
+    "name": "RelevanceData",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "visible": true,
+        "dataItemName": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "tips": "",
+        "displayFormula": "",
+        "format1": "",
+        "labelVisible": true,
+        "style": "",
+        "relevanceField": "",
+        "referenceField": "",
+        "span": "",
+        "labelAlign": "",
+        "verifyFormula": "",
+        "remarks": "",
+        "referenceFieldPropertyType": "",
+        "referenceFieldControlType": ""
+      },
+      "type": 82
+    }
+  },
+  "89": {
+    "name": "Formula",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "labelVisible": true,
+        "formulaConfig": "",
+        "persistent": true,
+        "displayFormula": "",
+        "format": "",
+        "verifyFormula": ""
+      },
+      "type": 89
+    }
+  },
+  "90": {
+    "name": "ReverseRelevance",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "visible": true,
+        "dataItemName": "",
+        "dataItemType": "",
+        "tips": "",
+        "appPackageCode": "",
+        "appFunctionCode": "",
+        "schemaCode": "",
+        "fieldCode": "",
+        "displayMode": "list",
+        "listCode": "",
+        "listDisplayMode": "table",
+        "conditions": "",
+        "mobileConditions": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "relativeType": "",
+        "labelVisible": true,
+        "style": "",
+        "span": "",
+        "labelAlign": "",
+        "queryDataRange": "",
+        "listBtnConfig": "",
+        "isAllowAdd": false,
+        "mapFieldsWhenAdding": "",
+        "verifyFormula": "",
+        "addByExtendLink": false,
+        "extendLinkFailureConditions": "{createdTime} 介于 {\"value\":\"thisWeek\",\"valueType\":\"dynamicRange\"}"
+      },
+      "type": 90
+    }
+  },
+  "100": {
+    "name": "SequenceNo",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "seqNoSetting": [
+          {
+            "type": "UID",
+            "value": "aa860e64ff2e4f86851a661d663ae358"
+          }
+        ],
+        "formPropertyType": 100,
+        "labelVisible": true,
+        "verifyFormula": "",
+        "displayFormula": ""
+      },
+      "type": 100
+    }
+  },
+  "101": {
+    "name": "CreateBy",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "mappings": "",
+        "labelVisible": true,
+        "verifyFormula": ""
+      },
+      "type": 101
+    }
+  },
+  "102": {
+    "name": "CreateByParentId",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "labelVisible": true,
+        "verifyFormula": ""
+      },
+      "type": 102
+    }
+  },
+  "103": {
+    "name": "ModifyBy",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "mappings": "",
+        "labelVisible": true,
+        "verifyFormula": ""
+      },
+      "type": 103
+    }
+  },
+  "104": {
+    "name": "CreatedTime",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "format1": "YYYY-MM-DD HH:mm:ss",
+        "format": "YYYY-MM-DD HH:mm:ss",
+        "syncFormate": true,
+        "labelVisible": true,
+        "verifyFormula": ""
+      },
+      "type": 104
+    }
+  },
+  "105": {
+    "name": "ModifiedTime",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "format1": "YYYY-MM-DD HH:mm:ss",
+        "format": "YYYY-MM-DD HH:mm:ss",
+        "syncFormate": true,
+        "labelVisible": true,
+        "verifyFormula": ""
+      },
+      "type": 105
+    }
+  },
+  "106": {
+    "name": "OwnerId",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "limitDeptSelectionRanges": [],
+        "roles": "",
+        "mappings": "",
+        "labelVisible": true,
+        "verifyFormula": "",
+        "displayFormula": "",
+        "readonlyCondition": ""
+      },
+      "type": 106
+    }
+  },
+  "107": {
+    "name": "SystemOther",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": null,
+        "visible": true,
+        "style": null,
+        "tips": ""
+      },
+      "type": 107
+    }
+  },
+  "109": {
+    "name": "OwnerParentId",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "widgetType": "",
+        "dataItemType": "",
+        "labelVisible": true,
+        "verifyFormula": ""
+      },
+      "type": 109
+    }
+  },
+  "200": {
+    "name": "Group",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "tips": "",
+        "expand": true,
+        "align": "",
+        "style": "",
+        "span": "",
+        "styleInfo": {
+          "fontSize": 18,
+          "textColor": "#111218",
+          "blod": true,
+          "italic": false,
+          "textCss": "",
+          "textCssSwitch": false
+        }
+      },
+      "type": 200
+    }
+  },
+  "201": {
+    "name": "Sheet",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "width": 150,
+        "displayPosition": "right",
+        "widgetType": "子表",
+        "dataItemType": "",
+        "rows": 2,
+        "editable": true,
+        "isEmptyRow": false,
+        "importable": true,
+        "exportable": true,
+        "importFormRelevanceForm": "",
+        "showTotal": false,
+        "showAllEdit": false,
+        "sheetFiters": [],
+        "defaultSort": [],
+        "displayFormula": "",
+        "onAddRow": "",
+        "onDeleteRow": "",
+        "mobileDisplayMode": "page",
+        "labelVisible": true,
+        "defaultPageSize": 50,
+        "headGroup": "",
+        "showSheetViewPattern": false,
+        "showSheetPureEditPattern": false,
+        "mobileSheetHidden": false,
+        "sheetCustomBtns": "",
+        "presetButtonManage": "[{\"code\":\"add\",\"name\":\"新增\",\"name_i18n\":{\"zh\":\"新增\",\"en\":\"add\"},\"visible\":true},{\"code\":\"delete\",\"name\":\"删除\",\"name_i18n\":{\"zh\":\"删除\",\"en\":\"delete\"},\"visible\":true},{\"code\":\"import\",\"name\":\"导入\",\"name_i18n\":{\"zh\":\"导入\",\"en\":\"import\"},\"visible\":true},{\"code\":\"export\",\"name\":\"导出\",\"name_i18n\":{\"zh\":\"导出\",\"en\":\"export\"},\"visible\":true},{\"code\":\"edit\",\"name\":\"批量编辑\",\"name_i18n\":{\"zh\":\"批量编辑\",\"en\":\"Batch editing\"},\"visible\":false},{\"code\":\"importFromRelevanceForm\",\"name\":\"从关联表单导入\",\"name_i18n\":{\"zh\":\"从关联表单导入\",\"en\":\"Import from Relation Model\"}}]",
+        "summary": ""
+      },
+      "type": 201,
+      "columns": []
+    }
+  },
+  "202": {
+    "name": "Description",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "dataItemType": "",
+        "displayFormula": "",
+        "style": "",
+        "span": 24,
+        "styleInfo": {
+          "HeightType": 1,
+          "height": 2,
+          "defaultOpen": false,
+          "solidType": 8,
+          "borderWidth": 0,
+          "lineColor": "#D4D5D6",
+          "borderRadius": 2
+        }
+      },
+      "type": 202
+    }
+  },
+  "203": {
+    "name": "Title",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "useDataTitle": true,
+        "styleInfo": {
+          "height": 1,
+          "bgColor": "#ffffff",
+          "bgImg": "",
+          "textAlign": "center",
+          "fontSize": 28,
+          "textColor": "#111218",
+          "blod": true,
+          "italic": false,
+          "textCss": "",
+          "textCssSwitch": false
+        }
+      },
+      "type": 203
+    }
+  },
+  "249": {
+    "name": "Button",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "labelVisible": true,
+        "describe": "",
+        "readonlyCondition": "",
+        "buttonActive": "",
+        "buttonColor": "#FFFFFF",
+        "textColor": "#111218",
+        "buttonIcon": "",
+        "buttonSize": 60
+      },
+      "type": 249
+    }
+  },
+  "250": {
+    "name": "Ocr",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "请确保识别图片朝向正确、清晰、不反光、不过曝和不欠曝（亮度过低）",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "labelVisible": true,
+        "identificationType": "",
+        "fillingRules": ""
+      },
+      "type": 250
+    }
+  },
+  "251": {
+    "name": "ElectronicSign",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "labelVisible": true,
+        "signMethod": "",
+        "signTemplate": "",
+        "signAttachment": "",
+        "signPerson": "",
+        "copyFor": "",
+        "signContent": "",
+        "syncSignResult": "",
+        "skipFillAndSubmit": false,
+        "editComponentValue": true,
+        "signExpireTime": ""
+      },
+      "type": 251
+    }
+  },
+  "252": {
+    "name": "AI",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "displayFormula": "",
+        "onChange": "",
+        "requiredFormula": "",
+        "readonlyFormula": false,
+        "widgetType": "",
+        "dataItemType": "",
+        "labelVisible": true,
+        "aiConfig": "",
+        "aiTriggerType": ""
+      },
+      "type": 252
+    }
+  },
+  "253": {
+    "name": "AIFill",
+    "control": {
+      "key": "",
+      "options": {
+        "name_i18n": "",
+        "remarks": "",
+        "visible": true,
+        "labelAlign": "",
+        "style": "",
+        "tips": "",
+        "dataItemName": "",
+        "span": "",
+        "labelVisible": true,
+        "aiModel": "",
+        "sourceDataItem": "",
+        "allowCustom": true,
+        "fillDataItems": "",
+        "displayFormula": ""
+      },
+      "type": 253
+    }
+  },
+  "300": {
+    "name": "SheetStatistic",
+    "control": {
+      "key": "",
+      "options": {
+        "dataItemType": "",
+        "dataItemName": "",
+        "widgetType": "",
+        "statisticMode": "sum",
+        "format": "",
+        "style": "",
+        "span": ""
+      },
+      "type": 300
+    }
+  },
+  "400": {
+    "name": "Html",
+    "control": {
+      "key": "",
+      "options": {},
+      "type": 400
+    }
+  },
+  "497": {
+    "name": "DivisionLine",
+    "control": {
+      "key": "",
+      "options": {
+        "span": "",
+        "styleInfo": {
+          "divisionLineType": 1,
+          "lineColor": "#D4D5D6",
+          "borderWidth": 1
+        }
+      },
+      "type": 497
+    }
+  },
+  "498": {
+    "name": "Iframe",
+    "control": {
+      "key": "",
+      "options": {
+        "span": "",
+        "maxRows": 3,
+        "dataItemType": "",
+        "displayFormula": "",
+        "dataItemName": "",
+        "iframeLinkType": "",
+        "iframeLinkUrl": "",
+        "iframeParams": [],
+        "styleInfo": {
+          "borderRadius": 2,
+          "solidType": 8,
+          "lineColor": "#D4D5D6",
+          "borderWidth": 0
+        }
+      },
+      "type": 498
+    }
+  },
+  "499": {
+    "name": "FormContainer",
+    "control": {
+      "key": "",
+      "options": {
+        "style": "",
+        "span": "",
+        "dataItemType": "",
+        "displayFormula": "",
+        "dataItemName": "",
+        "styleInfo": {
+          "borderRadius": 2,
+          "solidType": 8,
+          "lineColor": "#D4D5D6",
+          "borderWidth": 0
+        },
+        "containerType": "normal",
+        "tableLayout": {
+          "rowCount": 3,
+          "colCount": 1,
+          "mergedCells": []
+        },
+        "heightConfig": ""
+      },
+      "type": 499,
+      "controls": {},
+      "layout": []
+    }
+  },
+  "500": {
+    "name": "Tabs",
+    "control": {
+      "key": "",
+      "options": {
+        "heads": [
+          {
+            "key": "tab1",
+            "title": "tab1",
+            "active": true
+          },
+          {
+            "key": "tab2",
+            "title": "tab2",
+            "active": false
+          },
+          {
+            "key": "tab3",
+            "title": "tab3",
+            "active": false
+          }
+        ],
+        "tabDefaultValue": "",
+        "style": "",
+        "span": "",
+        "styleInfo": {
+          "style": "line",
+          "fontSize": 14,
+          "textColor": "#111218",
+          "bgColor": "#ffffff",
+          "blod": false,
+          "italic": false,
+          "textCss": "",
+          "bgCss": "",
+          "textCssSwitch": false,
+          "bgCssSwitch": false,
+          "borderRadius": 2
+        }
+      },
+      "type": 500,
+      "panels": [
+        {
+          "key": "tab1",
+          "type": 501,
+          "options": {},
+          "controls": {},
+          "layout": []
+        },
+        {
+          "key": "tab2",
+          "type": 501,
+          "options": {},
+          "controls": {},
+          "layout": []
+        },
+        {
+          "key": "tab3",
+          "type": 501,
+          "options": {},
+          "controls": {},
+          "layout": []
+        }
+      ]
+    }
+  }
+}

@@ -17,7 +17,8 @@ import type {
 } from './types'
 import { designerConfig } from './config'
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+/** 统一请求助手（导出给表单设计器子树复用：同一 apiBase、同一错误体解析） */
+export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(`${designerConfig.apiBase()}${url}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,

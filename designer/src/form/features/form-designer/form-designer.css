@@ -1,0 +1,1415 @@
+/* 表单设计器。类名前缀 fd-。 */
+
+/* ---------- 页面骨架 ---------- */
+
+.fd-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  color: #111218;
+  background: #fff;
+}
+
+.fd-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.fd-header {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 48px;
+  padding: 0 16px;
+  background: #fff;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.fd-header__title {
+  margin: 0 0 0 4px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-header__status {
+  flex: none;
+  color: rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.fd-header__spacer {
+  flex: 1;
+}
+
+.fd-header__divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: #e8e8e8;
+}
+
+.fd-header__viewicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.fd-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.fd-left {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 256px;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid #e8e8e8;
+}
+
+.fd-right {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 320px;
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid #e8e8e8;
+}
+
+/* 面板本体撑满侧栏，内容由页签内部滚动 */
+.fd-palette,
+.fd-props {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 左右两侧都是"页签 + 可滚动的面板"，让 antd Tabs 撑满高度 */
+.fd-palette .ant-tabs,
+.fd-props .ant-tabs {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.fd-palette .ant-tabs-top > .ant-tabs-nav,
+.fd-props .ant-tabs-top > .ant-tabs-nav {
+  flex: none;
+  margin: 0;
+  padding: 0 12px;
+}
+
+.fd-palette .ant-tabs-top > .ant-tabs-nav::before,
+.fd-props .ant-tabs-top > .ant-tabs-nav::before {
+  border-bottom-color: #f0f0f0;
+}
+
+.fd-palette .ant-tabs-content-holder,
+.fd-props .ant-tabs-content-holder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fd-palette .ant-tabs-content,
+.fd-props .ant-tabs-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.fd-palette .ant-tabs-tabpane,
+.fd-props .ant-tabs-tabpane {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.fd-panel-body {
+  padding-bottom: 16px;
+}
+
+.fd-panel-search {
+  padding: 8px 12px 6px;
+}
+
+.fd-panel-search .ant-input-affix-wrapper {
+  background: #f7f8fa;
+  border-color: transparent;
+}
+
+.fd-panel-search .ant-input-affix-wrapper:focus,
+.fd-panel-search .ant-input-affix-wrapper-focused {
+  background: #fff;
+  border-color: #2970ff;
+}
+
+.fd-panel-empty {
+  padding: 32px 16px;
+  color: rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+/* ---------- 左侧：数据项 ---------- */
+
+.fd-dataitem {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  cursor: grab;
+  transition: background-color 0.12s;
+}
+
+.fd-dataitem:hover {
+  background: #f5f7fa;
+}
+
+.fd-dataitem--used {
+  color: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.fd-dataitem__badge {
+  flex: none;
+  min-width: 44px;
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 2px;
+}
+
+.fd-dataitem__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.fd-dataitem__tag {
+  flex: none;
+  margin: 0;
+  line-height: 18px;
+}
+
+/* ---------- 左侧：控件 ---------- */
+
+.fd-palette__group {
+  padding: 0 12px;
+  margin-bottom: 8px;
+}
+
+.fd-palette__group-title {
+  padding: 6px 0;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.fd-palette__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fd-palette__item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 34px;
+  padding: 0 8px;
+  color: rgba(0, 0, 0, 0.78);
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 2px;
+  cursor: grab;
+  transition:
+    color 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+.fd-palette__item:hover {
+  color: #2970ff;
+  border-color: #2970ff;
+  box-shadow: 0 1px 4px rgba(41, 112, 255, 0.18);
+}
+
+.fd-palette__item--disabled,
+.fd-palette__item--disabled:hover {
+  color: rgba(0, 0, 0, 0.25);
+  border-color: #f0f0f0;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.fd-palette__icon {
+  flex: none;
+  color: inherit;
+  font-size: 15px;
+}
+
+/* ---------- 画布 ---------- */
+
+.fd-canvas {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 20px 24px 140px;
+  background: #f2f3f5;
+}
+
+.fd-canvas__inner {
+  max-width: 1080px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+
+.fd-canvas__inner--mobile {
+  max-width: 520px;
+}
+
+/* 主题（标题宽度、间距、字号颜色）通过 CSS 变量下发，见 model/theme.ts */
+.fd-form {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+  font-size: var(--fd-font-size, 14px);
+  color: var(--fd-font-color, rgba(0, 0, 0, 0.72));
+}
+
+/* 手机外框：移动端视图下所有字段各占一行、标签在上 */
+.fd-form--mobile {
+  width: 375px;
+  min-height: 660px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 18px;
+  box-shadow: 0 6px 24px rgba(16, 24, 40, 0.08);
+}
+
+/* 布局数据和网页端共用：网页端一行里的几个控件，在手机上竖着排 */
+.fd-form--mobile .fd-row {
+  flex-direction: column;
+}
+
+.fd-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 50px;
+  padding: var(--fd-row-pad, 2px) 8px;
+}
+
+/* 画布底部的空白放置区 */
+.fd-row--trailing {
+  flex: 1;
+  min-height: 140px;
+  margin-top: 4px;
+  border: 1px dashed transparent;
+  border-radius: 4px;
+  transition:
+    border-color 0.12s,
+    background-color 0.12s;
+}
+
+.fd-form--dragging .fd-row--trailing {
+  border-color: #c9d8fb;
+}
+
+.fd-row--trailing-over,
+.fd-row--highlight {
+  border-color: #2970ff;
+  background: rgba(41, 112, 255, 0.05);
+}
+
+/* ---------- 控件 ---------- */
+
+.fd-item {
+  position: relative;
+  min-width: 0;
+  padding: 4px 8px;
+  /* 宽度变化（调宽档、拖宽松手、分栏提交）做 220ms 补间；拖动/连续调宽时在下面关掉 */
+  transition: flex-basis 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.fd-item__box {
+  position: relative;
+  padding: 4px 8px;
+  border: 1px dashed transparent;
+  border-radius: 4px;
+  cursor: move;
+  transition:
+    border-color 0.12s,
+    background-color 0.12s;
+}
+
+.fd-item__box:hover {
+  border-color: #a9c2ff;
+}
+
+.fd-item--selected > .fd-item__box {
+  border-color: #2970ff;
+  background: rgba(41, 112, 255, 0.04);
+}
+
+/* ---------- 设计态控件：真实外观 + 不可交互 ---------- */
+
+/*
+ * 设计态渲染的是**正常外观**的真实控件（对标简道云：设计态全彩、选中才高亮），
+ * 不可输入由这一层统一拦截，而不是给每个控件挂 disabled——disabled 会把文字压到
+ * 25% 不透明度、背景变灰，既看不出填起来什么样，也会盖掉用户的自定义 CSS。
+ */
+.fd-design-widget {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 系统自动给值的字段（单据号、创建时间……）：浅色胶囊，区分"系统填"而不是"禁用" */
+.fd-auto-value {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 11px;
+  color: rgba(0, 0, 0, 0.45);
+  background: #f5f7fa;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: var(--fd-font-size, 14px);
+}
+
+/* 被拖走的那个原位直接隐藏：影子由 DragOverlay 负责，布局按"它已经移走"算，占位洞才放得准 */
+.fd-item--dragging {
+  display: none;
+}
+
+/* 拖动与连续调宽期间不做宽度补间：前者每次落点变化都在重排，后者每一帧都在改 span */
+.fd-form--dragging .fd-item,
+.fd-item--resizing {
+  transition: none;
+}
+
+/* 工具栏和调宽把手挂在 .fd-item 上（内容框是单独的组件），位置按 .fd-item 的内边距换算 */
+.fd-item__toolbar {
+  position: absolute;
+  top: -11px;
+  right: 7px;
+  z-index: 3;
+  display: flex;
+  overflow: hidden;
+  background: #2970ff;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.24);
+}
+
+.fd-item__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  color: #fff;
+  font-size: 11px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fd-item__tool:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* 右下角的调宽把手：悬停或选中时出现（任何栅格布局下都能调，手机端除外） */
+.fd-item__resize {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  z-index: 3;
+  display: none;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
+  border-right: 2px solid #2970ff;
+  border-bottom: 2px solid #2970ff;
+  border-radius: 0 0 2px;
+}
+
+.fd-item:hover > .fd-item__resize,
+.fd-item--selected > .fd-item__resize {
+  display: block;
+}
+
+/* ---------- 落点提示 ---------- */
+
+/* 占位洞：拖动中落点处打开一个真实宽度的洞，兄弟控件让位（让位补间见 useFlipSiblings） */
+.fd-drop-hole {
+  position: relative;
+  min-width: 0;
+  padding: 4px 8px;
+  pointer-events: none;
+}
+
+.fd-drop-hole::before {
+  content: '';
+  position: absolute;
+  inset: 4px 8px;
+  border: 1.5px dashed #2970ff;
+  background: rgba(41, 112, 255, 0.06);
+  border-radius: 4px;
+}
+
+.fd-drop-hole__label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1;
+  color: #2970ff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+/* 子表列条的占位洞：列宽是固定像素，不用栅格比例 */
+.fd-drop-hole--col {
+  flex: 0 0 auto;
+  width: 150px;
+  padding: 2px 4px;
+}
+
+.fd-drop-hole--col::before {
+  inset: 2px 4px;
+}
+
+/* 横条：这里会新起一行 */
+.fd-drop-bar {
+  position: absolute;
+  right: 4px;
+  bottom: -3px;
+  left: 4px;
+  z-index: 3;
+  height: 3px;
+  background: #2970ff;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* ---------- 多选批量 ---------- */
+
+/* 浮在画布顶部的批量工具条：挂在滚动容器上 sticky 钉在可视区顶部，
+   负 margin 抵掉自身占位，不把画布纸往下推 */
+.fd-batch {
+  position: sticky;
+  top: 10px;
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  height: 26px;
+  margin-bottom: -26px;
+  padding-right: 24px;
+  pointer-events: none;
+}
+
+.fd-batch__bar {
+  display: flex;
+  overflow: hidden;
+  background: #2970ff;
+  border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.24);
+  pointer-events: auto;
+}
+
+.fd-batch__count {
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 26px;
+  color: #fff;
+}
+
+.fd-batch .fd-item__tool {
+  height: 26px;
+  background: none;
+}
+
+.fd-batch-props .fd-panel-empty {
+  padding: 8px 0;
+}
+
+/* ---------- 字段：标签 + 设计态控件 ---------- */
+
+.fd-field {
+  display: grid;
+  grid-template-columns: var(--fd-label-width, 112px) minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: flex-start;
+}
+
+.fd-field__label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 32px;
+  color: inherit;
+  line-height: 20px;
+  cursor: default;
+}
+
+.fd-field__name {
+  display: inline-flex;
+  gap: 2px;
+  min-width: 0;
+  align-items: center;
+}
+
+.fd-field__required {
+  color: #ff4d4f;
+}
+
+.fd-field__tip {
+  flex: none;
+  color: rgba(0, 0, 0, 0.25);
+  font-size: 12px;
+}
+
+.fd-field__control {
+  min-width: 0;
+  line-height: 32px;
+}
+
+.fd-field--vertical {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fd-field--vertical .fd-field__label {
+  min-height: 0;
+  margin-bottom: 4px;
+}
+
+/* 没有标签的控件（布局类、容器、审批意见）：内容占满整行 */
+.fd-field--no-label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fd-field--no-label .fd-field__control {
+  line-height: 1.5;
+}
+
+.fd-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 设计态控件 ---------- */
+
+.fd-group-title {
+  padding: 6px 0 6px 8px;
+  margin: 0;
+  font-size: calc(var(--fd-title-size, 16px) - 2px);
+  font-weight: var(--fd-title-weight, 600);
+  line-height: 22px;
+  color: var(--fd-title-color, inherit);
+  border-left: 3px solid #2970ff;
+}
+
+.fd-form-title {
+  margin: 0;
+  font-size: var(--fd-title-size, 16px);
+  font-weight: var(--fd-title-weight, 600);
+  line-height: 24px;
+  color: var(--fd-title-color, inherit);
+  text-align: center;
+}
+
+.fd-description {
+  padding: 4px 0;
+  color: rgba(0, 0, 0, 0.65);
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+
+.fd-divider {
+  height: 1px;
+  margin: 10px 0;
+  background: #e8e8e8;
+}
+
+/* antd 给 .ant-radio-group 的是 inline-block，这里要自己排：默认横排，放不下再换行 */
+.fd-options.ant-radio-group,
+.fd-options.ant-checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+}
+
+.fd-options--vertical {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.fd-placeholder-box {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  color: rgba(0, 0, 0, 0.45);
+  line-height: 20px;
+  background: #fafafa;
+  border: 1px dashed #d9d9d9;
+  border-radius: 2px;
+}
+
+.fd-placeholder-box--tall {
+  height: 96px;
+}
+
+/* 需要留出填写区域的（审批意见、关联查询）：内容靠左上对齐 */
+.fd-placeholder-box--start {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 8px 12px;
+}
+
+.fd-placeholder-box__note {
+  color: rgba(0, 0, 0, 0.3);
+}
+
+/* 竖着排的几个输入（地址 + 详细地址） */
+.fd-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fd-stack--center {
+  align-items: center;
+}
+
+/* 数值区间：两个输入框中间一条横线 */
+.fd-range {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.fd-range .ant-input-number {
+  flex: 1;
+  min-width: 0;
+}
+
+.fd-range__sep {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.fd-widget-icon {
+  color: rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+}
+
+/* ---------- 拖动时跟着指针走的影子 ---------- */
+
+.fd-ghost {
+  padding: 4px 8px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(16, 24, 40, 0.2);
+  opacity: 0.96;
+}
+
+.fd-ghost .fd-item__box,
+.fd-ghost .fd-item__box:hover {
+  border-color: #2970ff;
+}
+
+/* ---------- 容器 / 标签页 / 子表 / 网页嵌入 ---------- */
+
+/* 空网格的提示文字：落在底部放置区里，拖动时不显示 */
+.fd-grid__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+/* 容器里、标签页里的行比根布局紧凑一些 */
+.fd-container,
+.fd-tabs__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 56px;
+  padding: 8px 4px;
+}
+
+.fd-container .fd-row,
+.fd-tabs__panel .fd-row {
+  min-height: 44px;
+  padding: 0 4px;
+}
+
+.fd-container .fd-row--trailing,
+.fd-tabs__panel .fd-row--trailing {
+  flex: none;
+  min-height: 48px;
+  margin-top: 0;
+}
+
+.fd-container .fd-item,
+.fd-tabs__panel .fd-item {
+  padding: 2px 4px;
+}
+
+.fd-container {
+  border-style: solid;
+}
+
+/* 拖动时的影子、预览之外没有内容可放时，只画一个占位 */
+.fd-frame-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  color: rgba(0, 0, 0, 0.3);
+}
+
+.fd-tabs .ant-tabs-nav {
+  margin-bottom: 0;
+}
+
+.fd-tabs__panel--placeholder {
+  min-height: 48px;
+}
+
+/* 子表：右上角一排预置按钮，下面是一张表 */
+.fd-sheet__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.fd-sheet__button {
+  margin: 0;
+  cursor: default;
+}
+
+.fd-sheet__table {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 2px;
+}
+
+.fd-sheet__head,
+.fd-sheet__row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  min-width: 100%;
+  min-height: 36px;
+}
+
+.fd-sheet__head {
+  background: #f7f8fa;
+  border-bottom: 1px solid #e5e6eb;
+}
+
+.fd-sheet__row + .fd-sheet__row {
+  border-top: 1px solid #f0f0f0;
+}
+
+.fd-sheet__cell {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 20px;
+  border-right: 1px solid #e5e6eb;
+}
+
+.fd-sheet__cell--head {
+  cursor: move;
+  transition:
+    box-shadow 0.12s,
+    background-color 0.12s;
+}
+
+.fd-sheet__cell--head:hover {
+  box-shadow: inset 0 0 0 1px #a9c2ff;
+}
+
+.fd-sheet__cell--head.fd-sheet__cell--selected {
+  background: rgba(41, 112, 255, 0.04);
+  box-shadow: inset 0 0 0 1px #2970ff;
+}
+
+/* 表头最后的"+"：加一列 */
+.fd-sheet__add {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: rgba(0, 0, 0, 0.45);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fd-sheet__add:hover {
+  color: #2970ff;
+}
+
+/* 汇总行 */
+.fd-sheet__row--total {
+  background: #fafafa;
+  border-top: 1px solid #e5e6eb;
+}
+
+.fd-sheet__cell--label {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.fd-sheet__cell--dash {
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.25);
+}
+
+/* 网页嵌入 */
+.fd-iframe {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.45);
+  background: #fafafa;
+  border: 1px dashed #d9d9d9;
+  border-radius: 2px;
+}
+
+/* ---------- 预览 ---------- */
+
+.fd-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #f2f3f5;
+}
+
+.fd-preview__bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.fd-preview__stage {
+  max-width: 960px;
+  margin: 24px auto;
+  padding: 32px 40px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+}
+
+.fd-preview__stage--mobile {
+  max-width: 440px;
+}
+
+.fd-preview__stage--mobile .fd-form--mobile {
+  box-shadow: none;
+}
+
+.fd-item__box--preview,
+.fd-item__box--preview:hover {
+  border-color: transparent;
+  cursor: default;
+}
+
+/* 可交互预览：底部的提交 / 重置，和必填没过时的提示 */
+.fd-runtime__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 8px 4px;
+  border-top: 1px solid #f0f0f0;
+  margin-top: 8px;
+}
+
+.fd-runtime__note {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.fd-runtime__error {
+  margin-top: 2px;
+  color: #ff4d4f;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* ---------- 属性弹窗里的小零件 ---------- */
+
+/* 条件构造器：一行 [数据项] [操作符] [值类型] [值] [删除] */
+.fd-condition__row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.fd-condition__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.fd-condition__item {
+  flex: 3;
+  min-width: 0;
+}
+
+.fd-condition__op {
+  flex: none;
+  width: 96px;
+}
+
+.fd-condition__kind {
+  flex: none;
+  width: 118px;
+}
+
+.fd-condition__value {
+  display: flex;
+  flex: 3;
+  min-width: 0;
+}
+
+.fd-condition__empty {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+/* 单据号配置：一段一行 */
+.fd-seq__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fd-seq__type {
+  flex: none;
+  width: 52px;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.fd-seq__fields {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.fd-seq__fields > .ant-input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.fd-seq__label {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.fd-seq__uid {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  word-break: break-all;
+}
+
+.fd-seq__tools {
+  flex: none;
+}
+
+.fd-seq__error {
+  color: #ff4d4f;
+}
+
+.fd-seq__preview {
+  padding: 8px 12px;
+  background: #fafafa;
+  border: 1px dashed #d9d9d9;
+  border-radius: 2px;
+}
+
+.fd-seq__example {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  word-break: break-all;
+}
+
+.fd-seq__hint {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.fd-editor-label {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.fd-tabs-editor__row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.fd-tabs-editor__row .ant-input-affix-wrapper,
+.fd-tabs-editor__row > .ant-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fd-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.fd-editor-row__label {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+/* ---------- 快捷键说明 ---------- */
+
+.fd-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fd-shortcuts__row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.fd-shortcuts__keys {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.fd-shortcuts__keys kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  background: #f7f8fa;
+  border: 1px solid #e8e8e8;
+  border-bottom-width: 2px;
+  border-radius: 3px;
+}
+
+.fd-shortcuts__plus {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.fd-shortcuts__tip {
+  margin-top: 8px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- 扩展控件（插件） ---------- */
+
+.fd-palette__badge {
+  flex: none;
+  padding: 0 4px;
+  color: #2970ff;
+  font-size: 10px;
+  line-height: 14px;
+  background: rgba(41, 112, 255, 0.1);
+  border-radius: 2px;
+}
+
+.fd-plugin-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  color: rgba(0, 0, 0, 0.65);
+  background: #f7f8fa;
+  border: 1px dashed #d4d5d6;
+  border-radius: 4px;
+}
+
+.fd-plugin-placeholder__note {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+
+.fd-plugin-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  color: #d4380d;
+  background: #fff2e8;
+  border: 1px dashed #ffbb96;
+  border-radius: 4px;
+}
+
+/* 示例插件里用到的几个小样式 */
+.fd-example-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fd-example-note {
+  padding: 6px 10px;
+  font-size: 13px;
+  border-left: 3px solid #2970ff;
+  background: rgba(41, 112, 255, 0.06);
+  border-radius: 2px;
+}
+
+.fd-example-note--warning {
+  border-left-color: #faad14;
+  background: rgba(250, 173, 20, 0.08);
+}
+
+.fd-example-note--success {
+  border-left-color: #52c41a;
+  background: rgba(82, 196, 26, 0.08);
+}
+
+/* ---------- DSL 抽屉 ---------- */
+
+.fd-dsl {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.fd-dsl__count {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.fd-dsl__code {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  color: #d4d4d4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  background: #1e1e1e;
+  border-radius: 6px;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.fd-dsl__input {
+  flex: 1;
+  min-height: 320px;
+  padding: 12px;
+  color: rgba(0, 0, 0, 0.88);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  background: #fafafa;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  resize: vertical;
+  tab-size: 2;
+}
+
+.fd-dsl__input:focus {
+  background: #fff;
+  border-color: #2970ff;
+  outline: none;
+}
+
+.fd-dsl__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.fd-dsl__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fd-dsl__diagnostics {
+  max-height: 260px;
+  margin: 0;
+  padding-left: 18px;
+  overflow: auto;
+  font-size: 13px;
+}
+
+.fd-dsl__diagnostic {
+  margin-bottom: 4px;
+  line-height: 20px;
+}
+
+.fd-dsl__path {
+  margin-left: 6px;
+  padding: 0 4px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 11px;
+  background: #f5f5f5;
+  border-radius: 2px;
+}
+
+/* ---------- 样式面板 ---------- */
+
+.fd-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+
+.fd-styles__intro {
+  margin: 0;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.fd-styles .ant-tabs {
+  flex: 1;
+  min-height: 0;
+}
+
+.fd-styles .ant-tabs-content-holder,
+.fd-styles .ant-tabs-content,
+.fd-styles .ant-tabs-tabpane {
+  height: 100%;
+}
+
+.fd-styles__editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+}
+
+.fd-styles__textarea {
+  flex: 1;
+  min-height: 220px;
+  padding: 8px 10px;
+  color: rgba(0, 0, 0, 0.88);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  background: #fafafa;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  resize: vertical;
+  tab-size: 2;
+}
+
+.fd-styles__textarea:focus {
+  background: #fff;
+  border-color: #2970ff;
+  outline: none;
+}
+
+.fd-styles__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fd-styles__status {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+
+.fd-styles__control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+
+.fd-styles__control-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fd-styles__hint {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+
+.fd-styles__warnings {
+  flex: none;
+}
+
+/* 流程变量数据项的只读提示（formHost 迁移批） */
+.fd-dataitem-props__flowtip {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #f6f6f6;
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+}

@@ -1,0 +1,134 @@
+.prop-panel {
+  padding: 4px 0 12px;
+}
+
+.prop-panel__empty {
+  padding: 32px 16px;
+  color: rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+.prop-group__title {
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  color: rgba(0, 0, 0, 0.85);
+  font-weight: 600;
+  background: #fafafa;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.prop-field {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 3px 12px;
+}
+
+/* 表格这类占满一行的输入：标签在上、内容在下 */
+.prop-field--full {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.prop-field--full > .prop-field__label {
+  min-height: 20px;
+}
+
+.prop-field__label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 24px;
+  color: rgba(0, 0, 0, 0.65);
+  line-height: 24px;
+}
+
+.prop-field__label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prop-field__label--required .prop-field__label-text::before {
+  content: '*';
+  margin-right: 2px;
+  color: #ff4d4f;
+}
+
+.prop-field__control {
+  min-width: 0;
+  line-height: 24px;
+}
+
+.prop-radio--vertical.ant-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prop-radio--vertical .ant-radio-wrapper {
+  margin-inline-start: 0;
+}
+
+.prop-tip-icon {
+  flex: none;
+  color: rgba(0, 0, 0, 0.25);
+  cursor: help;
+}
+
+.prop-input__error {
+  margin-top: 2px;
+  color: #ff4d4f;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 弹窗型属性的入口按钮 */
+.prop-launcher {
+  height: 24px;
+  padding: 0 10px;
+  color: #2970ff;
+  font-size: 12px;
+  background: #fff;
+  border: 1px solid #2970ff;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.prop-launcher:hover {
+  opacity: 0.85;
+}
+
+.prop-launcher:disabled {
+  color: rgba(0, 0, 0, 0.25);
+  background: #f5f5f5;
+  border-color: #d9d9d9;
+  cursor: not-allowed;
+}
+
+.prop-launcher--set {
+  color: #fff;
+  background: #2970ff;
+}
+
+.prop-modal-editor__footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+}
+
+/* 颜色：色板 + 十六进制文本 */
+.prop-color {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.prop-color__text {
+  flex: 1;
+  min-width: 0;
+}

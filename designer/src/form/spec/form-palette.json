@@ -1,0 +1,378 @@
+{
+  "基础控件": {
+    "1": {
+      "title": "单行文本",
+      "type": "SINGLE-LINE",
+      "icon": "h-icon-all-single-line-text",
+      "dataItemType": 0,
+      "formControllerType": 1,
+      "group": "基础控件"
+    },
+    "2": {
+      "title": "长文本",
+      "type": "TEXT-MULTILINE",
+      "icon": "h-icon-all-text-multiline",
+      "dataItemType": 1,
+      "formControllerType": 2,
+      "group": "基础控件"
+    },
+    "3": {
+      "title": "日期",
+      "type": "CALENDAR",
+      "icon": "h-icon-all-calendar-o",
+      "dataItemType": 3,
+      "formControllerType": 3,
+      "group": "基础控件"
+    },
+    "4": {
+      "title": "数值",
+      "type": "NUMBER",
+      "icon": "h-icon-all-number",
+      "dataItemType": 2,
+      "formControllerType": 4,
+      "group": "基础控件"
+    },
+    "5": {
+      "title": "单选框",
+      "type": "SINGLE-SELECTION",
+      "icon": "h-icon-all-single-selection-o",
+      "dataItemType": 12,
+      "formControllerType": 5,
+      "group": "基础控件"
+    },
+    "6": {
+      "title": "复选框",
+      "type": "CHECK-SQUARE",
+      "icon": "h-icon-all-check-square-o",
+      "dataItemType": 13,
+      "formControllerType": 6,
+      "group": "基础控件"
+    },
+    "7": {
+      "title": "下拉单选框",
+      "type": "DROP-DOWN",
+      "icon": "h-icon-all-a-Drop-downsingle-o",
+      "dataItemType": 14,
+      "formControllerType": 7,
+      "group": "基础控件"
+    },
+    "8": {
+      "title": "逻辑",
+      "type": "LOGIC",
+      "icon": "h-icon-all-logic-switch-o",
+      "dataItemType": 4,
+      "formControllerType": 8,
+      "group": "基础控件"
+    },
+    "9": {
+      "title": "附件",
+      "type": "ATTACHMENT",
+      "icon": "h-icon-all-file-o",
+      "dataItemType": 6,
+      "formControllerType": 9,
+      "group": "基础控件"
+    },
+    "10": {
+      "title": "图片",
+      "type": "PICTURE-CARD",
+      "icon": "h-icon-all-picture-o",
+      "dataItemType": 6,
+      "formControllerType": 10,
+      "group": "基础控件"
+    },
+    "11": {
+      "title": "地址",
+      "type": "INPUTLOCATION",
+      "icon": "h-icon-all-position-o",
+      "dataItemType": 10,
+      "formControllerType": 11,
+      "group": "基础控件"
+    },
+    "15": {
+      "title": "手写签名",
+      "type": "SIGNATURE",
+      "icon": "h-icon-all-edit-o",
+      "dataItemType": 6,
+      "formControllerType": 15,
+      "group": "基础控件"
+    },
+    "17": {
+      "title": "超链接",
+      "type": "URL",
+      "icon": "h-icon-all-link",
+      "dataItemType": 17,
+      "formControllerType": 17,
+      "group": "基础控件"
+    },
+    "19": {
+      "title": "下拉多选框",
+      "type": "DROP-DOWN-MULTI",
+      "icon": "h-icon-all-a-Drop-downmultiple-o",
+      "dataItemType": 15,
+      "formControllerType": 19,
+      "group": "基础控件"
+    },
+    "24": {
+      "title": "电话",
+      "type": "PHONE",
+      "icon": "h-icon-all-phone-o",
+      "dataItemType": 0,
+      "formControllerType": 24,
+      "group": "基础控件"
+    },
+    "28": {
+      "title": "时间",
+      "type": "TIME",
+      "icon": "h-icon-all-clock-circle-o",
+      "dataItemType": 28,
+      "formControllerType": 28,
+      "group": "基础控件"
+    },
+    "50": {
+      "title": "人员单选",
+      "type": "STAFFSELECTOR",
+      "icon": "h-icon-all-add-user-o",
+      "dataItemType": 50,
+      "formControllerType": 50,
+      "group": "基础控件"
+    },
+    "51": {
+      "title": "人员多选",
+      "type": "STAFFMULTISELECTOR",
+      "icon": "h-icon-all-add-user-group-o",
+      "dataItemType": 51,
+      "formControllerType": 51,
+      "group": "基础控件"
+    },
+    "60": {
+      "title": "部门单选",
+      "type": "DEPARTMENTSELECTOR",
+      "icon": "h-icon-all-department-single-se",
+      "dataItemType": 60,
+      "formControllerType": 60,
+      "group": "基础控件"
+    },
+    "61": {
+      "title": "部门多选",
+      "type": "DEPARTMENTMULTISELECTOR",
+      "icon": "h-icon-all-department-multiple-",
+      "dataItemType": 61,
+      "formControllerType": 61,
+      "group": "基础控件"
+    },
+    "62": {
+      "title": "混合选人",
+      "type": "STAFFDEPTMIXED",
+      "icon": "h-icon-all-a-Mixedselection-o",
+      "dataItemType": 5,
+      "formControllerType": 62,
+      "group": "基础控件"
+    }
+  },
+  "高级控件": {
+    "80": {
+      "title": "关联单选",
+      "type": "RELEVANCE-FORM",
+      "icon": "h-icon-all-form-related-o",
+      "dataItemType": 9,
+      "formControllerType": 80,
+      "group": "高级控件"
+    },
+    "81": {
+      "title": "关联多选",
+      "type": "RELEVANCE-FORM-MULTI",
+      "icon": "h-icon-all-form-related-o",
+      "dataItemType": 11,
+      "formControllerType": 81,
+      "group": "高级控件"
+    },
+    "82": {
+      "title": "关联引用",
+      "type": "RELEVANCE-REFERENCE",
+      "icon": "h-icon-all-data-reference-o",
+      "dataItemType": 16,
+      "formControllerType": 82,
+      "group": "高级控件"
+    },
+    "89": {
+      "title": "计算公式",
+      "type": "FORMULA",
+      "icon": "h-icon-all-hanshushezhi",
+      "dataItemType": 100,
+      "formControllerType": 89,
+      "group": "高级控件"
+    },
+    "90": {
+      "title": "关联查询",
+      "type": "REVERSE-RELEVANCE",
+      "icon": "h-icon-all-file-searching-o",
+      "dataItemType": 0,
+      "formControllerType": 90,
+      "group": "高级控件"
+    },
+    "100": {
+      "title": "单据号",
+      "type": "SEQUENCE-NUMBER",
+      "icon": "h-icon-all-barcode-o",
+      "dataItemType": 0,
+      "formControllerType": 100,
+      "group": "高级控件"
+    },
+    "249": {
+      "title": "按钮",
+      "type": "BUTTON",
+      "icon": "h-icon-all-button-o",
+      "dataItemType": 249,
+      "formControllerType": 249,
+      "group": "高级控件"
+    },
+    "250": {
+      "title": "文字识别",
+      "type": "OCR",
+      "icon": "h-icon-all-ocr-stroke",
+      "dataItemType": 250,
+      "formControllerType": 250,
+      "group": "高级控件"
+    },
+    "251": {
+      "title": "电子签章",
+      "type": "ELECTRONICSIGN",
+      "icon": "h-icon-all-backlog_o",
+      "dataItemType": 251,
+      "formControllerType": 251,
+      "group": "高级控件"
+    },
+    "252": {
+      "title": "AI控件",
+      "type": "AI",
+      "icon": "h-icon-all-ai1",
+      "dataItemType": 1,
+      "formControllerType": 252,
+      "group": "高级控件"
+    },
+    "253": {
+      "title": "AI智能填充",
+      "type": "AIFILL",
+      "icon": "h-icon-all-magicstick-o",
+      "dataItemType": 0,
+      "formControllerType": 253,
+      "group": "高级控件"
+    }
+  },
+  "系统控件": {
+    "101": {
+      "title": "创建人",
+      "type": "CREATE",
+      "icon": "h-icon-all-user-o",
+      "dataItemType": 50,
+      "formControllerType": 101,
+      "group": "系统控件"
+    },
+    "102": {
+      "title": "创建人部门",
+      "type": "CREATEDEPT",
+      "icon": "h-icon-all-compiling-applicatio",
+      "dataItemType": 60,
+      "formControllerType": 102,
+      "group": "系统控件"
+    },
+    "103": {
+      "title": "修改人",
+      "type": "MODIFIER",
+      "icon": "h-icon-all-user-modifier-o",
+      "dataItemType": 50,
+      "formControllerType": 103,
+      "group": "系统控件"
+    },
+    "104": {
+      "title": "创建时间",
+      "type": "CREATEDTIME",
+      "icon": "h-icon-all-clock-circle-o",
+      "dataItemType": 3,
+      "formControllerType": 104,
+      "group": "系统控件"
+    },
+    "105": {
+      "title": "修改时间",
+      "type": "MODIFIEDTIME",
+      "icon": "h-icon-all-clock-edit-o",
+      "dataItemType": 3,
+      "formControllerType": 105,
+      "group": "系统控件"
+    },
+    "106": {
+      "title": "拥有者",
+      "type": "OWNERID",
+      "icon": "h-icon-all-user-list-o",
+      "dataItemType": 50,
+      "formControllerType": 106,
+      "group": "系统控件"
+    },
+    "109": {
+      "title": "拥有者部门",
+      "type": "OWNERDEPTID",
+      "icon": "h-icon-all-owner-department",
+      "dataItemType": 60,
+      "formControllerType": 109,
+      "group": "系统控件"
+    }
+  },
+  "布局控件": {
+    "200": {
+      "title": "分组标题",
+      "type": "GROUP",
+      "icon": "h-icon-all-text-t",
+      "dataItemType": 0,
+      "formControllerType": 200,
+      "group": "布局控件"
+    },
+    "201": {
+      "title": "子表",
+      "type": "SHEET",
+      "icon": "h-icon-all-table-o",
+      "dataItemType": 8,
+      "formControllerType": 201,
+      "group": "布局控件"
+    },
+    "202": {
+      "title": "描述说明",
+      "type": "DESCRIPTION",
+      "icon": "h-icon-all-text-t",
+      "dataItemType": 0,
+      "formControllerType": 202,
+      "group": "布局控件"
+    },
+    "497": {
+      "title": "分割线",
+      "type": "DIVISIONLINE",
+      "icon": "h-icon-all-text-t",
+      "dataItemType": 0,
+      "formControllerType": 497,
+      "group": "布局控件"
+    },
+    "498": {
+      "title": "网页嵌入",
+      "type": "FORM-IFRAME",
+      "icon": "h-icon-all-coding_o",
+      "dataItemType": 0,
+      "formControllerType": 498,
+      "group": "布局控件"
+    },
+    "499": {
+      "title": "容器",
+      "type": "FORM-CONTAINER",
+      "icon": "h-icon-all-a-modeldesignontainer",
+      "dataItemType": 0,
+      "formControllerType": 499,
+      "group": "布局控件"
+    },
+    "500": {
+      "title": "标签页",
+      "type": "TABS",
+      "icon": "h-icon-all-tab-o",
+      "dataItemType": 0,
+      "formControllerType": 500,
+      "group": "布局控件"
+    }
+  }
+}

@@ -1,0 +1,170 @@
+[
+  {
+    "name": "ShortText",
+    "value": 0,
+    "label": "短文本",
+    "color": "#FCE3E2"
+  },
+  {
+    "name": "LongText",
+    "value": 1,
+    "label": "长文本",
+    "color": "#FCE3E2"
+  },
+  {
+    "name": "Number",
+    "value": 2,
+    "label": "数值",
+    "color": "#CEF5DC"
+  },
+  {
+    "name": "Date",
+    "value": 3,
+    "label": "日期",
+    "color": "#DEF8C6"
+  },
+  {
+    "name": "Logic",
+    "value": 4,
+    "label": "逻辑",
+    "color": "#ECF5BB"
+  },
+  {
+    "name": "StaffSingle",
+    "value": 50,
+    "label": "人员单选",
+    "color": "#D1EEFC"
+  },
+  {
+    "name": "Attachment",
+    "value": 6,
+    "label": "附件",
+    "color": "#FFE8DA"
+  },
+  {
+    "name": "ApprovalOpinion",
+    "value": 7,
+    "label": "审批意见",
+    "color": "#ECF5BB"
+  },
+  {
+    "name": "Sheet",
+    "value": 8,
+    "label": "子表",
+    "color": "#FCDEF5"
+  },
+  {
+    "name": "RelevanceForm",
+    "value": 9,
+    "label": "关联单选",
+    "color": "#D3F1F1"
+  },
+  {
+    "name": "Address",
+    "value": 10,
+    "label": "地理位置",
+    "color": "#FCE8C1"
+  },
+  {
+    "name": "RelevanceFormEx",
+    "value": 11,
+    "label": "关联多选",
+    "color": "#D3F1F1"
+  },
+  {
+    "name": "Radio",
+    "value": 12,
+    "label": "单选框",
+    "color": "#ECD7F8"
+  },
+  {
+    "name": "Checkbox",
+    "value": 13,
+    "label": "复选框",
+    "color": "#ECD7F8"
+  },
+  {
+    "name": "Dropdown",
+    "value": 14,
+    "label": "下拉单选框",
+    "color": "#DDE2EA"
+  },
+  {
+    "name": "DropdownMulti",
+    "value": 15,
+    "label": "下拉多选框",
+    "color": "#DDE2EA"
+  },
+  {
+    "name": "RelevanceData",
+    "value": 16,
+    "label": "RelevanceData",
+    "color": "#D3F1F1"
+  },
+  {
+    "name": "StaffMulti",
+    "value": 51,
+    "label": "人员多选",
+    "color": "#D1EEFC"
+  },
+  {
+    "name": "DeptSingle",
+    "value": 60,
+    "label": "部门单选",
+    "color": "#DDE8FF"
+  },
+  {
+    "name": "DeptMulti",
+    "value": 61,
+    "label": "部门多选",
+    "color": "#DDE8FF"
+  },
+  {
+    "name": "StaffDeptMix",
+    "value": 5,
+    "label": "混合选人",
+    "color": "#D1EEFC"
+  },
+  {
+    "name": "Time",
+    "value": 28,
+    "label": "时间",
+    "color": "#DEF8C6"
+  },
+  {
+    "name": "Formula",
+    "value": 100,
+    "label": "计算公式",
+    "color": "#FCE3E2"
+  },
+  {
+    "name": "Ocr",
+    "value": 250,
+    "label": "Ocr",
+    "color": null
+  },
+  {
+    "name": "ElectronicSign",
+    "value": 251,
+    "label": "ElectronicSign",
+    "color": null
+  },
+  {
+    "name": "AI",
+    "value": 252,
+    "label": "AI",
+    "color": null
+  },
+  {
+    "name": "Url",
+    "value": 17,
+    "label": "超链接",
+    "color": "#DDE8FF"
+  },
+  {
+    "name": "Button",
+    "value": 249,
+    "label": "Button",
+    "color": null
+  }
+]

@@ -29,27 +29,18 @@ export function Topbar() {
   // 只读(宿主嵌入):审计面——保存/撤销/重排/校验/发布全部隐藏
   const readonly = designerConfig.readonly()
 
-  // 未打开流程:只留品牌条,打开入口在画布空态里
+  // 未打开流程:编辑态顶栏留空(品牌与模式切换在外壳模式条里);只读嵌入没有模式条,品牌留在这里
   if (!defInfo || !spec) {
-    return (
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-name">procedo</span>
-          <span className="brand-sub">流程设计器</span>
-        </div>
-      </header>
-    )
+    return readonly ? brandOnly() : <header className="topbar" />
   }
   const errorCount = issues.filter((i) => i.level === 'error').length
   const warnCount = issues.filter((i) => i.level === 'warning').length
 
   return (
     <header className="topbar">
+      {readonly && brandOnly()}
       <button className="icon-btn" onClick={back} title="关闭当前流程">←</button>
-      <div className="brand">
-        <span className="brand-name">procedo</span>
-        <span className="brand-sub">流程设计器</span>
-      </div>
+      {!readonly && <span className="brand-sub">流程设计器</span>}
       <div className="def-info">
         <span className="def-name">{spec.name || defInfo.name || defInfo.code}</span>
         <span className="def-code">{defInfo.fileName ?? defInfo.code}</span>
@@ -136,5 +127,15 @@ export function Topbar() {
         <ScenarioDialog spec={spec} code={defInfo.code} onClose={() => setScenarioOpen(false)} />
       )}
     </header>
+  )
+}
+
+/** 只读嵌入形态的品牌条(编辑态品牌归外壳模式条 ModeBar) */
+function brandOnly() {
+  return (
+    <div className="brand">
+      <span className="brand-name">procedo</span>
+      <span className="brand-sub">流程设计器</span>
+    </div>
   )
 }

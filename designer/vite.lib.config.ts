@@ -5,11 +5,16 @@
  * (双 react 风险留给正式发包时的 peerDependencies 决策,随开放面批)。
  */
 
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // 与应用构建同一别名:'@' = 表单设计器子树
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src/form', import.meta.url)) },
+  },
   // React 18 CJS 包裹层的 process.env.NODE_ENV 在 lib 模式下不会被隐式替换——
   // 浏览器里裸 process 直接 ReferenceError;显式 define 钉成 production
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },

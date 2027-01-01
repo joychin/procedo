@@ -35,7 +35,7 @@ cd designer && npm ci && npm run dev      # 前端 http://localhost:5173，/api 
 CI（`.github/workflows/`，`tests/test_workflows_yaml.py` 守卫 YAML 可解析且 jobs 非空）：
 
 - `gates.yml` 五个 job：`gates`（Python 3.11 / 3.12 矩阵：四道静态门 + 默认套件 + 四个示例套件 + randomized）、
-  `http`（`-m needs_http`）、`designer`（`npm ci` + `npm run build`）、`postgres`（PG16 service + `-m needs_postgres`）、
+  `http`（`-m needs_http`）、`designer`（`npm ci` + `npm run test`(vitest) + `npm run build`）、`postgres`（PG16 service + `-m needs_postgres`）、
   `audit`（`uv export` + `uvx pip-audit`）。
 - `publish.yml`：GitHub Release `published`（或手动）触发——`test` 跑默认套件，`publish` 先跑
   `scripts/pypi_readme.py`（相对链接改 GitHub 绝对地址，仅发布物）再 `uv build`，经 PyPI OIDC 发布（无 token）。
@@ -183,8 +183,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 2292 通过（收集 2323，31 按 marker 默认排除）；示例四套件 312
-  （org_directory 38 / rest 181 / web 89 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
+- 测试规模：默认套件 2293 通过；示例四套件 320
+  （org_directory 38 / rest 181 / web 97 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
@@ -262,6 +262,25 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   `test_skill_keeps_setup_pitfalls`。来源＝opencode 技能改造之旅对打（归档 `out/opencode-retrofit-20270101/`，
   沙盒 `/tmp/procedo-retrofit-20270101`；用户 review 后坐实：0.5.1 撞上 0.6.0 已修的 reject_target
   可达性误报，属镜像滞后的二次伤害）。
+- **表单设计器并入流程设计器（2027-01-01，未发版）**：procedo 表单设计器 React 重写版
+  （`procedo_compile_frontend/react`，仓库外）整树迁入 `designer/src/form/`（约 1 万行 +
+  导出资产；vite/tsconfig `'@'` 别名指向该子树，内部导入零改写）。统一外壳＝流程/表单双模式
+  （`shellStore.ts` 一行状态，无 router——嵌包形态 BrowserRouter 会与宿主路由打架；双面板
+  常驻 CSS 隐藏，键盘按当前模式分发；readonly 审计嵌入不出表单模式）。表单持久化＝
+  `examples/web/form_routes.py` 四端点（`/api/forms`，文件模式落 `<definitions_dir>/forms/<code>.json`，
+  `resolve_forms_dir` 与草稿同构：显式 > 定义目录 forms/ > 库旁 .forms > 临时目录；测试
+  `examples/web/tests/test_web_forms.py` 8 例）。流程引用表单＝节点扩展字段 `properties.form`
+  （**内核零改动**；start/user_task 属性面板绑定卡 `FormBindingCard`：下拉选/一键新建绑定/跳设计）。
+  结合点＝表单数据项面板**合并绑定流程的变量**（文本→单行、数字→数值、布尔→逻辑、list→多选、
+  object→长文本；`origin: 'flow'` 只读；拖入即成绑定控件，字段与流程变量同名——条件/取人公式/
+  input 契约同源）；`fetchFlowSpec` 双形态取流程（文件 `/api/files`、托管 `/api/definitions`）。
+  依赖随迁：antd / @ant-design/icons / @dnd-kit / immer / i18next / dayjs（**不引** react-router /
+  idb-keyval / html-to-image）；vitest + jsdom 随迁原版 **211 个单测全绿**，CI designer job 加
+  `npm run test`。dev 高度链：index.html 补 `html,body,#root{height:100%}`（守卫只管 index.css；
+  lib 嵌入宿主自给挂载点高度，不受影响）；antd `App` 包裹层用 `.procedo-designer-host` 接高度链
+  （css 守卫要求顶层选择器以 `.procedo-designer` 开头）。设计稿与验收记录
+  `docs/product/designer-form-integration.md`；**下批挂账**：todo_center/PUIForm 渲染表单产物
+  （SheetContent → `input + form_layout` 编译）。
 
 ## 下一步与挂账
 
