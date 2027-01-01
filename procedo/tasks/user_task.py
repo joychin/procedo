@@ -26,6 +26,7 @@ class UserTaskBehavior(NodeBehavior):
     """人工审批节点：进入时解析参与者并生成待办；完成判定走会签计数。"""
 
     owns_pending_tasks = True  # 名下有待办域（D4 出口不可达兜卫适用）
+    reject_exit_via_target = True  # 否决侧出口退回驳回目标（进入节点即满足否决条件也同此）
     # replay_safe 保持默认 False（Deprecated 兼容属性；撤回门禁由 v3 投票撤回判据承担）
     spec_cls = UserTaskSpec
     spec: UserTaskSpec

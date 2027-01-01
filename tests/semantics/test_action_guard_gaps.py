@@ -1,4 +1,4 @@
-"""任务动作入口防线的六个缺口（2027-01-01 agent 进程内对抗探索发现、逐条复核后修复）。
+"""任务动作入口防线的六处缺口（2027-01-01 agent 进程内对抗探索发现、逐条复核后修复）。
 
 来源：按《引擎测试方法论》「还没列出来的规则怎么找」，由无上下文的 agent 扮演操作者在进程内
 探索，产出疑点；主智能体逐条实跑复核为真缺陷后修复。六条：
@@ -9,6 +9,10 @@
 4. 驳回给不存在的目标抛裸 AssertionError（不是领域异常，宿主无法映射 4xx）；
 5. 直派任务的动作表列出永远点不通的「取消认领」；
 6. 超时自动通过换棒后，下一棒没有时限（触发换棒的定时 Job 已归档，没有旧 Job 可承接）。
+
+另有两条同批探索发现、由用户拍板后补齐：
+7. 暂停恢复后定时任务顺延了、待办上显示的到期时刻没跟着动（拍板：跟着顺延）；
+8. 会签的「不同意出口」进入节点即成立时令牌标 reject 却走正常出线（拍板：像驳回一样退回）。
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from procedo.api import FlowBuilder, ProcessEngine
+from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.node import MultiInstance
 from procedo.engine.pipeline.config import EngineConfig
 from procedo.errors import ProcedoError, TaskNotAvailableError
@@ -194,3 +199,71 @@ def test_auto_approve_handoff_gives_next_seat_a_fresh_deadline_window() -> None:
     assert after_task.assignee == "z"
     engine.task.complete(after_task.id, actor="z")
     assert engine.runtime.get_instance(instance_id).state == "completed"
+
+
+def test_resume_shifts_task_due_at_by_paused_minutes() -> None:
+    """暂停恢复后，待办上显示的到期时刻跟着定时任务一起顺延（倒计时与实际提醒一致）。"""
+    clock = _Clock()
+    engine = ProcessEngine(EngineConfig(now=clock))
+    engine.repository.deploy(
+        FlowBuilder("fd_due")
+        .start()
+        .user_task("t", assignee="'u1'", deadlines=[{"after_minutes": 30, "action": "notify"}])
+        .end()
+        .connect("start", "t")
+        .connect("t", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("fd_due", start_user="u0")
+    first = engine.task.list_tasks(instance_id=instance_id)[0]
+    assert first.due_at == datetime(2027, 1, 1, 9, 30)
+
+    clock.advance(10)  # 09:10 暂停
+    engine.runtime.pause_process(instance_id, actor="ops", reason="演练")
+    clock.advance(40)  # 09:50 恢复，暂停了 40 分钟
+    engine.runtime.resume_process(instance_id, actor="ops")
+
+    shifted = engine.task.list_tasks(instance_id=instance_id)[0]
+    assert shifted.due_at == datetime(2027, 1, 1, 10, 10)  # 与定时任务同一顺延口径
+
+    clock.advance(19)  # 10:09 还没到点
+    engine.jobs.tick()
+    assert "timeout_warned" not in [e.event_name for e in engine.history.events(instance_id)]
+    clock.advance(2)  # 10:11 到点提醒
+    engine.jobs.tick()
+    assert "timeout_warned" in [e.event_name for e in engine.history.events(instance_id)]
+
+
+def test_disapprove_exit_met_on_entry_routes_back_to_reject_target() -> None:
+    """会签的否决条件一进门就成立（变量驱动）：按驳回处理，退回驳回目标而不是照常往下走。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("fd_entry_reject")
+        .start()
+        .user_task("apply", assignee="'u_app'")
+        .user_task(
+            "review",
+            assignees=["'r1'", "'r2'"],
+            multi_instance=MultiInstance(mode="parallel", disapprove_exit="amount >= 1000"),
+            reject_target="apply",
+        )
+        .user_task("after", assignee="'z'")
+        .end()
+        .connect("start", "apply")
+        .connect("apply", "review")
+        .connect("review", "after")
+        .connect("after", "end")
+        .build(variables=[ProcessVariable(name="amount", type="number")])
+    )
+    instance_id = engine.runtime.start_process(
+        "fd_entry_reject", start_user="u_app", variables={"amount": 5000}
+    )
+    engine.task.complete(engine.task.list_tasks(instance_id=instance_id)[0].id, actor="u_app")
+
+    # 退回 apply 重办；正常出线后的 after 没有被激活
+    tasks = engine.task.list_tasks(instance_id=instance_id)
+    assert [(t.activity_code, t.assignee) for t in tasks] == [("apply", "u_app")]
+    review_token = next(
+        t for t in engine.history.tokens(instance_id) if t.activity_code == "review"
+    )
+    assert review_token.approval_exit == "reject"

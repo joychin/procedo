@@ -404,6 +404,32 @@ MUTANTS: dict[str, tuple[str, str, str, str]] = {
         '            actions = [a for a in actions if a != "unclaim"]\n',
         "        pass  # MUTANT：直派任务照列 unclaim\n",
     ),
+    "F7": (
+        "暂停·恢复时待办上显示的到期时刻跟着定时任务一起顺延",
+        "procedo/engine/flow/instance_lifecycle.py",
+        "            if paused_minutes:\n"
+        "                for task in ctx.session.scalars(\n"
+        "                    select(TaskRow).where(\n"
+        "                        TaskRow.instance_id == instance_id,\n"
+        "                        TaskRow.due_at.is_not(None),\n"
+        "                    )\n"
+        "                ):\n"
+        "                    if task.due_at is not None:\n"
+        "                        task.due_at = task.due_at + timedelta(minutes=paused_minutes)\n",
+        "            pass  # MUTANT：恢复时不动待办 due_at\n",
+    ),
+    "F8": (
+        "会签·否决条件进入节点即成立时按驳回退回（不是照常往下走）",
+        "procedo/engine/pipeline/kernel_flow.py",
+        '    if token.approval_exit == "reject" and kernel.behavior_of(node).reject_exit_via_target:\n'
+        "        # 否决侧出口（进入节点即满足否决条件时走到这里）：与驳回动作同一条回退路径——\n"
+        "        # 并行兄弟令牌归零、激活驳回目标（reject_flag=True）。行为能力标志区分节点。\n"
+        "        from procedo.tasks.reject_exit import activate_reject_exit\n"
+        "\n"
+        "        activate_reject_exit(kernel, session, instance, node, token)\n"
+        "        return\n",
+        "    pass  # MUTANT：否决侧出口照旧走正常出线\n",
+    ),
 }
 
 

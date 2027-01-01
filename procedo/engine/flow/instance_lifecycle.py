@@ -67,12 +67,12 @@ class InstanceLifecycleMixin:
         self._engine.execute(_command)
 
     def resume_process(self, instance_id: str, actor: str, reason: str = "") -> None:
-        """恢复暂停实例：未完 timer 的 run_at 顺延暂停时长（工作日历默认自然时间）。"""
+        """恢复暂停实例：未完 timer 的 run_at 与待办 due_at 顺延暂停时长（自然时间）。"""
 
         def _command(ctx: CommandContext) -> Any:
             from datetime import timedelta
 
-            from procedo.persistence.orm import JobRow
+            from procedo.persistence.orm import JobRow, TaskRow
 
             instance = _load(ctx, instance_id)
             if instance.state != InstanceState.PAUSED.value:
@@ -94,6 +94,17 @@ class InstanceLifecycleMixin:
                 select(JobRow).where(JobRow.instance_id == instance_id, JobRow.state == "scheduled")
             ):
                 job.run_at = job.run_at + timedelta(minutes=paused_minutes)
+            # 待办上显示的到期时刻同步顺延：与 timer 同一口径，
+            # 否则页面倒计时/按到期排序会按旧时刻提前显示超时（提醒实际还没到）。
+            if paused_minutes:
+                for task in ctx.session.scalars(
+                    select(TaskRow).where(
+                        TaskRow.instance_id == instance_id,
+                        TaskRow.due_at.is_not(None),
+                    )
+                ):
+                    if task.due_at is not None:
+                        task.due_at = task.due_at + timedelta(minutes=paused_minutes)
             kernel = self._engine.kernel_for(ctx)
             kernel.record_event(
                 DomainEvent.PROCESS_RESUMED,

@@ -198,6 +198,9 @@ class NodeBehavior:
     replay_safe: bool = False
     # 消息命中是否推进本节点（True=推进；False=仅关联事实不推进，供纯订阅式关联）
     advances_on_message: bool = False
+    # 否决侧出口（approval_exit=reject）的回退路由是否走「退回驳回目标」：
+    # True 时内核完成序列激活 reject_target/reject_flag；人工审批节点置 True。
+    reject_exit_via_target: bool = False
 
     # 本行为消费的 Spec 类型契约：默认 FlowNode 不限制（第三方旧行为零负担）；
     # __init__ 实例校验 + NodeRegistry.register 类级配对校验共用。

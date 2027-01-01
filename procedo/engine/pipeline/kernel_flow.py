@@ -164,6 +164,13 @@ def complete_token_and_route(
         {"activity_code": node.code, "token_id": token.id},  # 并行分支可区分
         instance.id,
     )
+    if token.approval_exit == "reject" and kernel.behavior_of(node).reject_exit_via_target:
+        # 否决侧出口（进入节点即满足否决条件时走到这里）：与驳回动作同一条回退路径——
+        # 并行兄弟令牌归零、激活驳回目标（reject_flag=True）。行为能力标志区分节点。
+        from procedo.tasks.reject_exit import activate_reject_exit
+
+        activate_reject_exit(kernel, session, instance, node, token)
+        return
     route(
         kernel,
         session,

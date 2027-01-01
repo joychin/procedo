@@ -12,8 +12,8 @@ fail 动作）；中间还有两个冻结态：`paused`（人工暂停）与 `su
 
 | 动作 | 效果 |
 |---|---|
-| `runtime.pause_process(iid, actor, reason)` | 暂停：任务全动作被拦（含传阅件标记已读）、定时器冻结顺延，数据保持快照 |
-| `runtime.resume_process(iid, actor)` | 恢复运行，冻结期间到点的定时器顺延补跑 |
+| `runtime.pause_process(iid, actor, reason)` | 暂停：任务全动作被拦（含传阅件标记已读）、定时器冻结，待办上显示的到期时刻随恢复顺延 |
+| `runtime.resume_process(iid, actor)` | 恢复运行：冻结期间到点的定时器顺延补跑，待办到期时刻同步顺延 |
 | `runtime.terminate_process(iid, actor, reason)` | 终止（管理员强杀）：**级联砍树**——整实例未完令牌全撤、未结算的子实例子先父后落终态 |
 | `runtime.cancel_process(iid, actor)` | 业务取消（与 terminated 语义区分，都是终态） |
 
@@ -24,6 +24,7 @@ pause_process  ->  state=paused
 暂停期间 complete  ->  ProcedoError: 实例已暂停，恢复后才可办理
 暂停期间待办 available_actions  ->  []（动作表与守卫同判据，见第 6 章）
 resume_process ->  state=running
+恢复后待办 due_at  ->  与定时任务同一顺延口径（暂停 40 分钟则到期时刻也往后挪 40 分钟）
 ```
 
 两个冻结态的差别要记住：`paused` 是你主动按的暂停；`suspended` 是技术故障把实例
