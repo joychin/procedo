@@ -183,8 +183,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 2318 通过；示例四套件 323
-  （org_directory 38 / rest 181 / web 100 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
+- 测试规模：默认套件 2318 通过；示例四套件 330
+  （org_directory 38 / rest 181 / web 107 / mcp 4）；randomized 3、needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
@@ -312,8 +312,26 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   `/api/instance-detail/{id}` 接设计器表单产物——有 compiled 时 input 沿用 compiled 并补
   宿主业务字段 `reject_reason`（PUIForm 归入「其他信息」组）、form_layout 用 compiled；
   无产物回退 `DETAIL_FORM_INPUT/DETAIL_LAYOUT`。`tests/test_todo_center_designed_form.py`
-  3→5 例。**留待下批**：todo_center 页面按节点取任务表单（模板 API 已支持 `?node=`）、
-  多语言（原版结论暂不做）。
+  3→5 例。
+- **模型驱动：模型（字段）设计（2027-01-01，未发版，第五批）**：设计器三模式（模型设计｜流程设计｜
+  表单设计，模式条按此序）——业务模型（业务对象）是字段定义层（对齐飞书 aPaaS 数据表 / procedo业务模型）：
+  字段在模型上定义一次（编码/名称/类型/默认值/必填/规则；系统字段 4 个 isSystem 不可删）；表单属于模型
+  （数据项面板列模型字段、控件绑模型字段编码、画布新拖控件保存时写回模型）；流程挂在模型上（模型字段
+  可同步成流程变量）。后端 `examples/web/model_routes.py`：`/api/models` CRUD 落
+  `<definitions_dir>/models/<code>.json`（resolve_models_dir 同构；字段编码合法标识符且模型内唯一；
+  契约清单 +4）。前端：`src/ModelMode.tsx`（模型列表/详情/字段表/新建字段/属性弹窗 DataItemPropertiesModal/
+  关联表单/关联流程跳转）；workspaceStore 加 `models`、`schemaCodeOf = model_code || flow_code || code`、
+  `upsertDataItems/removeDataItem` 按模型路由、`createModel/updateModel/deleteModel/linkFlowModel`、
+  新模型自带系统字段；FormMode 新建表单必选模型 +「所属模型」列可跳；FormBindingCard「新建表单」自动
+  归流程挂的模型；ProcessSettings「业务模型」区块挂/换/解绑 +「同步 N 个模型字段 → 流程变量」（数值→number、
+  逻辑→boolean、附件/子表/复选/多选→list、其余 string；保存写回定义）。表单记录加 `model_code`
+  （`form_routes._RECORD_KEYS` 放行——冒烟撞出 422 后补）；流程归属存**模型记录 `flows` 数组**
+  （ProcessDefinition `extra=forbid` 写不进根字段）。**UI review 同批修**：ConfigProvider 品牌 token
+  `colorPrimary/colorLink=#1456f0` + `button.autoInsertSpace:false`（统一品牌蓝、去「刷 新」插空格）；
+  `.form-home > *` 限宽 1180 居中（宽屏表格不再拉散）；删除按钮 title / 全同步提示 / 关联流程间距。
+  测试：`test_web_models.py` 6 例 + `test_web_forms.py` +1；示例 web 100→107；设计稿 §7。冒烟实测全链：
+  建模型→加字段→属模型建表单（数据项列模型字段）→新控件保存写回模型（`datemyd4hwaodv1z`）→流程挂模型
+  （flows=[expense_claim]）→同步 1 字段→`04_expense_claim.json` variables +1。
 
 ## 下一步与挂账
 

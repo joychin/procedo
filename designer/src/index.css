@@ -852,7 +852,17 @@
 .procedo-designer .shell-pane > *{ flex: 1; min-height: 0; }
 .procedo-designer .shell-pane.is-hidden{ display: none; }
 .procedo-designer .form-home{ padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; height: 100%; overflow: auto; background: #fff; }
+/* 列表/详情页内容限宽居中（宽屏下表格不被拉散，Feishu aPaaS 风格内容列） */
+.procedo-designer .form-home > *{ width: 100%; max-width: 1180px; margin-left: auto; margin-right: auto; }
 .procedo-designer .form-home__head{ display: flex; align-items: center; justify-content: space-between; }
 .procedo-designer .form-bind{ display: flex; gap: 6px; align-items: center; }
 .procedo-designer .form-bind select{ flex: 1; min-width: 0; }
 .procedo-designer-host{ height: 100%; }
+
+/* ── 模型设计模式(模型驱动批):详情页区块与关联行 ───────────────── */
+.procedo-designer .model-detail__desc{ display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.procedo-designer .model-section{ margin-top: 6px; }
+.procedo-designer .model-section__title{ font-size: 13px; font-weight: 600; margin: 6px 0 8px; }
+.procedo-designer .model-links{ display: flex; flex-direction: column; gap: 6px; }
+.procedo-designer .model-link-row{ display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border: 1px solid #eef0f4; border-radius: 6px; }
+.procedo-designer .model-field__req{ color: #f5222d; }

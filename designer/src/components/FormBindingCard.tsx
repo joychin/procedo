@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { useShell } from '../shellStore'
 import { formApi } from '../form/data/api'
 import type { FormSummary } from '../form/data/api'
+import { useWorkspace } from '../form/data/workspaceStore'
 import { useStore } from '../store'
 import type { SpecNode } from '../types'
 
@@ -39,22 +40,34 @@ export function FormBindingCard({ node }: { node: SpecNode }) {
     })
   }
 
-  /** 新建一张绑定当前流程的表单并直接打开 */
+  /** 新建一张绑定当前流程的表单并直接打开（流程挂了模型 → 表单归那个模型，字段来自模型） */
   const createAndBind = async () => {
     if (!defInfo) return
     setBusy(true)
     try {
+      const workspace = useWorkspace.getState()
+      if (workspace.status !== 'ready') await workspace.load()
+      const model = useWorkspace.getState().models.find((m) => m.flows.includes(defInfo.code))
       const code = `form_${defInfo.code}_${Math.random().toString(36).slice(2, 7)}`
+      const name = `${node.name || node.code}表单`
       await formApi.put({
         code,
-        name: `${node.name || node.code}表单`,
+        name,
+        model_code: model?.code ?? null,
         flow_code: defInfo.code,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         data_items: [],
         sheet: {
           draft: {
-            attributes: { code, schemaCode: defInfo.code, name: `${node.name || node.code}表单`, layoutType: 'horizontal', borderMode: 'open', formFramework: 3 },
+            attributes: {
+              code,
+              schemaCode: model?.code ?? defInfo.code,
+              name,
+              layoutType: 'horizontal',
+              borderMode: 'open',
+              formFramework: 3,
+            },
             controls: {},
             layout: [],
           },
@@ -63,6 +76,8 @@ export function FormBindingCard({ node }: { node: SpecNode }) {
         },
       })
       bind(code)
+      // 刷新 store（表单/模型列表）——否则表单模式里找不到刚建的记录
+      await useWorkspace.getState().load()
       openForm(code)
     } finally {
       setBusy(false)

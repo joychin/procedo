@@ -34,7 +34,8 @@
   表单文档落 `/api/forms`（`<definitions_dir>/forms/`），流程经节点 `properties.form` 引用；
   表单数据项面板合并绑定流程的变量（字段与流程变量同名同源）；**运行时产物已接**：
   compileForm 把文档编译成 `input + form_layout` v1（PUIForm 渲染），存记录 `compiled`、
-  经 `/api/forms/{code}/runtime` 下发，todo_center `/api/form-model` 已消费（节点级任务表单留待下批）
+  经 `/api/forms/{code}/runtime` 下发，todo_center `/api/form-model` 已消费（节点级任务表单留待下批）；
+  **第五批加模型（字段）设计**：/api/models + 模型驱动（表单归模型、流程挂模型、模型字段同步成流程变量）+ UI review 修品牌蓝/按钮/限宽
 - [kernel-v2/](kernel-v2/)：各专题设计稿——表达式数据面（expression-dataface）、变量读写面
   （variable-io-api）、等待节点（wait-node）、多实例子流程（multi-instance-call-design）、
   部署校验（deploy-validation-design）、模拟试跑（simulation-dryrun-design）、

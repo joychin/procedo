@@ -66,7 +66,9 @@ function FormHome() {
   const status = useWorkspace((s) => s.status)
   const error = useWorkspace((s) => s.error)
   const records = useWorkspace((s) => s.records)
+  const models = useWorkspace((s) => s.models)
   const load = useWorkspace((s) => s.load)
+  const openModel = useShell((s) => s.openModel)
   const removeForm = useWorkspace((s) => s.removeForm)
   const createForm = useWorkspace((s) => s.createForm)
   const [creating, setCreating] = useState(false)
@@ -96,14 +98,38 @@ function FormHome() {
               <a onClick={() => openForm(r.code)}>{r.name || r.code}</a>
             ),
           },
-          { title: '编码', width: 240, render: (_, r) => <Typography.Text code>{r.code}</Typography.Text> },
+          { title: '编码', width: 200, render: (_, r) => <Typography.Text code>{r.code}</Typography.Text> },
+          {
+            title: '所属模型',
+            width: 170,
+            render: (_, r) =>
+              r.model_code ? (
+                <Tag
+                  color="geekblue"
+                  style={{ cursor: 'pointer' }}
+                  title="打开模型设计"
+                  onClick={() => openModel(r.model_code!)}
+                >
+                  {models.find((m) => m.code === r.model_code)?.name ?? r.model_code}
+                </Tag>
+              ) : (
+                <Typography.Text type="secondary">—</Typography.Text>
+              ),
+          },
           {
             title: '绑定流程',
-            width: 220,
+            width: 170,
             render: (_, r) =>
-              r.flow_code ? <Tag color="blue">{r.flow_code}</Tag> : <Typography.Text type="secondary">独立表单</Typography.Text>,
+              r.flow_code ? <Tag color="blue">{r.flow_code}</Tag> : <Typography.Text type="secondary">—</Typography.Text>,
           },
-          { title: '数据项', width: 90, render: (_, r) => r.data_items.length },
+          {
+            title: '字段',
+            width: 70,
+            render: (_, r) =>
+              r.model_code
+                ? (models.find((m) => m.code === r.model_code)?.fields.length ?? 0)
+                : r.data_items.length,
+          },
           { title: '更新时间', width: 180, render: (_, r) => r.updated_at?.replace('T', ' ').slice(0, 19) || '—' },
           {
             title: '',
@@ -164,7 +190,9 @@ function CreateFormModal({
   onCreate: ReturnType<typeof useWorkspace.getState>['createForm']
   onDone: (code: string) => void
 }) {
-  const [form] = Form.useForm<{ name: string; flowCode?: string }>()
+  const [form] = Form.useForm<{ name: string; modelCode: string; flowCode?: string }>()
+  const models = useWorkspace((s) => s.models)
+  const openModel = useShell((s) => s.openModel)
   const [flows, setFlows] = useState<DefinitionSummary[]>([])
   const [busy, setBusy] = useState(false)
 
@@ -175,10 +203,14 @@ function CreateFormModal({
   }, [])
 
   const submit = async () => {
-    const { name, flowCode } = await form.validateFields()
+    const { name, modelCode, flowCode } = await form.validateFields()
     setBusy(true)
     try {
-      const sheet = await onCreate({ name: name.trim(), flowCode: flowCode || null })
+      const sheet = await onCreate({
+        name: name.trim(),
+        modelCode,
+        flowCode: flowCode || null,
+      })
       onDone(sheet.code)
     } finally {
       setBusy(false)
@@ -196,20 +228,36 @@ function CreateFormModal({
       onOk={() => void submit()}
       destroyOnHidden
     >
-      <Form form={form} layout="vertical" initialValues={{ flowCode: undefined }}>
+      <Form form={form} layout="vertical" initialValues={{ modelCode: undefined, flowCode: undefined }}>
         <Form.Item name="name" label="表单名称" rules={[{ required: true, message: '给表单起个名字' }]}>
-          <Input placeholder="如：报销申请单" maxLength={50} />
+          <Input placeholder="如：报销申请单" maxLength={50} autoFocus />
         </Form.Item>
-        <Form.Item name="flowCode" label="绑定流程（可选）">
+        <Form.Item
+          name="modelCode"
+          label="所属模型"
+          rules={[{ required: true, message: '表单的字段来自模型——先选一个模型' }]}
+          extra="表单的数据项面板列模型字段，控件绑的是模型字段编码；某类多张表单（发起/审批）可共用一个模型"
+        >
+          <Select
+            placeholder={models.length ? '选业务对象（模型）' : '还没有模型——先去模型设计建一个'}
+            options={models.map((m) => ({ value: m.code, label: `${m.name}（${m.fields.length} 个字段）` }))}
+            notFoundContent={
+              <Button size="small" type="link" onClick={() => openModel(null)}>
+                去模型设计新建
+              </Button>
+            }
+          />
+        </Form.Item>
+        <Form.Item name="flowCode" label="绑定流程（可选）" extra="绑定后流程节点可引用这张表单，运行时（待办中心/模板）按它渲染">
           <Select
             allowClear
-            placeholder="绑定后，数据项面板会列出该流程的变量，拖入即成表单字段"
+            placeholder="不绑也可，之后在流程节点的「任务表单」卡里绑"
             options={flows.map((f) => ({ value: f.code, label: f.name || f.code }))}
           />
         </Form.Item>
       </Form>
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        绑定流程的表单在流程设计器里可被节点引用；独立表单随时可以之后再绑。
+        想要更多字段？在模型设计中加字段，或在表单画布里拖出新控件（保存时自动写回模型）。
       </Typography.Text>
     </Modal>
   )
@@ -220,7 +268,7 @@ export function useFormLauncher() {
   const openForm = useShell((s) => s.openForm)
   return {
     open: (sheetCode: string) => openForm(sheetCode),
-    /** schemaCode 口径见 workspaceStore：绑定流程 → 流程 code；独立表单 → 表单 code */
+    /** schemaCode 口径见 workspaceStore：模型 → 模型 code；旧口径 → 流程 code / 表单 code */
     schemaCodeOf,
   }
 }

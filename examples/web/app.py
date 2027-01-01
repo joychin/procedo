@@ -41,6 +41,7 @@ from .drafts import DraftStore, resolve_drafts_dir
 from .file_routes import register_file_routes, register_runtime_routes
 from .form_routes import register_form_routes, resolve_forms_dir
 from .meta_routes import register_meta_routes
+from .model_routes import register_model_routes, resolve_models_dir
 from .preview_routes import register_preview_routes
 from .scenario_routes import register_scenario_routes
 
@@ -60,6 +61,7 @@ def register_designer_routes(
     vocabulary_source: str | None = None,
     drafts_dir: str | Path | None = None,
     forms_dir: str | Path | None = None,
+    models_dir: str | Path | None = None,
 ) -> None:
     """把设计器 /api 面挂进宿主 FastAPI（与 REST 的 register_rest_routes 对称）。
 
@@ -102,6 +104,8 @@ def register_designer_routes(
     # 表单文档（/api/forms）与草稿同构解析：<definitions_dir>/forms 或库旁 .forms；
     # 表单不是引擎语义（ui-system-design §6 展示编排层），无目录时落临时目录
     register_form_routes(app, resolve_forms_dir(dir_arg, forms_dir, session_db))
+    # 业务模型（/api/models）：字段定义层，表单与流程的共同底座；解析同构
+    register_model_routes(app, resolve_models_dir(dir_arg, models_dir, session_db))
 
     register_definition_routes(app, engine)
     register_preview_routes(app, engine)
@@ -131,6 +135,7 @@ def create_designer_app(
     vocabulary_source: str | None = None,
     drafts_dir: str | Path | None = None,
     forms_dir: str | Path | None = None,
+    models_dir: str | Path | None = None,
 ) -> FastAPI:
     """创建可挂载的设计器子应用：``app.mount("/designer", create_designer_app(engine, ...))``。
 
@@ -150,6 +155,7 @@ def create_designer_app(
         vocabulary_source=vocabulary_source,
         drafts_dir=drafts_dir,
         forms_dir=forms_dir,
+        models_dir=models_dir,
     )
     return sub
 
@@ -161,6 +167,7 @@ def create_app(
     vocabulary: ExpressionFunctions | None = None,
     drafts_dir: str | Path | None = None,
     forms_dir: str | Path | None = None,
+    models_dir: str | Path | None = None,
     designer_lib_dir: str | Path | None = None,
 ) -> FastAPI:
     """创建独立进程应用。
@@ -210,6 +217,7 @@ def create_app(
         vocabulary_source=vocabulary_source,
         drafts_dir=drafts_dir,
         forms_dir=forms_dir,
+        models_dir=models_dir,
     )
 
     # CORS 显式开：缺省不挂——开发流走 vite

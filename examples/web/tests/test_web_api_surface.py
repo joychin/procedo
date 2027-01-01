@@ -52,6 +52,12 @@ EXPECTED: set[str] = {
     "GET /api/forms/{code}/runtime",
     "PUT /api/forms/{code}",
     "DELETE /api/forms/{code}",
+    # 业务模型（2027-01-01）：字段定义层——表单与流程的共同底座（模型驱动），
+    # 文档落 <definitions_dir>/models/<code>.json；非引擎语义
+    "GET /api/models",
+    "GET /api/models/{code}",
+    "PUT /api/models/{code}",
+    "DELETE /api/models/{code}",
 }
 
 

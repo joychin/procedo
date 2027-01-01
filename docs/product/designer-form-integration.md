@@ -236,3 +236,78 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
   reject_reason / 无产物回退详情硬编码）；设计器 vitest 227、tsc 零错、build / build:lib 通过；
   发布备注弹窗真机走查。
 
+## 7. 模型驱动：模型（字段）设计作为表单与流程的底座（第五批，2027-01-01）
+
+### 7.1 为什么补这一层
+
+前四批把表单设计器搬进来、接上运行时与流程变量，但字段定义散在三处：表单自己的
+`data_items`、流程 `variables`、跨表单靠「同步」互相追——**没有业务对象**。业务上讲不通：
+同一张单据的「发起表单」和「审批表单」应该共享一套字段；流程跑的是同一个业务对象的数据；
+改字段的默认值/必填不该在每张表单上各改一遍。对齐飞书 aPaaS（数据表=模型）与procedo
+（业务模型 → 数据项 / 表单 / 流程），补上**模型（业务对象）设计**这一层：
+
+```
+模型（业务对象） expense 费用报销单
+ ├── 字段（数据项） 字段定义一次：编码/名称/类型/默认值/必填/校验规则
+ │     └── 系统字段（单据号/创建人/创建时间/修改时间，isSystem 不可删）
+ ├── 表单：属于模型的表单（发起表单 / 审批表单…… 共用模型字段）
+ └── 流程：挂在模型上的流程（模型字段可同步成流程变量）
+```
+
+模式条三个页签按 **模型设计 → 流程设计 → 表单设计** 排（底座在前）。
+
+### 7.2 数据与接口
+
+- **`/api/models` CRUD**（`examples/web/model_routes.py`）：模型记录
+  `{code, name, description, fields:[DataItem…], flows:[flow_code…], created_at, updated_at}`，
+  落 `<definitions_dir>/models/<code>.json`（`resolve_models_dir` 与 forms/drafts 同构）；
+  字段编码合法标识符且模型内唯一（同步成流程变量后要能当 CEL 标识符）；契约清单 +4。
+- **表单归模型**：表单记录加 `model_code`（`form_routes._RECORD_KEYS` 放行并校验）；
+  `schemaCodeOf(record) = model_code || flow_code || code`（旧数据兼容）。表单记录的
+  `data_items` 对模型表单不再使用——**字段写进模型**（`upsertDataItems(schemaCode)` 路由到
+  模型 PUT）；画布上拖出的新控件（pending 数据项）保存时进模型。
+- **流程挂模型**：`ProcessDefinition` 根字段 `extra="forbid"` 写不进模型引用——归属存在
+  模型记录的 `flows` 数组（模型是所有者，流程码进数组）；流程设置面板选择/解绑。
+- **运行时消费不变**：`compiled` 产物、`/api/forms/{code}/runtime`、`properties.form`、
+  todo_center / 模板的 form-model 全照旧（表单文档本身没变，只是字段定义来自模型）。
+
+### 7.3 模型设计模式 UI（参考飞书 aPaaS）
+
+- **模型列表**：名称/编码/字段数/表单数/流程数/更新时间；新建（名称+编码可选+说明）、
+  删除（有表单引用时警示）。
+- **模型详情**：回列表 + 名称/编码/编辑 + 说明与计数 tag；**字段表**（名称[必填*][系统]、
+  编码、类型 Tag、必填、默认值、属性/删除；系统字段可编辑属性不可删）；**新建字段**
+  （名称/编码/类型，默认值/规则走「属性」弹窗 DataItemPropertiesModal → 写回模型）；
+  **关联表单**（属于模型的表单列表 + 设计表单 + 新建表单）；**关联流程**（挂在模型上的
+  流程 + 去流程设计 + 解绑）。
+- **表单**：新建表单必选所属模型（选填绑定流程）；数据项面板列模型字段（拖入即绑定、控件
+  id = 字段编码）；表单列表加「所属模型」列（可点跳模型）。
+- **流程**：流程设置加「业务模型」区块——挂/换/解绑模型，模型字段与流程变量比对后给
+  「同步 N 个模型字段 → 流程变量」（类型映射：数值→number、逻辑→boolean、
+  附件/子表/复选/多选→list、其余 string；保存流程后写回定义）；节点绑定卡的「新建表单」
+  自动归到流程挂的模型。
+
+### 7.4 UI Review（本批同做）
+
+对照问题清单（截图实测 1920 宽屏）拍板修复：
+
+1. **品牌蓝统一**：antd 主色默认 #1677ff 与设计系统品牌深蓝 #1456F0 打架 → ConfigProvider
+   token `colorPrimary/colorLink=#1456f0`、borderRadius 6；antd 控件与模式条、流程画布同色。
+2. **antd 两字按钮自动插空格**（「刷 新」「保 存」「发 布」）→ `button={{ autoInsertSpace: false }}`。
+3. **宽屏列表/详情无最大宽度**（名称列被拉巨宽）→ `.form-home > *` 限宽 1180 居中。
+4. 细节：删除图标补 title；模型字段全部同步后有「已全部同步」提示；关联流程操作间距；
+   表单列表「所属模型」标签可点进模型设计。
+
+### 7.5 验收（第五批）
+
+- Python：`examples/web/tests/test_web_models.py` 6 例 + `test_web_forms.py` +1（model_code
+  放行/形状拒绝）+ 契约清单 +4 端点；示例 web 套件 100→107。
+- 设计器 vitest 227、tsc 零错、build / build:lib 通过。
+- 端到端冒烟（8911 后端 + vite + Playwright，定义目录用仓库 examples）：
+  建模型「费用报销单」expense（4 系统字段）→ 新建字段 报销金额/amount(数值)、
+  报销事由/reason(短文本) → 「新建表单（属于此模型）」→ 表单数据项面板列出 6 个模型字段 →
+  控件面板加「日期」控件 → 保存 → 模型字段 +1（`datemyd4hwaodv1z` 写回模型）→
+  流程 04 设置挂模型（模型 flows=[expense_claim]）→ 「同步 1 个模型字段 → 流程变量」→
+  保存 → `04_expense_claim.json` variables 多一项。途中坐实并修掉后端 `model_code`
+  未进 `_RECORD_KEYS` 白名单的 422（表单归模型必须放行）。
+

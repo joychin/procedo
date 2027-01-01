@@ -205,3 +205,12 @@ def test_form_compiled_shape_checked(client: TestClient) -> None:
     assert client.put("/api/forms/f1", json=_record("f1", compiled=broken)).status_code == 422
     broken2 = {**_COMPILED, "diagnostics": "warning"}
     assert client.put("/api/forms/f1", json=_record("f1", compiled=broken2)).status_code == 422
+
+
+def test_form_accepts_model_code(client: TestClient) -> None:
+    """模型驱动：表单记录可带 model_code（归属业务模型）；带病（非字符串）拒绝。"""
+    rec = {**_record("mf1"), "model_code": "expense"}
+    assert client.put("/api/forms/mf1", json=rec).status_code == 200
+    assert client.get("/api/forms/mf1").json()["model_code"] == "expense"
+    bad = {**_record("mf2"), "model_code": 123}
+    assert client.put("/api/forms/mf2", json=bad).status_code == 422

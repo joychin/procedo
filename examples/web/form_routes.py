@@ -30,6 +30,7 @@ CODE_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 _RECORD_KEYS = (
     "code",
     "name",
+    "model_code",
     "flow_code",
     "created_at",
     "updated_at",
@@ -64,6 +65,10 @@ def _validate_record(code: str, body: Any) -> dict[str, Any]:
         )
     if body.get("data_items") is not None and not isinstance(body.get("data_items"), list):
         raise HTTPException(status_code=422, detail="data_items 必须是数组")
+    # 模型归属（模型驱动）：字符串 code 或 null
+    model_code = body.get("model_code")
+    if model_code is not None and (not isinstance(model_code, str) or not model_code):
+        raise HTTPException(status_code=422, detail="model_code 须为非空字符串或 null")
     compiled = body.get("compiled")
     if compiled is not None and not (
         isinstance(compiled, dict)

@@ -14,6 +14,7 @@ import { useStore } from './store'
 import { designerConfig } from './config'
 import { useShell } from './shellStore'
 import { FormMode } from './FormMode'
+import { ModelMode } from './ModelMode'
 import { EmptyState } from './components/EmptyState'
 import { Topbar } from './components/Topbar'
 import { Palette } from './components/Palette'
@@ -101,20 +102,28 @@ function FlowDesigner() {
   )
 }
 
-/** 模式条:品牌 + 流程/表单两个页签 */
+/** 模式条:品牌 + 模型/流程/表单三个页签(模型是底座,排最前) */
 function ModeBar() {
   const mode = useShell((s) => s.mode)
   const setMode = useShell((s) => s.setMode)
+  const tabs: Array<{ key: 'model' | 'flow' | 'form'; label: string }> = [
+    { key: 'model', label: '模型设计' },
+    { key: 'flow', label: '流程设计' },
+    { key: 'form', label: '表单设计' },
+  ]
   return (
     <div className="modebar">
       <span className="brand-name">procedo</span>
       <div className="modebar-tabs">
-        <button className={`modebar-tab ${mode === 'flow' ? 'on' : ''}`} onClick={() => setMode('flow')}>
-          流程设计
-        </button>
-        <button className={`modebar-tab ${mode === 'form' ? 'on' : ''}`} onClick={() => setMode('form')}>
-          表单设计
-        </button>
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            className={`modebar-tab ${mode === tab.key ? 'on' : ''}`}
+            onClick={() => setMode(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
     </div>
   )
@@ -135,13 +144,28 @@ export default function App() {
   if (readonly) return <FlowDesigner />
 
   return (
-    <ConfigProvider locale={zhCN}>
+    // 统一品牌 token（ui-system-design 品牌深蓝 #1456F0）：antd 控件（表单/模型/弹窗）
+    // 与模式条、流程画布同一支蓝；两字按钮不自动插空格（「刷 新」→「刷新」）
+    <ConfigProvider
+      locale={zhCN}
+      theme={{
+        token: {
+          colorPrimary: '#1456f0',
+          colorLink: '#1456f0',
+          borderRadius: 6,
+        },
+      }}
+      button={{ autoInsertSpace: false }}
+    >
       {/* antd App 组件会渲染一层 div.ant-app——designer-host 给它接上高度链，
           否则 .procedo-designer{height:100%} 对着 auto 父高坍成内容高 */}
       <AntdApp className="procedo-designer-host">
         <I18nextProvider i18n={i18n}>
           <div className="procedo-designer designer-shell">
             <ModeBar />
+            <div className={`shell-pane ${mode === 'model' ? '' : 'is-hidden'}`}>
+              <ModelMode />
+            </div>
             <div className={`shell-pane ${mode === 'flow' ? '' : 'is-hidden'}`}>
               <FlowDesigner />
             </div>

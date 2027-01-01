@@ -2,9 +2,11 @@
  *  从 RightPanel 拆出(该文件超 500 行);这些配置都是 ProcessDefinition 一等字段,
  *  PUT 草稿直接落库,后端零改动。折叠节与 JSON 映射框在 SectionKit(响应契约节共用)。 */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ProcessVariable, Spec, StartMessageDecl } from '../types'
 import { useStore } from '../store'
+import { useShell } from '../shellStore'
+import { useWorkspace } from '../form/data/workspaceStore'
 import { ResponseContractSection } from './ResponseContractSection'
 import { Collapsible, JsonMappingField } from './SectionKit'
 
@@ -14,6 +16,7 @@ export function ProcessSettings({ spec }: { spec: Spec }) {
     <div>
       <PanelHead code={spec.code} />
       <NameField spec={spec} />
+      <ModelSection spec={spec} />
       <VariablesSection spec={spec} />
       <InputContractSection spec={spec} />
       <InstanceDeadlineSection spec={spec} />
@@ -49,6 +52,88 @@ function NameField({ spec }: { spec: Spec }) {
         placeholder="给流程起个名字"
         onChange={(e) => mutate((draft) => { draft.name = e.target.value })}
       />
+    </div>
+  )
+}
+
+/* ── 业务模型(模型驱动:流程挂在模型上,模型字段同步成流程变量) ───── */
+
+/** 数据项类型(DataItem.propertyType) → 流程变量类型 */
+function varTypeOfDataItem(propertyType: number): ProcessVariable['type'] {
+  if (propertyType === 2) return 'number' // 数值
+  if (propertyType === 4) return 'boolean' // 逻辑
+  if ([6, 8, 13, 15, 51, 61].includes(propertyType)) return 'list' // 附件/子表/复选/下拉多选/人员多选/部门多选
+  return 'string'
+}
+
+function ModelSection({ spec }: { spec: Spec }) {
+  const mutate = useStore((s) => s.mutate)
+  const showToast = useStore((s) => s.showToast)
+  const openModel = useShell((s) => s.openModel)
+  const status = useWorkspace((s) => s.status)
+  const load = useWorkspace((s) => s.load)
+  const models = useWorkspace((s) => s.models)
+  const linkFlowModel = useWorkspace((s) => s.linkFlowModel)
+  useEffect(() => {
+    if (status === 'loading') void load()
+  }, [status, load])
+
+  const model = models.find((m) => m.flows.includes(spec.code)) ?? null
+  const existing = new Set((spec.variables ?? []).map((v) => v.name))
+  const missing = model
+    ? model.fields
+        .filter((field) => !field.isSystem && !existing.has(field.code))
+        .map((field) => ({ name: field.code, type: varTypeOfDataItem(field.propertyType), label: field.name }))
+    : []
+
+  const sync = () => {
+    mutate((draft) => {
+      draft.variables = [...(draft.variables ?? []), ...missing]
+    })
+    showToast(`已把 ${missing.length} 个模型字段加入流程变量——保存流程后写回定义`)
+  }
+
+  return (
+    <div className="field">
+      <div className="field-label">
+        <span>业务模型</span>
+        <span className="opt">模型是底座：字段定义一次，表单与流程共用</span>
+      </div>
+      <div className="form-bind">
+        <select
+          value={model?.code ?? ''}
+          onChange={(e) => void linkFlowModel(spec.code, e.target.value || null)}
+        >
+          <option value="">未挂模型</option>
+          {models.map((m) => (
+            <option key={m.code} value={m.code}>
+              {m.name}（{m.fields.length} 字段）
+            </option>
+          ))}
+        </select>
+        {model && (
+          <button className="btn" onClick={() => openModel(model.code)} title="打开模型设计查看/编辑字段">
+            模型设计
+          </button>
+        )}
+      </div>
+      {model && missing.length > 0 && (
+        <button
+          className="btn"
+          onClick={sync}
+          title="把模型字段追加为流程变量（条件、取人公式里可点选），保存流程后写回定义"
+        >
+          同步 {missing.length} 个模型字段 → 流程变量
+        </button>
+      )}
+      {model && missing.length === 0 && (
+        <div className="empty-sub">模型字段已全部同步为流程变量。</div>
+      )}
+      {!model && (
+        <div className="empty-sub">
+          挂上业务模型后，模型字段可一键同步成流程变量（连线条件、取人公式里就能点选）。
+        </div>
+      )}
     </div>
   )
 }

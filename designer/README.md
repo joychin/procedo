@@ -1,6 +1,12 @@
-# procedo Designer(流程 + 表单设计器)
+# procedo Designer(模型 + 流程 + 表单设计器)
 
-React + TypeScript 实现的 procedo 设计界面,**流程 / 表单双模式**(统一外壳,一个页面一支品牌):
+React + TypeScript 实现的 procedo 设计界面,**模型 / 流程 / 表单三模式**(统一外壳,一个页面一支品牌;
+模式条按 模型设计 → 流程设计 → 表单设计 排——模型是底座):
+
+- **模型设计**(2027-01-01 第五批)——业务对象 + 字段定义:字段在模型上定义一次(编码/名称/类型/
+  默认值/必填/校验规则,系统字段不可删);表单属于模型(数据项面板列模型字段、控件绑模型字段编码、
+  画布新拖的字段保存时写回模型);流程挂在模型上(模型字段可同步成流程变量)。
+  对齐飞书 aPaaS 的数据表与procedo的业务模型;落 `/api/models`(`<definitions_dir>/models/`)。
 
 - **流程设计**(React Flow)——定位(2026-10-16 拍板)＝**流程的信任面**:
   ① **可视化检视**——AI 能审,人看一眼仍不可替代;② **调整编辑**——不是主战场,保留全套能力;
@@ -176,6 +182,10 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
 | GET  | `/api/forms` | **表单清单**（`<forms_dir>/*.json`；坏文件如实列出 valid=false） |
 | GET  | `/api/forms/{code}` | 表单文档全量记录（草稿 + 已发布 + 版本历史 + 数据项 + 运行时产物 compiled） |
 | GET  | `/api/forms/{code}/runtime` | **运行时表单产物**（`compiled.input` + `compiled.form_layout` + 诊断；宿主把 input/form_layout 交给 PUIForm 渲染；无 compiled → 404 提示先保存） |
+| GET  | `/api/models` | **业务模型清单**（`<models_dir>/*.json`；字段数/流程数/坏文件如实列出） |
+| GET  | `/api/models/{code}` | 模型记录（名称/说明/字段 fields/挂靠流程 flows） |
+| PUT  | `/api/models/{code}` | 保存模型（字段编码合法标识符且模型内唯一；code 一致；原子写） |
+| DELETE | `/api/models/{code}` | 删除模型 |
 | PUT  | `/api/forms/{code}` | 保存表单（新建/覆盖同一操作；code 与文件名一致性 + 文档形状检查；原子写） |
 | DELETE | `/api/forms/{code}` | 删除表单 |
 

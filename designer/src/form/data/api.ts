@@ -22,7 +22,9 @@ export type PublishedSheet = SheetContent & {
 export interface FormRecord {
   code: string
   name: string
-  /** 绑定的流程定义 code（null = 独立表单）；绑定后数据项面板合并该流程的变量 */
+  /** 所属业务模型 code（模型驱动：数据项面板列模型字段，控件绑模型字段编码） */
+  model_code?: string | null
+  /** 绑定的流程定义 code（运行时渲染归属；null = 不绑流程） */
   flow_code: string | null
   created_at: string
   updated_at: string
@@ -36,6 +38,31 @@ export interface FormRecord {
     published: PublishedSheet | null
     history: Array<{ version: number; publishedAt: number; remarks?: string; content: SheetContent; dsl?: string }>
   }
+}
+
+/** 业务模型（业务对象）：字段定义层，表单与流程的共同底座。
+ *  字段（DataItem）在模型上定义一次——表单绑定模型后从模型字段拖控件、控件绑字段编码；
+ *  流程挂模型后模型字段可同步成流程变量。落 <definitions_dir>/models/<code>.json。 */
+export interface ModelRecord {
+  code: string
+  name: string
+  description?: string
+  /** 字段（数据项）；系统字段 isSystem: true，不可删除 */
+  fields: DataItem[]
+  /** 挂在这个模型上的流程 code 列表（模型→流程归属，替代流程文件写不进去的顶层字段） */
+  flows: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface ModelSummary {
+  code: string
+  name: string
+  field_count: number
+  flow_count: number
+  updated_at: string | null
+  valid: boolean
+  error: string
 }
 
 export interface FormSummary {
@@ -61,6 +88,21 @@ export const formApi = {
 
   remove: (code: string) =>
     request<{ code: string }>(`/api/forms/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+}
+
+export const modelApi = {
+  list: () => request<{ dir: string; models: ModelSummary[] }>('/api/models'),
+
+  get: (code: string) => request<ModelRecord>(`/api/models/${encodeURIComponent(code)}`),
+
+  put: (record: ModelRecord) =>
+    request<{ code: string }>(`/api/models/${encodeURIComponent(record.code)}`, {
+      method: 'PUT',
+      body: JSON.stringify(record),
+    }),
+
+  remove: (code: string) =>
+    request<{ code: string }>(`/api/models/${encodeURIComponent(code)}`, { method: 'DELETE' }),
 }
 
 /** 表单字段 → 流程变量的追加项（反向同步：表单 → 流程） */
