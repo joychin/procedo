@@ -1722,3 +1722,17 @@ postgres、audit）全绿（run `52920851891`）；`v0.5.0` tag 指 `9a32d0a`（
 → 保留 `_has_column` 幂等守卫，其余口径不变（不加 `server_default`、不回填；有行表在 SQLite/PG 会拒绝无默认值 NOT NULL 加列，
 按「开发早期、无老数据」前提接受）。**1858 + 306 全绿，randomized 3 / edge 57，五道门 + designer tsc 全过。**
 
+**同步 / 异步收口 review 修复批（2027-01-01，三批落地后全量评审）**：① **P1** 当场重试耗尽后 handler 抛的 `NodeError` /
+其它 `EngineExecutionError` 子类被 `_wrap` 包成裸 `EngineExecutionError`——`error_code_of` 取 `__cause__` 类名，码退化成
+`"NodeError"`、出错连线按码分流掉进兜底分支且实例照常 completed（不配 `retry` 正常）；修法＝引擎错误族同一个对象裸 `raise`
+回去、只往 `args[0]` 尾部补「已当场重试 N 次」。没有改成「`NodeError` 不重试」：SKILL / 手册把 `NodeError` 定义成「handler
+想带错误码」，网关 503 这类抖动也可以带码。② `sql_execute` 列值归一（`_jsonable`）：PG 驱动的 Decimal / datetime / UUID /
+bytes 写进 JSON 列 flush 时报 `not JSON serializable`，SQLite 测不出——假驱动单测 + 真 PG 冒烟（`tests/pg/test_contrib_callers_pg.py`，
+含控制组断言驱动确实返回这些类型）。③ `http_request` 失败口径改为与文档一致的「非 2xx」（修前只拦 ≥400，3xx 被当成功）。
+④ `REQUIRES_PROCEDO_API` 口径定稿「主版本必须与门面相同、次版本不得更高」：批 0 升 3.0 时八处 `"2.0"` 声明静默过关，
+因为守卫只比 `<=`；八处升 `"3.0"`，三处守卫改走 `tests/version_tuple.py::api_version_satisfies` 单源。
+顺带：`llms.txt` 还写着 108 符号 / 2.0（批 0 漏网）；SKILL 的 `sql_execute` 示例不再叠 `retry`（独立事务的 SQL 提交后回滚不了，
+配重试会让非幂等 UPDATE 重复执行）并补 SQLite 文件库写锁提醒（实测 `database is locked`，钉了测试）；
+「三种错配」改四种（漏 `mi_completion_without_wait`）；manual 03 的 `max_retries` 口径对齐（额外再试 N 次、总尝试 N+1）。
+**1875 + 307 全绿，randomized 3 / edge 57 / needs_http 6 / needs_postgres 22（本机 Docker 已开，评审时未跑的 PG 套件补跑通过）。**
+

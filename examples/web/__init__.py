@@ -4,4 +4,4 @@ from .app import create_app, register_designer_routes
 
 __all__ = ["create_app", "register_designer_routes"]
 
-REQUIRES_PROCEDO_API = "2.0"
+REQUIRES_PROCEDO_API = "3.0"

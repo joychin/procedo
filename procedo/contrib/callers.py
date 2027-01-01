@@ -38,13 +38,22 @@
 ``sql_execute`` 的事务形态由传入物决定：传 ``Engine``＝目标库上的独立事务（提交后才算
 做成）；传 ``lambda ctx: ctx.session.connection()``＝与流程同一事务（流程后续失败时
 这条 SQL 一并回滚——同库原子场景用它，也避免 SQLite 文件库上两个写连接互锁）。
+独立事务的 SQL 提交后引擎回滚不了它：节点配了 ``retry`` 时失败的尝试可能已经提交，
+非幂等的 UPDATE 会重复执行——这类语句要么写成幂等，要么走同一事务。查询结果的列值
+归一成 JSON 能装的形态（时间 → ISO 字符串、NUMERIC → 整数 / 小数、UUID / 字节 → 字符串）。
 """
 
 from __future__ import annotations
 
 import importlib.util
+import math
 from collections.abc import Callable
+from datetime import date, datetime, timedelta
+from datetime import time as time_of_day
+from decimal import Decimal
+from enum import Enum
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
@@ -85,7 +94,8 @@ def http_request(client: Any | Source) -> Handler:
     """发一个 HTTP 请求（任意 URL / 方法）；结果写 ``write_to``（见模块 docstring）。
 
     ``params``：``url``（必填）、``method``（缺省 GET）、``headers``、``json`` 或 ``body``、
-    ``timeout_seconds``、``raise_for_status``（缺省 true：非 2xx 即失败，交给 on_error）。
+    ``timeout_seconds``、``raise_for_status``（缺省 true：非 2xx 即失败，交给 on_error；
+    不跟随跳转，3xx 也算失败）。
     """
 
     def handler(ctx: NodeContext, params: dict[str, Any]) -> None:
@@ -118,7 +128,7 @@ def http_request(client: Any | Source) -> Handler:
         }
         request["headers"] = {**flow_headers, **host_headers}
         response = target.request(method, url, **request)
-        if params.get("raise_for_status", True) and response.status_code >= 400:
+        if params.get("raise_for_status", True) and not 200 <= response.status_code < 300:
             raise ProcedoError(f"http_request {method} {url} → HTTP {response.status_code}")
         try:
             body: Any = response.json()
@@ -154,8 +164,46 @@ def _substitute(value: Any, variables: dict[str, Any]) -> Any:
 
 def _run_sql(conn: Connection, sql: str, bound: dict[str, Any]) -> dict[str, Any]:
     result = conn.execute(text(sql), bound)
-    rows = [{**row} for row in result.mappings().all()] if result.returns_rows else []
+    rows = (
+        [{key: _jsonable(value) for key, value in row.items()} for row in result.mappings().all()]
+        if result.returns_rows
+        else []
+    )
     return {"rows": rows, "rowcount": result.rowcount if not result.returns_rows else len(rows)}
+
+
+def _jsonable(value: Any) -> Any:
+    """列值归一成 JSON 能装的形态——实例变量是 JSON 列，驱动原样返回的 PostgreSQL 类型
+    （``NUMERIC`` → Decimal、``TIMESTAMP`` → datetime、``UUID``、``BYTEA`` → bytes）写进去
+    会在 flush 时炸 ``not JSON serializable``。整数位的 Decimal 归成 int、其余转 float——
+    要精确金额就在 SQL 里 ``cast(... as text)``。认不出的驱动类型退成字符串。"""
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)  # NaN / Infinity 不是合法 JSON 数字
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            return str(value)
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, (datetime, date, time_of_day)):
+        return value.isoformat()
+    if isinstance(value, timedelta):
+        return value.total_seconds()
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        raw = bytes(value)
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return raw.hex()
+    if isinstance(value, Enum):
+        return _jsonable(value.value)
+    if isinstance(value, dict):
+        return {key: _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    return str(value)
 
 
 def _write(ctx: NodeContext, target: Any, value: Any) -> None:

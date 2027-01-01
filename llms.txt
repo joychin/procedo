@@ -42,7 +42,7 @@
 - [docs/product/README.md](docs/product/README.md)：产品文档地图——范围权威
   （[engine-v1/00-收敛版产品定义.md](docs/product/engine-v1/00-收敛版产品定义.md) ·
   [kernel-v2/spec.md](docs/product/kernel-v2/spec.md)）与各专题设计稿索引
-- 关键入口：`procedo/api.py` 公开门面（108 符号冻结，`API_VERSION="2.0"`，宿主/AI 只准 import 这里）；
+- 关键入口：`procedo/api.py` 公开门面（107 符号冻结，`API_VERSION="3.0"`，宿主/AI 只准 import 这里）；
   `procedo/definitions/definition.py` 定义模型与 JSON 编解码（内部实现阅读）
 
 ## 仓库布局

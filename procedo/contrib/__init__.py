@@ -51,7 +51,7 @@ __all__ = ["cel_vocabulary", "numeric_vocabulary"]
 
 # 兼容声明（词汇包 cel_vocabulary/numeric_vocabulary）：
 # 依赖的门面契约版本；tests/test_plugin_compat.py 断言 ≤ procedo.api.API_VERSION。
-REQUIRES_PROCEDO_API = "2.0"
+REQUIRES_PROCEDO_API = "3.0"
 
 
 def cel_vocabulary(org: OrgDirectoryLike) -> ExpressionFunctions:

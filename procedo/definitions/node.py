@@ -78,7 +78,9 @@ class RetryPolicy(BaseModel):
     ``max_retries``＝首次失败后的额外重试次数（0＝不重试，总尝试＝max_retries+1）；
     ``backoff_seconds``＝首次重试前的等待，之后逐次翻倍、单次上限 60 秒。等待走真实
     时间、不推进引擎时钟。每次尝试包一层存档点：失败尝试的库内写入 / 事件 / 变量
-    留痕全部回滚，全部失败才按既有 ``on_error`` 处置。
+    留痕全部回滚，全部失败才按既有 ``on_error`` 处置——耗尽后错误类型不变（handler 抛的
+    ``NodeError`` 等引擎错误族原样抛、只往消息尾部补重试次数；其它异常包成
+    ``EngineExecutionError``、错误码取根因类名）。
     不解决长耗时与进程重启（那走手工接线：handler 内 ``create_worker_job`` + ``wait``）。
     """
 

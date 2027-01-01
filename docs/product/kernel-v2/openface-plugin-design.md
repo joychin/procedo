@@ -143,8 +143,9 @@ JobStateError→409`、`DefinitionError→422`（`InvalidDefinition` 的 issues 
   新能力需求 = 先扩公开面（快照红=显式动作）再消费。
 - 本批唯一扩面：`procedo.api.API_VERSION = "1"`（str 常量）。语义：增符号 = minor
   （快照更新显式动作）；删/改名 = major 破坏性（api docstring 已立法）。
-- **插件兼容声明**：各插件包暴露 `REQUIRES_PROCEDO_API`，测试断言其 ≤ 当前
-  `API_VERSION`（插件不可运行于更老的内核门面）。
+- **插件兼容声明**：各插件包暴露 `REQUIRES_PROCEDO_API`，测试断言其**主版本与当前
+  `API_VERSION` 相同**、次版本不高于门面（口径单源 `tests/version_tuple.py::api_version_satisfies`）——
+  major＝破坏性变更，门面升 major 后旧声明一律视为未验证、须逐一升级；只比 `≤` 会让旧 major 静默过关。
 - backlog（对应能力面落地时先扩公开面，本批不动）：
   `DirectoryStore`（目录管理 REST/MCP 面前置）、`IdempotentSink`/`OutboxConsumer`
   （事件推送面前置）。

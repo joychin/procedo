@@ -12,4 +12,4 @@ from procedo.contrib.mcp.catalog import TOOL_NAMES, ToolSpec, build_tools, dispa
 __all__ = ["TOOL_NAMES", "ToolSpec", "build_tools", "dispatch"]
 
 # 兼容声明：本插件依赖的门面契约版本；测试断言 ≤ procedo.api.API_VERSION。
-REQUIRES_PROCEDO_API = "2.0"
+REQUIRES_PROCEDO_API = "3.0"

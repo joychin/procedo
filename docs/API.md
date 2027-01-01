@@ -1,4 +1,4 @@
-# procedo API 参考（对齐 API_VERSION 1.1——门面契约版本见 procedo.api）
+# procedo API 参考（对齐 API_VERSION 3.0——门面契约版本见 procedo.api）
 
 > 入口：`ProcessEngine(config?)` → 四服务 `engine.repository / runtime / task / history` + `engine.jobs / engine.messages / engine.worker_jobs`。
 > 所有写操作带 `actor` 归因（acted_by 落历史/流水，人/AI 一律裸 id——引擎不区分主体类型）。
@@ -182,8 +182,10 @@ MCP 冻结在 21 工具不再扩——2026-12-28 用户拍板：与 REST 三面�
 `cancel_instance`/`terminate_instance`（此前 MCP 只有暂停/恢复，AI 起的实例走错只能
 换通道收尾）；其余不扩，AI 集成者走 Python 门面，MCP 只服务运行时操作者。
 
-门面契约版本 `procedo.api.API_VERSION`（当前 "1.1"，整数元组比较）：增符号=minor
-（同步快照）、删/改名=major；扩展包以 `REQUIRES_PROCEDO_API` 声明依赖版本。
+门面契约版本 `procedo.api.API_VERSION`（当前 "3.0"，整数元组比较）：增符号=minor
+（同步快照）、删/改名=major；扩展包以 `REQUIRES_PROCEDO_API` 声明兼容的门面版本——
+**主版本必须与门面相同**（升 major 后仓内插件声明逐一升级）、次版本不得更高，守卫
+`tests/test_plugin_compat.py`（口径单源 `tests/version_tuple.py::api_version_satisfies`）。
 排练三符号与 ScenarioStore 于 2026-10-16 加入、2026-10-18 移除，同处预发布
 窗口从未对外发布，该删除不升 major。
 

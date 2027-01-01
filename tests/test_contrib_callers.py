@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import sys
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,7 @@ from procedo.api import (
     FlowBuilder,
     ProcessEngine,
 )
-from procedo.contrib.callers import http_request, sql_execute
+from procedo.contrib.callers import _run_sql, http_request, sql_execute
 from procedo.engine.pipeline.engine import ProcessEngine as Engine
 
 
@@ -200,6 +201,144 @@ def test_sql_execute_emits_no_events(tmp_path: Path):
         target.dispose()
 
 
+# —— 列值归一（review P2：PostgreSQL 驱动类型不是 JSON 能装的）——
+
+
+class _FakeResult:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self._rows = rows
+        self.returns_rows = True
+        self.rowcount = -1
+
+    def mappings(self) -> _FakeResult:
+        return self
+
+    def all(self) -> list[dict[str, Any]]:
+        return self._rows
+
+
+class _FakeConnection:
+    """冒充驱动：原样返回 PostgreSQL 会给的那套 Python 类型。"""
+
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self._rows = rows
+
+    def execute(self, statement: Any, parameters: Any = None) -> _FakeResult:
+        return _FakeResult(self._rows)
+
+
+def test_sql_execute_normalizes_driver_types_for_json():
+    """``NUMERIC`` → Decimal、``TIMESTAMP`` → datetime、``UUID``、``BYTEA`` → bytes 等驱动类型
+    归一成 JSON 能装的形态——实例变量是 JSON 列，原样写进去 flush 时报
+    ``not JSON serializable``（SQLite 测不出来，它的驱动只给 int / float / str）。"""
+    from decimal import Decimal
+    from uuid import UUID
+
+    raw_rows = [
+        {
+            "id": UUID("0f8e2d3c-4b5a-4968-8777-66554433aabb"),
+            "amount": Decimal("12.50"),
+            "qty": Decimal("3"),
+            "paid_at": datetime(2026, 1, 2, 3, 4, 5),
+            "day": date(2026, 1, 2),
+            "blob": b"ok",
+            "raw": b"\xff\x00",
+            "span": timedelta(minutes=90),
+            "note": None,
+            "tags": ["a", Decimal("1")],
+            "meta": {"since": date(2026, 1, 1)},
+            "odd": Decimal("NaN"),
+            "ratio": float("nan"),
+            "bound": float("inf"),
+        }
+    ]
+    outcome = _run_sql(_FakeConnection(raw_rows), "select ...", {})
+    expected = {
+        "id": "0f8e2d3c-4b5a-4968-8777-66554433aabb",
+        "amount": 12.5,  # 有小数位 → float；要精确金额在 SQL 里 cast 成 text
+        "qty": 3,  # 整数位 → int
+        "paid_at": "2026-01-02T03:04:05",
+        "day": "2026-01-02",
+        "blob": "ok",
+        "raw": "ff00",  # 非 UTF-8 字节 → 十六进制
+        "span": 5400.0,  # INTERVAL → 秒
+        "note": None,
+        "tags": ["a", 1],
+        "meta": {"since": "2026-01-01"},
+        "odd": "NaN",  # 非有限 Decimal 不能当数字
+        "ratio": "nan",  # FLOAT8 的 NaN / Infinity 同理——不是合法 JSON 数字
+        "bound": "inf",
+    }
+    assert outcome == {"rows": [expected], "rowcount": 1}
+    json.dumps(outcome)  # 归一后一定能序列化
+
+    # 真写进实例变量（JSON 列 flush）：修前 Decimal 在这里炸 StatementError
+    engine = ProcessEngine()
+    try:
+        engine.register_handler(
+            "fake_db", lambda ctx, params: ctx.variables.__setitem__("db", outcome)
+        )
+        engine.repository.deploy(_flow("typed", "fake_db", {}).build())
+        iid = _run(engine, "typed")
+        assert engine.runtime.variables_of(iid)["db"] == {"rows": [expected], "rowcount": 1}
+    finally:
+        engine.close()
+
+
+def test_sql_execute_independent_transaction_is_not_undone_by_flow_rollback(tmp_path: Path):
+    """传 ``Engine``＝独立事务：流程后续失败回滚，已提交的 SQL 仍在——所以非幂等语句
+    别配 ``retry``、也别指望流程回滚能撤销它（SKILL 提醒口径的事实依据）。"""
+    target = _target(tmp_path)
+    engine = ProcessEngine()
+    try:
+        engine.register_handler("sql_execute", sql_execute(target))
+        engine.register_handler(
+            "boom", lambda ctx, params: (_ for _ in ()).throw(RuntimeError("x"))
+        )
+        engine.repository.deploy(
+            FlowBuilder("detached")
+            .start()
+            .service_task(
+                "w",
+                action="sql_execute",
+                params={"sql": "insert into orders (id, status) values (1, 'x')"},
+            )
+            .service_task("b", action="boom")
+            .end()
+            .connect("start", "w")
+            .connect("w", "b")
+            .connect("b", "end")
+            .build()
+        )
+        with pytest.raises(EngineExecutionError):
+            _run(engine, "detached")
+        with target.connect() as conn:
+            assert conn.execute(text("select count(*) from orders")).scalar_one() == 1
+    finally:
+        engine.close()
+        target.dispose()
+
+
+def test_sql_execute_own_engine_on_flow_sqlite_file_hits_write_lock(tmp_path: Path):
+    """默认 SQLite 文件库上，把指向同一个文件的独立 ``Engine`` 传给 ``sql_execute`` 做写操作：
+    外层流程事务还没提交、握着写锁，独立连接等不到锁——``database is locked``（SKILL 提醒
+    「同库一律走 ``ctx.session.connection()``」的事实依据；锁等待缩到 0.2 秒免得拖慢套件）。"""
+    db = tmp_path / "flow.db"
+    with sqlite3.connect(db) as raw:
+        raw.execute("create table orders (id integer primary key, status text)")
+        raw.commit()
+    engine = ProcessEngine(EngineConfig(db_file=db))
+    target = create_engine(f"sqlite:///{db}", connect_args={"timeout": 0.2})
+    try:
+        engine.register_handler("sql_execute", sql_execute(target))
+        _sql_flow(engine, "locked", {"sql": "insert into orders (id, status) values (1, 'x')"})
+        with pytest.raises(EngineExecutionError, match="database is locked"):
+            _run(engine, "locked")
+    finally:
+        engine.close()
+        target.dispose()
+
+
 # —— http_request ——
 
 
@@ -282,6 +421,31 @@ def test_http_request_non_2xx_fails_unless_told_not_to():
         iid = _run(engine, "http_tol")
         resp = engine.runtime.variables_of(iid)["resp"]
         assert resp["status_code"] == 503 and resp["body"] == "down"
+    finally:
+        engine.close()
+
+
+def test_http_request_3xx_is_a_failure_too():
+    """口径是「非 2xx 即失败」且不跟随跳转：拿到 3xx 等于没取到东西（review P3：修前代码
+    只拦 ≥400，与 docstring / SKILL 不一致）。关掉 raise_for_status 时原样写回。"""
+    seen: list[httpx.Request] = []
+    engine = _http_engine(
+        seen, lambda request: httpx.Response(302, headers={"location": "http://x/elsewhere"})
+    )
+    try:
+        engine.repository.deploy(_flow("http_3xx", "http_request", {"url": "http://x/"}).build())
+        with pytest.raises(EngineExecutionError, match="HTTP 302"):
+            _run(engine, "http_3xx")
+        engine.repository.deploy(
+            _flow(
+                "http_3xx_tol",
+                "http_request",
+                {"url": "http://x/", "raise_for_status": False, "write_to": "resp"},
+            ).build()
+        )
+        iid = _run(engine, "http_3xx_tol")
+        resp = engine.runtime.variables_of(iid)["resp"]
+        assert resp["status_code"] == 302 and resp["headers"]["location"] == "http://x/elsewhere"
     finally:
         engine.close()
 

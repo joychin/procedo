@@ -6,7 +6,7 @@ from procedo.contrib.scaffold.apply import apply_project
 from procedo.contrib.scaffold.assets import FetchResult, fetch_sdist
 from procedo.contrib.scaffold.core import check_project, create_project
 
-REQUIRES_PROCEDO_API = "2.0"
+REQUIRES_PROCEDO_API = "3.0"
 
 __all__ = [
     "REQUIRES_PROCEDO_API",

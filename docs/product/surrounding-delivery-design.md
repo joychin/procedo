@@ -151,8 +151,10 @@ consult / claim / unclaim / add_countersigner / complete_assist / complete_consu
 ### 3.4 插件位与既有守卫
 
 - 新增 contrib 子包须声明 `REQUIRES_PROCEDO_API`；`tests/test_plugin_compat.py` 的 slots 是**硬编码
-  5 项**（`contrib.rest` / `contrib.mcp` / `contrib.web` / `contrib`（cel_vocabulary）/
+  6 项**（`contrib.mcp` / `contrib.hostkit` / `contrib.conformance` / `contrib.scaffold` / `contrib`（cel_vocabulary）/
   `contrib.numeric_vocabulary`）——新增插件位必须同步登记，或把守卫改为自动发现 contrib 子包。
+  示例侧传输面（`examples/rest`、`examples/web`）各有自己的兼容声明守卫（`test_rest_api_surface` / `test_web_api_surface`），
+  口径与 contrib 相同：主版本与门面一致（`tests/version_tuple.py::api_version_satisfies`）。
 - `tests/test_projection_surface.py` 的 `GUARDED_DIRS = ("procedo/cli", "procedo/contrib")` 自动覆盖
   新子包（对内核的直接 import 只准经 `procedo.api`）。
 - 公开面快照 `tests/test_api_surface.py` 与死符号守卫 `tests/test_api_dead_symbols.py` 不动

@@ -22,6 +22,13 @@
 
 - **同步异步收口批 2 · `service_task` 当场重试 + 预置调用器（contrib 例子）**：`retry: {"max_retries": 3, "backoff_seconds": 1}`——动作失败时在**同一命令内**原地重试：每次尝试包一层存档点并复原命令级缓冲（复原清单从 on_error 处置抽成 `engine/pipeline/command_mark.CommandMark`，两处单源），失败尝试写的变量 / 发的事件 / 变量血缘全部回滚（耗尽走 `continue` 也不随命令提交）；等待逐次翻倍、单次最多 60 秒，走真实时间不推进引擎时钟；全部失败才按既有 `on_error` 处置，错误与故障单消息带「已当场重试 N 次」。只治几秒内能完的抖动——重试期间流程事务不提交，长耗时 / 跨进程重启的活仍走 `create_worker_job` + `wait`。**幂等键字段不做**（去重责任在被调用方 / handler）。`procedo.contrib.callers` 新增 `sql_execute` / `http_request` 两个**实现例子**（不是契约、不做留痕、不新增事件）：复用 `register_handler`，参数里 `$name` 取实例变量，结果经 `write_to` 写回；凭据只从宿主传入的 Engine / Client 来（宿主 Client 默认请求头优先于流程参数同名头），SQL 走 `:name` 驱动绑定、允许任意 SQL，HTTP 不限制出网——安全提醒见模块 docstring 与 SKILL。设计器服务任务表单新增「失败重试」分组。回归：`tests/semantics/test_service_task_retry.py`（11）、`tests/test_contrib_callers.py`（10）。
 
+- **同步异步收口 · review 修复批（2027-01-01，三批落地后全量评审）**：
+  ① **当场重试耗尽后保留错误类型与错误码**（正确性修复）——修前重试路径把 handler 抛的 `NodeError` / 其它 `EngineExecutionError` 子类一律包成裸 `EngineExecutionError`，出错连线与 `error_mappings` 按 `error.code` 分流时码退化成类名 `"NodeError"`、掉进兜底分支且实例照常完成（不配 `retry` 则正常）；现在引擎错误族原样抛、只往消息尾部补「已当场重试 N 次」。
+  ② `sql_execute` 结果列值归一成 JSON 能装的形态——PostgreSQL 驱动的 `NUMERIC`（Decimal）/ `TIMESTAMP`（datetime）/ `UUID` / `BYTEA`（bytes）写进实例变量此前在 flush 时报 `not JSON serializable`（SQLite 测不出）；时间 → ISO 字符串、Decimal → 整数或小数、UUID / 字节 → 字符串。
+  ③ `http_request` 的失败口径改为与文档一致的「非 2xx 即失败」——修前只拦 ≥400，不跟随跳转时拿到的 3xx 会被当成功。
+  ④ 插件兼容声明 `REQUIRES_PROCEDO_API` 口径定稿为**主版本必须与门面相同**、次版本不得更高：仓内八处声明（`procedo/contrib` 六处 + `examples/rest`、`examples/web`）随批 0 的 major 升到 `"3.0"`，守卫改钉主版本（`tests/version_tuple.py::api_version_satisfies` 单源；此前只比 `<=`，门面升 major 时旧声明静默过关）。第三方插件声明若仍是 `"2.x"`，升级到本版后按新口径视为未验证——请对照「升级前必读」核对后改为 `"3.0"`。
+  回归：`test_service_task_retry.py`（+3）、`test_contrib_callers.py`（+4：列值归一、独立事务不随流程回滚、SQLite 文件库写锁、3xx）、`tests/pg/test_contrib_callers_pg.py`（新，真 PostgreSQL 上的列值归一冒烟）、`test_plugin_compat.py`（改参数化 + 口径用例）、`examples/web/tests/test_web_api_surface.py`（+1）。
+
 ## 0.5.1 — 深链推进迭代化与回滚工作栈修复（2026-12-31）
 
 纯补丁版本（bug 修复与内部健壮性提升，无升级动作要求）：`API_VERSION` 保持 `"2.0"`，`procedo.api` 公开面保持 **108** 符号不变，数据库迁移仍为单 head `0012_token_count_base`（库结构零变化）。

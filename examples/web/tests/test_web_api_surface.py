@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 from fastapi.routing import APIRoute
 
+import procedo.api
+from examples.web import REQUIRES_PROCEDO_API
 from examples.web.app import create_app
 
 # 冻结清单（与 app 路由一一对应；格式 "METHODS path"，METHODS 升序逗号连接）
@@ -65,3 +67,10 @@ def test_api_surface_exactly_frozen(route_set: set[str]) -> None:
         "web /api 面与冻结清单不一致——插件契约变更须显式同步本清单: "
         f"多出={sorted(route_set - EXPECTED)} 缺失={sorted(EXPECTED - route_set)}"
     )
+
+
+def test_web_plugin_compat_declaration() -> None:
+    """插件兼容声明：主版本与门面一致、不高于门面（口径见 tests/test_plugin_compat.py）。"""
+    from tests.version_tuple import api_version_satisfies
+
+    assert api_version_satisfies(REQUIRES_PROCEDO_API, procedo.api.API_VERSION)

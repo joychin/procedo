@@ -34,7 +34,7 @@ __all__ = ["numeric_vocabulary"]
 
 # 兼容声明（词汇包）：依赖的门面契约版本；
 # tests/test_plugin_compat.py 断言 ≤ procedo.api.API_VERSION。
-REQUIRES_PROCEDO_API = "2.0"
+REQUIRES_PROCEDO_API = "3.0"
 
 
 def _numeric(value: Any, name: str) -> int | float:

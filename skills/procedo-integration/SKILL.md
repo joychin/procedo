@@ -327,8 +327,10 @@ POST /v2/instances   {"code": "credit_check", "start_user": "...", "variables": 
 - **handler 想带错误码**：`raise NodeError(code, message)`（`from procedo.api import NodeError`），
   出错连线按码分流；不带的错误码是异常类名（如 `TimeoutError`）。
 - **抖动用当场重试，别急着兜底**：`"retry": {"max_retries": 3, "backoff_seconds": 1}`——动作失败时
-  在同一命令内原地重试（等待逐次翻倍、单次最多 60 秒），每次失败尝试写的变量 / 发的事件都回滚，
-  全部失败才走 `on_error`。只治「几秒内能完」的抖动：等待期间流程事务不提交、调用方请求挂着，
+  在同一命令内原地重试（等待逐次翻倍、单次最多 60 秒；`max_retries` 是首次之外再试的次数），
+  每次失败尝试写的变量 / 发的事件都回滚，全部失败才走 `on_error`。耗尽后错误类型不变：handler 抛
+  `NodeError` 的码照旧可用于出错连线分流，其它异常的错误码仍是异常类名，消息带「已当场重试 N 次」。
+  只治「几秒内能完」的抖动：等待期间流程事务不提交、调用方请求挂着，
   长耗时或可能跨进程重启的活走 handler 内 `create_worker_job` + `wait`。不写 `retry`＝不重试。
 - **试跑时验兜底**：模拟控制面 `stubs` 里写 `{"节点": {"$error": {"code": "...", "message": "..."}}}`
   注入故障——Python `engine.runtime.simulate(..., controls={"stubs": ...})` 的报告 `errors_handled`
@@ -413,14 +415,21 @@ engine.register_handler("http_request", http_request(httpx.Client(headers=AUTH))
 ```
 
 ```json
-{ "code": "mark_paid", "kind": "service_task", "action": "sql_execute", "retry": {"max_retries": 2},
+{ "code": "mark_paid", "kind": "service_task", "action": "sql_execute",
   "params": { "sql": "update orders set status = :status where id = :id",
               "params": {"status": "paid", "id": "$order_id"}, "write_to": "db" } }
 ```
 
 - 参数里以 `$` 开头的字符串按变量名取实例变量（`"$order_id"`）；SQL 的 `:name` 走驱动绑定，别拼接。
-- 结果写进 `write_to` 指定的变量：`sql_execute` 是 `{"rows": [...], "rowcount": n}`，
-  `http_request` 是 `{"status_code", "headers", "body"}`（非 2xx 缺省算失败，交给 `on_error`）。
+- 结果写进 `write_to` 指定的变量：`sql_execute` 是 `{"rows": [...], "rowcount": n}`（列值归一成 JSON
+  能装的形态：时间 → ISO 字符串、`NUMERIC` → 整数 / 小数、UUID / 字节 → 字符串；要精确金额在 SQL 里
+  `cast(... as text)`），`http_request` 是 `{"status_code", "headers", "body"}`（非 2xx 缺省算失败——
+  不跟随跳转，3xx 也算——交给 `on_error`）。
+- **`sql_execute` 的事务形态看传入物**：传 `Engine`＝目标库上的**独立事务**，SQL 提交即生效，之后流程
+  失败回滚不了它——节点配了 `retry` 时，失败的尝试可能已经提交，非幂等的 UPDATE 会重复执行（调用器
+  不做幂等）；要与流程同生共死就传 `lambda ctx: ctx.session.connection()`。流程库是默认 SQLite 文件库
+  且目标就是它自己时，传独立 `Engine` 做写操作会撞外层未提交事务的写锁（`database is locked`）——
+  同库一律走 `ctx.session.connection()`。
 - **凭据只从宿主配置来**：流程定义里只有业务参数，密码 / Token 不进流程图；宿主 Client 上的
   请求头优先于流程参数里的同名头。`http_request` 需要 `pip install "procedo[callers]"`（httpx）。
 - **不做留痕**：引擎与调用器都不发事件、不写审计——要审计就在自己的 handler 里做。
@@ -439,10 +448,11 @@ engine.register_handler("http_request", http_request(httpx.Client(headers=AUTH))
 | 发起即走、不等结果 | `"wait_for_completion": false, "independent": true` | 子实例一建出来父就继续；**没有结果回传**（配 `output_mappings` 发布报错） |
 | 通知 / 催办类「发出去就行」 | 同上 | 子跑完无人收口，查它靠子实例的 `parent_id` 与 `sub_process_started` 事件 |
 
-发布期会拦的三种错配（都实测过）：`wait_for_completion=false` 却没写 `"independent": true`
+发布期会拦的四种错配（都实测过）：`wait_for_completion=false` 却没写 `"independent": true`
 （`call_activity.detached_bound`——父会很快走完并把刚发起的子取消）；不等却配了
-`output_mappings`（`output_without_wait`）；`independent=true` 却配了多实例提前收工
-`completion`（`mi_completion_with_independent`——提前收工会砍掉你要求独立的子）。
+`output_mappings`（`output_without_wait`）；不等却配了多实例提前收工 `completion`
+（`mi_completion_without_wait`——不等就是发起即走，没有「等到够数就收工」这回事）；`independent=true`
+却配了多实例提前收工 `completion`（`mi_completion_with_independent`——提前收工会砍掉你要求独立的子）。
 
 **旧字段 `is_synchronous` 已删除，写了发布报错**（`call_activity.legacy_is_synchronous`）——它从未被
 引擎消费过，别再生成它。

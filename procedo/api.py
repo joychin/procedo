@@ -11,7 +11,8 @@
 
 API_VERSION：门面契约版本。增符号=minor（同步
 快照即可，当前 3.0）；删/改名=major。
-插件以 REQUIRES_PROCEDO_API 声明依赖的门面版本，兼容性测试按整数元组比较。
+插件以 REQUIRES_PROCEDO_API 声明兼容的门面版本：主版本须与本常量相同（升 major 后
+仓内插件声明逐一同步升级）、次版本不得更高——守卫 tests/test_plugin_compat.py。
 历史注记：排练三符号（start_rehearsal 等）与 ScenarioStore 于 2026-10-16 加入、
 2026-10-18 文件化批移除，同处预发布窗口、从未对外发布，故该删除不升 major。
 """

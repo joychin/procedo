@@ -8,6 +8,10 @@
 失败尝试不留痕（事件 / 变量 / 变量改前快照都不带进下一次，耗尽走 continue 时也不随
 命令提交）；退避走真实时间、不推进 ``config.now()``；单次退避有上限；模拟试跑不重试；
 未配 retry 零行为变化；``retry`` 形状由 pydantic 把关。
+
+重试耗尽后的错误类型（2027-01-01 review P1，已实测复现）：handler 抛 ``NodeError`` 等引擎错误族时
+``code`` / 类型不能丢——出错连线与 ``error_mappings`` 按 ``error.code`` 分流；修前重试路径一律包成裸
+``EngineExecutionError``，码退化成类名 ``"NodeError"``、掉进兜底分支且实例照常完成。
 """
 
 from __future__ import annotations
@@ -22,11 +26,13 @@ from procedo.api import (
     EngineExecutionError,
     FlowBuilder,
     InvalidDefinitionData,
+    NodeError,
     ProcessEngine,
     create_registry,
     load_definition,
 )
 from procedo.definitions.definition import dump_definition
+from procedo.engine.pipeline.errors import RouteError, error_code_of
 
 
 class FakeClock:
@@ -75,13 +81,20 @@ def _engine(fail_times: int, calls: list[dict[str, Any]], *, clock: FakeClock | 
     return engine
 
 
-def _deploy(engine: ProcessEngine, code: str, retry: dict[str, Any] | None, **fields: Any) -> None:
+def _deploy(
+    engine: ProcessEngine,
+    code: str,
+    retry: dict[str, Any] | None,
+    *,
+    action: str = "flaky",
+    **fields: Any,
+) -> None:
     """approve(人工) → charge(动作) → ok；extra flows 由调用方另行搭建。"""
     engine.repository.deploy(
         FlowBuilder(code)
         .start()
         .user_task("approve", assignee="'u_a'")
-        .service_task("charge", action="flaky", retry=retry, **fields)
+        .service_task("charge", action=action, retry=retry, **fields)
         .end("ok")
         .connect("start", "approve")
         .connect("approve", "charge")
@@ -266,6 +279,99 @@ def test_without_retry_single_attempt(retry: dict[str, Any] | None, sleeps: list
             _approve(engine, iid)
         assert "已当场重试" not in str(excinfo.value)
         assert len(calls) == 1 and sleeps == []
+    finally:
+        engine.close()
+
+
+# —— 重试耗尽后引擎错误族的类型 / 错误码必须原样保留（review P1）——
+
+
+def _raising(error: Exception, calls: list[int]) -> Any:
+    def handler(ctx: Any, params: Any) -> None:
+        calls.append(1)
+        raise error
+
+    return handler
+
+
+def test_exhausted_node_error_keeps_code_for_error_route(sleeps: list[float]):
+    """出错连线按 ``error.code`` 分流：重试耗尽后 ``NodeError`` 仍是 ``NodeError``、码不变。
+    修前码退化成 ``"NodeError"``——条件不命中、走普通出边、实例照常 completed。"""
+    calls: list[int] = []
+    engine = ProcessEngine()
+    engine.register_handler("coded", _raising(NodeError("STOCK_SHORT", "库存不足"), calls))
+    try:
+        engine.repository.deploy(
+            FlowBuilder("rt_code")
+            .start()
+            .service_task(
+                "charge",
+                action="coded",
+                on_error="route",
+                retry={"max_retries": 1, "backoff_seconds": 0},
+            )
+            .end("ok")
+            .user_task("restock", assignee="'u_ops'")
+            .end("restocked")
+            .connect("start", "charge")
+            .connect("charge", "ok")
+            .flow("charge", "restock", on_error=True, condition="error.code == 'STOCK_SHORT'")
+            .connect("restock", "restocked")
+            .build()
+        )
+        iid = engine.runtime.start_process("rt_code", start_user="u0")
+        assert len(calls) == 2 and sleeps == [0.0]  # 带码的错误照样重试（抖动也可以带码）
+        assert [t.activity_code for t in engine.task.list_tasks(instance_id=iid)] == ["restock"]
+        handled = _events(engine, iid, "node_error_handled")
+        assert [e["code"] for e in handled] == ["STOCK_SHORT"]
+        assert "已当场重试 1 次" in handled[0]["message"]
+        assert "库存不足" in handled[0]["message"]  # 原消息只追加、不改写
+    finally:
+        engine.close()
+
+
+def test_exhausted_node_error_keeps_code_for_error_mappings(sleeps: list[float]):
+    """``on_error=continue`` + ``error_mappings``：写进变量的错误码仍是 ``NodeError`` 的 code。"""
+    calls: list[int] = []
+    engine = ProcessEngine()
+    engine.register_handler("coded", _raising(NodeError("STOCK_SHORT", "库存不足"), calls))
+    try:
+        _deploy(
+            engine,
+            "rt_map",
+            {"max_retries": 1, "backoff_seconds": 0},
+            action="coded",
+            on_error="continue",
+            error_mappings={"failed": "error.code"},
+        )
+        iid = engine.runtime.start_process("rt_map", start_user="u0")
+        _approve(engine, iid)
+        assert _variables(engine, iid)["failed"] == "STOCK_SHORT"
+    finally:
+        engine.close()
+
+
+def test_exhausted_engine_error_raised_with_type_and_count(sleeps: list[float]):
+    """``on_error=fail``：抛给调用方的仍是原类型（``isinstance`` / ``.code`` 可用），
+    消息尾部带重试次数；故障单消息同。其它引擎错误子类（如 ``RouteError``）同理。"""
+    calls: list[int] = []
+    engine = ProcessEngine()
+    engine.register_handler("coded", _raising(NodeError("STOCK_SHORT", "库存不足"), calls))
+    engine.register_handler("lost", _raising(RouteError("无默认边"), []))
+    try:
+        _deploy(engine, "rt_node", {"max_retries": 2, "backoff_seconds": 0}, action="coded")
+        iid = engine.runtime.start_process("rt_node", start_user="u0")
+        with pytest.raises(NodeError) as excinfo:
+            _approve(engine, iid)
+        assert excinfo.value.code == "STOCK_SHORT" and error_code_of(excinfo.value) == "STOCK_SHORT"
+        assert str(excinfo.value) == "STOCK_SHORT: 库存不足（已当场重试 2 次）"
+        assert "已当场重试 2 次" in engine.runtime.list_incidents(iid)[0]["message"]
+
+        _deploy(engine, "rt_route_err", {"max_retries": 1, "backoff_seconds": 0}, action="lost")
+        iid = engine.runtime.start_process("rt_route_err", start_user="u0")
+        with pytest.raises(RouteError) as excinfo:
+            _approve(engine, iid)
+        assert error_code_of(excinfo.value) == "RouteError"
     finally:
         engine.close()
 

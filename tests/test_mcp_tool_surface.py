@@ -72,7 +72,7 @@ def test_tool_names_constant_matches_build() -> None:
 
 
 def test_mcp_plugin_compat_declaration() -> None:
-    """插件兼容声明 ≤ 当前门面版本（openface-plugin-design.md §4）。"""
-    from tests.version_tuple import version_tuple
+    """插件兼容声明：主版本与门面一致、不高于门面（openface-plugin-design.md §4）。"""
+    from tests.version_tuple import api_version_satisfies
 
-    assert version_tuple(REQUIRES_PROCEDO_API) <= version_tuple(procedo.api.API_VERSION)
+    assert api_version_satisfies(REQUIRES_PROCEDO_API, procedo.api.API_VERSION)

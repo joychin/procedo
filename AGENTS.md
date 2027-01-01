@@ -58,7 +58,9 @@ CI（`.github/workflows/`，`tests/test_workflows_yaml.py` 守卫 YAML 可解析
 - 回归测试（修 bug 配套的测试）命名或注释须带来源（issue 号 / 批次号 / 走查发现）——让测试携带「我为什么存在」。
 - 难块（会签 / 驳回 / 推进门等）测试先行，先红后绿。
 - 公开面 `procedo.api` 增删符号是显式动作：同步 `tests/test_api_surface.py` 快照 + 在本文件「当前快照」记一笔；
-  `API_VERSION` 增符号＝minor、破坏＝major，插件侧 `REQUIRES_PROCEDO_API` 同步（`tests/test_plugin_compat.py`）。
+  `API_VERSION` 增符号＝minor、破坏＝major；插件侧 `REQUIRES_PROCEDO_API` **主版本必须同步**（升 major 后八处声明逐一升级
+  ——`procedo/contrib` 六处 + `examples/rest`、`examples/web`；守卫钉主版本：`tests/test_plugin_compat.py`，口径单源
+  `tests/version_tuple.py::api_version_satisfies`；只比 `<=` 会让旧 major 的声明静默过关）。
 - **并行会话共享同一工作区时不要往共享索引 `git add`**：用临时索引（`GIT_INDEX_FILE`）+ `commit-tree` +
   带旧值校验的 `update-ref` 提交，五道门在「只含本次暂存集」的临时工作树里跑（曾发生两会话互相带走对方暂存内容）。
 - 随机套件失败先按种子复现（种子确定性，`PYTHONHASHSEED` 逐个跑）——「单跑绿」不等于偶发噪音。
@@ -170,8 +172,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 - 迁移：Alembic 单 head `0013_instance_independent`（加列**必须带 `_has_column` 幂等守卫**——基线 0001 是 create_all 当前元数据，
   新库建表已含新列，裸加列会撞 duplicate column；不加 `server_default`、不回填，有行表在 SQLite/PG 会拒绝无默认值
   NOT NULL 加列——开发早期无老数据的前提，见迁移 docstring）；旧库升级与链外版本恢复见 `docs/integration.md`。
-- 测试规模：默认套件 1858；示例四套件 306（org_directory 38 / rest 181 / web 83 / mcp 4）；randomized 3、
-  needs_http 6、needs_postgres 21。
+- 测试规模：默认套件 1875；示例四套件 307（org_directory 38 / rest 181 / web 84 / mcp 4）；randomized 3、
+  needs_http 6、needs_postgres 22。
 - 内核瘦身六批（拍板记录 `docs_research/内核瘦身外移-拍板记录-2026-12-31.md`，本地留档）：①目录与草稿外移
   ②传输面外移 ③extras 化 ④ORM 分片 ⑤engine 拆 8 子包——全部完成并随 0.5.0 发布；⑥深链递归迭代化已落地
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
@@ -182,6 +184,9 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   批 2 `41838fa` `service_task.retry` 当场重试（每次尝试包存档点 + `CommandMark` 复原命令级缓冲，退避不推进引擎时钟）
   + `procedo.contrib.callers` 的 `sql_execute` / `http_request` **实现例子**（不留痕、不新增事件）。
   幂等键字段已拍板不做。破坏性变更清单在 `CHANGELOG.md`「未发布（目标 0.6.0）」升级必读。
+  落地后 review 修复批同日提交：重试耗尽保留 handler 抛的错误类型与码（修前 `NodeError` 被包成裸
+  `EngineExecutionError`、出错连线按码分流走错分支）、`sql_execute` 列值 JSON 归一（PG 驱动类型）、
+  `http_request` 非 2xx 即失败、`REQUIRES_PROCEDO_API` 八处升 3.0 + 守卫钉主版本（见「提交与协作纪律」）。
 
 ## 下一步与挂账
 

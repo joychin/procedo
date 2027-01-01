@@ -6,7 +6,7 @@ from procedo.contrib.conformance.config import ConformanceConfig, load_config
 from procedo.contrib.conformance.coverage import verify_world_coverage
 from procedo.contrib.conformance.runner import CASES, ConformanceReport, run_conformance
 
-REQUIRES_PROCEDO_API = "2.0"
+REQUIRES_PROCEDO_API = "3.0"
 
 __all__ = [
     "CASES",
