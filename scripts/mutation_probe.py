@@ -248,14 +248,14 @@ MUTANTS: dict[str, tuple[str, str, str, str]] = {
     ),
     "TR1": (
         "转办·转办后原办理人的待办收走、进历史",
-        "procedo/engine/commands/task_actions.py",
+        "procedo/engine/commands/task_transfer.py",
         '        kernel.archive_task(ctx.session, task, outcome="transfer", comment=comment, actor=actor)\n'
         "        return self._task_info(new_task)\n",
         "        return self._task_info(new_task)  # MUTANT：转办后原办理人的待办不收走\n",
     ),
     "TR2": (
         "时限·转办后的新待办带原时限",
-        "procedo/engine/commands/task_actions.py",
+        "procedo/engine/commands/task_transfer.py",
         "            ctx, task, assignee=to_user, operator=actor, root=task.root_task_id or task.id\n"
         "        )\n"
         "        carry_deadline_jobs(ctx.session, task, new_task)\n",
@@ -265,7 +265,7 @@ MUTANTS: dict[str, tuple[str, str, str, str]] = {
     ),
     "TR3": (
         "转办·串行会签里转办，席位名单同步换人",
-        "procedo/engine/commands/task_actions.py",
+        "procedo/engine/commands/task_transfer.py",
         "        sync_transfer_serial_seat(ctx.session, task.token_id, task.assignee, to_user)\n",
         "        pass  # MUTANT：串行会签转办后席位名单不换人\n",
     ),
@@ -358,6 +358,51 @@ MUTANTS: dict[str, tuple[str, str, str, str]] = {
         "            )\n"
         "        )\n",
         "        pass  # MUTANT：收尾时不关等待订阅\n",
+    ),
+    # ---- 对抗探索 2027-01-01：入口防线补强 ----
+    "F1": (
+        "转办·空目标必须在入口被拒（不能造出无人能认领的待办）",
+        "procedo/engine/commands/task_transfer.py",
+        '        require_people([to_user], "转办目标")\n',
+        "        pass  # MUTANT：空目标不校验\n",
+    ),
+    "F2": (
+        "咨询·咨询未交回只挂起主任务，协办交回不受影响",
+        "procedo/engine/commands/task_consult.py",
+        '    if task.task_type in ("consult", "assist"):\n'
+        "        # 意见类任务不受他人咨询持有影响：咨询只软挂起主任务；\n"
+        "        # 协办交回（complete_assist）与咨询意见交回同属「交回意见」，不该被主任务的咨询拦住。\n"
+        "        return\n",
+        '    if task.task_type == "consult":\n        return\n',
+    ),
+    "F3": (
+        "转办·同一轮同一节点一人只能占一席（不能并给本节点在办或已投票的人）",
+        "procedo/engine/commands/task_transfer.py",
+        '                raise TaskNotAvailableError(f"目标人已在该节点有在办任务：{to_user}")\n',
+        "                pass  # MUTANT：允许把席位并给本节点在办的人\n",
+    ),
+    "F4": (
+        "时限·超时自动通过换棒后，下一棒重新起一份时限窗口",
+        "procedo/tasks/user_task.py",
+        "            carried = carry_deadline_jobs_of(ctx.session, task_id, ctx.instance.id, next_task)\n"
+        "            if not carried:\n"
+        "                # 超时自动通过（auto_approve）触发的换棒：触发换棒的定时 Job 已归档，\n"
+        "                # 没有可承接的旧 Job——节点级 SLA 属于节点等待，给下一棒重新起一份时限窗口。\n"
+        "                schedule_deadline_jobs(ctx, spec, next_task.id)\n",
+        "            carry_deadline_jobs_of(ctx.session, task_id, ctx.instance.id, next_task)\n",
+    ),
+    "F5": (
+        "驳回·驳回目标不存在抛领域异常（不是裸断言）",
+        "procedo/tasks/reject_flow.py",
+        '        if target_node is None:\n            raise RejectTargetMissing(f"驳回目标节点不存在：{reject_target}")\n',
+        '        assert target_node is not None, f"驳回目标节点不存在：{reject_target}"\n',
+    ),
+    "F6": (
+        "按钮·直派任务不列必然被拒的「取消认领」",
+        "procedo/tasks/actions.py",
+        "        if has_candidates is False:\n"
+        '            actions = [a for a in actions if a != "unclaim"]\n',
+        "        pass  # MUTANT：直派任务照列 unclaim\n",
     ),
 }
 

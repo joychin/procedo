@@ -34,7 +34,21 @@ __all__ = [
     "candidate_links",
     "person_key",
     "require_candidate",
+    "require_people",
 ]
+
+
+def require_people(users: list[str], what: str) -> None:
+    """名单校验：不能空名单、也不能含空的人。
+
+    空字符串会生成一条 ``assignee == ""`` 的待办——查询面把它当候选池任务照列
+    ``claim``，但候选关联一条都没有，认领永远失败、无人能办（只能管理员手术），
+    且不产生故障单。转办目标、协办 / 咨询 / 加签名单都走这一道。
+    """
+    from procedo.errors import TaskNotAvailableError
+
+    if not users or any(not str(user or "").strip() for user in users):
+        raise TaskNotAvailableError(f"{what}不能为空，也不能包含空的人")
 
 
 class CandidateDirectory(Protocol):

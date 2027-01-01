@@ -246,7 +246,8 @@ class RejectMixin:
         manual = {reject_target: list(dict.fromkeys(handlers))} if handlers else None
         definition = kernel.definition_of(ctx.session, instance)
         target_node = definition.node(reject_target)
-        assert target_node is not None, f"驳回目标节点不存在：{reject_target}"
+        if target_node is None:
+            raise RejectTargetMissing(f"驳回目标节点不存在：{reject_target}")
         kernel.activate(
             ctx.session,
             instance,

@@ -146,7 +146,11 @@ class UserTaskBehavior(NodeBehavior):
             # （auto_reject@30 第 1 棒先办结则后续全员无限时窗）。
             # 完成侧与驳回复活（reject_flow）共用本钩子，两侧同修。
             # 旧任务行已被 archive_task 删除——按 id 寻 Job（carry_deadline_jobs_of）。
-            carry_deadline_jobs_of(ctx.session, task_id, ctx.instance.id, next_task)
+            carried = carry_deadline_jobs_of(ctx.session, task_id, ctx.instance.id, next_task)
+            if not carried:
+                # 超时自动通过（auto_approve）触发的换棒：触发换棒的定时 Job 已归档，
+                # 没有可承接的旧 Job——节点级 SLA 属于节点等待，给下一棒重新起一份时限窗口。
+                schedule_deadline_jobs(ctx, spec, next_task.id)
 
     def plan_withdraw_rebuild(self, ctx: NodeContext, *, actor: str) -> WithdrawRebuildPlan:
         from procedo.tasks.serial_roster import serial_roster_of, serial_suffix_for

@@ -8,9 +8,11 @@
 不必自己拼规则：
 
 ```text
-待办任务 available_actions（实测）:
+待办任务 available_actions（实测，认领回来的候选任务）:
 ['complete', 'reject', 'transfer', 'assist', 'add_countersigner', 'consult', 'unclaim']
 ```
+
+直派任务没有候选池，列表不含 `unclaim`——动作表只列现在能做的动作。
 
 表与入口守卫同一判据：实例处于冻结态（`paused` 暂停 / `suspended` 挂起）时，
 该实例待办的动作表收敛为空集——照表渲染按钮不会出现「点了必报错」的情况；
@@ -91,6 +93,8 @@ engine.task.transfer(task_id, to_user="u_backup", actor="u_manager", comment="�
 
 把任务改派给别人办——**票随人走**：转办人不算已参与表决，被转办人办了才算这一票
 （多问一次人，好过替人投一票）。原任务归档为 transfer，新任务行的办理人是被转办人。
+转办目标不能为空，也不能是当前办理人本人；也不能转给同一轮同一节点上正在办或已投过票的人
+（会签「一席一人」——否则一人持两票）。超时策略的系统改派（`reassign`）不受此限。
 
 ### withdraw：撤回
 
@@ -224,8 +228,8 @@ engine.task.complete_consult(consult_tasks[0].id, actor="u_lawyer",
 ```
 
 咨询的「软挂起」是给「先收集意见、原办理人最后拍板」的两轮形态用的：咨询期间
-主任务的 complete / reject / transfer 全被拦，主任务的超时时钟**照走**——
-别拿 consult 挡超时。
+主任务的 complete / reject / transfer 全被拦（**协办交回与咨询意见交回不受影响**），
+主任务的超时时钟**照走**——别拿 consult 挡超时。
 
 ## 超时
 
@@ -257,6 +261,9 @@ engine.task.complete_consult(consult_tasks[0].id, actor="u_lawyer",
 
 计时从**进入节点**起算，自然分钟。谁来「到点」？**超时 Job**。引擎把每条 deadline
 排成定时任务，需要有人调 `engine.jobs.tick()` 执行到期的——三种驱动方式：
+
+串行会签节点：时限随席位走——手动办结后下一棒沿用同一时限窗口；超时自动通过（`auto_approve`）
+触发的换棒，下一棒重新起一份同等时限窗口。
 
 ```python
 engine.jobs.tick()                     # 手动推一把（测试 / 外部定时器）

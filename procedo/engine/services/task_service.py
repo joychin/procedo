@@ -12,6 +12,7 @@ from procedo.engine.commands.task_assist import TaskAssistMixin
 from procedo.engine.commands.task_cc import TaskCcMixin
 from procedo.engine.commands.task_consult import TaskConsultMixin
 from procedo.engine.commands.task_countersign_add import TaskCountersignAddMixin
+from procedo.engine.commands.task_transfer import TaskTransferMixin
 from procedo.engine.pipeline.context import RuntimeNodeContext
 from procedo.engine.pipeline.ops import CommandContext
 from procedo.engine.withdraw.task_rework import TaskReworkMixin
@@ -31,6 +32,7 @@ __all__ = ["TaskCompleteResult", "TaskService"]
 
 class TaskService(
     TaskOpsMixin,
+    TaskTransferMixin,
     TaskAssistMixin,
     TaskCountersignAddMixin,
     TaskReworkMixin,

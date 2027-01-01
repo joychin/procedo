@@ -130,7 +130,7 @@ def test_available_actions_reflect_consult_hold(engine: ProcessEngine):
     instance_id = _linear(engine)
     task_a = engine.task.list_tasks(instance_id=instance_id, assignee="u_a")[0]
     before = task_a.available_actions
-    assert "complete" in before and "reject" in before and "unclaim" in before
+    assert "complete" in before and "reject" in before  # 直派任务不再列 unclaim（无候选池，必被拒）
 
     opinions = engine.task.consult(task_a.id, users=["u_law", "u_boss"], actor="u_a")
 

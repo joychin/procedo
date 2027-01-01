@@ -89,6 +89,9 @@ class TaskConsultMixin:
     def _consult(
         self, ctx: CommandContext, task_id: str, users: list[str], actor: str, comment: str
     ) -> list[TaskInfo]:
+        from procedo.tasks.candidates import require_people
+
+        require_people(users, "咨询名单")
         task = self._ready_task(ctx, task_id, action="consult")
         self._assert_participant_room(ctx, task, users, task_type="consult")
         ctx.touch(self._instance(ctx, task.instance_id))
@@ -166,7 +169,9 @@ def assert_no_open_consults(ctx: CommandContext, task: TaskRow) -> None:
     """咨询软挂起守卫（模块级：供 TaskOpsMixin._claim_task_action 内联调用，避开 MRO 遮蔽）。"""
     from sqlalchemy import select
 
-    if task.task_type == "consult":
+    if task.task_type in ("consult", "assist"):
+        # 意见类任务不受他人咨询持有影响：咨询只软挂起主任务；
+        # 协办交回（complete_assist）与咨询意见交回同属「交回意见」，不该被主任务的咨询拦住。
         return
     root = task.root_task_id or task.id
     open_consult = (

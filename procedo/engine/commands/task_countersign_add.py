@@ -93,7 +93,9 @@ class TaskCountersignAddMixin:
         self, ctx: CommandContext, task_id: str, users: list[str], actor: str, comment: str
     ) -> list[TaskInfo]:
         from procedo.definitions.builtin import UserTaskSpec
+        from procedo.tasks.candidates import require_people
 
+        require_people(users, "加签名单")
         task = self._ready_task(ctx, task_id, action="add_countersigner")
         token = ctx.session.get(TokenRow, task.token_id)
         assert token is not None

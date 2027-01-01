@@ -46,6 +46,7 @@ def allowed_actions(
     *,
     consult_held: bool = False,
     instance_state: str | None = None,
+    has_candidates: bool | None = None,
 ) -> list[str]:
     """活表任务当前可做的动作（服务端算完的「实例态×状态×类型×认领态」判定）。
 
@@ -57,6 +58,9 @@ def allowed_actions(
     （``_assert_operable``）拒绝一切任务动作，动作表与守卫同判据收敛为空集——
     修前表照列 complete 而实发 TaskNotAvailableError（409），照表渲染按钮的
     消费方会让用户点到必报错的按钮。
+
+    ``has_candidates``＝任务有没有候选关联：``False``（直接指派、转办克隆的任务）
+    时不再列 ``unclaim``——没有候选池的取消认领必被拒（``None``＝不知道，照列）。
     """
     if instance_state is not None and instance_state in FROZEN_INSTANCE_STATES:
         return []
@@ -70,6 +74,8 @@ def allowed_actions(
         actions: list[str] = ["claim"]  # 候选任务：先认领（complete 须 assignee 已固定）
     else:
         actions = list(_ASSIGNED_ACTIONS)
+        if has_candidates is False:
+            actions = [a for a in actions if a != "unclaim"]
     if consult_held:
         return [a for a in actions if a not in _CONSULT_HELD_BLOCKED]
     return actions

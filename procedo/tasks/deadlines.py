@@ -21,21 +21,22 @@ if TYPE_CHECKING:
 __all__ = ["carry_deadline_jobs", "carry_deadline_jobs_of", "schedule_deadline_jobs"]
 
 
-def carry_deadline_jobs(session: Any, old: TaskRow, new: TaskRow) -> None:
+def carry_deadline_jobs(session: Any, old: TaskRow, new: TaskRow) -> bool:
     """把绑定旧任务的未触发 timer Job 重绑到新任务（run_at 不变，原 Job 置 done）。
 
     档位属于节点等待而非任务行——否则改派克隆体丢失剩余档
     （如 reassign@10 之后的 auto_approve@15 永不触发，SLA 出现缺口）。
+    返回是否真的承接到了 Job（没有可承接的 Job 时调用方可以另起一份时限窗口）。
     """
-    _carry(session, old.id, old.instance_id, new)
+    return _carry(session, old.id, old.instance_id, new)
 
 
-def carry_deadline_jobs_of(session: Any, old_task_id: str, instance_id: str, new: TaskRow) -> None:
-    """换棒形态的 carry：旧任务已归档删除，按 id 寻 Job。"""
-    _carry(session, old_task_id, instance_id, new)
+def carry_deadline_jobs_of(session: Any, old_task_id: str, instance_id: str, new: TaskRow) -> bool:
+    """换棒形态的 carry：旧任务已归档删除，按 id 寻 Job。返回是否承接成功。"""
+    return _carry(session, old_task_id, instance_id, new)
 
 
-def _carry(session: Any, old_task_id: str, instance_id: str, new: TaskRow) -> None:
+def _carry(session: Any, old_task_id: str, instance_id: str, new: TaskRow) -> bool:
     from sqlalchemy import select
 
     from procedo.persistence.orm import JobRow, ProcessInstanceRow
@@ -76,6 +77,7 @@ def _carry(session: Any, old_task_id: str, instance_id: str, new: TaskRow) -> No
         # due_at 取剩余档最早时刻（首条已触发时旧 due_at 是过去时刻，
         # 「最早未触发档」才是当前应办时刻——due_before 过滤与排序的语义位）
         new.due_at = earliest
+    return carried
 
 
 def schedule_deadline_jobs(ctx: NodeContext, spec: UserTaskSpec, task_id: str) -> None:

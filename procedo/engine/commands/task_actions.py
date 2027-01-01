@@ -15,9 +15,7 @@ from procedo.events.domain import DomainEvent
 from procedo.persistence.orm import TaskRow
 from procedo.runtime.lifecycle import InstanceState
 from procedo.tasks.actions import allowed_actions, assert_action_allowed
-from procedo.tasks.deadlines import carry_deadline_jobs
 from procedo.tasks.models import TaskInfo
-from procedo.tasks.serial_roster import sync_transfer_serial_seat
 
 if TYPE_CHECKING:
     from procedo.engine.pipeline.engine import ProcessEngine
@@ -99,30 +97,6 @@ class TaskOpsMixin:
         )
         return self._task_info(task)
 
-    # —— 转办 ——
-
-    def transfer(self, task_id: str, to_user: str, actor: str, comment: str = "") -> TaskInfo:
-        """转办：当前任务归档（outcome=transfer），同令牌为 to_user 生成新待办。"""
-        result: TaskInfo = self._engine.execute(
-            lambda ctx: self._transfer(ctx, task_id, to_user, actor, comment)
-        )
-        return result
-
-    def _transfer(
-        self, ctx: CommandContext, task_id: str, to_user: str, actor: str, comment: str
-    ) -> TaskInfo:
-        task = self._ready_task(ctx, task_id, action="transfer")
-        ctx.touch(self._instance(ctx, task.instance_id))
-        kernel = self._engine.kernel_for(ctx)
-        self._emit_task_event(ctx, DomainEvent.TASK_TRANSFERRED, task, actor)
-        new_task = self._clone_task(
-            ctx, task, assignee=to_user, operator=actor, root=task.root_task_id or task.id
-        )
-        carry_deadline_jobs(ctx.session, task, new_task)
-        sync_transfer_serial_seat(ctx.session, task.token_id, task.assignee, to_user)
-        kernel.archive_task(ctx.session, task, outcome="transfer", comment=comment, actor=actor)
-        return self._task_info(new_task)
-
     # —— 协办 ——
 
     def _instance(self, ctx: CommandContext, instance_id: str) -> ProcessInstanceRow:
@@ -190,37 +164,6 @@ class TaskOpsMixin:
         if state != "ready":
             raise TaskNotAvailableError(f"任务不可操作（不存在或已处理）：{task.id}")
 
-    def _clone_task(
-        self,
-        ctx: CommandContext,
-        task: TaskRow,
-        *,
-        assignee: str,
-        operator: str,
-        task_type: str | None = None,
-        root: str | None = None,
-    ) -> TaskRow:
-        import uuid
-
-        new_task = TaskRow(
-            created_at=self._engine.config.now(),  # 与原任务同源时钟
-            id=uuid.uuid4().hex,
-            instance_id=task.instance_id,
-            token_id=task.token_id,
-            activity_code=task.activity_code,
-            name=task.name,
-            assignee=assignee,
-            task_type=task_type or task.task_type,
-            priority=task.priority,  # 转办/加签/协办后优先级不回落默认
-            context_payload=dict(task.context_payload),
-            root_task_id=root,
-        )
-        ctx.session.add(new_task)
-        ctx.session.flush()
-        # actor=发起克隆的人（修前误记被指派人）
-        self._emit_task_event(ctx, DomainEvent.TASK_CREATED, new_task, operator)
-        return new_task
-
     def _task_info(
         self,
         task: TaskRow,
@@ -228,6 +171,25 @@ class TaskOpsMixin:
         consult_held: bool = False,
         instance_state: str | None = None,
     ) -> TaskInfo:
+        from sqlalchemy import select
+        from sqlalchemy.orm import object_session
+
+        from procedo.persistence.orm import IdentityLinkRow
+
+        session = object_session(task)
+        has_candidates: bool | None = None
+        if session is not None:
+            has_candidates = (
+                session.scalars(
+                    select(IdentityLinkRow.id)
+                    .where(
+                        IdentityLinkRow.task_id == task.id,
+                        IdentityLinkRow.link_type == "candidate",
+                    )
+                    .limit(1)
+                ).first()
+                is not None
+            )
         return TaskInfo(
             id=task.id,
             instance_id=task.instance_id,
@@ -242,7 +204,10 @@ class TaskOpsMixin:
             due_at=task.due_at,
             created_at=task.created_at,
             available_actions=allowed_actions(
-                task, consult_held=consult_held, instance_state=instance_state
+                task,
+                consult_held=consult_held,
+                instance_state=instance_state,
+                has_candidates=has_candidates,
             ),
         )
 

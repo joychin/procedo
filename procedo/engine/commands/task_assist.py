@@ -102,6 +102,9 @@ class TaskAssistMixin:
     def _assist(
         self, ctx: CommandContext, task_id: str, users: list[str], actor: str, comment: str
     ) -> list[TaskInfo]:
+        from procedo.tasks.candidates import require_people
+
+        require_people(users, "协办名单")
         task = self._ready_task(ctx, task_id, action="assist")
         self._assert_participant_room(ctx, task, users, task_type="assist")
         ctx.touch(self._instance(ctx, task.instance_id))
