@@ -7,12 +7,13 @@
 不冒充覆盖。允许「还没探」存在，但必须登记在 UNTRIED 里、且有测试钉住这个集合——格子不能被悄悄
 漏掉或悄悄增加。
 
-本轮补齐两个格子（此前没有直接覆盖的效果规则）：
+本轮补齐三个格子（此前没有直接覆盖的效果规则）：
 - 咨询 × 并行会签：只挂起发起咨询的那张待办，同节点其他会签人不受影响；意见交回后照常办结。
   另有 test_assist_and_consult_respect_max_participants 碰过这个组合，但管的是人数上限，
   不是这条规则。
 - 转办 × 阈值会签：席位换成新人，原办理人不再有待办，阈值仍可达并放行。只有「撤回后的重建令牌
   上转办」间接碰过这个组合，不是活着的阈值会签。
+- 撤回 × 按数据展开的多实例子流程：撤回把在跑的子实例全部取消，重办后按新流程重起。
 
 协办 × 串行会签已有测试（test_sequential_mi_assist_does_not_swallow_next_turn：不吞下一棒），
 本文件从另一个角度补第二道：主任务办结时未交回的协办要被收口、票数不受协办影响。
@@ -23,6 +24,7 @@ from __future__ import annotations
 import pytest
 
 from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.definition import ProcessVariable
 from procedo.definitions.node import MultiInstance
 from procedo.engine.pipeline.engine import ProcessEngine
 from procedo.errors import TaskNotAvailableError
@@ -149,6 +151,17 @@ _COVERED = [
         "test_delta_batch3.py::test_consult_creates_opinion_tasks_and_blocks_main",
     ),
     ("consult", "parallel_cs", "本文件新增"),
+    ("withdraw", "mi_subprocess", "本文件新增"),
+    (
+        "reject",
+        "parallel_cs",
+        "test_countersign_judgement.py::test_countersign_exit_by_votes（三票全不同意→退回）",
+    ),
+    (
+        "reject",
+        "threshold_cs",
+        "test_countersign_judgement.py::test_countersign_exit_by_votes（三票全不同意→退回）",
+    ),
 ]
 TESTS: dict[tuple[str, str], str] = {
     (action, structure): ref for action, structure, ref in _COVERED
@@ -157,8 +170,6 @@ TESTS: dict[tuple[str, str], str] = {
 # 还没探的格子：允许存在，但必须登记；下一批补。
 UNTRIED: frozenset[tuple[str, str]] = frozenset(
     {
-        ("reject", "parallel_cs"),
-        ("reject", "threshold_cs"),
         ("reject", "mi_subprocess"),
         ("reject", "loop"),
         ("transfer", "parallel_cs"),
@@ -166,7 +177,6 @@ UNTRIED: frozenset[tuple[str, str]] = frozenset(
         ("transfer", "call_subprocess"),
         ("transfer", "mi_subprocess"),
         ("transfer", "loop"),
-        ("withdraw", "mi_subprocess"),
         ("add_countersigner", "parallel_branch"),
         ("add_countersigner", "call_subprocess"),
         ("add_countersigner", "mi_subprocess"),
@@ -198,7 +208,7 @@ def test_structure_matrix_has_no_unlisted_cell() -> None:
 def test_structure_matrix_untried_set_is_deliberate() -> None:
     """「还没探」的集合要人改代码才能变——防止格子被悄悄漏掉或悄悄增加。"""
     assert len(ACTIONS) * len(STRUCTURES) == len(TESTS) + len(UNTRIED)
-    assert len(UNTRIED) == 26, "还没探的格子数变了：请同步更新本清单并说明"
+    assert len(UNTRIED) == 23, "还没探的格子数变了：请同步更新本清单并说明"
 
 
 def _task_of(engine: ProcessEngine, instance_id: str, assignee: str):
@@ -305,3 +315,58 @@ def test_transfer_in_threshold_countersign_replaces_seat_and_keeps_threshold_rea
     assert engine.runtime.get_instance(instance_id).state == "completed"  # 2 票达成阈值
     token = next(t for t in engine.history.tokens(instance_id) if t.activity_code == "cs")
     assert (token.item_count, token.approve_count) == (3, 2)
+
+
+def test_withdraw_cancels_all_mi_subprocess_children_and_rerun_recreates() -> None:
+    """撤回 × 按数据展开的多实例子流程：在跑的子实例全部取消，重办后按新流程重起。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_mi_child")
+        .start()
+        .user_task("work", assignee="'u_worker'")
+        .end()
+        .connect("start", "work")
+        .connect("work", "end")
+        .build()
+    )
+    engine.repository.deploy(
+        FlowBuilder("sm_mi_parent")
+        .start()
+        .user_task("submit", assignee="'u1'")
+        .call_activity("each", process_code="sm_mi_child", multi_instance={"items": ["assets"]})
+        .end()
+        .connect("start", "submit")
+        .connect("submit", "each")
+        .connect("each", "end")
+        .build(variables=[ProcessVariable(name="assets", type="list")])
+    )
+    instance_id = engine.runtime.start_process(
+        "sm_mi_parent",
+        start_user="u0",
+        variables={"assets": [{"code": "x"}, {"code": "y"}]},
+    )
+
+    def children():
+        return [
+            row
+            for row in engine.history.instances(include_simulated=True)
+            if row.parent_id == instance_id
+        ]
+
+    submit = _task_of(engine, instance_id, "u1")
+    engine.task.complete(submit.id, actor="u1")
+    first = children()
+    assert len(first) == 2 and all(c.state == "running" for c in first)
+
+    revived = engine.task.withdraw(submit.id, actor="u1")
+
+    after_withdraw = children()
+    assert [c.state for c in after_withdraw] == ["cancelled", "cancelled"]  # 全部取消
+    assert (revived.activity_code, revived.assignee) == ("submit", "u1")
+    assert _open_assignees(engine, instance_id) == ["u1"]
+
+    engine.task.complete(revived.id, actor="u1")
+    old_ids = {c.id for c in first}
+    recreated = [c for c in children() if c.id not in old_ids]
+    assert len(recreated) == 2 and all(c.state == "running" for c in recreated)  # 重办重起
+    assert engine.runtime.get_instance(instance_id).state == "running"
