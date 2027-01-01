@@ -1,0 +1,307 @@
+"""结构矩阵：动作 × 流程结构（2027-01-01 方法论第一批·第二张表）。
+
+用途：把「动作（7 种会改变流程的动作）× 流程结构（8 种）」的格子逐个登记处置，
+让「还没探」的格子可见。
+
+「有测试」的格子引用具体测试（文件名相对 tests/semantics/，另注者除外）；不能确认的标「还没探」，
+不冒充覆盖。允许「还没探」存在，但必须登记在 UNTRIED 里、且有测试钉住这个集合——格子不能被悄悄
+漏掉或悄悄增加。
+
+本轮补齐两个格子（此前没有直接覆盖的效果规则）：
+- 咨询 × 并行会签：只挂起发起咨询的那张待办，同节点其他会签人不受影响；意见交回后照常办结。
+  另有 test_assist_and_consult_respect_max_participants 碰过这个组合，但管的是人数上限，
+  不是这条规则。
+- 转办 × 阈值会签：席位换成新人，原办理人不再有待办，阈值仍可达并放行。只有「撤回后的重建令牌
+  上转办」间接碰过这个组合，不是活着的阈值会签。
+
+协办 × 串行会签已有测试（test_sequential_mi_assist_does_not_swallow_next_turn：不吞下一棒），
+本文件从另一个角度补第二道：主任务办结时未交回的协办要被收口、票数不受协办影响。
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from procedo.definitions.builder import FlowBuilder
+from procedo.definitions.node import MultiInstance
+from procedo.engine.pipeline.engine import ProcessEngine
+from procedo.errors import TaskNotAvailableError
+
+STRUCTURES = (
+    "single",
+    "parallel_cs",
+    "sequential_cs",
+    "threshold_cs",
+    "parallel_branch",
+    "call_subprocess",
+    "mi_subprocess",
+    "loop",
+)
+ACTIONS = ("complete", "reject", "transfer", "withdraw", "add_countersigner", "assist", "consult")
+
+# (动作, 结构) → 已有测试（文件名相对 tests/semantics/）
+_COVERED = [
+    ("complete", "single", "tests/pilot/test_pilot_leave.py::test_leave_short_path"),
+    (
+        "complete",
+        "parallel_cs",
+        "test_withdraw_idempotency.py::test_parallel_countersign_withdraw_not_blocked_by_peers",
+    ),
+    (
+        "complete",
+        "sequential_cs",
+        "tests/pilot/test_pilot_leave.py::test_leave_long_path_sequential_chain",
+    ),
+    (
+        "complete",
+        "threshold_cs",
+        "test_add_countersigner_roster.py::test_added_countersigner_absorbed_by_absolute_threshold",
+    ),
+    (
+        "complete",
+        "parallel_branch",
+        "test_delta_batch2.py::test_withdraw_preserves_pending_parallel_sibling",
+    ),
+    ("complete", "call_subprocess", "test_construct_subprocess.py"),
+    ("complete", "mi_subprocess", "tests/suite/test_mi_items.py"),
+    (
+        "complete",
+        "loop",
+        "test_withdraw_cross_round_guard.py::"
+        "test_loop_variable_declared_and_finished_later_round_also_guarded",
+    ),
+    (
+        "reject",
+        "single",
+        "tests/pilot/test_pilot_leave.py::test_leave_hr_reject_midway_then_full_loop",
+    ),
+    (
+        "reject",
+        "sequential_cs",
+        "tests/pilot/test_pilot_leave.py::test_leave_hr_reject_midway_then_full_loop",
+    ),
+    (
+        "reject",
+        "parallel_branch",
+        "tests/suite/test_construct_branch.py::test_reject_in_all_match_arm_cancels_sibling",
+    ),
+    (
+        "reject",
+        "call_subprocess",
+        "tests/pilot/test_pilot_purchase.py::test_purchase_subprocess_reject_to_originator",
+    ),
+    ("transfer", "single", "test_deadlines.py::test_reassign_deadline_transfers_task"),
+    (
+        "transfer",
+        "sequential_cs",
+        "test_withdraw_contract_v3.py::"
+        "test_serial_suffix_rebuild_with_transfer_and_after_completion",
+    ),
+    ("transfer", "threshold_cs", "本文件新增"),
+    ("withdraw", "single", "test_withdraw_blind_spots.py"),
+    (
+        "withdraw",
+        "parallel_cs",
+        "test_withdraw_idempotency.py::test_parallel_countersign_withdraw_not_blocked_by_peers",
+    ),
+    ("withdraw", "sequential_cs", "test_withdraw_contract_v3.py"),
+    (
+        "withdraw",
+        "threshold_cs",
+        "test_withdraw_inherit_counts.py::test_threshold_exit_reachable_after_withdraw_of_passed_round",
+    ),
+    (
+        "withdraw",
+        "parallel_branch",
+        "test_delta_batch2.py::test_withdraw_preserves_pending_parallel_sibling",
+    ),
+    (
+        "withdraw",
+        "call_subprocess",
+        "test_withdraw_child_cascade.py::test_withdraw_cancels_running_child_instance",
+    ),
+    (
+        "withdraw",
+        "loop",
+        "test_withdraw_cross_round_guard.py::test_withdraw_superseded_round_after_condition_loop_rejected",
+    ),
+    ("add_countersigner", "single", "test_add_countersigner_originator.py"),
+    ("add_countersigner", "parallel_cs", "test_add_countersigner_roster.py"),
+    (
+        "add_countersigner",
+        "sequential_cs",
+        "tests/pilot/test_pilot_leave.py::test_leave_add_countersigner_into_sequential",
+    ),
+    (
+        "add_countersigner",
+        "threshold_cs",
+        "test_add_countersigner_roster.py::test_added_countersigner_absorbed_by_absolute_threshold",
+    ),
+    ("assist", "single", "test_m3_task_ops.py::test_assist_creates_independent_tasks"),
+    (
+        "assist",
+        "sequential_cs",
+        "test_outcome_semantics.py::test_sequential_mi_assist_does_not_swallow_next_turn（已有）；本文件补第二道",
+    ),
+    (
+        "consult",
+        "single",
+        "test_delta_batch3.py::test_consult_creates_opinion_tasks_and_blocks_main",
+    ),
+    ("consult", "parallel_cs", "本文件新增"),
+]
+TESTS: dict[tuple[str, str], str] = {
+    (action, structure): ref for action, structure, ref in _COVERED
+}
+
+# 还没探的格子：允许存在，但必须登记；下一批补。
+UNTRIED: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("reject", "parallel_cs"),
+        ("reject", "threshold_cs"),
+        ("reject", "mi_subprocess"),
+        ("reject", "loop"),
+        ("transfer", "parallel_cs"),
+        ("transfer", "parallel_branch"),
+        ("transfer", "call_subprocess"),
+        ("transfer", "mi_subprocess"),
+        ("transfer", "loop"),
+        ("withdraw", "mi_subprocess"),
+        ("add_countersigner", "parallel_branch"),
+        ("add_countersigner", "call_subprocess"),
+        ("add_countersigner", "mi_subprocess"),
+        ("add_countersigner", "loop"),
+        ("assist", "parallel_cs"),
+        ("assist", "threshold_cs"),
+        ("assist", "parallel_branch"),
+        ("assist", "call_subprocess"),
+        ("assist", "mi_subprocess"),
+        ("assist", "loop"),
+        ("consult", "sequential_cs"),
+        ("consult", "threshold_cs"),
+        ("consult", "parallel_branch"),
+        ("consult", "call_subprocess"),
+        ("consult", "mi_subprocess"),
+        ("consult", "loop"),
+    }
+)
+
+
+def test_structure_matrix_has_no_unlisted_cell() -> None:
+    """每个「动作 × 结构」格子都必须登记为有测试或还没探，不能既没测试也没登记。"""
+    for action in ACTIONS:
+        for structure in STRUCTURES:
+            cell = (action, structure)
+            assert cell in TESTS or cell in UNTRIED, f"格子没有处置：{action} × {structure}"
+
+
+def test_structure_matrix_untried_set_is_deliberate() -> None:
+    """「还没探」的集合要人改代码才能变——防止格子被悄悄漏掉或悄悄增加。"""
+    assert len(ACTIONS) * len(STRUCTURES) == len(TESTS) + len(UNTRIED)
+    assert len(UNTRIED) == 26, "还没探的格子数变了：请同步更新本清单并说明"
+
+
+def _task_of(engine: ProcessEngine, instance_id: str, assignee: str):
+    return next(
+        t for t in engine.task.list_tasks(instance_id=instance_id) if t.assignee == assignee
+    )
+
+
+def _open_assignees(engine: ProcessEngine, instance_id: str) -> list[str]:
+    return sorted(t.assignee or "" for t in engine.task.list_tasks(instance_id=instance_id))
+
+
+def test_consult_in_parallel_countersign_holds_only_initiating_task() -> None:
+    """并行会签里一人发起咨询：只挂起他那张待办，同节点其他会签人照常办。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_consult")
+        .start()
+        .user_task("cs", assignees=["'v1'", "'v2'"], multi_instance=MultiInstance(mode="parallel"))
+        .end()
+        .connect("start", "cs")
+        .connect("cs", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("sm_consult", start_user="u0")
+    v1_task = _task_of(engine, instance_id, "v1")
+    v2_task = _task_of(engine, instance_id, "v2")
+    consult = engine.task.consult(v1_task.id, ["u_c"], actor="v1")[0]
+
+    assert _task_of(engine, instance_id, "v1").available_actions == []  # 发起人被挂起
+    with pytest.raises(TaskNotAvailableError, match="咨询"):
+        engine.task.complete(v1_task.id, actor="v1")
+    assert "complete" in _task_of(engine, instance_id, "v2").available_actions  # 另一位不受影响
+    engine.task.complete(v2_task.id, actor="v2")
+
+    engine.task.complete_consult(consult.id, actor="u_c")
+    engine.task.complete(v1_task.id, actor="v1")
+    assert engine.runtime.get_instance(instance_id).state == "completed"
+
+
+def test_assist_in_sequential_countersign_does_not_block_or_vote() -> None:
+    """串行会签里发起协办：主任务不被挂起、协办不占票；办结时未交回的协办要收口。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_assist")
+        .start()
+        .user_task(
+            "cs",
+            assignees=["'u1'", "'u2'", "'u3'"],
+            multi_instance=MultiInstance(mode="sequential"),
+        )
+        .end()
+        .connect("start", "cs")
+        .connect("cs", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("sm_assist", start_user="u0")
+    u1_task = _task_of(engine, instance_id, "u1")
+    engine.task.assist(u1_task.id, ["u_h"], actor="u1")
+
+    # 协办不阻塞主任务
+    assert "complete" in _task_of(engine, instance_id, "u1").available_actions
+    engine.task.complete(u1_task.id, actor="u1")
+
+    # 协办不占票、不推进：下一棒是 u2，应办人数仍是 3，同意数只加这一票
+    assert _open_assignees(engine, instance_id) == ["u2"]
+    token = next(t for t in engine.history.tokens(instance_id) if t.activity_code == "cs")
+    assert (token.item_count, token.approve_count) == (3, 1)
+    # 主任务办结时未交回的协办被收口，不是脏待办
+    assist_rows = [
+        h
+        for h in engine.history.task_history(instance_id)
+        if h.task_type == "assist" and h.assignee == "u_h"
+    ]
+    assert [r.outcome for r in assist_rows] == ["assist_cancel"]
+
+
+def test_transfer_in_threshold_countersign_replaces_seat_and_keeps_threshold_reachable() -> None:
+    """阈值会签（≥2 票通过）里转办一席：新人顶替、原人不再有待办、阈值仍可达。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_transfer")
+        .start()
+        .user_task(
+            "cs",
+            assignees=["'v1'", "'v2'", "'v3'"],
+            multi_instance=MultiInstance(mode="parallel", approve_exit="task.approve_count >= 2"),
+        )
+        .end()
+        .connect("start", "cs")
+        .connect("cs", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("sm_transfer", start_user="u0")
+    v1_task = _task_of(engine, instance_id, "v1")
+    engine.task.transfer(v1_task.id, to_user="u_d", actor="v1")
+
+    assert _open_assignees(engine, instance_id) == ["u_d", "v2", "v3"]  # 原办理人不再有待办
+    assert "complete" in _task_of(engine, instance_id, "u_d").available_actions
+
+    engine.task.complete(_task_of(engine, instance_id, "v2").id, actor="v2")
+    engine.task.complete(_task_of(engine, instance_id, "u_d").id, actor="u_d")
+
+    assert engine.runtime.get_instance(instance_id).state == "completed"  # 2 票达成阈值
+    token = next(t for t in engine.history.tokens(instance_id) if t.activity_code == "cs")
+    assert (token.item_count, token.approve_count) == (3, 2)
