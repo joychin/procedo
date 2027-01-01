@@ -13,7 +13,9 @@
   协办 × 阈值会签（不阻塞、不加票）；
 - 转办 × 阈值会签、转办 × 并行会签（席位换人；阈值 / 全票照常可达）；
 - 撤回 × 按数据展开的多实例子流程（取消全部在跑子实例，重办重起）；
-- 驳回 × 多实例子流程（驳回取消在跑子实例，退回发起人）。
+- 驳回 × 多实例子流程（驳回取消在跑子实例，退回发起人）；
+- 转办 × 子流程、加签 × 子流程（子实例内的任务照常转办 / 加签）；
+- 咨询 × 阈值会签、协办 × 并行会签（挂起 / 不阻塞在这些出口下照常）。
 
 其中：咨询 × 并行会签此前只有人数上限测试碰过组合；转办 × 阈值会签此前只有「撤回后的重建令牌上转办」
 间接碰过；协办 × 串行会签已有「不吞下一棒」测试，本文件从办结收口角度补第二道。
@@ -166,6 +168,10 @@ _COVERED = [
         "threshold_cs",
         "test_countersign_judgement.py::test_countersign_exit_by_votes（三票全不同意→退回）",
     ),
+    ("transfer", "call_subprocess", "本文件新增"),
+    ("add_countersigner", "call_subprocess", "本文件新增"),
+    ("consult", "threshold_cs", "本文件新增"),
+    ("assist", "parallel_cs", "本文件新增"),
 ]
 TESTS: dict[tuple[str, str], str] = {
     (action, structure): ref for action, structure, ref in _COVERED
@@ -176,19 +182,15 @@ UNTRIED: frozenset[tuple[str, str]] = frozenset(
     {
         ("reject", "loop"),
         ("transfer", "parallel_branch"),
-        ("transfer", "call_subprocess"),
         ("transfer", "mi_subprocess"),
         ("transfer", "loop"),
         ("add_countersigner", "parallel_branch"),
-        ("add_countersigner", "call_subprocess"),
         ("add_countersigner", "mi_subprocess"),
         ("add_countersigner", "loop"),
-        ("assist", "parallel_cs"),
         ("assist", "parallel_branch"),
         ("assist", "call_subprocess"),
         ("assist", "mi_subprocess"),
         ("assist", "loop"),
-        ("consult", "threshold_cs"),
         ("consult", "parallel_branch"),
         ("consult", "call_subprocess"),
         ("consult", "mi_subprocess"),
@@ -208,7 +210,7 @@ def test_structure_matrix_has_no_unlisted_cell() -> None:
 def test_structure_matrix_untried_set_is_deliberate() -> None:
     """「还没探」的集合要人改代码才能变——防止格子被悄悄漏掉或悄悄增加。"""
     assert len(ACTIONS) * len(STRUCTURES) == len(TESTS) + len(UNTRIED)
-    assert len(UNTRIED) == 19, "还没探的格子数变了：请同步更新本清单并说明"
+    assert len(UNTRIED) == 15, "还没探的格子数变了：请同步更新本清单并说明"
 
 
 def _task_of(engine: ProcessEngine, instance_id: str, assignee: str):
@@ -507,3 +509,129 @@ def test_reject_cancels_running_mi_subprocess_children_and_returns_to_initiator(
     assert _open_assignees(engine, instance_id) == ["u0"]  # 退回发起人重办
     open_task = engine.task.list_tasks(instance_id=instance_id)[0]
     assert open_task.activity_code == "start"
+
+
+def test_transfer_inside_call_subprocess_works_like_any_task() -> None:
+    """子实例里的任务照常转办：新人接手办完，父实例随之完成。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_sub_t_child")
+        .start()
+        .user_task("w", assignee="'u_w'")
+        .end()
+        .connect("start", "w")
+        .connect("w", "end")
+        .build()
+    )
+    engine.repository.deploy(
+        FlowBuilder("sm_sub_t_parent")
+        .start()
+        .call_activity("sub", process_code="sm_sub_t_child")
+        .end()
+        .connect("start", "sub")
+        .connect("sub", "end")
+        .build()
+    )
+    parent = engine.runtime.start_process("sm_sub_t_parent", start_user="u0")
+    child_task = engine.task.list_tasks()[0]
+    assert (child_task.activity_code, child_task.assignee) == ("w", "u_w")
+
+    moved = engine.task.transfer(child_task.id, to_user="u_x", actor="u_w")
+
+    assert sorted(t.assignee for t in engine.task.list_tasks()) == ["u_x"]
+    engine.task.complete(moved.id, actor="u_x")
+    assert engine.runtime.get_instance(parent).state == "completed"
+
+
+def test_add_countersigner_inside_call_subprocess_adds_a_required_seat() -> None:
+    """子实例里加签：加进来的人也占一票，必须都办完子实例才结束。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_sub_a_child")
+        .start()
+        .user_task("w", assignees=["'u1'"])
+        .end()
+        .connect("start", "w")
+        .connect("w", "end")
+        .build()
+    )
+    engine.repository.deploy(
+        FlowBuilder("sm_sub_a_parent")
+        .start()
+        .call_activity("sub", process_code="sm_sub_a_child")
+        .end()
+        .connect("start", "sub")
+        .connect("sub", "end")
+        .build()
+    )
+    parent = engine.runtime.start_process("sm_sub_a_parent", start_user="u0")
+    task = engine.task.list_tasks()[0]
+    engine.task.add_countersigner(task.id, ["u2"], actor="u1")
+
+    assert sorted(t.assignee for t in engine.task.list_tasks()) == ["u1", "u2"]
+    engine.task.complete(
+        next(t for t in engine.task.list_tasks() if t.assignee == "u1").id, actor="u1"
+    )
+    assert sorted(t.assignee for t in engine.task.list_tasks()) == ["u2"]  # 加签的人还要办
+    engine.task.complete(
+        next(t for t in engine.task.list_tasks() if t.assignee == "u2").id, actor="u2"
+    )
+    assert engine.runtime.get_instance(parent).state == "completed"
+
+
+def test_consult_in_threshold_countersign_holds_only_that_seat() -> None:
+    """阈值会签里发起咨询：只挂起发起人的那一席；其他人的票照常计入，达阈值即完成。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_consult_threshold")
+        .start()
+        .user_task(
+            "cs",
+            assignees=["'v1'", "'v2'", "'v3'"],
+            multi_instance=MultiInstance(mode="parallel", approve_exit="task.approve_count >= 2"),
+        )
+        .end()
+        .connect("start", "cs")
+        .connect("cs", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("sm_consult_threshold", start_user="u0")
+    v1_task = _task_of(engine, instance_id, "v1")
+    consult = engine.task.consult(v1_task.id, ["u_c"], actor="v1")
+
+    assert _task_of(engine, instance_id, "v1").available_actions == []
+    with pytest.raises(TaskNotAvailableError, match="咨询"):
+        engine.task.complete(v1_task.id, actor="v1")
+    engine.task.complete(_task_of(engine, instance_id, "v2").id, actor="v2")  # 别人的票照常
+    assert engine.runtime.get_instance(instance_id).state == "running"
+
+    engine.task.complete_consult(consult[0].id, actor="u_c")
+    engine.task.complete(v1_task.id, actor="v1")
+    assert engine.runtime.get_instance(instance_id).state == "completed"  # 两票达阈值
+
+
+def test_assist_in_parallel_countersign_does_not_block_or_add_votes() -> None:
+    """全票并行会签里发起协办：不阻塞主任务、不加票——三票齐了才通过。"""
+    engine = ProcessEngine()
+    engine.repository.deploy(
+        FlowBuilder("sm_assist_parallel")
+        .start()
+        .user_task(
+            "cs", assignees=["'v1'", "'v2'", "'v3'"], multi_instance=MultiInstance(mode="parallel")
+        )
+        .end()
+        .connect("start", "cs")
+        .connect("cs", "end")
+        .build()
+    )
+    instance_id = engine.runtime.start_process("sm_assist_parallel", start_user="u0")
+    v1_task = _task_of(engine, instance_id, "v1")
+    engine.task.assist(v1_task.id, ["u_h"], actor="v1")
+    assert "complete" in _task_of(engine, instance_id, "v1").available_actions  # 不阻塞
+
+    for who in ("v1", "v2", "v3"):
+        engine.task.complete(_task_of(engine, instance_id, who).id, actor=who)
+
+    assert engine.runtime.get_instance(instance_id).state == "completed"
+    token = next(t for t in engine.history.tokens(instance_id) if t.activity_code == "cs")
+    assert (token.item_count, token.approve_count) == (3, 3)  # 协办没加票、没加应办数
