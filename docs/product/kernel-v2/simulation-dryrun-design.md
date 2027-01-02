@@ -1,5 +1,12 @@
 # 模拟试跑设计稿（A10，v2.3 第三批——待动工）
 
+> **阅读说明（2027-01-02 对照代码补注）**：第二层模拟（simulated 实例）已落地，标题「待动工」是成稿时状态。
+> **最容易被误读的一点**：`engine.runtime.simulate(...)` **会往引擎数据库写入带 `simulated=True` 标记的实例和任务行**——
+> 它不是「完全不落库」，而是「业务查询默认排除 + 副作用隔离」（日常 `list_tasks`/`paged_tasks`/`task_history` 默认排除模拟实例；
+> `service_task` 走桩不跑真 handler、不发真实 outbox 事件、不建真实 Job、不落真实故障单）。`clear_simulation_state` 只清内存桩缓存、不删库中行。
+> 另外：`start_simulation(...)` 返回 `(instance_id, parsed_controls)` 元组而非报告对象；`drive_simulation` 是 `procedo.api` 的**模块级函数**
+> （`engine.runtime` 上只有 `simulate` / `start_simulation`）。以 `docs/manual/07-instance.md` 和 `docs/API.md` 为准。
+
 | | |
 |---|---|
 | 状态 | **第二层已实施（v2.3 第十二轮）**——simulated 实例/五行为分支（performs_external_work 行为契约替代 kind 分支）/outbox 静默/查询隔离/SimulationReport（路由审计数据源）；第一层令牌模拟仍属 dry_run 域（显式选路，未实施） |

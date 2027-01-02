@@ -6,8 +6,11 @@
 > 参数、设计器「调用方式」节——**已整体删除**；写了 `invocation` 键的定义装载即报错。
 > 保留本稿仅作历史设计留档。**仍然准确的部分**：`response` 响应契约（mappings / data_schema / code /
 > message）、结果信封 `FlowResult` 与 `instance_result` 结果查询、REST `body.sync` 的 200/202 形态、
-> 「同步调用不等待不开线程」的执行语义。现行口径以 `docs/product/kernel-v2/spec.md` 与
-> `docs/manual/07-instance.md`「同步调用与流程响应」为准。
+> 「同步调用不等待不开线程」的执行语义。现行口径以 `docs/manual/07-instance.md`「同步调用与流程响应」
+> 和 `docs/API.md` 为准（`kernel-v2/spec.md` 本身也是带后续修订的历史基线）。
+>
+> **另补（2027-01-02）**：子流程是否「等它办完」属于节点级另一套属性——`call_activity` 的
+> `wait_for_completion` 与 `independent`（见 `docs/manual/08-async.md`），与本稿已删的定义顶层 `invocation` 不是一回事。
 >
 > 2026-12-30。依据：飞书 aPaaS 帮助中心「流程」手册对拍（ae.feishu.cn/hc「流程节点」「流程属性与逻辑配置」两支），
 > 借鉴对象＝「流程支持设置同步/异步调用方式」「流程的响应」「结束节点」「Webhook 同步回调」四篇。

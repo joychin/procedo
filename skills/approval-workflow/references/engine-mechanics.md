@@ -12,8 +12,8 @@
 1. **图纸与快照**：`ProcessDefinition` 是图纸，`deploy` 发布后不可变；每次发起照图纸抄一份快照。
    老实例按它发起时的老图纸走完，新发起用新版——改规则不会把在跑的单子弄乱。
 2. **令牌（token）是在图上走的棋子**：发起时落在 `start`，每到一站执行该节点行为（人工节点
-   生成待办、系统节点跑动作），办完按出边选路。令牌状态只前进不回退（`unfinished` → `finished` /
-   `cancelled` / `revoked`）。
+   生成待办、系统节点跑动作），办完按出边选路。令牌状态枚举共 5 个：`unfinished`（未完结）→
+   `finished`（办完）/ `cancelled`（被取消，如同伴分支或提前收工）/ `revoked`（被撤回或作废）/ `failed`（失败）。
 3. **任务（task）与已办（TaskHistory）**：已办只追加不改写；驳回 = 退到目标节点**重开一条新任务**
    （原已办保留，新任务带 `cause_token_id` 溯源），不是把旧任务改回待办。
 4. **并行不需要「并行网关」**：一个节点多条同时激活的出边就是并行，引擎沿每条出边各复制一枚令牌。
@@ -200,7 +200,7 @@ WARNING（只提示，发布不拦，但互斥分流不该这么写）；并行�
    - `procedo validate <定义.json>` 是纯文件校验：**不加载组织函数注册表**，且**有任何 WARNING 都返回退出码 1**。
      所以正式流程用了 `manager_of(...)`、`users_with_role(...)` 时，裸 CLI 必报 `expression.function.unknown`
      WARNING——这不是流程写错，别为了消它把组织函数删掉。
-   - 正式校验用装配好组织的 `engine` 跑 Python（与 `deploy` 同口径，核对组织函数与参数）：
+   - 正式校验用装配好组织的 `engine` 跑 Python（核对组织函数与参数）：注意**裸 `procedo deploy` 命令行本身也不装配 `org` / `expression_functions`**，只负责把定义快照存进库（实测带 `manager_of` 的定义裸 CLI 也能 deploy 成功）——但**运行时启动/办理流程的那个引擎必须配好 `org` 和 `cel_vocabulary`**，否则发起时找不到 `manager_of` 直接抛 `EngineExecutionError`。
 
      ```python
      from procedo.api import create_registry, load_definition_file
@@ -213,12 +213,29 @@ WARNING（只提示，发布不拦，但互斥分流不该这么写）；并行�
 
      目标：**ERROR 必须为 0**；`expression.function.unknown` 必须为 0（有就是引擎漏配 `cel_vocabulary` 或函数名写错）；
      其余 WARNING 逐条确认（如故意的一票否决 `>=1` 触发 `exit.bare_threshold` 属已知提醒）。
-4. **写「正例 + 反例」场景剧本并跑 `procedo scenario run <定义.json> <场景.json> --deploy`**
-   （写法抄 `examples/04_expense_scenario.json`）。测试断言业务可见结果（哪个用户有待办、任务数量、
-   实例状态），不能只断言「跑完没报错」：
+4. **写「正例 + 反例」场景剧本并跑验收**：格式抄 `examples/04_expense_scenario.json`。
+   **注意裸 CLI `procedo scenario run <定义.json> <场景.json> --deploy` 内部建的是不挂 `org` 和 `cel_vocabulary` 的裸引擎**
+   （`procedo/cli/scenario.py` 源码如此，命令行也没有传组织目录的参数）。纯写死人名的骨架可以直接用这条 CLI；
+   一旦用了 `manager_of` / `users_with_role` 等组织函数，CLI 会在执行时报 `undeclared reference to 'manager_of'` 停在失败步（退出码 1）。
+   正式流程改用装配好 `org` 与 `expression_functions=cel_vocabulary(org)` 的 `engine` 在 Python 里跑：
+
+   ```python
+   import json
+   from pathlib import Path
+   from procedo.api import run_scenario
+
+   spec = json.loads(Path("flows/approval.json").read_text(encoding="utf-8"))
+   script = json.loads(Path("flows/approval.scenario.json").read_text(encoding="utf-8"))
+   report = run_scenario(engine, spec["code"], script, spec=spec)   # 底层走模拟实例，不进日常真实待办
+   assert report.ok, (report.final_state, report.assertions, report.steps[-1:])
+   ```
+
+   剧本顶层务必显式写 `"start_user"`（组织里存在的测试发起人 id——省略时默认发起人不在组织里，按上级找人也会派不到人）与 `"variables"`。
+   断言业务可见结果，而且 `steps` 里的 `by` 直接写「按规则该办这一步的人」：剧本定位待办按 `by` 匹配办理人/候选人，
+   规则派错了人剧本就会失败，天然验证了「派对人没有」：
    - 条件分支：大于阈值、刚好等于阈值、小于阈值各跑一遍，验证落进预期分支而不是同时进两条。
    - 并行汇合：两条并行臂只办完一条时，断言另一条待办**还在**且实例**未完成**；两条都办完才到 `end`。
    - 会签：跑「一票反对」和「一同意一反对」票型，断言结果正是跟用户确认的通过/退回/继续等口径。
-   - 退回：驳回后断言目标节点出现新待办、原节点已有已办记录未丢。
-   测试红了先检查是不是自己对 `all_match` / `advance_policy` / 缺省公式理解有偏差，**不要为求绿把断言改成引擎的错行为**。
+   - 退回：驳回后断言目标节点出现新待办、原节点已有已办记录未丢（配 `task` 类型 `outcome: "reject"` 断言）。
+   测试红了先检查是不是自己对 `all_match` / `advance_policy` / 缺省公式理解有偏差，**不要为求绿把找人函数删成写死人名或把断言改成引擎的错行为**。
 5. **主干与分支都验证通过后**，再按 SKILL「已有应用」第 5–7 步接进宿主的提交、待办和状态回写。

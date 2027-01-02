@@ -1,5 +1,14 @@
 # 部署校验分层设计稿（A11，v2.3 第三批——待动工）
 
+> **阅读说明（2027-01-02 对照代码补注）**：标题里的「待动工」是成稿时状态，正文表格已写明**已实施（第十一轮）**。
+> 现行入口与口径：`engine.repository.assert_deployable(d)`（拦 ERROR）与 `pre_deploy_issues(d)`（查全部问题）；
+> `EngineConfig.strict_deploy_validation` 默认 `False`。两个容易踩的点：
+> ① 裸 CLI `procedo validate` 是**纯文件设计时校验**（不加载组织函数，因此 `manager_of` 等组织函数会报
+> `expression.function.unknown` WARNING），且只要有任何 ERROR 或 WARNING 就退出码 1；
+> ② 裸 CLI `procedo deploy` 也不装组织函数，只把定义快照存进库（实测含 `manager_of` 的定义 CLI 可发布成功）——
+> **运行时启动/办理流程的引擎必须自己配好 `EngineConfig.org` 和 `cel_vocabulary(org)`**，否则跑起来报未声明函数。
+> 详见 `docs/manual/04-publishing.md` 和 `11-deploy.md`。
+
 | | |
 |---|---|
 | 状态 | **已实施（v2.3 第十一轮）**——实施修订一处：service_task handler 未注册默认 WARNING（先 deploy 后 register 是既有合法模式，tests/semantics/test_incident_resolution 即此），strict 升 ERROR；call_activity 引入 `binding` 字段（latest 缺省=WARNING / deployment=ERROR，Zeebe bindingType 同义） |

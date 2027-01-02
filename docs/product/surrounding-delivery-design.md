@@ -1,5 +1,14 @@
 # 周边工程交付设计（surrounding-delivery-design）
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文的九条拍板与「周边不进 wheel、随 sdist 分发、参考实现归宿主拷改」
+> 原则仍是现行交付纪律（批 4 飞书卡片线已移出，故为 13 判例、8 个 BadHost 自检开关；下文批 4 段落仅作历史记录）。
+> 但有几处数值和路径是成稿当时的状态，今天已变：
+> - `procedo.api` 现为 **107 个符号、`API_VERSION="3.0"`**（不是文首写的 104 / `"1.3"`）。
+> - `procedo.contrib.web` 与 `procedo.contrib.rest` 后来已移出 wheel，分别在 **`examples/web/`** 和 **`examples/rest/`**；
+>   设计器草稿从数据库表改成了磁盘 JSON 文件（`DraftStore` 写 `.drafts/<code>.json`），`wf_designer_draft` / `wf_designer_scenario` 已删。
+> - 组织目录 DB 实现在 `examples/org_directory/`（6 张独立 `org_*` 表）；`call_activity` 顶层 `invocation` 等早期字段已删。
+> - 现行操作手册与完整参数见 `docs/manual/13-surrounding-assets.md`、`docs/manual/README.md` 和 `examples/README.md`。
+
 > 状态：**九条拍板已定（2026-12-30 逐条确认；第 9 条＝周边资产随 sdist 分发）；批 1–5 全部已实施（2026-12-30）；
 > 批 4（飞书卡片移动审批线）按 2026-12-31 拍板整批移出仓库**——`examples/feishu_card/`、conformance
 > C13 判例与 BadHost 第 9 开关、`hostkit.card_receipt` 随批删除（判例总数 14→13、开关 9→8；

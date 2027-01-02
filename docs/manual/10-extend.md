@@ -55,11 +55,15 @@ engine.register_handler("http_request", http_request(httpx.Client(headers=AUTH))
               "params": {"status": "paid", "id": "$order_id"}, "write_to": "db" } }
 ```
 
-- 参数里以 `$` 开头的字符串按变量名取实例变量（`"$order_id"`）；SQL 的 `:name` 走驱动绑定，别拼接。
-- 结果写进 `write_to` 指定的变量：`sql_execute` 是 `{"rows": [...], "rowcount": n}`（列值归一成 JSON
-  能装的形态：时间 → ISO 字符串、`NUMERIC` → 整数 / 小数、UUID / 字节 → 字符串；要精确金额在 SQL 里
-  `cast(... as text)`），`http_request` 是 `{"status_code", "headers", "body"}`（非 2xx 缺省算失败——
-  不跟随跳转，3xx 也算——交给 `on_error`）。
+- 参数里以 `$` 开头的字符串按变量名取实例变量（`"$order_id"`，支持嵌套在 dict/list 里递归替换；变量名找不到值时得 `None`）；
+  SQL 的 `:name` 走驱动绑定，别拼字符串进 SQL。`write_to` 是**可选**的变量名：写了就把结果字典写进这个流程变量，
+  **不写 `write_to` 结果就不会写进任何变量**（调用器不会自动合并返回字典）。
+- `sql_execute` 结果形如 `{"rows": [...], "rowcount": n}`（列值归一成 JSON 能装的形态：时间 → ISO 字符串、`NUMERIC` →
+  整数 / 小数、UUID / 字节 → 字符串；要精确金额避免浮点舍入，可在 SQL 里 `cast(... as text)`）；`http_request` 结果形如
+  `{"status_code", "headers", "body"}`（`body` 优先按 JSON 解析、非 JSON 取文本）。`http_request` 缺省 `raise_for_status=True`：
+  非 2xx 算失败——不跟随跳转，3xx 也算——交给 `on_error`；如确实要把 404 响应当正常结果处理，可在节点 `params` 里显式写
+  `"raise_for_status": false`。`http_request` 支持的 `params` 键：`url`（必填）、`method`（默认 `GET`）、`headers`、`json`
+  或 `body`（原始请求体字符串）、`timeout_seconds`（秒，浮点）、`raise_for_status`、`write_to`。
 - **`sql_execute` 的事务形态看传入物**：传 `Engine`＝目标库上的**独立事务**，SQL 提交即生效，之后流程
   失败回滚不了它——节点配了 `retry` 时，失败的尝试可能已经提交，非幂等的 UPDATE 会重复执行（调用器
   不做幂等）；要与流程同生共死就传 `lambda ctx: ctx.session.connection()`。流程库是默认 SQLite 文件库
@@ -175,8 +179,9 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
   `advances_on_message`（等消息推进）、`owns_pending_tasks`（生成待办）。
 
 **实例与上下文契约**：行为实例**无状态**（引擎每次激活临时构造，不要往 `self` 存跨命令状态）；
-`ctx` 上直接提供全部内核上下文（`ctx.session`/`ctx.instance`/`ctx.kernel`/`ctx.token`）与只读引用
-`ctx.variables`（原地写即持久化）及受控原语 `ctx.create_task(...)`、`ctx.complete_and_route(...)`
+`ctx` 上直接提供当前命令上下文（`ctx.session` / `ctx.instance` / `ctx.kernel` / `ctx.token`）以及变量字典
+`ctx.variables`（**就是实例变量本身的可变字典**：写 `ctx.variables["x"] = 1` 或 `ctx.variables.update(...)` 即生效，
+随命令事务一起提交或回滚；注意别写成 `ctx.variables = {...}` 整体重绑定），以及受控原语 `ctx.create_task(...)`、`ctx.complete_and_route(...)`
 ——无需在自定义行为里写 `assert isinstance(ctx, RuntimeNodeContext)`。
 
 **铁律**：生命周期钩子（on_enter / on_exit / on_cancel / on_fail）只能观察与
@@ -198,32 +203,40 @@ engine.config.node_registry.register("risk_probe", RiskProbeSpec, RiskProbeBehav
 第 5 章用了 YAML 静态目录（`StaticOrgDirectory`），适合演示与固定组织。
 两种替代：
 
-**DB 版目录**（参考实现 `DirectoryStore`，在 `examples/org_directory/`，拷入宿主工程后导入，不进 wheel）——目录数据落在引擎同一个库里，可编程增改：
+**DB 版目录**（参考实现 `DirectoryStore`，在 `examples/org_directory/`，拷入宿主工程后导入，不进 wheel）——目录数据落在指定数据库里，可编程增改：
 
 ```python
 from examples.org_directory import DirectoryStore
-from procedo.api import FlowBuilder, ProcessEngine
+from procedo.api import ProcessEngine
+from procedo.contrib import cel_vocabulary   # 不在 procedo.api 里，注意从这里导入
 
 engine = ProcessEngine()
-store = DirectoryStore(engine.session_factory)   # 与引擎共用同一会话工厂
+store = DirectoryStore(engine.session_factory)   # 自动创建 6 张 org_* 表，与引擎共用会话工厂
 store.create_user("u_fin", name="财务")
 store.create_role("finance", name="财务")
 store.assign_role("u_fin", "finance")
-engine.config.org = store                        # 挂上即 OrgDirectoryLike
-
-# 候选池任务按目录判归属（实测：u_fin 可认领）
-# .user_task("f", "财务复核", candidate_users=["'u_fin'"])
+engine.config.org = store                        # 目录引用（认人、委托、兜底管理员读它）
+engine.config.expression_functions = cel_vocabulary(store)   # 公式词汇——这两行必须一起配！
+# 实测只改上面 config.org 一行、不配 expression_functions 时，公式里写 manager_of(...) 会报
+# 「undeclared reference to 'manager_of'」。两行都配好后：候选池可按角色判归属
+#（如 candidate_groups=["'role:finance'"]），公式也能用 manager_of、users_with_role 等词汇。
+# snapshot 返回 {"department": ...}（该用户未设部门时返回 {}）。
+# 更推荐的做法是在构造时一次传全：ProcessEngine(EngineConfig(db_url=..., org=store,
+# expression_functions=cel_vocabulary(store)))（完整代码见 examples/org_directory/README.md）。
 ```
+
+> `store` 的方法命名提醒：建人 `create_user(user_id, name=..., org_unit_code=...)`、建部门 `create_org_unit(...)`、
+> 设部门负责人 `set_org_unit_manager(...)`、建角色 `create_role(code, name=...)`（第一个位置参数是角色编码）、
+> 授角色 `assign_role(user_id, role_code)`；宿主脱离引擎直接调 `DirectoryStore` 写接口时用的时钟是真实墙钟（不影响引擎内部路径）。
 
 **自实现协议**（`CoreOrgDirectory`——2026-10-21 拆分后 EngineConfig.org 的
 类型即此窄协议；`OrgDirectoryLike` 保留为丰富面 `RichOrgDirectory` 的别名）——
 生产环境对接自己的组织系统 / HR 数据，
-挂 `EngineConfig.org` 即可。**引擎内核消费四个方法**：`is_member`（候选组归属
-判定）、`snapshot`（办理人身份定格）、`delegation_of`（取人期委托替换）、
-`admins`（无人兜底的管理员名单）；`subjects_in` / `manager_of` 由第 5 章的
-组织词汇函数消费。协议上还有一批丰富面方法（部门族查询、`user_exists` 等），
-实现方只需实现四方法即可挂上（类型与运行时双通过）；丰富面（部门族/
-users_with_role 等）按需退化——内核四方法缺一会在对应路径直接失败。
+挂 `EngineConfig.org` 即可。**引擎内核直接调用 Core 协议的 4 个成员**（3 个方法 + 1 个属性）：`is_member(user, group)` 方法（候选组归属
+判定）、`snapshot(user_id)` 方法（办理人身份快照）、`delegation_of(user_id, when=None)` 方法（取人期委托替换）、
+`admins` 属性（无人兜底的管理员名单，`store.admins` 直接取值，**不是方法**）；`manager_of` / `users_with_role` 等由第 5 章的
+组织词汇函数（`cel_vocabulary`）消费。丰富面（`RichOrgDirectory` / `OrgDirectoryLike`，再加 8 个方法，共 11 方法 + `admins` 属性 = 12 成员）按需实现——
+内核最低这 4 个成员缺一个，对应路径触发时会直接报错，不会静默跳过。
 
 目录不配置时：候选组任务认不了（提示配目录）、`to_admins` 兜底没人接、
 组织词汇调不了——引擎照常跑，只是「按组织找人」的能力缺数据源。

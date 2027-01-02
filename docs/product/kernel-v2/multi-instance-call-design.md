@@ -1,5 +1,11 @@
 # 多实例子流程设计稿（A9，v2.3 第四批）
 
+> **阅读说明（2027-01-02 对照代码补注）**：按人 / 按数据（`items`）多实例展开均已落地。后续 2027-01-01
+> 同步/异步收口批给 `call_activity` 改了配置模型：删掉了 `is_synchronous` 和定义顶层 `invocation`，
+> 改为 `wait_for_completion`（默认 true）与 `independent`（默认 false）两属性，「不等 + 非独立」组合在定义期报错（MI + 不等组合保留允许）。
+> `child_total` / `child_completed` / `child_failed` 三个标识符**只在 `completion` 位点可用**。
+> 现行参数与校验以 `docs/manual/08-async.md`、`03-definition.md` 和 `docs/manual/06-tasks.md` 为准。
+
 | | |
 |---|---|
 | 状态 | **已实施（v2.3 第十三轮）**——契约三件套+失败语义+validator 全落地，见 spec 附录 B 第十三轮；**按数据展开（items）已实施（2026-12-30，第三十七轮）**——见文末「按数据展开」节 |

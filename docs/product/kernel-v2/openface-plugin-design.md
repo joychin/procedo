@@ -1,5 +1,11 @@
 # REST /v2 与 MCP 插件设计（开放面第一刀）
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文写于开放面刚开工时（2026-10），后来经历了「内核瘦身外移」：
+> - **REST `/v2`**：已从 `procedo/contrib/rest` 移到 **`examples/rest/`**（`register_rest_routes(app, engine)`，固定 `/v2` 前缀、无 `prefix` 参数；共 **40 个路径模板 / 41 个 HTTP 操作**）。错误体由 `procedo/contrib/_http_errors.py` 统一生成，里面的 `code` 是 **Python 异常类名**（如 `NotFoundError`、`TaskNotAvailableError`），不是蛇形小写码。
+> - **MCP**：**21 个工具**的契约核仍在 wheel 内的 `procedo/contrib/mcp`（`TOOL_NAMES`），但 stdio 服务器进程壳在 **`examples/mcp/`**（21 个工具里**没有** `approve` 或 `withdraw` 工具，办理走 `complete_task` 等显式工具）。工具名清单与签名以 `docs/API.md` 为准。
+> - **设计器 Web `/api`**：从 `contrib/web` 移到 **`examples/web/`**，路由、草稿（文件 `.drafts`）、模型/表单存储都变了，现行说明见 `designer/README.md` 和 `examples/web/README.md`。
+> - 文中引用的 `spec §13 19 工具`、公开面版本号与 `API_VERSION` 均为当时值（现 `API_VERSION="3.0"`、`procedo.api` 107 个符号）。
+
 > 状态：2026-10-12 定稿并随批实施（本文件即实施依据）。
 > 范围权威：kernel-v2 spec §12（REST）、§13（MCP 工具，2026-10-13 收尾批起 19 个）。本设计只做「插件位怎么落、
 > 契约怎么冻、缺口怎么补」的工程裁定，不改语义。

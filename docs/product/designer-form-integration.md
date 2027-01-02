@@ -1,7 +1,27 @@
 # 表单设计器并入流程设计器（设计稿与落地实录）
 
-> 2027-01-01。把表单设计器（React 重写版）整体迁进本仓库 `designer/`，与既有流程设计器合成一个双模式设计器。
-> 本文记「为什么这么做、边界在哪」；操作说明在 `designer/README.md` 的「表单设计器」一节。
+> **阅读说明（2027-01-02 对照代码补注）**：本文按批次实录了从「双模式」一路改到「三模式、模型驱动」的过程，
+> **中间批次的结论常被后面的批次推翻**（例如第三批改的「表单同步字段回流程 `SyncFlowButton` / `flowSync.ts`」
+> 在第八批「模型驱动层级修正」中已**删除**，按钮、模块和测试都已不在仓库里）。读本文请先看下面这张最终状态表，
+> 再按需回看各批的决策理由；正文保留原始记录，不逐段涂改历史。
+
+### 当前最终状态速览（对照 2027-01-02 代码）
+
+| 方面 | 现行代码事实 |
+|---|---|
+| 设计器模式与顺序 | **模型设计 ｜ 流程设计 ｜ 表单设计** 三模式（顶部模式条切换，不是早期双模式；README 或早期小节里写「双模式」指当时的中间态） |
+| 模型与字段流向 | 模型（业务对象）是字段定义源头；表单属于模型（新建表单必选模型）、流程挂模型（归属存模型记录 `flows` 数组）。字段只从**模型 → 表单和流程**单向流：挂模型即同步流程字段（只读 chips + 打开自动对账），流程设置里无手写变量编辑器（未挂模型的旧流程才保留手写） |
+| 已删除的中间产物 | `SyncFlowButton`、`flowSync.ts` 及其测试、`appendFlowVariables`、`refreshFlowVars`（均在第八批删除）；运行时目录 `designer/src/form/features/form-designer/runtime/` 下现只有 `compileForm.ts` |
+| 表单绑定与编译 | 节点 `properties.form` 绑表单（内核零改动）；`compileForm` 产 `input` + `form_layout` v1 存进表单记录 `compiled`；`GET /api/forms/{code}/runtime` 下发（无 `compiled` 返回 404） |
+| 编译映射细节 | 单选/下拉统一落 `select`（PUIForm 词表有 `radio` 但无渲染分支）；无对应 widget 的控件跳过并产诊断；字段级必填（静态公式为 `'true'`）与控件必填合并进 `input.required`（条件必填只告警不进 `required`）；默认值控件优先、回落模型字段默认值；`span` 取 `options.span` |
+| 模型变更级联 | 模型字段新增/删除/改必填后，前端 `workspaceStore` 的 `recompileModelForms` 重算该模型下所有表单的 `compiled` 并经后端 `PUT /api/forms/{code}` 落盘；后端 `model_routes.py` 本身只校验保存模型 JSON，不重算表单 |
+| 控件面板范围 | 左侧面板 = `BASIC_PALETTE_TYPES` **19 个内置项**（13 基础 + 6 布局）+ `PalettePanel` 从插件注册表合并的 `demoPlugins` **4 个示例插件**；未使用字段单击直接加到画布末尾、已使用单击选中画布控件 |
+| 版本历史与发布备注 | 发布弹窗可填备注（≤100 字，写进 `history[].remarks`）；`VersionsDrawer` 支持列历史快照、只读预览与「恢复为草稿」（写回草稿并重算 `compiled`，历史行不动） |
+| 术语与样式 | 界面统一叫「字段」（由 `terminology.ts` 的 `relabel` 在界面层替换、spec 导出资产不动）；必填在模型字段表用 Switch 一键开关（系统字段不开关）；刷新恢复打开对象靠 `src/sessionMemory.ts`（localStorage）。两条 CSS 铁律：`index.css` 最先 import、`margin/padding` 归零仅限 `.procedo-designer.designer` 子树；antd token 对齐品牌蓝 `#1456f0` 与 UI 规范 |
+| 运行时消费差异 | `examples/todo_center` 的发起 `/api/form-model` 与实例详情接口都消费 `compiled`；脚手架模板 `app/main.py` 仅 `/api/form-model`（含 `?node=` 精确绑定规则）消费 `compiled`，实例详情接口仍用宿主默认表单字段 |
+
+> 2027-01-01 初稿。把表单设计器（React 重写版）整体迁进本仓库 `designer/`，与既有流程设计器合成一个设计器（最初两模式，后扩为三模式）。
+> 本文记「为什么这么做、边界在哪」；日常操作说明以 `designer/README.md` 和 `docs/manual/13-surrounding-assets.md` 为准。
 
 ## 1. 要解决什么问题
 

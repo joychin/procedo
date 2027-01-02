@@ -10,11 +10,14 @@
 `route_decisions` 里看每条边的求值记录。
 
 **Q：branch 的条件全不中，流程卡住不动了？**
-全不中且没有默认边＝**技术故障**：命令回滚、实例挂起并出故障单——不是安静
-等待（变量后来变了也不会自动重估）。给 branch 配一条 `is_default: true`
-的兜底边是常规做法；真要「等某个条件成立再走」，用 wait 节点（等消息 /
-等时长）。已经挂起的：修好条件的数据后 `resolve_incident(resume)` 会用新值
-重新选路。
+全不中且没有默认边＝**技术故障**：抛 `RouteError`（属于 `EngineExecutionError` 家族），当前命令回滚、实例挂起为
+`suspended` 并出故障单——不是安静等待（变量后来变了也不会自动重估）。给 branch 配一条 `is_default: true`
+的兜底边是常规做法；真要「等某个条件成立再走」，用 wait 节点（等消息 / 等时长）。
+
+**实测恢复姿势**（与同步 handler 失败同理）：故障回滚后，触发路由的上游待办（比如节点 A）**还在待办列表里、令牌仍停在 A**
+（不在 `branch` 节点上）。在 `suspended` 状态下先用 `update_variables` 修好变量，再调 `resolve_incident(..., action="resume")`
+——这一步**只会把实例恢复 `running` 并关闭故障单，不会自动重新选路**。之后必须**重新提交那张上游待办 A（`complete`）**，
+流程才会再次走到 branch 并用新变量算条件（实测重交后条件 `amount > 999` 满足，正常走到 `end` 变 `completed`）。
 
 **Q：改了模板重新 deploy，在跑的实例怎么没按新逻辑走？**
 快照语义（第 2 章）：实例发起时抄走了当时的图纸，**老实例按老图纸走完**。
@@ -119,8 +122,24 @@ R4 拓扑规则看**入边集合**：往中间插节点会改掉后继节点的�
 前缀——**任务级事件在该档被吞**。要任务通知至少开 `audit`（或默认 `full`）。
 
 **Q：同一事件收到了两次？**
-投递语义是**至少一次**，重试与多消费者副本都可能造成重复——消费侧必须按
-事件 id 幂等。用参考实现 `OutboxConsumer` + `IdempotentSink` 就自动去重了。
+投递语义是**至少一次**，回调失败后重投、多副本同时跑 `OutboxConsumer.poll()`（查询不加行锁）都可能造成重复。
+`IdempotentSink` 只能挡**当前进程内存里、最近 10 万个 id 以内**的重复——进程重启或超出窗口后不再去重，
+多进程部署也各记各的内存。真正防重要靠业务侧落库幂等（例如以 `event_id` 做数据库唯一键，重复插入直接忽略）。
+
+**Q：`service_task` 报错挂起后，点了 `resume` 怎么没自动重跑 handler？**
+这是刻意设计，不是 bug：同步 `service_task` 执行失败时，引擎已经把整个失败命令的事务回滚了——
+流程现场退回**上一个成功的人工节点**（那张人工任务还在、状态还是 `ready`），再单独开事务把实例挂起、开故障单。
+`resume` 只负责把实例从 `suspended` 改回 `running`（顺手补消费挂起期到达的消息），**它不会知道该重跑哪段 handler**。
+所以正确的修复闭环是：修好外部问题 → `resume` 故障单 → **找到仍留在原处的那张上游待办，重新调 `complete`**——
+流程再次进入 `service_task` 时自然会重新执行 handler。（`retry` 额外会把这个实例上处于 `dead_letter` 的 Job 重新置为待执行，适用 worker Job 死信场景。）
+
+**Q：worker 调完 `complete_job` 把外部任务做完了，流程为什么还在 `wait` 节点不动？**
+`complete_job` 只改 `wf_job` 这张任务表：把 Job 标记为 `done` 并把返回值存进 `result_payload`。
+它**既不推进流程令牌，也不写流程变量**。外部 worker 干完活后，必须由你的回调入口调
+`engine.messages.correlate_message("<wait 里配的 message.name>", payload=结果, instance_id=实例id)` 发一条消息，流程才会从 `wait` 往下走（完整跑通代码见第 9 章）。
+
+**Q：换个 `ProcessEngine()` 再读刚才的数据，为什么读不到？**
+`ProcessEngine()` 不传配置时默认是内存 SQLite（`sqlite:///:memory:`）：**同一个 `ProcessEngine` 对象内部共享一条数据库连接**（引擎内各部门共用一套数据），但**两个不同的 `ProcessEngine()` 对象各是各的独立内存库**，互不可见。要跨进程或重启保留数据，用 `EngineConfig(db_file="procedo.db")` 或数据库 URL。
 
 **Q：`wait.result` 写在下游分支的条件里，校验报错？**
 `wait.*` 词汇**只能用在等待节点的直接出边**上——隔一个节点上下文就丢了。
@@ -155,8 +174,9 @@ R4 拓扑规则看**入边集合**：往中间插节点会改掉后继节点的�
 2. `history.route_decisions(iid)`——每个决策点的公式与求值结果；
 3. `runtime.list_incidents(instance_id=iid)`——有没有挂着没处理的故障单。
 
-三样都干净还解释不了行为，带着这三份输出去看 spec 对应章节
-（`docs/product/kernel-v2/spec.md` 有每条语义的精确定义与论证）。
+三样都干净还解释不了行为，直接查当前代码对应的语义文档：[概念与实例状态](02-concepts.md)、
+[任务与会签](06-tasks.md)、[实例与故障处置](07-instance.md) 或 [API 参考](../API.md)——
+这些章节对照当前代码逐条核实过，比翻历史设计稿更快对得上实际行为。
 
 
 ## CLI 报数据库错误，提示列不存在？

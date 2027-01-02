@@ -82,17 +82,16 @@ procedo 是 Python 写的流程引擎。分工一句话：**业务数据、页�
 
 1. **定形态**。宿主是 Python：引擎同进程嵌进去，一个库文件加 `pip install procedo`。不是 Python：引擎当独立服务跑（多一个 Python 进程，走 HTTP `/v2`，`examples/rest/` 是参考）。这一步要让用户点头「能接受多跑一个进程」；不接受就如实说这套不适合。现成的待办接口模块是给 FastAPI 宿主的；别的语言得自己包一层薄调用。
 2. **准备动手前，单独确认新老单切换**：用大白话问「我已经把流程和找人规则配好了。接下来把提交和办任务接到引擎上：已经在办的老单子照旧办完，新提的单走新流程，行不行？」确认后，按宿主仓库自己的工程规范（模型、DDL、迁移脚本等）加关联字段和状态回写——这些规范遵守即可，不拿给用户念。
-3. **配置引擎、发布第一版定义**。装配如下（正式流程必须配组织目录与取人词汇，找人规则才生效、发布期才能核对取人函数）：
+3. **配置引擎、发布第一版定义**。装配如下（正式流程必须配组织目录与取人词汇，找人规则才生效；注意**部署只是把图纸快照存进数据库**，真正把图跑起来的是运行时的引擎，所以它必须装齐组织函数）：
 
 ```python
 from procedo.api import EngineConfig, ProcessEngine, StaticOrgDirectory, create_registry, load_definition_file
 from procedo.contrib import cel_vocabulary
 
-# 正式接入：对接应用用户/部门/角色表实现组织目录（参考 examples/org_directory/）；
-# 只有用户明确要的「假人演示模式」才用临时名单、或省略下面 org 两行
+# 正式接入：对接应用用户/部门/角色表实现组织目录（参考 examples/org_directory/）；只有「假人演示模式」才用临时名单或省略 org 两行
 org = StaticOrgDirectory.from_yaml("org.yaml")
 engine = ProcessEngine(EngineConfig(
-    db_file="data/procedo.db",                          # 文件库，目录要先建好；:memory: 每个连接都是新空库
+    db_file="data/procedo.db",   # 文件库（目录要先建好）；不配 db_file/db_url 时用内存库（同一引擎内共享连接，进程退出即空）
     org=org,
     expression_functions=cel_vocabulary(org),
 ))
@@ -100,117 +99,130 @@ engine.repository.deploy(load_definition_file("flows/approval.json", create_regi
 # 有超时类节点时还要 engine.jobs.start()；关停 engine.close()（FastAPI 放 lifespan 或 startup/shutdown 里）
 ```
 
-   定义骨架先抄 `examples/01_simple_approval.json`（串行审批，最小起步）；分流加多人共办抄 `examples/02_countersign_branch.json`，全要素抄 `examples/04_expense_claim.json`，超时改派抄 `examples/05_timeout_reassign.json`。写 JSON 前先读「把业务规则翻成流程定义」一节和技能自带的速查卡，校验口径以那里为准。
+   定义骨架先抄 `examples/01_simple_approval.json`（串行最小起步）；分流+多人抄 `examples/02_countersign_branch.json`，全要素抄 `examples/04_expense_claim.json`，超时抄 `examples/05_timeout_reassign.json`。写 JSON 前先读「把业务规则翻成流程定义」与速查卡。
 
-4. **先跑通主干流程，按确认的找人规则派到人**。主干三四个节点：发起 → 按已确认的找人规则审批/处理 → 结束。流程节点里的办理人写确认好的找人规则（上级、角色或部门关系，写法见 `docs/manual/05-expression.md`），不要默认写死人名。配一条流程测试剧本跑绿（写法抄 `examples/04_expense_scenario.json`，跑法是 `procedo scenario run <定义.json> <场景.json> --deploy`，细节见 `docs/manual/11-deploy.md`），**测试里要验证任务确实落到了规则该派的人头上**。第一轮先验证主干和找人规则；退回、多人共办、超时的路径等主干通了再补。
-5. **接进应用三处**，尽量新增文件、少改他的代码。三处是发起、办、终态回写，抄这段：
+4. **先跑通主干流程，按确认的找人规则派到人**。主干三四个节点（发起 → 按规则审批/处理 → 结束），找人值写确认好的规则（写法见 `docs/manual/05-expression.md`），不写死人名。配场景剧本（抄 `examples/04_expense_scenario.json`）并用挂了 org 的引擎跑 Python 验收（脚本见下方「验收与收尾」第 1 条）。
+   **别用裸 CLI `procedo validate` 或 `procedo scenario run` 验收带组织函数的正式流程**（读 `procedo/cli/scenario.py` 源码可见它建的是裸 `ProcessEngine(EngineConfig(db_file=db))`，两个命令都没有传 `org` 和词汇的参数）：`validate` 会对 `manager_of` / `has_role` / `users_with_role` 报 `expression.function.unknown` 警告并退出码 1；`scenario run` 会在执行时报 `undeclared reference to 'manager_of'` 停在失败步（退出码 1）。**绝不能为了过 CLI 把找人函数改回写死人名**；只有纯固定人名骨架或「假人演示模式」可直接用这两条 CLI。
+   剧本 JSON 两个硬性细节：① 顶层必须写 `"start_user"`（组织里真实存在的测试发起人 id；不写时默认发起人不在组织里，按上级找人照样派不到人）；② `steps` 的 `by` 写「按规则这一步应派到的人」——剧本按 `by` 定位办理人/候选人待办，规则派错了人剧本就会停在「找不到待办」失败步，本身就是「派对人没有」的断言。退回剧本配 `{"type": "task", "node": "mgr", "outcome": "reject", "count": 1}` 断言核对次数。
+
+5. **接进应用三处**，尽量新增文件、少改他的代码（发起、办、终态回写；骨架例子先放 `flows/approval.json`）：
 
 ```python
-# 发起：提交接口里
-instance_id = engine.runtime.start_process(
-    "approval", start_user=user,
-    variables={"amount": 8000}, idempotency_key=claim_no,   # 同一张单重复提交不开第二个流程
-)
-# 办：查引擎 + 按服务端算好的动作表渲染按钮 + 办结
-task = engine.task.list_tasks(assignee=user)[0]        # 待办永远查引擎，不要在业务表里记
-task.available_actions                                 # 现在能做什么：按钮就按这个列表渲染
-engine.task.complete(task.id, actor=user, comment="同意")
-# 办（FastAPI 的 JSON 待办路由）：拷 examples/todo_center/procedo_host.py 成 app/procedo_host.py 后
+from fastapi import HTTPException
+from procedo.api import KNOWN_TASK_ACTIONS, dispatch_task_action  # dispatch_task_action 在 procedo.api，不在 hostkit
+from procedo.contrib import hostkit
+# 发起：先在业务库建单拿到永不复用主键；business_key 只展示查询、不当幂等键（幂等三前提见下）
+instance_id = engine.runtime.start_process("approval", start_user=user, variables={"amount": 8000}, business_key=str(claim.id))
+# 办：待办查引擎、按钮只按 available_actions 渲染（标签/入参用 hostkit.describe_actions）；自定义接口先过两道闸：
+task = engine.task.get_task(task_id)
+if action not in KNOWN_TASK_ACTIONS or action not in task.available_actions:
+    raise HTTPException(422, "当前状态不允许这个动作")  # 暂停/等咨询等冻结态动作表为空，自然拦下
+decision = hostkit.may_act(task, user, action)  # 返回 .allowed/.status/.reason（非办理人 403、候选池未认领等）
+if not decision.allowed:
+    raise HTTPException(decision.status or 403, decision.reason)
+comment = str(body.get("comment") or "").strip()
+if action == "reject" and not comment:
+    raise HTTPException(422, "退回必须填写理由")
+# 互斥分支：一次请求只办一个动作（reject 的 target 缺省走节点 reject_target；dispatch 只翻译不查权限）：
+if action == "complete":
+    engine.task.complete(task.id, actor=user, comment=comment, variables=body.get("variables"))
+elif action == "reject":
+    engine.task.reject(task.id, actor=user, comment=comment, target=body.get("target"), variables=body.get("variables"))
+else:
+    dispatch_task_action(engine, task.id, action, actor=user, step={**body, "comment": comment})
+# 最省事：FastAPI 直接挂现成路由（procedo_host.py 内部已做上面两道闸）：
 from app.procedo_host import build_router, install_error_handlers
-
-app.include_router(build_router(engine, current_user, api_prefix="/api"))
-# current_user 是「请求 → 当前登录人 id」的函数：接你的登录态，假人演示模式下可先写死一个名字
-install_error_handlers(app)          # 在宿主顶层 app 上挂一次，统一错误体
+app.include_router(build_router(engine, current_user, api_prefix="/api"))  # current_user 接登录态（假人演示可写死）
+install_error_handlers(app)  # 宿主顶层挂一次统一错误体（把 ProcedoError 映成 4xx 而非裸 500）
 ```
 
-   - **发起**：提交接口里存完单再起流程；起流程失败要让单据可见地失败，不能假装成功。定义文件把 `examples/01_simple_approval.json` 拷成 `flows/approval.json` 再改。
-   - **办**：FastAPI 宿主拷 `examples/todo_center/procedo_host.py` 和 `examples/todo_center/static/todo-center/` 页面最快；想和用户自己的界面一致，就只取这些端点，按钮按 `available_actions` 渲染（要中文标签和入参规格用 `hostkit.describe_actions`）。查询和证据这些函数用 `procedo.contrib.hostkit`。
-   - **终态回写**：列表页实时查 `engine.runtime.get_instance(instance_id).state`；要一个状态列就用事件表（outbox）消费 `process_completed` 回写（`OutboxConsumer` + `IdempotentSink`，见 `docs/manual/09-observe.md`）。先查后订，别一上来就上事件。
-6. **在他应用里点出一单**。真起服务、发起、办完、看到单据状态变化。这是第一个交付物；JSON 和绿色测试是给 agent 自己看的证据，不是交给用户的成果——给用户演示时在页面上点给他看。
-7. **按用户提的顺序逐项加能力**。每加一样（退回重办、分流、多人共办、超时、传阅、撤回）配一条测试剧本，加完全量重跑。每加完说一句「这次只改了流程规则，你的业务代码没动」。撤回不要主动开，他要了再先把「后面办过的环节会重做、外部动作可能执行两次」用大白话讲清楚。
-8. **收尾**，见「验收与收尾」。
+   - **发起**：起流程失败让单据可见地失败（或回草稿态），不能假装成功；拿到 `instance_id` 回写业务单。
+   - **`idempotency_key` 三前提（不满足就别传，它不是必填参数）**：① **引擎幂等记录比业务单活得长且独立提交**——引擎自己开事务提交，删业务单或业务事务回滚都不会抹掉已记的键；② **键必须永不复用**——只能传单据 UUID 或永不回收的主键 `str(claim.id)`，**别拿「当日最大号+1」或删单后复用的编号当幂等键**（撞键抛 `DuplicateStartError`，默认 `reuse="reject"`，未接统一异常映射时冒成 500，会让后续同编号新单永远建不出；`business_key` 实测不参与防重）；③ **业务库与引擎库不共享事务**——业务回滚时流程可能已启动。重试同一单据若用主键做幂等键且配 `reuse="return_existing"`，同键直接返回原 `instance_id` 不新开（均已实测）；拿不准跨库语义就先不传 `idempotency_key`，靠宿主防重。
+   - **办**：`reject` 理由参数名叫 `comment`（需回显给重报人再写 `variables={"reject_reason": ...}`）；`TaskInfo` 的节点编码字段是 `activity_code`（不是 `.node`）；`available_actions` 为空就不渲染按钮。嫌自定义路由麻烦就直接拷 `procedo_host.py`。
+   - **终态回写**：实时查 `engine.runtime.get_instance(instance_id).state`，或消费 outbox 的 `process_completed` 回写状态列（`OutboxConsumer` + `IdempotentSink`，见 `docs/manual/09-observe.md`）。
+6. **在他应用里点出一单**：真起服务发起、办完、看到单据状态变化——页面演示给用户看，JSON 和绿测试只作 agent 证据。
+7. **逐项加能力**：每加一样（退回、分流、会签、超时、传阅、撤回）配一条剧本，加完用挂 org 的验收脚本全量重跑，并告诉用户「只改了流程规则，业务代码没动」。撤回不主动开，他要了先讲清「下游会重做、外部动作可能执行两次」。
+8. **收尾**：见「验收与收尾」。
 
 ### 从零新建
 
-`procedo scaffold new ./app --with todo-center`：模板自带引擎接线、待办页、示例流程和契约测试，然后从上面第 4 步走。**已有应用不要用它另起项目**——那会把用户的代码晾在旧工程里。命令与升级方式见 `docs/manual/13-surrounding-assets.md`。
+`procedo scaffold new ./app --with todo-center`：默认 `/` 桌面页和 `/m` 手机页**本身就已内置完整待办中心**；`--with todo-center` 只是另拷一份 `reference/todo_center/` 供对照，不需挂载。生成后从上面第 4 步走。**已有应用不要用它另起项目**。`--with` 选项见 `docs/manual/13-surrounding-assets.md`。
 
 ## 先拿现成的（资产地图）
 
-不要从零写审批页面、查询和传输层。更全的资产索引在 `examples/README.md`，按「你要什么」取：
+不要从零写审批页、查询和传输层。更全索引在 `examples/README.md`；拷进项目再改（不 import `examples.*`、保留首行版本戳），依赖按需装（`procedo[jobs]`、`procedo[callers]`、`procedo[conformance]`）：
 
 | 你要的 | 在哪 | 怎么用 |
 |---|---|---|
 | 待办页 + JSON 待办接口 | `examples/todo_center/` | FastAPI 宿主拷 `examples/todo_center/procedo_host.py` 挂路由；页面在 `examples/todo_center/static/todo-center/` |
-| 无头待办 / 已办 / 证据 / 动作标签 / 越权判断 / 错误映射 | `procedo.contrib.hostkit` | 直接 import，零路由零会话 |
-| 取人（上级 / 部门 / 角色） | `procedo.contrib.cel_vocabulary` + 组织目录（`examples/org_directory/` 或自己实现端口） | 装配 `EngineConfig.org` + `expression_functions` |
-| 调数据库 / 调 HTTP | `procedo.contrib.callers` | 两个可抄的 handler 例子，注册后节点上写 `action`（边界见 `docs/manual/10-extend.md`） |
-| 一个完整可跑的新项目 | `procedo scaffold new` | 模板自带待办页、示例流程、契约测试 |
-| 流程图（轻看） | `procedo graph` | 导出 Mermaid，只读投影，不能当定义格式 |
-| 交互设计器 / 实例审计 / 试跑 | `examples/web/` + `designer/` | 子应用挂载 + 前端产物显式挂载 |
-| 验收「宿主没把引擎用歪」 | `procedo.contrib.conformance` | 写配置文件跑 `procedo conformance run`，细节见 `docs/manual/13-surrounding-assets.md` |
-| 外部系统接入 | `examples/rest/`（HTTP `/v2`）、`examples/mcp/` | 非 Python 宿主走这条 |
-| 取回不在 wheel 里的资产 | `procedo assets fetch` | 按已装版本取 sdist 解包（用法与坑见下节） |
-
-纪律：拷进自己项目再改，不在业务代码里 import `examples.*`，保留文件首行的版本戳。额外依赖按需装：超时调度 `pip install "procedo[jobs]"`，HTTP 调用器 `procedo[callers]`，契约套件 `procedo[conformance]`。
+| 无头待办 / 已办 / 证据 / 动作标签 / 越权 / 错误映射 | `procedo.contrib.hostkit` | `may_act` 在这；**执行动作的 `dispatch_task_action` 在 `procedo.api`**（只翻译不鉴权） |
+| 带组织规则的验收 runner | 自建脚本（如 `scripts/check_flow.py`）+ `run_scenario`（`procedo.api`） | 用已配 `org` 和 `cel_vocabulary` 的 `engine` 校验并跑剧本（脚本见「验收与收尾」第 1 条），别用裸 CLI 验组织函数流程 |
+| 取人（上级/部门/角色） | `procedo.contrib.cel_vocabulary` + 组织目录（`examples/org_directory/` 或自定义端口） | 配齐 `EngineConfig.org` + `expression_functions` 两行（见 `examples/org_directory/README.md`） |
+| 调数据库 / HTTP / 完整新项目 | `procedo.contrib.callers` / `procedo scaffold new` | 调用器是 handler 例子（见 `docs/manual/10-extend.md`）；脚手架模板自带待办页与契约测试 |
+| 流程图轻看 / 三模式设计器 | `procedo graph` / `designer/` + `examples/web/` | Mermaid 只读不可回导；设计器模型→表单/流程单向字段流，`mount_designer` 挂载（见 `designer/README.md`） |
+| 契约套件 / 外部系统接入 | `procedo.contrib.conformance` / `examples/rest/`（`/v2`）与 `examples/mcp/` | `procedo conformance run` 验宿主没用歪（见 `docs/manual/13-surrounding-assets.md`）；非 Python 宿主走 REST/MCP |
 
 ## 动手装包与取资产时（工程细节，别念给用户）
 
-只在 pip 装了包、本地没有仓库源码时，文中的 `examples/`、`docs/` 用 `procedo assets fetch --dest ./vendor/procedo-src` 取回（下文路径相对解包目录）。三个容易踩的坑：
+只在 pip 装了包、本地无仓库源码时，用 `procedo assets fetch --dest ./vendor/procedo-src` 取回文中的 `examples/`、`docs/`（路径相对解包目录）。三个坑加一条网络提示：
 
-- **装完核对实装版本**：`pip install procedo` 后立刻跑 `pip show procedo`（或看 `procedo.__version__`）。镜像源可能静默停在旧版，而取资产取的也是实装版本，两者必须一致；刚发新版解析不到就切官方源或换源重试。
-- **fetch 进 vendor 后先排除测试收集**：解包目录里的 `examples/`、`tests/` 会被 pytest 误收集。在 pytest 配置里写 `norecursedirs = .venv vendor` 或钉 `testpaths = tests`。
-- **vendor 在写定义和验收期间留着、收尾再删**：手册和示例不在 wheel 里，写到一半删了再查就得重下。等流程定义、测试剧本全部验证通过后准备收尾时再删（`rm -rf vendor`）——留着过久除了污染测试收集，根目录的 `AGENTS.md` 还可能被部分 coding agent 当成当前项目说明误读。
-- **大陆网络取资产不顺时**：`assets fetch` 不读 pip 镜像配置，失败就加 `--index-url` 指到同一个镜像的 simple 地址；也可 `git clone --depth 1 --branch v<已装版本> https://gitee.com/teemo/procedo.git`（结构与 fetch 产物等同，可直接当 `--from` 用；预构建设计器前端产物只随 sdist，需要时用 `assets fetch` 取）。
+- **装完核对实装版本**：`pip install procedo` 后跑 `pip show procedo`（或查 `procedo.__version__`）。镜像可能停在旧版，取资产取的也是实装版本；解析不到新版就切官方源或换源。
+- **fetch 后先排除测试收集**：解包目录的 `examples/`、`tests/` 会被 pytest 误收集——在 pytest 配置写 `norecursedirs = .venv vendor` 或钉 `testpaths = tests`。
+- **vendor 验收期留着、收尾再删**：写定义和验收期间别删，全部跑通准备收尾时再删（`rm -rf vendor`）——留太久除了污染测试，根目录 `AGENTS.md` 还可能被部分 agent 误读。
+- **大陆网络取资产**：`assets fetch` 不读 pip 镜像配置，失败加 `--index-url` 指到镜像 simple 地址；或克隆 Gitee 镜像 `https://gitee.com/teemo/procedo.git` 对应 tag（预构建 `dist-lib` 只随 sdist，需 `assets fetch`）。
 
 ## 把业务规则翻成流程定义（动笔前必读）
 
-procedo 不是 BPMN 引擎，没有「网关」词汇。写 JSON 前先读技能自带的 `skills/approval-workflow/references/engine-mechanics.md`（相对 SKILL.md 路径是 `references/engine-mechanics.md`，随技能目录分发、不依赖 `vendor`，内有可直接抄的完整示例）。五条翻译铁律：
+procedo 不是 BPMN 引擎，没有「网关」。动笔前先读技能自带 `skills/approval-workflow/references/engine-mechanics.md`（相对 SKILL.md 为 `references/engine-mechanics.md`，随技能分发、不依赖 vendor）。五条铁律：
 
-1. **二选一 / 多选一一律用 `branch` 节点**：`"route_mode": "first_match"` + 按顺序排好的条件边（重叠条件把更严的放前面）+ 一条 `"is_default": true` 默认边。普通 `user_task` 的条件边是「命中的都走」，拿它做二选一会多条分支一起跑；`branch` 的非默认边别裸挂无条件线。
-2. **汇合看目标节点的 `advance_policy`**：`"any"` 是任一到达即走（并行兄弟臂会被取消），`"all"` 是所有入边到齐才走。互斥分支绕路后汇合配 `any`；无条件并行分叉后必须都办完才继续配 `all`；`end` 缺省 `any`（首支到达就完结并取消其余待办），多入边时必须显式写出 `advance_policy`。
-3. **会签两个出口公式都显式写**：不写默认是全员同意过、**全员否决退**（不是「有人反对就退」）。一票否决写 `disapprove_exit: "task.disapprove_count >= 1"`（`>=1` 会出提醒级 `exit.bare_threshold`，发布不拦），`reject_target` 指向重做的 `user_task` 节点，不要在 `flows` 里画反向回退线。
-4. **`cc_task` 只给纯知情的人**：进入即传阅并立即往下走，不阻塞、不计票；需要人点头才算过的一律用 `user_task`。变量条件里用到的字段先声明进 `variables`，找人公式里固定人名带单引号（如 `"'u_zhang'"`），函数与 `initiator` 不带引号。
-5. **校验别被裸 CLI 的假警告骗着改坏规则**：`procedo validate <文件>` 不加载组织函数注册表、且见 WARNING 就退出码 1，`manager_of` 等组织函数会报 `expression.function.unknown`。正式校验用装配好 `org` 的 `engine` 跑 `engine.repository.assert_deployable(d)`（拦 ERROR）加 `pre_deploy_issues(d)` 逐条核对剩余 WARNING（完整代码片段见速查卡 §8 第 3 步）。
+1. **二选一/多选一用 `branch` 节点**：`"route_mode": "first_match"` + 按顺序排条件边（更严的在前）+ 一条 `"is_default": true` 默认边。普通 `user_task` 条件边是「命中都走」会并发多分支；`branch` 非默认边别裸挂无条件线。
+2. **汇合看目标 `advance_policy`**：`"any"` 任一到即走（取消并行兄弟臂），`"all"` 全到才走。互斥分支绕路汇合配 `any`，并行全办完配 `all`；`end` 缺省 `any` 但多入边必须显式写（漏写出 `advance.missing` 警告）。
+3. **会签两个出口公式都显式写**：缺省全员同意过、全员否决退（不是一人反对就退）。一票否决写 `disapprove_exit: "task.disapprove_count >= 1"`（出 `exit.bare_threshold` 提醒但不拦发布），`reject_target` 指向重做 `user_task` 节点，别在 `flows` 画回退线。
+4. **`cc_task` 只给纯知情的人**：进入即传阅并立即往下走、不阻塞不计票；需点头把关用 `user_task`。条件用到的字段先声明进 `variables`；找人公式固定人名带单引号（如 `"'u_zhang'"`），函数和 `initiator` 不带引号。
+5. **校验与验收统一用挂 org 的 Python 引擎**：裸 `procedo validate` 纯文件校验（无组织函数、见任何 ERROR/WARNING 退出码 1），裸 `procedo deploy` 也只存库不装词汇——存库不等于跑得起来。正式校验用挂了 `org` 和 `cel_vocabulary` 的 `engine` 跑 `assert_deployable` + `pre_deploy_issues`，剧本用同一个引擎跑 `run_scenario`（写法见「验收与收尾」）。
 
 ## 能力菜单：用户说……就给他这些
 
-先按上面速查卡定结构，再用这张表定位字段；细节读对应章节，别只按表背字段。
-
 | 用户的说法 | 落成什么 | 细节 |
 |---|---|---|
-| 几个人一起批 / 都要点头 | `assignees` + `multi_instance` + 多人结束条件公式 | `docs/manual/06-tasks.md` |
-| 金额超过多少走不同路 / 按类型分流 | 分支节点 + 条件边 + 一条默认边 | `docs/manual/03-definition.md` |
-| 不通过退回重填 | `reject_target` | `docs/manual/06-tasks.md` |
-| 几天没办提醒 / 超时转给别人 | `deadlines`（提醒或改派；要调度在跑） | `docs/manual/06-tasks.md` |
-| 办完让某人知情（不把关、不阻塞） | `cc_task` | `docs/manual/03-definition.md` |
-| 自动算个值 | `assign` 节点 | `docs/manual/03-definition.md` |
-| 调外部接口 / 数据库，失败别卡单 | `service_task` + `on_error` / `retry` | `docs/manual/03-definition.md` |
-| 一个流程是另一个流程的一步 | `call_activity` | `docs/manual/08-async.md` |
-| 清单里每条各走一遍 | `call_activity` + `multi_instance.items` | `docs/manual/08-async.md` |
-| 等一条消息 / 等几天再继续 | `wait` 节点 | `docs/manual/08-async.md` |
-| 没有人工、当场要结果 | 导出响应契约 + 同步发起 | `docs/manual/07-instance.md` |
-| 撤回 | 先讲清：下游会重跑，外部动作可能发生两次 | `docs/manual/06-tasks.md` |
+| 多人共办 / 都要点头 | `assignees` + `multi_instance`（`mode`：`"parallel"` 或 `"sequential"`）+ 结束公式 | `docs/manual/06-tasks.md` |
+| 按金额/类型分流 / 不通过退回重填 | 分支节点+默认边 / 节点 `reject_target` | `docs/manual/03-definition.md` |
+| 超时提醒改派 / 办完通知知情者 | `deadlines`（需调度在跑） / `cc_task`（不阻塞） | `docs/manual/06-tasks.md` |
+| 自动赋值 / 调库调接口带容错 | `assign` / `service_task` + `on_error` 或 `retry` | `docs/manual/03-definition.md` |
+| 子流程 / 按清单展开子流程 | `call_activity`（`wait_for_completion`/`independent`）/ 加 `multi_instance.items` | `docs/manual/08-async.md` |
+| 等消息或等几天 / 无人工同步出结果 / 撤回 | `wait` / `response` 响应契约 / 撤回（讲清重跑代价） | `docs/manual/08-async.md` / `docs/manual/07-instance.md` / `docs/manual/06-tasks.md` |
 
 ## 红线（校验拦不住，踩了会出事）
 
-1. 引擎不校验「办事的人 = 被指派人」，也不管登录。`actor` 取自己的登录态；办别人的任务，应用回 403。
-2. 待办按钮只从服务端返回的 `available_actions` 渲染，包括空集（暂停或挂起时为空）。
-3. 不要自己维护「现在轮到谁」——那是引擎的职责，双写必漂移。
-4. 分支节点必须有默认边；多人共办的 `approve_exit` 和 `disapprove_exit` 两个公式都显式写清（默认全员否决才退，分裂票易卡死出故障单）。
-5. 超时类功能要有调度在跑（`engine.jobs.start()` 或 `procedo tick`），否则静默不动。
-6. 流程变量只放路由判断需要的字段；单据本体在业务库，两边只靠 `instance_id` 关联。
-7. 只 import `procedo.api` 和 `procedo.contrib`，内部模块路径随时会变。
-8. 定义只有 JSON；Mermaid 是只读投影。
-9. 撤回会让下游重跑、外部动作可能执行两次；没想好幂等和补偿不要开放撤回。
-10. 单人节点写 `assignee`，多人用 `assignees` + `multi_instance`；公式里的人名和组名要带引号。正式流程的找人值来自已确认的组织规则，不默认写死个人账号。
-11. 发布前 `engine.repository.assert_deployable(...)` 无 ERROR；每条分流、并行汇合、分裂票、退回各配测试剧本，全绿才算过。
-12. 改了定义不影响在途实例（正在跑的实例发起时抄走了当时的定义）；要收场用实例管理动作，别改定义硬来。
+1. 引擎不管登录也不校验「办事人=被指派人」：`actor` 取登录态，办别人的单应用必须回 403。
+2. 待办按钮只按 `available_actions` 渲染（含空集），也不要在业务表自己维护「现在轮到谁」（双写必漂移）。
+3. 分支必须有默认边；会签 `approve_exit` 和 `disapprove_exit` 都显式写（分裂票易卡死出故障单）。
+4. 超时类要有调度（`engine.jobs.start()` 或 `procedo tick`）；定义只有 JSON（Mermaid 只读），只 import `procedo.api` 和 `procedo.contrib`。
+5. 流程变量只放路由字段、业务单据留业务库（只靠 `instance_id` 关联）；撤回会让下游重跑、外部动作可能执行两次，没想清幂等补偿别开撤回。
+6. 单人写 `assignee`，多人 `assignees` + `multi_instance`；公式人名/组名带引号，正式找人值来自已确认组织规则，不写死个人账号。
+7. 发布前挂 org 的引擎 `engine.repository.assert_deployable(...)` 无 ERROR、剧本用 `run_scenario` 全绿；在途实例按发起时定义快照走，改定义不影响在途、要收场用实例管理动作。
 
 ## 验收与收尾
 
-- 设计期 ERROR 为 0、剩余 WARNING 逐条确认；每条分流 / 并行只完成一支 / 会签分裂票 / 退回重办 / 超时路径各一条测试剧本，`procedo scenario run` 全绿，并验证找人规则在缺人、多人时有预期去向。
-- 发布前想先预演一遍：`engine.runtime.simulate(...)` 不落真实实例（见 `docs/manual/07-instance.md`）。
-- 真起服务走一单，包含一次不通过退回重报；证据用 `hostkit.evidence`（已办、路由决策、事件三面）留成文件。
+- **1. 校验与剧本验收（建议在项目里落一个 `scripts/check_flow.py` 小脚本复用）**：正式流程**不要跑裸 `procedo scenario run`**（无参数挂 `org` 和词汇，遇 `manager_of` / `users_with_role` 必停在失败步）。改用与生产一致、已配好 `org` 和 `expression_functions=cel_vocabulary(org)` 的 `engine` 跑下面这段（`run_scenario` 底层走 `start_simulation` 模拟实例，日常业务待办默认排除；`spec=` 传字典可直接跑未发布草稿）。剧本要覆盖金额大于/等于/小于阈值分支（`branch` 节点）、并行只完成一支时另一支待办仍在、退回出现新待办且已办未丢、多人共办票型；不带组织函数的无词汇骨架才可用 CLI `procedo scenario run <定义.json> <场景.json> --deploy`：
+
+```python
+import json
+from pathlib import Path
+from procedo.api import create_registry, load_definition, run_scenario
+spec = json.loads(Path("flows/approval.json").read_text(encoding="utf-8"))
+script = json.loads(Path("flows/approval.scenario.json").read_text(encoding="utf-8"))
+definition = load_definition(spec, create_registry())
+engine.repository.assert_deployable(definition)  # engine 已配 org 与 cel_vocabulary：ERROR 直接抛 InvalidDefinition
+assert not [i for i in engine.repository.pre_deploy_issues(definition) if i.rule == "expression.function.unknown"]
+report = run_scenario(engine, spec["code"], script, spec=spec)  # 传 spec 可直接跑未发布的草稿字典
+assert report.ok, (report.final_state, report.assertions, report.steps[-1:])
+```
+- 发布前想快速预演：也可调 `engine.runtime.simulate(...)`——同样写 `simulated=True` 模拟行落库（日常查询默认排除、不跑真 handler、不发真实 outbox、不建真 Job）；`clear_simulation_state` 只清内存桩缓存不删库行（见 `docs/manual/07-instance.md`）。
+- **证据导出把话说准**：真起服务走一单（含一次不通过退回重报），可用 `hostkit.evidence(engine, instance_id)` 留档——返回 `EvidenceView`（`state` / `task_history` / `route_decisions` / `events`），但**它不能单独解释「当时为什么算出这个人」**：
+  - `task_history` 每行只有 `node`（节点编码，不是中文环节名）、`assignee`（内部用户 id）、`outcome`、`comment`、`at`、`task_id`、`acted_by`、`task_type`。
+  - `route_decisions` 记**连线走向**：`source` / `selected`（选中连线名，如 `start->prep`）/ `edges`（条件求值明细，普通节点或纯 `assign` 节点的记录常为空数组）/ `mode` / `at`，**不记录 `manager_of` 等取人公式的求值原因**。
+  - `events` 在 `EvidenceView` 里被精简成**只有 `name` 和 `at`**（无事件载荷）。所以解释「为什么派给他」要对照节点找人公式，再查 `engine.runtime.variables_of(instance_id)`（当前变量）、`engine.runtime.variable_history(instance_id)`（变量变更史）和 `engine.history.events(instance_id)`（`EventInfo` 带完整 `payload` 的原始事件）核对当时输入（签名见 `docs/API.md`）。
 - README 写清怎么起服务、怎么造数据；每完成一步就提交一次。
 - 最后当面用大白话演示一次：改一个金额门槛只改流程规则、重新发布，业务代码一行没动。
 
@@ -218,16 +230,10 @@ procedo 不是 BPMN 引擎，没有「网关」词汇。写 JSON 前先读技能
 
 | 问题 | 文档 |
 |---|---|
-| 写定义前的引擎机制与翻译速查（技能自带，无需 vendor） | `skills/approval-workflow/references/engine-mechanics.md`（相对 SKILL.md 为 `references/engine-mechanics.md`） |
-| 引擎怎么跑：令牌、并行与汇合、快照、已办与故障单 | `docs/manual/02-concepts.md` |
-| 定义字段全表、九种节点、路由、输入契约、校验规则 | `docs/manual/03-definition.md` |
-| 表达式、取人、候选池、组织目录与兜底 | `docs/manual/05-expression.md` |
-| 任务动作、多人共办、转办、撤回、超时 | `docs/manual/06-tasks.md` |
-| 实例状态、暂停/终止、变量、故障处理、同步调用 | `docs/manual/07-instance.md` |
-| 消息、等待、子流程、按数据展开 | `docs/manual/08-async.md` |
-| 事件、审计、外部 worker | `docs/manual/09-observe.md` |
-| 自定义 handler / 节点 / 组织目录 / 钩子 | `docs/manual/10-extend.md` |
-| 部署形态、迁移、并发、CLI / REST / MCP | `docs/manual/11-deploy.md`、`docs/integration.md` |
-| 踩坑 FAQ（现象 → 原因 → 做法） | `docs/manual/12-faq.md` |
-| 周边资产获取、脚手架、契约套件、设计器 | `docs/manual/13-surrounding-assets.md` |
-| 方法签名、异常分类与 HTTP 映射 | `docs/API.md` |
+| 引擎机制与翻译速查（技能自带）/ 令牌与快照概念 | `skills/approval-workflow/references/engine-mechanics.md`（相对 SKILL.md 为 `references/engine-mechanics.md`）/ `docs/manual/02-concepts.md` |
+| 定义字段全表、九种节点、路由 | `docs/manual/03-definition.md` |
+| 表达式、取人 / 任务动作、会签、撤回、超时 | `docs/manual/05-expression.md` / `docs/manual/06-tasks.md` |
+| 实例状态、变量、故障与同步调用 / 消息、等待、子流程 | `docs/manual/07-instance.md` / `docs/manual/08-async.md` |
+| 事件、审计、外部 worker / 自定义 handler、钩子、组织端口 | `docs/manual/09-observe.md` / `docs/manual/10-extend.md` |
+| 部署、迁移、CLI / REST / MCP 与踩坑 FAQ | `docs/manual/11-deploy.md` / `docs/integration.md` / `docs/manual/12-faq.md` |
+| 周边资产、脚手架、契约套件、设计器 / 方法签名与异常 | `docs/manual/13-surrounding-assets.md` / `docs/API.md` |

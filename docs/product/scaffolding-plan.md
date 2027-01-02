@@ -1,5 +1,12 @@
 # 脚手架计划：AI 生成应用时的 procedo 辅助设施
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文是 2026-12-28 的早期三批计划，后来演进并扩展为
+> [surrounding-delivery-design.md](surrounding-delivery-design.md) 和手册第 13 章。现行脚手架事实：
+> - `--with` 有 **6** 个可选值：`todo-center`、`designer`、`org-directory`、`rest`、`web`、`mcp`（不是只有本文写的那两三个）。
+> - 默认模板（清单版本 `version: "7"`）的 `/` 桌面页与 `/m` 手机页**本身就已经内置完整待办中心**；`--with todo-center` 只是把参考实现另拷到 `reference/todo_center/` 供对照；`--with designer` 不下载也不拷源码，只在锁文件记 `designer` 版本并打印取法提示。
+> - 模板内置流程为 `flows/expense_claim.json`（`expense_claim`），表单支持节点 `properties.form` 绑定的设计器 `compiled` 产物（仅 `/api/form-model` 消费）。
+> - 详细命令与行为说明以 `scaffold/templates/python-fastapi/README.md` 和 `docs/manual/13-surrounding-assets.md` 为准。
+
 > 状态：**批 1–3 已落地**（2026-12-28：批 1=bc26da2 动作表修正+7f8423f 蓝图
 > +886caf7 恢复提交【被并行提交 b951782 旧树误退后原样重提】；批 2=09a4afa
 > 待办中心参考实现；批 3=64ce575 Mermaid 导出）。终局 DoD=重跑冷启动对打

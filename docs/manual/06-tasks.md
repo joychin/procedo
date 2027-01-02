@@ -65,9 +65,25 @@ engine.task.reject(task_id, actor="u_bob", comment="材料需补充",
                    target="manager")     # target 缺省用节点定义的 reject_target
 ```
 
-驳回不是「结束流程」，而是**回退**：否决当前节点，流程退到 `target` 指向的节点
-（通常配在图纸的 `reject_target` 字段上），那边**重新生成待办**（新任务行）。
-修改后再走一遍，就是「驳回 → 重提」的日常形态。
+驳回不是「结束流程」，而是**回退**：否决当前节点（`disapprove_count + 1`，单人或达到会签 `disapprove_exit` 后触发回退；
+未达否决门槛的多人节点里，一张 `reject` 票只归档一张否决票、节点继续等其余票），流程退到目标节点。
+目标节点的解析顺序是：**本次调用显式传的 `target` > 节点配置的 `reject_target` > 当前令牌的来源节点
+`token.source_activity_code`**；三者都没有（例如管理员手动激活的令牌）会抛 `TaskNotAvailableError` 干净拒绝，
+不会把实例挂起成技术故障。
+
+几个实测/源码边界要知道：
+
+- **并行场景驳回归零**：一旦真正触发驳回回退，引擎会**取消整张实例内除本令牌外的所有未完成令牌**（含并行兄弟分支的待办），
+  再激活目标节点。所以并行分支里的节点请谨慎配置 `reject` 动作。
+- **目标节点校验以「存在」和 `wait` 限制为主**：图纸上的 `reject_target` 若指向不存在的 code 会报
+  `user_task.reject_target.missing`；指向 `wait` 节点会被 `wait.reject_target`（ERROR）拦下。代码层面并**没有**
+  强制 `target` 必须是「前序用户节点」——如果你把 `reject_target` 指到一个条件分支节点（`branch`），引擎会按当前变量
+  重新求值分支条件。实际项目请把回退目标指到明确的前序 `user_task`，避免歧义（分支重评口径已列入语义复核清单）。
+- **复活回谁手里**：回退目标若是曾经办过的人机节点，新待办圈定「目标节点最近一轮参与表决的办理人」
+  （转办算被转办人；协办/咨询/自动通过不算），找不到上一轮名单才按定义重新求值取人——所以多轮驳回名单不会越滚越大。
+- 达到否决出口后，本节点其他还没办完的待办按 `auto_pass` 归档（原因 `node_rejected`），并执行声明式 `on_exit` 钩子。
+
+修改后再走一遍，就是「驳回 → 重提」的日常形态：
 
 一个实测的完整轮回（会签节点带 `reject_target="manager"`）：
 
@@ -227,15 +243,28 @@ engine.task.add_countersigner(task_id, ["u_cfo"], actor="u_bob", comment="金额
 assist_tasks = engine.task.assist(task_id, ["u_helper"], actor="u_manager")
 engine.task.complete_assist(assist_tasks[0].id, actor="u_helper", comment="材料已核")
 
-consult_tasks = engine.task.consult(task_id, ["u_lawyer"], actor="u_manager")
+consult_tasks = engine.task.consult(task_id, ["u_lawyer"], actor="u_manager", comment="请法务看一下合规风险")
 engine.task.complete_consult(consult_tasks[0].id, actor="u_lawyer",
-                             opinion="agree", comment="无风险")
-# 意见交回后主任务自动解禁，正常 complete
+                             opinion="agree", comment="合同主体已核对，无合规风险")
+# 意见交回后主任务自动解禁，由原办理人 u_manager 正常 complete
 ```
+
+**`complete_consult` 参数最容易填错**：第 3 个参数 `opinion` 是一个**立场枚举**，源码硬校验只能是 `"agree"` 或 `"reject"`，
+填别的字符串直接抛 `TaskNotAvailableError`；它会被写进咨询已办行的 `outcome` 字段（所以统计咨询意见用 `outcome` 过滤）。
+具体的意见正文写在第 4 个参数 **`comment`** 里，不是把意见文字塞进 `opinion`。
 
 咨询的「软挂起」是给「先收集意见、原办理人最后拍板」的两轮形态用的：咨询期间
 主任务的 complete / reject / transfer 全被拦（**协办交回与咨询意见交回不受影响**），
-主任务的超时时钟**照走**——别拿 consult 挡超时。
+实现上**不新增一种任务 state**，而是守卫在「同根任务链（`root_task_id` 或原 task.id 相同）下还有 `ready` 状态的 consult 任务」时拦截动作。
+
+**咨询期间超时时钟怎么算（与日常直觉不同，务必看清）**：
+主任务的 `deadline` 计时和 `due_at` **不会**因发起咨询而往后顺延，到点 Job 照常触发；但超时策略在真正执行
+`auto_approve` / `auto_reject` / `reassign` / `escalate` 之前若撞见主任务正在咨询中（内部抛 `TaskNotAvailableError`），
+会把该超时 Job **保持为 `scheduled` 待执行**、打上 `result_payload.deferred = "consult_open"` 标记（定时器行不会被消费掉）。
+等所有咨询意见交回、主任务解禁后，**下一轮 `engine.jobs.tick()`** 就会立刻执行这次超时动作（不重新从交回时开始计时）。
+所以：「发起咨询期间不会被人抢跑审批或改派，但咨询一旦结束，超时动作可能马上补刀」。
+> 语义提示：这一「推迟触发而非顺延 due_at」的行为是当前代码实现，已列入语义复核待拍板项；如果业务要求
+> 咨询期间绝对不因时限兜底而自动通过，请在宿主业务规则里约束咨询发起时机，别只靠 `auto_approve` 兜底。
 
 ## 超时
 

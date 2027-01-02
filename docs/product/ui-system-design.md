@@ -1,5 +1,15 @@
 # Procedo 配套工程统一 UI 体系设计（ui-system-design）
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文 Token、色阶（品牌 `#1456F0`、hover `#0f49d1`、active `#0c3da8` 等）
+> 与 `input` + `form_layout` 分离存储/合并下发的规范仍为现行依据（模板 `static/pui/` 属 E 归属，见 `manifest.json` 第 7 版）。
+> 补充三条后来在代码里踩出来、并已写进最新使用文档的细节：
+> 1. **PUIForm 控件类型词表里列了 `radio`，但前端渲染器没有 `radio` 的渲染分支**（会退化成纯文本输入）。
+>    因此表单设计器编译产物 `compileForm.ts` 把单选框/下拉单选统一编译成 `"select"`，多选/复选映射也按 `docs/manual/13-surrounding-assets.md` 与 `designer/README.md` 的现行口径处理。
+> 2. **待办中心页面归属是 H**：`static/todo-center/`（含 `index.html`/`app.js`/`todo-center.css` 与手机端 `mobile.html`/`mobile.css`/`mobile.js`）在 `manifest.json` 里标为 `host`（H，你的页面可自由改），只有 `static/pui/` 是 E。
+> 3. **设计器 CSS 注入顺序铁律**：`designer/src/main.tsx` 与 `embed.tsx` 必须先 `import './index.css'`（让全局 `box-sizing` 等基础重置先注入），
+>    且 `index.css` 里的 `margin:0; padding:0` 归零只作用于流程设计器子树 `.procedo-designer.designer`，不能扩成全局 `.procedo-designer *`
+>    （否则会压掉后注入的 antd 表单/按钮样式和 `form-designer.css`）。`App.tsx` 的 antd `ConfigProvider` token 已对齐本文色板。
+
 > 状态：**已实施完成**（2026-12-31 逐条拍板 5 项；四批全部落地：批 1 设计文档 `4812b84`、批 2 `static/pui` 基座 `1b50f72`、批 3 参考实现换肤 `33b46c1`、批 4 设计器 Token 映射收口）。  
 > 2027-01-01 待办中心工作台完善批按本文落地（四视图：待办/已办/我发起的/抄送我的；富列表、横向 Steps、路由审计表、会签票数进度、传阅已读；`static/todo-center` 仍属 H，页面壳实现见 `examples/todo_center/static/todo-center/`）；移动端入口 `/m`（`mobile.{html,css,js}`：底部四 Tab 待办/已办/我发起/我的 + 全屏详情与底部 Sheet，共用同一 BOOT 与 JSON 端点）。  
 > 范围：周边工程（FastAPI 脚手架模板 `python-fastapi`、参考实现 `examples/todo_center`、流程设计器 `designer/`）的共享视觉 Token、`.pui-*` 纯 CSS 组件、表单渲染与流程画布/展示规范。  

@@ -1,5 +1,13 @@
 # 设计器模拟测试补全计划（designer-simulation-plan）
 
+> **阅读说明（2027-01-02 对照代码补注）**：本计划是 2026-10-16 的模拟补全设计。现行代码里模拟相关要点：
+> ① `engine.runtime.simulate(...)` 会在库里写带 `simulated=True` 标记的实例/任务行（日常查询默认排除，不跑真 handler、
+> 不发真实 outbox 事件、不建真 Job）；② `start_simulation` 返回 `(instance_id, parsed_controls)`；
+> ③ 决策控制参数须写在场景 JSON 的 `steps` 里（顶层传 `controls.decisions`/`controls.clock` 会被抛错拒绝），
+> 每步必须有 `node`、`wait`、`clock` 三者之一；④ 设计器后端试跑接口在 `examples/web/` 的
+> `/api/definitions/{code}/simulate` 与 `/api/dry-run`；⑤ 文中「11 动作」等词表以引擎当前
+> `hostkit.describe_actions` / `ACTION_SPECS` 和 `docs/manual/06-tasks.md` 的 `available_actions` 为准。
+
 > 状态：**已拍板（2026-10-16），按批施工**。制定 2026-10-16。
 > 七个拍板点全部已决：① 决策词**全量**（十动作词表，与演练剧本同构——连带基座翻转，见批 1）；
 > ②–⑦ 按原建议，其中②有诚实修正：**桩＝替身 handler 写变量**（output_mappings 是 wait 专属、

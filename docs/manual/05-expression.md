@@ -18,7 +18,7 @@ null                                 空值，判空用 x != null
 ```
 
 四件护栏 + 一条错误语义：公式最长 2048 字符；二元运算链 ≤256 项；变量序列化
-≤1MB；求值异常统一归一为 `FormulaError`（消息截断防泄漏）。**求值出错＝技术
+≤1MB；求值异常统一抛 `FormulaError`（它是 `ConditionError` 的子类，消息截断防泄漏；进入命令管线后按技术故障处理）。**求值出错＝技术
 故障**——实例挂起 + 故障单等人处理，绝不静默走默认边（语义细节见第 7 章
 故障处理）。
 
@@ -86,32 +86,61 @@ port_function_entries(engine.config.expression_functions)
 
 | 词汇 | 类型 | 含义 | 位点 |
 |---|---|---|---|
-| `initiator` | 人 | 发起人 | 全部 |
+| `initiator` | string（人 id） | 发起人 id（如 `'u_zhang'`，就是发起时传的 `start_user`，不是字典） | 全部 |
 | `instance` | map | `instance.id` / `instance.started_at` / `instance.business_key` | 全部 |
 | `now` | 时间 | 求值时刻（统一时钟）；一次求值钉一个时刻 | 全部 |
-| `prev_task` | map | 上一站：最近一条**真实表决**（agree/reject 的审批行；协办、咨询、传阅、转办人行、auto_pass 都不算一站） | 条件 / 取人 / 等待关联键 / 响应映射 / 赋值 / 出错处置 |
-| `task` | map | 同名两方言：改派位＝当前任务快照；会签出口位＝三计数（见第 6 章） | 改派 / 会签出口 |
-| `node("code")` | 函数 | 点名查任意节点事实：跑了几轮、最近谁办的、票数多少 | 条件 / 取人 / 等待关联键 / 响应映射 / 赋值 / 出错处置 |
+| `prev_task` | map | 上一站：最近一条**真实表决**（agree/reject 的审批行；协办、咨询、传阅、转办人行、auto_pass 都不算一站） | 条件 `condition` / 取人 `subjects` / 等待关联键 `wait_correlation` / 响应 `response` / 赋值 `assign` / 出错条件 `error_condition` / 出错映射 `error_mapping`（共 7 个位点） |
+| `task` | map | 同名两方言：`reassign` 位＝当前任务快照；`exit`（退出条件）位＝三计数（见第 6 章） | `reassign`（改派） / `exit`（退出条件） |
+| `node("code")` | 函数 | 点名查任意节点事实：已结束轮数 `runs`、最近一条有效审批表决的人物与意见、当前/最近令牌票数 | 7 个位点：连线条件 `condition`、取人 `subjects`（含候选槽）、等待关联键 `wait_correlation`、响应映射 `response`、赋值 `assign`、出错连线条件 `error_condition`、出错变量映射 `error_mapping` |
 | `wait` | map | 等待节点的结果（`wait.result` ＝ matched / elapsed） | 等待节点出边条件 |
 | `subject` | 人 | 多实例子流程按人展开的第 k 个主体 | 子流程输入映射 |
 | `item` | 任意 | 按数据展开时的「当前这一条」（一个对象或值） | 子流程输入映射 |
 | `index` | int | 按数据展开时的序号（从 0 起，与结果列表下标一致） | 子流程输入映射 |
-| `child_total` / `child_completed` / `child_failed` | int | 多实例子流程三计数 | 完成公式 |
-| `error` | map | 节点出错被接住那一刻的错误：`error.code`（handler 抛 `NodeError` 的码，其它异常取类名）/ `error.message` | 出错连线条件 / `error_mappings` |
+| `child_total` / `child_completed` / `child_failed` | int | 多实例子流程三计数（`child_failed` 统计状态属于 `terminated`/`cancelled`/`failed` 的子实例——包含被取消或终止的，不等于业务 `outcome=failure`） | 完成公式 `completion`（仅多实例子流程） |
+| `error` | map | 节点出错被接住那一刻的错误：`error.code`（handler 抛 `NodeError` 的码，其它异常取类名）/ `error.message` | 出错连线条件 `error_condition` / `error_mapping` |
+
+### 13 个表达式位点（`ALL_POSITIONS`）到底叫什么
+
+校验器和 `identifier_entries()` 用的位点代码名共 **13 个**：`assign`（赋值）、`completion`（多实例子流程完成公式）、
+`condition`（连线/路由条件）、`error_condition`（出错连线条件）、`error_mapping`（出错变量映射）、
+`exit`（会签通过/否决出口公式）、`mapping_input`（子流程输入映射）、`mapping_output`（子流程输出映射）、
+`mi_items`（多实例子流程 `items` 数据源）、`reassign`（改派/升级目标及候选人表达式等取人位——候选槽位点名为 `subjects`）、
+`response`（流程响应映射）、`subjects`（人员/候选组主体位）、`wait_correlation`（等待关联键）。
+
+拿不准某条公式能不能用 `task` / `prev_task` / `node()` / `error`，直接查代码目录：
+
+```python
+from procedo.api import identifier_entries, engine_functions
+for item in identifier_entries():
+    if item.name in ("task", "prev_task", "error", "child_total", "wait"):
+        print(item.name, sorted(item.positions))
+print(sorted(engine_functions()["node"].positions))  # node() 可用的 7 个位点
+```
 
 两个常用示例：
 
 ```text
-条件：prev_task.outcome == 'agree'                上一站同意才走这条边
-条件：node("risk_check").runs == 0                风控节点还没跑过
+条件：prev_task != null && prev_task.outcome == 'agree'   上一次有效审批表决是同意才走这条边
+条件：node("risk_check").runs >= 1                        风控节点已经办完过至少一轮
 ```
 
-`prev_task` 查无（比如首节点后的第一站）时条件按不满足处理、取人贡献为空——温和降级，
-不出故障单。`node()` 查无返回固定空形状（计数 0、人物 null）。
+**`prev_task` 的准确口径**：它是整个实例里最近一条**未被撤回的有效审批表决**（`task_type="approval"`
+且 `outcome` 是 `"agree"` 或 `"reject"`）。它的 `outcome` 字段是 **`"agree"` 或 `"reject"`，不是 `"complete"`**；
+`auto_pass`（自动通过）、协办/咨询交回、转办记录都不算「上一站表决」。如果撤回了某人的票，那一票会从 `prev_task`
+候选里排除。字段有 `assignee` / `outcome` / `comment` / `finished_at` / `used_time`。
 
-`node("x").runs` 数的是**该节点被激活的次数**——每进一次算一轮：驳回重办、撤回重建、
-条件环回都各 +1，不区分「正常业务轮」和「重办轮」。用它做环回上限（如 `runs < 2`）时，
-重办轮也会消耗次数、提前出环；想只数正常业务轮，用一个变量在「办结」时自增、条件里读变量。
+- `prev_task` 查无（例如流程刚发起、前面还没有任何有效审批表决）时：引擎在条件位点做预检，引用它的条件按**不满足**
+  处理、取人位贡献为空，不会挂起出故障单。注意手写无预检的复杂嵌套表达式时仍建议显式判空。
+- `node("某节点code")` 查无（流程从没到过该节点）时返回固定空形状：`runs` 等计数为 `0`，`assignee` / `outcome` /
+  `comment` / `finished_at` / `used_time` 为 `null`。对 `null` 做数值比较（如 `used_time > ...`）会报错，需先判空。
+
+**`node("x").runs` 数的是「已经结束的令牌轮数」**（代码统计该节点所有 `finished_at` 非空的令牌数），
+不是「一进入就 +1 的激活次数」：
+
+- 某节点正常办完第一次、令牌走到下一条连线时，`runs` 是 `1`；被驳回重做后第二次办完走到下一条连线时，`runs` 是 `2`。
+  所以经典回退环路写法是 `node("apply").runs < 2`：第一次做完往外走为真，重做一次后再出来 `runs == 2` 就转到别处。
+- 在这个节点**自己的待办还没办完时**，当前这一轮还没结束，**不计入 `runs`**；被驳回前已结束的上一轮仍会算进 `runs`。
+- 正常办结、驳回、跳过导致的已结束轮都会计入 `runs`。如果你只想数「干净的业务通过轮次」，用一个自定义变量在条件满足时累加更直观。
 
 ## 找人：四种写法
 

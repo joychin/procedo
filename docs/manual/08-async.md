@@ -191,10 +191,23 @@ terminate）。
 - `subjects`：取人表达式列表（第 5 章词汇全可用）；输入映射按子求值时注入
   `subject`（第 k 个主体），比如 `input_mappings={"dept": "subject"}` 就是
   每个子实例拿自己的切片；
-- `completion`：完成公式，上下文是三计数——`child_total`（计划数）、
-  `child_completed`（已完成）、`child_failed`（失败=terminated/cancelled/failed）。
-  公式为真即**提前收工**：剩余还在跑的子实例终止。上例含义「任一失败立刻收工，
-  否则全完成」；想「忽略失败等全完」就写 `child_completed + child_failed == child_total`。
+- `completion`：提前收工完成公式，上下文是三计数——`child_total`（计划展开的子实例总数）、
+  `child_completed`、`child_failed`。**这三个计数看的是子实例的生命周期状态 `state`，不是业务 `result.outcome`**：
+  - `child_completed` 数的是 `state == "completed"` 的子实例数——只要子流程走到了 `end` 节点就算，**哪怕子流程那个 `end`
+    写了 `outcome: "failure"`（业务审批没通过）也照样计入 `child_completed`**！
+  - `child_failed` 数的是 `state` 为 `terminated`（终止）/`cancelled`（取消）/`failed` 的子实例数——名字虽叫 failed，
+    **被取消的子实例也会算进去**。
+  公式为真即**提前收工**：引擎把剩余还在 `running` 的子实例级联收尾，状态置为 **`cancelled`**（取消，代码
+  `_terminate_running_children` 里 `end_status=cancelled`）；`paused`/`suspended` 的子实例不会被提前收工碰到。
+  因此上例 `child_failed >= 1 || child_completed == child_total` 的实际含义是「只要有子实例被终止/取消就立刻收工，
+  否则所有子实例都走到终点即收工」，**它判断不出子流程终点 `outcome: "failure"` 的业务否决**——业务通过与否要查子实例结果或业务字段。
+
+**默认 `all` 汇聚什么时候放行**：不配 `completion`（或写 `"all"`）时，引擎按「子实例是否已结算」判断，
+而源码明确规定**只有终态（`completed`/`cancelled`/`terminated` 等）才算已结算**，`running` / `paused`（暂停）/
+`suspended`（故障挂起）一律算未结算。所以某个子实例被暂停或故障挂起时，父流程会一直等它修好恢复，
+不会把暂停当成「办完了」。`cancelled` / `failed` 状态的子实例也算已结算（不会卡死父流程），汇聚回传时其映射缺键位置补 `null`。
+如果你希望「子流程业务被拒」也能区分对待，最稳妥的是在子流程里把不同结局走到不同 `end`（写不同 `outcome` / `response_code`）
+并通过 `output_mappings` 回传明确字段给父流程，不要靠 `child_failed` 猜业务否决。
 
 实测：三个 subject 展开**三个子实例**，各自的待办办完，父实例自动 completed。
 

@@ -30,18 +30,18 @@
 - **FlowBuilder**：Python 链式构建器。适合在代码里组装（尤其要参数化生成时），
   `build()` 出来就是 `ProcessDefinition`。
 
-同一张图，两种写法对照（Builder 代码与 `examples/01_simple_approval.json` 等价；
-JSON 块为该文件节选，略去 `version` / `status` 两字段）：
+同一张图，两种写法对照。下面与 `examples/01_simple_approval.json` 的节点、连线编码完全一致
+（文件里另有 `version: 1`、`status: "published"` 两个字段，装载时会被版本模块接管，此处略去）：
 
 ```json
 {
   "code": "simple_approval",
   "name": "串行审批（示例 01）",
   "nodes": [
-    { "code": "start",  "name": "发起",     "kind": "start" },
+    { "code": "start",   "name": "发起",     "kind": "start" },
     { "code": "manager", "name": "经理审批", "kind": "user_task", "assignee": "'u_manager'" },
     { "code": "finance", "name": "财务复核", "kind": "user_task", "assignee": "'u_finance'" },
-    { "code": "end",    "name": "结束",     "kind": "end" }
+    { "code": "end",     "name": "结束",     "kind": "end" }
   ],
   "flows": [
     { "source": "start",   "target": "manager" },
@@ -55,7 +55,7 @@ JSON 块为该文件节选，略去 `version` / `status` 两字段）：
 from procedo.api import FlowBuilder
 
 definition = (
-    FlowBuilder("simple_approval", "串行审批")
+    FlowBuilder("simple_approval", "串行审批（示例 01）")
     .start("start", "发起")
     .user_task("manager", "经理审批", assignee="'u_manager'")
     .user_task("finance", "财务复核", assignee="'u_finance'")
@@ -66,6 +66,9 @@ definition = (
     .build()
 )
 ```
+
+> 直接读仓库文件最省事：`load_definition_file("examples/01_simple_approval.json", create_registry())`
+> 读进来的就是这份定义（上面 `.build()` 产出的模型字段默认值与文件装载结果一致，只是文件里显式写了 `version`/`status`）。
 
 注意 `assignee: "'u_manager'"` ——取人字段的值是 **CEL 表达式**，字面量的人名要带引号
 （`'u_manager'` 是字符串字面量，`u_manager` 是变量引用）。第 5 章专门讲表达式。
@@ -190,7 +193,8 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 |---|---|---|---|---|
 | `multi_instance` | 对象 | 可选 | 无（＝单任务） | 会签配置（子字段见下表；第 6 章细讲） |
-| `reject_target` | str | 可选 | 无（驳回回退到来源节点） | 驳回回退的目标节点 code |
+| `reject_target` | str | 可选 | 无（解析顺序：显式 target > reject_target > 来源节点） | 驳回回退的目标节点 code（不可指向不存在的节点或 `wait` 节点） |
+| `priority` | int | 可选 | `50` | 待办优先级，范围 `0–100`（仅 `user_task` 有这个字段，其他 8 种节点没有） |
 | `auto_pass_originator` | bool | 可选 | `false` | 发起人自己是办理人时自动通过 |
 | `auto_pass_previous` | bool | 可选 | `false` | 上一站办理人再次遇到时自动通过 |
 | `auto_pass_participated` | bool | 可选 | `false` | 本节点已办过的人（重回合）自动通过 |
@@ -237,7 +241,11 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 
 ### service_task：系统节点
 
-执行一个注册过的动作（handler）。
+执行一个注册过的动作（handler）。**注意：`service_task` 没有 `mode` 字段**——写 `mode: "worker"` 不会被当成合法配置。
+它默认在流程事务里**同步执行** handler；想做「交给后台 worker 慢慢做」，标准写法是在 handler 里调
+`engine.worker_jobs.create_worker_job(...)` 派一张后台活单，然后流程走到 `wait` 节点等外部完成回调（第 9 章有完整闭环代码）。
+若配置 `retry` 当场重试：只在数据库事务（DBAPI 事务）内生效，内层默认 `max_retries=3`（首次失败后额外重试 3 次，
+总尝试 4 次；`0` 表示不重试）、`backoff_seconds=1.0`（每次翻倍，单次最多 60 秒）。
 
 | 字段 | 类型 | 必填 | 默认 | 含义 |
 |---|---|---|---|---|
@@ -428,8 +436,16 @@ start 不允许有入边、至少一个 end（`structure.end.missing`）、end �
 
 1. **发起边界**（start）：`start_process` 传的变量不合 schema，拒绝发起；
 2. **提交边界**（complete）：`complete(..., variables=...)` 带的变量不合 schema，拒绝办结；
-3. **输出边界**（output_mappings）：节点输出映射的结果不合 schema，拒绝并回滚——
-   与前两处一致，属**业务失败、不产生故障单**。
+3. **输出边界**（`node_output`）：`assign` 节点映射写入结果、`output_mappings`（子流程/等待等输出映射）的结果，
+   以及 `complete`/`reject` 任务提交侧携带的变量。不合 schema 时统一抛 **`InputContractError`**（`ProcedoError` 子类），
+   **当前命令整笔回滚、不产生故障单、实例不会挂起成 `suspended`**。
+   - 在 `complete` 里触发的输出边界不合规：A 的这次 `complete` 回滚、A 的原待办仍在，调用方改对变量后重新提交即可。
+   - 在 `start_process` 首步自动走到 `assign` 触发不合规：本次发起整笔回滚，库里不留实例，只抛 `InputContractError`。
+
+**注意 `start_process` 与 `update_variables` 的差异**：`input` JSON Schema 默认 `additionalProperties` 为允许，
+所以 `start_process` 发起时多传 schema 没列出的业务键是放行的；但 `complete` 之外的运行期外部改值
+`update_variables` 还额外要求「键在已声明变量 ∪ input 属性 ∪ 既有键白名单里」且单次变更 ≤256KB（见第 7 章）。
+所有写入口共用「13 个保留标识符拒写」这条闸。
 
 schema 本身的字段就是标准 JSON Schema：`type: "object"`、`properties`
 （各字段 `type` / `enum` 等）、`required`（必填键列表）、`additionalProperties`

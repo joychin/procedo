@@ -1,19 +1,96 @@
-# 设计器后端参考示例（web）
+# 设计器后端参考示例（examples/web）
 
-设计器与审计面 FastAPI 后端，随 sdist 分发、不进 wheel。与 `designer/` 前端配套，定位为「可拷改的参考工程」：路由、草稿落盘、鉴权方式都按宿主需要改。
+给 `designer/` 三模式设计器前端（模型设计 | 流程设计 | 表单设计）配套的后端 FastAPI 工程。随源码包（sdist）分发、**不在 pip wheel 里**，定位是「可以拷进宿主改改的参考工程」——路由、文件目录解析、鉴权方式都可按你的项目定制。
 
-- 挂载到自己的引擎（推荐独立子应用，路由/state/错误处理器隔离在挂载子树内）：
-  `app.mount('/designer', create_designer_app(engine, definitions_dir=..., drafts_dir=...))`；
-  直接挂宿主 app 的旧形态：`register_designer_routes(app, engine, ...)`；独立起服务：`create_app()`。
-- 前端 `apiBase` 配挂载前缀（同域根路径留空；挂在 `/designer` 就传 `'/designer'`，实际请求 `/designer/api/...`）。
-- 草稿存储：文件型 `DraftStore`（`drafts.py`），根目录优先级 `drafts_dir` 参数 > `<definitions_dir>/.drafts` > 文件库同级 `.drafts` > 每实例临时目录；不写引擎表，发布成功即删草稿文件。
-- 表达式函数词汇：经 wheel `procedo.contrib.vocabulary`（`PROCEDO_VOCABULARY` 环境变量 / 显式 `vocabulary=` / 目录默认词汇）。
-- `/designer-lib`、`/designer-demo` 静态挂载：前端产物目录**显式**给（`designer_lib_dir=` 参数或 `PROCEDO_DESIGNER_LIB` 环境变量，指向 `npm run build:lib` 的 `designer/dist-lib` 或 sdist 内预构建产物）；不按文件位置猜仓库根，目录不存在直接报错。
-- 启动（仓库根）：`uv run uvicorn examples.web.app:app --port 8080`；要看 `/designer-demo` 加
-  `PROCEDO_DESIGNER_LIB=./designer/dist-lib`。
+前端组件用法、三模式职责、完整接口表与样式铁律见 [designer/README.md](../../designer/README.md)。
+
+## 1. 启动与挂载方式
+
+依赖：`pip install procedo fastapi "uvicorn[standard]"`（独立跑后台超时轮询再装 `procedo[jobs]`）。
+
+### 方式一：独立进程跑（最省事，适合本地画流程）
+
+```bash
+PROCEDO_DEFINITIONS_DIR=./examples PROCEDO_ORG=./examples/org.yaml \
+  uv run uvicorn examples.web.app:app --port 8901
+```
+
+然后前端开发模式（`cd designer && npm run dev`，页面在 `http://localhost:5173`）会自动把 `/api` 代理到 8901。`uvicorn` 导入的 `app` 对象是惰性创建的（`examples/web/app.py` 里的 `__getattr__`），import 模块本身不会立刻建库文件。
+
+### 方式二：挂进你自己的 FastAPI 应用（推荐用独立子应用）
+
+```python
+from examples.web.app import create_app, create_designer_app, register_designer_routes
+
+# 方式 A：独立子应用挂载（推荐）——路由、app.state、异常处理器都隔离在 /designer 子树内，
+# 不会覆盖宿主自己的错误处理或 state。
+designer_app = create_designer_app(
+    engine,
+    definitions_dir="./flows",
+    forms_dir="./flows/forms",
+    models_dir="./flows/models",
+)
+app.mount("/designer", designer_app)
+# 前端嵌入 mountProcedoDesigner(el, { apiBase: '/designer', ... })
+
+# 方式 B：直接挂到宿主 app 上（共用 app.state 和异常处理表）
+register_designer_routes(app, engine, definitions_dir="./flows")
+```
+
+精确函数签名（均已按源码核对）：
+
+- `create_app(db_file=None, *, definitions_dir=None, vocabulary=None, drafts_dir=None, forms_dir=None, models_dir=None, designer_lib_dir=None) -> FastAPI`：建一套完整独立 FastAPI（内部自建引擎，参数 `db_file` 是设计器会话库路径，不传默认内存 SQLite）。
+- `create_designer_app(engine, *, definitions_dir=None, vocabulary_source=None, drafts_dir=None, forms_dir=None, models_dir=None) -> FastAPI`：用传入的 `engine` 建独立子 FastAPI（注意参数名是 `vocabulary_source: str | None`，不是 `vocabulary`）。
+- `register_designer_routes(app, engine, *, definitions_dir=None, vocabulary_source=None, drafts_dir=None, forms_dir=None, models_dir=None) -> None`：把路由直接注册到给定的 FastAPI 上。
+
+前端 `apiBase` 记住是 **`/api` 之前的前缀**：独立跑同源填 `''`；挂在 `/designer` 下就传 `'/designer'`（前端会请求 `/designer/api/...`，**不要传 `/api`**）。
+
+## 2. 数据库边界：故意不碰宿主生产库
+
+- 设计器自己有一个会话引擎，默认是**进程内内存 SQLite**，里面只存发布到设计器会话库的流程版本和 `simulated=True` 的模拟实例记录，进程重启即消失。
+- **`PROCEDO_DB` 环境变量被本模块故意忽略**——设了也只会在启动时打一行 warning 提示，不会连上去写。这样设计是为了防止设计器的试跑/发布把用户的生产库搞乱。
+- 想保留设计器会话库数据用于排查时，显式设 **`PROCEDO_DESIGNER_DB=/独立路径.sqlite`** 指向一个与生产库分开的文件。
+
+## 3. 流程草稿、定义文件、表单、模型都存哪
+
+`examples/web` **不在内核数据库里建草稿表**，草稿和各类文档全部存磁盘 JSON 文件：
+
+| 数据 | 存哪 | 目录解析优先级 |
+|---|---|---|
+| 流程草稿 | `<drafts_root>/<code>.json`（`DraftStore` 写 `spec` + `layout` + `seq` 文件；发布到设计器会话库成功后删除该文件，下次新建草稿 `seq` 从 1 开始） | 显式 `drafts_dir` 参数 > `<definitions_dir>/.drafts` > 会话 SQLite 文件旁的 `.drafts` > 独立临时目录 |
+| 流程定义模板 JSON（文件模式） | `<definitions_dir>/*.json`（通过 `/api/files` 读写） | 由显式 `definitions_dir` 参数或环境变量 `PROCEDO_DEFINITIONS_DIR` 指定。保存前做装载与设计期校验（有 ERROR 不落盘）；原子写入；自动剥掉 `major` / `revision` / `status` / `version`（版本号交给 `procedo deploy` 判定） |
+| 表单记录（含编译产物 `compiled`） | `<forms_dir>/<code>.json` | 显式 `forms_dir` > `<definitions_dir>/forms/` > 会话库旁 `.forms` > 独立临时目录 |
+| 业务模型记录 | `<models_dir>/<code>.json` | 显式 `models_dir` > `<definitions_dir>/models/` > 会话库旁 `.models` > 独立临时目录 |
+
+> **只有配置了 `definitions_dir` 才会挂载 `/api/files*` 和场景文件接口**。没配 `definitions_dir` 时 `/api/files` 返回 404（并不是服务坏了），前端「打开流程」对话框走 `/api/definitions` 读写会话草稿和会话库。
+
+## 4. 环境变量一览
+
+| 环境变量 | 作用 | 默认行为 |
+|---|---|---|
+| `PROCEDO_DEFINITIONS_DIR` | 定义模板 JSON 所在目录（启用文件模式，额外挂出 `/api/files*` 与场景文件接口） | 不设置（非文件模式） |
+| `PROCEDO_ORG` | 组织目录 YAML 文件路径（装配组织目录与默认组织取人函数） | 不设置则无组织目录 |
+| `PROCEDO_SETUP` | 自定义扩展模块路径（可含 `nodes` / `org` / `vocabulary` / `handlers` 钩子） | 不设置 |
+| `PROCEDO_VOCABULARY` | 追加表达式函数工厂 `模块:工厂函数` | 不设置；优先级低于显式 `vocabulary` / `PROCEDO_SETUP` 的 `vocabulary` 钩子 |
+| `PROCEDO_CORS_ORIGINS` | 允许的跨域来源逗号清单（如 `http://localhost:5173`） | **不挂 CORS 中间件**（同源或 vite 代理不需要） |
+| `PROCEDO_JOBS` | 是否开启后台超时 Job 轮询 | **`off`（默认关闭）**；设为 `on` 开启（仍需装 `procedo[jobs]`） |
+| `PROCEDO_DESIGNER_DB` | 设计器会话库落盘路径 | 不设则内存 SQLite |
+| `PROCEDO_DB` | —— | **被忽略**（启动打 warning），防止误写宿主生产库 |
+| `PROCEDO_DESIGNER_LIB` | 前端嵌入产物目录（指向 `npm run build:lib` 生成的 `designer/dist-lib` 或 sdist 预构建目录） | 不设则不挂 `/designer-lib` 与 `/designer-demo`；目录不存在直接报错（不会静默猜路径） |
+
+独立进程内置路由前缀都是 `/api`；`/designer-lib`、`/designer-demo` 只有在提供了 `designer_lib_dir` 或 `PROCEDO_DESIGNER_LIB` 时才挂载。用 `create_app` / `create_designer_app` / `register_designer_routes` 自己传参时，目录参数优先于对应环境变量（或传给设计器的默认推导）。
+
+## 5. `/api` 接口面与测试
+
+- `/api` 路径清单由 `examples/web/tests/test_web_api_surface.py` 冻结：**基础 23 个路径（28 个 HTTP 操作）**，在配置 `definitions_dir` 时再加 **3 个路径（6 个操作）**（`/api/files`、`/api/files/{file_name}`、`/api/definitions/{code}/scenario`）。完整表格见 [designer/README.md](../../designer/README.md) 第六节。
+- 部署期扩展的 `procedo` API 兼容声明：本包在 `__init__.py` 里声明了 `REQUIRES_PROCEDO_API = "3.0"`，引擎 `API_VERSION` 升主版本时需同步。
+
+## ⚠️ 安全提醒
+
+设计器 API **没有登录和写权限校验**：只要能访问这些接口的人就能保存/删除流程文件、表单和模型，也能调用发布/模拟接口。`readonly` 只是前端隐藏编辑按钮的界面模式，后端写端点照样开放。嵌入生产环境时，请把 `/designer` 路由放在需要登录鉴权的网关/反向代理之后（或自己改写中间件拦截写请求）。
 
 ## 跑本示例测试
 
 ```bash
-uv run pytest examples/web/tests
+.venv/bin/pytest examples/web/tests      # 或 uv run pytest examples/web/tests
 ```

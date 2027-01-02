@@ -1,5 +1,9 @@
 # procedo 内核 v2 规划：内核内容与对外暴露面
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文是 2026-10-07 的立项调研与排期讨论稿（纯历史）。里面规划的模块边界、
+> 公开符号数、MCP 工具数、表结构后来经过多次重构与外移（如顶层 `invocation` 已删、REST 与 web 移到 `examples/`、
+> 草稿改文件存储、`wf_*` 表为 15 张、`API_VERSION="3.0"` / 107 符号）。本文不用于查当前实现，现行口径请看 `docs/manual/` 与 `docs/API.md`。
+
 > 2026-10-07 定稿讨论稿。依据：①对 Temporal / Zeebe(Camunda 8) / Camunda 7(Flowable) / LittleHorse 四引擎官方文档的内核概念与 API 调研；②procedo M0–M6 现有代码盘点；③已定架构决议（内核只管流转+真相、插件管业务形状、AI 站在注册表前、CEL/JSON Schema/SCIM 标准选型、快照原则）。
 
 ## 0. 一句话结论

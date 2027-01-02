@@ -54,9 +54,13 @@ PROCEDO_DB=postgresql+psycopg://user:pw@host/procedo uv run uvicorn examples.res
 | `tick` | 执行到期超时 Job（外部定时器形态） |
 | `retire <code>` / `purge <code> --force` | 定义退役 / 物理删除 |
 | `drift <目录>` | git 模板与库对账（未部署 / 库多余 / 库落后三张清单） |
-| `instance vars / vars-set / var-history` | 实例变量读 / 写 / 血缘 |
-| `task claimable <user> --org org.yaml` | 我可认领的候选待办 |
-| `message waiting` | 等待中的订阅反查 |
+| `instance start <code> --user <u> [--sync] [--vars '<json>']` / `instance result <iid>` | 发起实例（`--sync` 适合纯自动流程）/ 查状态与 `result` 信封（未完成为 `null`） |
+| `instance vars <iid> / vars-set / var-history` | 实例变量读 / 外部受控合并写（带白名单、类型、终态/`paused` 拦截）/ 血缘查询（均带 `--db`，默认 `./procedo.db`） |
+| `task claimable <user> --org org.yaml` / `task list [--assignee ...] [--flow-code ...] [--priority ...] [--due-before <ISO>]` | 我可认领的候选待办 / 按办理人、流程编码、优先级、到期上限查待办 |
+| `message waiting` | 等待中的消息订阅反查 |
+
+说明：上表各查库/写库命令都认 `--db`（默认当前工作目录 `procedo.db`，**不读 `PROCEDO_DB`**）；但 `validate`、`graph`、
+`demo`、`demo-full` 这类纯本地/内存命令不接 `--db`。跑 `procedo <命令> --help` 以 Typer 实际打印的参数为准。
 
 `drift` 值得一提：模板文件放 git 管理、部署进库，「两边谁多谁少」用它对账——
 CI 里跑一条，防止图纸漂移。
@@ -80,35 +84,73 @@ uv run uvicorn examples.rest.app:app --port 8902
 ```
 
 覆盖内核的查询与操作面：实例搜索与生命周期动作、任务办理、变量读写、
-消息、Job、故障单等三十余端点（清单见 `docs/API.md` 与 spec §12）。
-鉴权归宿主（`X-Procedo-Actor` 头带操作人身份）。
+消息、Job、故障单等共 **40 个路径模板（41 个 HTTP 操作）**（逐条清单见 `docs/API.md` 第 13 节，实时接口文档见服务的 `/docs`）。
+鉴权归宿主（`X-Procedo-Actor` 头带操作人身份；引擎和 REST 示例本身不校验「这个人是不是 assignee」，上生产前必须由宿主鉴权拦截）。
 
 **MCP**（契约核在 wheel `procedo.contrib.mcp`，stdio 壳示例在 `examples/mcp/server.py`）——AI 工具面，
-21 个工具让 AI 客户端驱动完整生命周期（部署、发起、办任务、暂停恢复、修故障）：
+21 个工具让 AI 客户端驱动完整生命周期（校验/部署、发起与查询、办理与驳回、消息与故障处置）：
 
 ```bash
-uv run python -m examples.mcp.server    # stdio 形态（源码/sdist 根目录）；PROCEDO_DB 同约定
+uv run python -m examples.mcp.server    # stdio 形态（源码/sdist 根目录）；读 PROCEDO_DB（缺省 ./procedo.db）与 PROCEDO_ORG
 ```
 
-工具分四域：定义域（校验 / 试跑 / 部署 / 对账）、实例域（发起 / 查询 /
-信号 / 变量）、任务域（待办 / 认领 / 办结 / 驳回）、故障域（故障单 / 处置）。
-写类工具的 actor 参数必填——AI 操作同样要归因。
+工具分域覆盖：定义（校验 / 模拟试跑 / 部署）、实例（发起 / 查询 / 变量）、任务（待办 / 认领 / 办结 / 驳回 / 撤回等）、
+消息与故障处置。写类工具的 actor 参数必填——AI 操作同样要归因。
 
 场景回归：`procedo scenario run <定义.json> <场景.json> [--deploy] [-v]`——
-退出码 0 全绿 / 1 断言失败 / 2 脚本或引擎错误（CI 直接据此判红绿）。
+退出码 0 全绿 / 非 0 失败（断言不过或脚本/引擎报错，CI 直接据此判红绿）。
+
+**重要前提：这条 CLI 跑的是不挂组织目录和词汇的裸引擎。** 读 `procedo/cli/scenario.py` 源码可见，
+它内部固定执行 `engine = ProcessEngine(EngineConfig(db_file=db))`——`--db` / `--deploy` / `--verbose` 之外没有挂
+`org` 或 `expression_functions` 的参数，运行前的预检也只拦 ERROR（`IssueLevel.ERROR`），因此 `manager_of`、
+`users_with_role` 这类函数报出的 `expression.function.unknown` **警告会被放行进运行**，随后在派工那一步抛
+`undeclared reference to 'manager_of'` 并停在失败步（退出码 1）。
+
+- **纯固定人名的定义、或假人演示流程**：直接用上面 CLI 最方便。
+- **正式流程（按组织规则找人）**：在项目里写一个小验收脚本，用配好组织与词汇的引擎调 `run_scenario`
+  （底层走 `start_simulation` 模拟实例，日常待办查询默认排除，不污染业务待办；传 `spec=` 字典时可直接跑未发布草稿，不依赖 `--deploy`）：
+
+  ```python
+  import json
+  from pathlib import Path
+  from procedo.api import run_scenario
+
+  spec = json.loads(Path("flows/expense.json").read_text(encoding="utf-8"))
+  script = json.loads(Path("flows/expense.scenario.json").read_text(encoding="utf-8"))
+  # engine 须已按 EngineConfig(org=org, expression_functions=cel_vocabulary(org)) 装配
+  report = run_scenario(engine, spec["code"], script, spec=spec)
+  assert report.ok, (report.final_state, report.assertions)
+  ```
+
+  剧本顶层务必显式写 `"start_user"`（组织里存在的真实发起人 id；省略时默认发起人不在组织里，按上级找人也会失败）。
+  `steps` 里的 `by` 直接写按规则预期应派到的人——剧本定位待办会按 `by` 匹配办理人/候选人，派错人剧本即红。
 
 ### 场景脚本长什么样
 
 一份脚本走一条业务路：`steps` 按动作推进，`assertions` 只断言用户看得见的事实
 （终态、已办行、变量、选中边、还停在哪）。完整示例见
-`examples/04_expense_scenario.json` 与 `examples/05_timeout_scenario.json`，最小形状：
+`examples/04_expense_scenario.json` 与 `examples/05_timeout_scenario.json`（两者配套 `04_expense_claim.json`，里面有
+`{"clock": {"advance_minutes": 2880}}` 虚拟推钟、`task` / `variable` / `visited` / `pending` 多种断言的真实写法）。
+除了任务步，步里也可以写等待假设 `{"wait": "<等待节点编码>", "result": "matched", "payload": {...}}`。
+注意场景脚本顶层不要从 `simulate` 照抄 `controls.decisions` 或 `controls.clock`——场景解析器会**显式报错**拒绝这两个键，
+任务决策写在 `steps` 的任务步里、推钟写进 `{"clock": ...}` 步里即可。
+下面这个最小例子已用 `procedo scenario run examples/01_simple_approval.json ... --deploy` 实测全绿
+（`01` 里只有 `manager`、`finance` 两个办理节点，两个都办完才到终态）：
 
 ```json
-{"name": "小额直通", "start_user": "u_zhang", "variables": {"amount": 20000},
- "steps": [
-   {"node": "submit", "by": "u_zhang", "action": "complete"},
-   {"node": "manager", "by": "u_manager", "action": "complete"}],
- "assertions": [{"type": "final_state", "equals": "completed"}]}
+{
+  "name": "最小串行审批场景",
+  "start_user": "u_zhang",
+  "variables": {},
+  "steps": [
+    {"node": "manager", "by": "u_manager", "action": "complete"},
+    {"node": "finance", "by": "u_finance", "action": "complete"}
+  ],
+  "assertions": [
+    {"type": "final_state", "equals": "completed"},
+    {"type": "pending", "empty": true}
+  ]
+}
 ```
 
 - `steps` 每步 `node` + `by` + `action`（`complete` / `reject` / …），可带 `comment` 与 `variables`；

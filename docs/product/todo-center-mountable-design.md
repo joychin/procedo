@@ -1,5 +1,12 @@
 # todo_center 可挂载化与 designer 后续集成设计（2027-01-01 拍板 A）
 
+> **阅读说明（2027-01-02 对照代码补注）**：本稿两批均已落地（E 路由单源 `procedo_host.py` 的 `build_router` +
+> H 页面壳 + `procedo_designer.py` 子应用挂载隔离），与现行代码骨架一致。后续又叠加了几项小增量，读正文时留意：
+> - 模板 `manifest.json` 版本后来从 `3` 一路升到 **`7`**（新增 `/m` 手机页 `mobile.{html,css,js}`、模型/表单目录与 `compiled` 消费、`?node=` 表单查询参数）。
+> - `mount_designer` 只有在后端注册函数与产物目录**都提供**时才返回配置并在详情页显示「查看流程图 ↗」；两者缺一时默认不显示。
+> - 脚手架模板 `/api/form-model` 支持 `?node=`（任务表单只认节点 `properties.form` 精确绑定，查不到回退宿主默认表单，不做模糊匹配）；
+>   详情接口是否消费设计器 `compiled` 在 todo_center 参考实现与脚手架模板中略有不同，精确差异见 `docs/manual/13-surrounding-assets.md`。
+
 > 状态：**已拍板（选项 A），两批均已落地（2027-01-01）**：首批 `todo_center` 可挂载化
 > （提交 `0ffa1b1`/`3ff5b7f`/`3fb4584`），第二批 `designer` 子应用挂载与详情跳转（本文件 §5）。
 > 范围归属：《本期建设边界》增补十五；周边交付总原则仍见 `surrounding-delivery-design.md`，

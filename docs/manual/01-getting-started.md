@@ -39,7 +39,7 @@ engine = ProcessEngine()
 ```
 
 `ProcessEngine` 不带参数时用内存 SQLite 数据库，构造时自动建表，进程结束数据即消失——
-适合试验和测试。要用文件库或 PostgreSQL，改 `EngineConfig` 即可（第 11 章细讲）。
+适合试验和测试。同一个引擎对象内部共享一条内存库连接，不会出现「第二个连接建出来是空库」；但**两个独立 `ProcessEngine()` 对象各自持有各自的内存库**，数据互不相通。要用文件库或 PostgreSQL，改 `EngineConfig` 即可（第 11 章细讲）。
 
 ### 第 2 步：部署流程定义
 
@@ -98,19 +98,27 @@ engine.close()
 ```
 
 实例状态变成 `completed`。`history.events` 回放整笔流程发生过的事件——
-从 `process_started` 到 `process_completed`，中间每个节点的进出、每个任务的
-创建与办结都有一条（真实输出节选）：
+从 `process_started` 到 `process_completed` 共 **14 条事件**（下面就是按上面代码真实跑出来的顺序和类型，
+仅把每条里较长的 `task_id` / `token_id` 等 id 字段用 `...` 省略掉）：
 
 ```text
-process_started  {'definition_code': 'simple_approval', 'major': 1, 'revision': 1, 'start_user': 'u_zhang', ...}
-node_entered     {'activity_code': 'start', ...}
-task_created     {'activity_code': 'manager', 'assignee': 'u_manager', 'task_type': 'approval', ...}
-task_completed   {'activity_code': 'manager', 'assignee': 'u_manager', 'actor': 'u_manager', 'outcome': 'agree', 'comment': '同意'}
-node_entered     {'activity_code': 'finance', ...}
-process_completed {'end_status': 'completed'}
+process_started    {'definition_code': 'simple_approval', 'major': 1, 'revision': 1, 'start_user': 'u_zhang', ...}
+node_entered       {'activity_code': 'start', ...}
+node_exited        {'activity_code': 'start', ...}
+node_entered       {'activity_code': 'manager', ...}
+task_created       {'activity_code': 'manager', 'assignee': 'u_manager', 'task_type': 'approval', ...}
+task_completed     {'activity_code': 'manager', 'assignee': 'u_manager', 'actor': 'u_manager', 'outcome': 'agree', 'comment': '同意', ...}
+node_exited        {'activity_code': 'manager', ...}
+node_entered       {'activity_code': 'finance', ...}
+task_created       {'activity_code': 'finance', 'assignee': 'u_finance', ...}
+task_completed     {'activity_code': 'finance', 'assignee': 'u_finance', 'actor': 'u_finance', 'outcome': 'agree', 'comment': '同意', ...}
+node_exited        {'activity_code': 'finance', ...}
+node_entered       {'activity_code': 'end', ...}
+process_completed  {'end_status': 'completed', 'result': {'outcome': 'success', 'code': '0', 'message': 'success', 'data': {}}}
+node_exited        {'activity_code': 'end', ...}
 ```
 
-事件是引擎对外通知的唯一通道（内核不做推送，消费方式见第 9 章）。
+outbox 事件表是引擎向外发**异步通知**的标准通道（直接调 Python API 拿返回值是同步方式；跨系统异步通知靠消费这张事件表，见第 9 章）。
 
 ## 不写代码先看看
 

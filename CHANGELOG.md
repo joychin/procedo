@@ -4,6 +4,33 @@
 
 ## 未发布
 
+> 以下汇总 `v0.6.0`（tag commit `5315252`，版本提交 `77859c6` 打在 tag 内）之后合入 `main` 的改动（`git log v0.6.0..HEAD` 共 21 个提交）。
+> 条目按**最终合并后的净效果**描述：中间批曾短暂加入、随后又被后续修正撤掉的实现（如表单字段写回流程的 `SyncFlowButton` / `flowSync.ts`）明确标出已移除，避免误导。此段所有改动均未发布，`API_VERSION="3.0"`、`procedo.api` 公开面 **107** 符号、Alembic 单 head `0013_instance_independent`（15 张 `wf_*` 表）均未变（模型/表单数据一律存 JSON 文件目录，不进运行时库）。
+
+- **模型设计第三模式与模型驱动（净效果，`253d328` + `587fda9`）**：
+  - 设计器顶部模式条定为 **模型设计｜流程设计｜表单设计**。业务模型是字段定义底座（字段编码/名称/类型/默认值/必填规则 + 4 个不可删系统字段 `isSystem`）；新增后端 `examples/web/model_routes.py` `/api/models` CRUD（落盘 `<definitions_dir>/models/<code>.json`，字段编码校验合法标识符且模型内唯一）。
+  - 流程挂在模型上：归属关系存在**模型记录的 `flows` 数组**（流程定义 `extra="forbid"`，不加根字段）；ProcessSettings 选所属模型即按模型字段生成流程变量（`form/data/modelVars.ts::variablesFromModelFields`：数值→number、逻辑→boolean、附件/子表/复选/多选→list、其余→string，系统字段不进、同名 sample 保留）；打开流程自动 `reconcileFlowVarsFromModel` 对账（不一致就地更新标 dirty 并 toast）。挂模型的流程只读展示「流程字段（来自模型）」chips，**移除手写流程变量编辑器与手动「同步模型字段」按钮**（未挂模型时才退回手写变量）；模型详情提供「新建流程（属于此模型）」一键建最简流程并挂模型。
+  - 表单属于模型（表单记录带 `model_code`）：表单设计器数据面板列出所属模型的字段，拖入/点击生成的控件以模型字段编码为绑定键，新拖入控件保存时写回模型；FormBindingCard「新建表单」自动归入流程已挂的模型。
+  - 字段流向最终定为**单向：模型 → 表单 / 流程**。中间批（`6961ce2`）加的「表单字段写回流程变量」按钮 `SyncFlowButton`、`flowSync.ts`、`appendFlowVariables` / `refreshFlowVars` 已在 `587fda9` **删除**；表单头部改为「模型 · XX」chip 跳转模型设计。旧表单 `flow_code` 运行时绑定与未挂模型流程的手写变量仅为兼容保留。
+
+- **表单设计器并入、运行时产物与版本管理（`97c1c42` / `393e005` / `6961ce2` 保留部分 / `d90ff2d` / `7a51f56`）**：
+  - 表单设计器 React 版整树迁入 `designer/src/form/`（不引入 react-router / idb-keyval / html-to-image；vite/tsconfig `'@'` 别名指向该子树；双面板常驻 CSS 切换模式）；节点绑定表单通过扩展字段 `properties.form`（`start` / `user_task` 属性面板 `FormBindingCard`：下拉选 / 一键新建 / 跳设计），**内核定义模型零改动**。
+  - 纯函数 `designer/src/form/features/form-designer/runtime/compileForm.ts`（`compileForm(doc, schemaFields?)`）把表单文档编译成 `input`（JSON Schema）+ `form_layout` v1：单选/下拉统一落 `select`（PUIForm 词表虽有 `radio` 但无渲染分支，落 `radio` 会退化成纯文本）；无 widget 实现的控件跳过并产诊断；条件必填只告警不进 `input.required`；`span` 取控件 `options.span` 缺省回落 PUIForm `defaultSpan`；分组标题切 sections。字段级规则接通：模型字段的静态必填与控件级必填或合并进 `input.required`，默认值控件级优先、回落模型字段默认（`rules.ts` / `runtimeStore.verify` 在预览中显示红星并在提交时报「此项为必填项」）。
+  - 表单记录新增 `model_code` 与 `compiled` 字段（`form_routes._RECORD_KEYS` 放行并校验形状）；模型字段变更会 `recompileModelForms` **级联重算该模型下所有表单 `compiled` 并落盘**（修「改了字段必填，别的表单没重存就不生效」）；新端点 `GET /api/forms/{code}/runtime`（契约冻结清单 +1，无 `compiled` 返回 404 提示先保存）；「查看 DSL」抽屉加「运行时产物」页签。
+  - 发布弹窗可填版本备注（≤100 字 → `history[].remarks`）；`VersionsDrawer` 版本历史列表 + 只读预览（`roundTripDoc` + `RuntimeForm`）+「恢复为草稿」（写回草稿并重算 `compiled`，不动历史发布快照）。
+  - 运行时消费设计器表单：待办中心发起 `/api/form-model` 与详情 `/api/instance-detail/{id}`（input 补宿主业务字段 `reject_reason`）优先消费 `flow_code` 匹配、带 `compiled` 且 `updated_at` 最新的表单，无产物回退硬编码表单；脚手架模板 `/api/form-model` 增加 `?node=` 参数按节点 `properties.form` 精确查绑定表单（查不到才回退宿主默认表单契约），模板 manifest 版本 `6 → 7`。
+
+- **设计器可用性、面板白名单与样式修复（`0f30391` / `459e0b0` / `981a478` / `6ea1310` / `587fda9`）**：
+  - 左侧面板页签顺序改为**控件在前、字段在后**。内置控件面板走白名单 `BASIC_PALETTE_TYPES`（`designer/src/form/spec/index.ts` 的 `Set`，共 **19** 个：13 种基础控件 + 6 种布局控件，`paletteGroups` 只返回「基础控件」「布局控件」两组）——原版导出 46 种里地图/图片/手写签名/选人/关联表单等只有占位壳、运行时未实现的控件不再出现在内置组里；`spec/form-palette.json` 导出资产保持原样，旧表单已放的控件照常加载/渲染/编辑（守卫 `spec/palette.test.ts`）。`PalettePanel` 另用 `listControlPlugins()` 把注册的示例插件控件按各自插件分组追加显示。
+  - 可用性与术语：未使用模型字段单击直接加绑定控件到画布末尾、已使用单击选中画布控件；界面「数据项」统一改称「字段」（含 `terminology.ts` 覆盖属性面板标签与弹窗标题，不改 spec 资产）；模型字段「必填」一键 Switch（写 `requiredFormula: 'true'`/清空，系统字段不给开关）；`sessionMemory.ts` 刷新后恢复当前 shell 模式与打开对象（localStorage，深链优先、readonly 嵌入不参与）；页面标题「procedo · 设计器」、流程空态修正与多余空 topbar 去掉。
+  - 样式注入两条修复：① `index.css` 在 `main.tsx` / `embed.tsx` **最先 import**（修全局重置后注入压掉 `.fd-item` 等表单样式）；② 通配 `margin:0; padding:0` 归零从 `.procedo-designer *` 收缩到流程画布子树 `.procedo-designer.designer, .procedo-designer.designer *`（修压掉 antd `:where()` 按钮/表格样式），`box-sizing` 保留通用。`ConfigProvider` theme 补齐 PUI 品牌与语义色（品牌 `#1456f0` 等），`button.autoInsertSpace: false` 去掉「刷 新」中间空格。
+
+- **引擎测试方法论第二批与对抗探索缺陷修复（`7a2d372`，已含于下方既有条目）**：见下方「结构矩阵清零」条目；当前变异探针清单经 `scripts/mutation_probe.py list` 实测为 **56 条**（F1–F12 等）。结构矩阵 56 格全清零、节点×事件 40 点与 service 策略 16 组合此前已覆盖。
+
+- **AI 接入 Skill 完善与资产获取通道（`33637d3` / `9ff4422` / `fa7a7c9`）**：
+  - Skill 强调接入前先与用户确认**基于什么组织架构与找人规则**，全程对用户讲大白话（文内新增「对人说话的规矩」禁词表）；随技能目录分发 `references/engine-mechanics.md`（给 agent 的引擎机制速查与术语翻译规则）与 `icon.png`（Skill 名仍为 `approval-workflow`）。
+  - 大陆网络资产获取：`assets fetch` 补 `--index-url` 指定 PyPI 索引提示，接入引导补 Gitee 镜像 `https://gitee.com/teemo/procedo` 克隆通道；「发版后同步 Gitee 镜像（main 与 tags 一并推）」写入 `AGENTS.md` 协作纪律。
+
 - **AI 接入 Skill 更名为 `approval-workflow`（2027-01-02，未发版）**：Skill 名与目录由 `procedo-integration`（`skills/procedo-integration/`）改为 `approval-workflow`（`skills/approval-workflow/`），直接点明「给应用加审批工作流」的用途；frontmatter `description` 补「审批工作流 / 工作流」触发词，正文与指引内容不变。注意：0.6.0 及更早 sdist 中路径仍是 `skills/procedo-integration/SKILL.md`。
 
 - **表单设计器控件面板瘦身（2027-01-02，未发版）**：左侧「控件」面板只保留真正实现的基础控件（单行文本、长文本、日期、数值、单选框、复选框、下拉单选框、逻辑、附件、超链接、下拉多选框、电话、时间）与布局控件（分组标题、子表、描述说明、分割线、容器、标签页），外加 4 个示例扩展控件；原版导出的地图定位/图片/手写签名/选人/关联表单/计算公式/关联查询/单据号/按钮/OCR/电子签章/AI/系统字段/网页嵌入等只有占位壳子、运行时没实现，不再出现在面板里。`spec/form-palette.json` 保持导出资产原样，旧表单里已有的这些控件仍照常加载/渲染/编辑（向后兼容）；新增守卫 `designer/src/form/spec/palette.test.ts`。

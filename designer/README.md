@@ -1,249 +1,181 @@
-# procedo Designer(模型 + 流程 + 表单设计器)
+# procedo Designer（模型 / 流程 / 表单三模式设计器）
 
-React + TypeScript 实现的 procedo 设计界面,**模型 / 流程 / 表单三模式**(统一外壳,一个页面一支品牌;
-模式条按 模型设计 → 流程设计 → 表单设计 排——模型是底座):
+React + TypeScript + Vite 写的设计界面，一个页面里按顺序排三个模式：**模型设计 ｜ 流程设计 ｜ 表单设计**。
 
-- **模型设计**(2027-01-01 第五批)——业务对象 + 字段定义:字段在模型上定义一次(编码/名称/类型/
-  默认值/必填/校验规则,系统字段不可删);表单属于模型(数据项面板列模型字段、控件绑模型字段编码、
-  画布新拖的字段保存时写回模型);流程挂在模型上(模型字段可同步成流程变量)。
-  对齐飞书 aPaaS 的数据表与业务模型;落 `/api/models`(`<definitions_dir>/models/`)。
+- **模型设计**：先定义「业务对象有哪些字段」（比如请假单的 `days` 数值、`reason` 文本），字段编码、名称、类型、默认值、必填规则都记在模型里，外加 4 个不可删的系统字段（`isSystem`）。流程和表单都挂在这个模型上。
+- **流程设计**（React Flow 画布）：画流程节点和连线、配条件公式、配表单绑定、看校验结果、做路由预演 / 整图模拟 / 场景回归。它定位是「让人和 AI 都能看懂并检查流程、能改图也能改 JSON 的地方」。
+- **表单设计**：拖控件画表单（基础输入控件、布局容器、字段规则、条件显隐/必填、预览、自定义 CSS、发布版本管理），并把表单**编译成引擎前端能直接渲染的运行时产物**（`input` JSON Schema + `form_layout`）。
 
-- **流程设计**(React Flow)——定位(2026-10-16 拍板)＝**流程的信任面**:
-  ① **可视化检视**——AI 能审,人看一眼仍不可替代;② **调整编辑**——不是主战场,保留全套能力;
-  ③ **模拟测试**——发布前拿证据(路由预演/整图模拟,补全计划见 `docs/product/designer-simulation-plan.md`)。
-  画布仍是 **Spec(模板 JSON)的编辑视图**,与 CLI / API / AI 写路径等价。
-- **表单设计**(2027-01-01 自表单设计器 React 重写版整体迁移,见
-  `docs/product/designer-form-integration.md`)——基础控件 + 布局控件、嵌套布局(容器/标签页/子表)、
-  属性面板、显示/必填/只读/校验规则、可交互预览、自定义 CSS、控件插件、表单 DSL(发布物)。
-  控件面板只开放真正实现的基础控件(见「表单设计器」节);原版里只有占位壳子的控件不开放,
-  旧表单里已有的照常渲染/编辑。表单文档不是引擎语义:引擎三边界只认 `definition.input`
-  (ui-system-design §6 表单双层模型), 表单经节点扩展字段 `properties.form` 被流程引用,
-  文档落 `/api/forms`。
+**核心规则只有一句话：模型是字段的根，字段只从模型单向流向流程和表单（模型 → 流程变量 / 表单字段），不做表单往流程里反向写变量的功能。**
 
-两模式共享同一品牌条与运行形态;双面板都保持挂载、切走时隐藏——流程画布的缩放/撤销
-历史与表单草稿互不干扰。只读审计嵌入(readonly)没有表单模式。
+两个模式面板始终同时挂载、切走时只隐藏不销毁——流程画布的缩放、撤销栈和表单草稿互不丢失。刷新浏览器会恢复上次打开的三种模式之一和打开的对象（`src/sessionMemory.ts` 存 localStorage；带 `?code=` 深链或只读嵌入时不参与自动恢复）。只读模式（`readonly`）只保留流程查看，不显示表单设计。
 
-## 架构原则
+## 一、怎么跑起来
 
-```
-┌──────────────┐  PUT/POST(JSON)   ┌───────────────────┐   四服务    ┌────────────┐
-│  designer/   │ ────────────────→ │ examples/web      │ ─────────→ │  引擎内核   │
-│  React Flow  │ ←──────────────── │ (薄 FastAPI 传输层)│            │ repository  │
-│  纯视图+编辑  │  JSON(Spec/Issues)│ 无业务逻辑         │            │ validate…   │
-└──────────────┘                   └───────────────────┘            └────────────┘
-```
-
-- **Spec 唯一事实源**:画布、属性表单、Spec JSON Tab 全部读写同一份定义;布局坐标与
-  语义内容分离存储(草稿表独立 layout 列,发布内容仍携带画布坐标)
-- **schema 驱动表单**:属性面板由各 `*Spec` 的 pydantic JSON Schema(`/api/node-kinds`)递归生成;引擎新增字段/节点类型,前端零代码跟进。取人与动作字段
-  挂 datalist 建议(handler 名录/目录用户与组引用,`/api/handlers` + `/api/directory/summary`)。
-- **registry 驱动调色板**:节点类型元数据(name/icon/category/palette)来自 `NodeRegistry.register(..., ui={...})`。
-- **出错连线与出错处理(2026-12-30)**:连线表单可把一条线标成「出错连线」(`trigger: error`,红色虚线——只在源节点出错并被接住时走,条件位词汇切到 `error.*`);服务任务/子流程的「出错处理」分组配 `on_error` 与 `error_mappings`;场景脚本的 `controls.stubs` 支持 `{"$error": {...}}` 故障注入(与选路断言配合验兜底分支;Python `simulate` 报告列 `errors_handled`)。
-- **校验闭环**:编辑后防抖调用 `POST /api/validate`(引擎侧 `repository.validate`),错误定位到节点/连线,ERROR 级问题阻塞发布。
-- **生命周期**:草稿(可变)→ 发布(不可变,`assert_valid` 强制校验);运行中实例绑版本,编辑已发布定义自动产生新草稿版本。
-
-## 启动(开发模式)
+### 开发模式（两个终端）
 
 ```bash
-# 1. 后端 API(仓库根目录;不连任何用户数据库——见下)
-PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn examples.web.app:app --port 8901
+# 终端 1：设计器后端（仓库根目录执行；不在仓库根生成任何数据库文件）
+PROCEDO_DEFINITIONS_DIR=./examples PROCEDO_ORG=./examples/org.yaml \
+  uv run uvicorn examples.web.app:app --port 8901
+# 若直接跑 ./.venv/bin/python 环境，等价命令：
+# PROCEDO_DEFINITIONS_DIR=./examples PROCEDO_ORG=./examples/org.yaml \
+#   .venv/bin/uvicorn examples.web.app:app --port 8901
 
-# 2. 前端(本目录)
-npm install
-npm run dev        # http://localhost:5173,/api 代理到 8901
+# 终端 2：设计器前端（designer/ 目录）
+npm ci
+npm run dev        # 打开 http://localhost:5173（vite 只监听 ::1，用 localhost 别用 127.0.0.1；/api 自动代理到 8901）
 ```
 
-### 自定义扩展(取人函数/handler/节点类型)带进设计器进程
-
-设计器是**独立进程**。宿主的扩展全住在宿主 Python 代码里——不带进来,用了自定义
-取人函数的流程连模拟都跑不起来(求值报未声明函数)。原则:**扩展跟着引擎走,
-不跟着面走**。
-
-**宿主挂载(推荐,零配置)**——自己装配好引擎,挂上独立子应用,函数/handler/自定义节点
-全跟引擎来,且设计器的路由 / `app.state` / `ProcedoError` 处理器都隔离在 `/designer`
-子树内,不覆盖宿主自己的错误映射与 state:
-
-```python
-# 设计器后端为示例工程（不在 wheel），拷入宿主后按实际包路径导入
-from examples.web.app import create_designer_app
-
-designer_app = create_designer_app(engine, definitions_dir=...)  # 独立子 FastAPI
-app.mount('/designer', designer_app)                             # 前端 apiBase 传 '/designer'
-```
-
-注意:模拟实例会写传入引擎的库(simulated 隔离);CORS/鉴权/生命周期归宿主。
-`readonly` 只是前端的 UI 模式——设计器 API 的写端点零鉴权，凭据与拦截归宿主网关。
-
-**独立进程**——`PROCEDO_SETUP=模块` 一次配齐四钩子(全可选):
-
-```python
-# myapp/designer_setup.py
-def nodes(registry): ...        # registry.register(kind, spec, ui=...) 自定义节点
-def vocabulary(org): ...        # 返回 ExpressionFunctions(取人/谓词函数)
-def handlers(engine): ...       # engine.register_handler(name, fn)
-```
+### 测试与构建命令
 
 ```bash
-PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
-  PROCEDO_DEFINITIONS_DIR=./examples uv run uvicorn examples.web.app:app
+npm run test        # vitest 单元测试（jsdom 环境，覆盖 src/ 下所有 *.test.ts/tsx）
+npm run build       # tsc 类型检查 + vite 应用打包
+npm run build:lib   # 构建可嵌入产物到 dist-lib/（procedo-designer.es.js + procedo-designer.css）
 ```
 
-词汇优先级:显式参数 > `setup.vocabulary` > `PROCEDO_VOCABULARY`(便捷子集,仅函数)
+`dist-lib/` 不进 git；打 sdist 时仓库的 `hatch_sdist_hook` 会现场执行 `build:lib` 把产物塞进 sdist（守卫测试 `tests/test_sdist_contents.py`）。宿主在线取用 `dist-lib` 或从源码 `npm run build:lib` 构建均可。
 
-跨域（默认不挂 CORS——开发走 vite 代理、lib 嵌入同源；需要跨域的宿主显式给
-`PROCEDO_CORS_ORIGINS=逗号清单`，'*' 恢复旧行为但注意文件写面暴露）
-> 配了组织目录时 `contrib.cel_vocabulary`。REST 独立进程(`contrib/rest`)同走
-同一装配——`PROCEDO_SETUP` 对 /v2 面同样生效。
+## 二、三种模式的职责和互相关系
 
-**目录自动下发**:装配的表达式函数从签名推导目录条目(`/api/catalog`),连线条件
-编辑器的点选列表自动出现宿主函数(带中文标签与签名)——编辑器与校验器看同一个
-世界;位点按返回类型推导(取人族→取人位,谓词→条件/出口位,值类型→任意位)。
+### 1. 模型设计（`src/ModelMode.tsx`）
 
-**当前进程认识哪些函数**在首页与 `/api/runtime` 的 `vocabulary_functions` 里直接列出来——
-没装配时会明确说「用了 manager_of 等取人词汇的流程跑不起来」,不会让人对着
-「取人公式求值失败」自己猜。设计器不会偷偷补一套标准词汇:生产没注册的函数在这里也不装,
-否则会出现「设计器绿、线上挂」。
+- 左边是模型列表，右边是模型详情（字段表 + 关联表单列表 + 挂靠流程列表）。
+- 新建模型自动带 4 个系统字段；业务字段可新增/编辑编码、名称、类型、默认值、必填（字段表上有「必填」一键 Switch，系统字段不给开关）、校验规则。
+- **模型字段改必填/规则后，会自动重算这个模型名下所有表单的运行时产物（`recompileModelForms`）并写回磁盘**——不会出现「模型上改了必填，别的表单没重新保存就不生效」。
+- 详情页点「新建流程（属于此模型）」会：建一份最简流程 JSON → 把流程 code 加进模型记录的 `flows` 数组 → 切到流程设计打开它并自动按模型字段填好流程变量。
+- 模型保存接口 `PUT /api/models/{code}` 校验：字段编码是合法 Python 标识符、模型内不重复、`code` 与路径一致；数据落盘在 `<models_dir>/<code>.json`（默认 `<definitions_dir>/models/`）。
 
-模拟时可指定**发起人**(`start_user`):`initiator` 是取人公式最常用的输入,
-缺省 `simulator` 不在组织目录里,`manager_of(initiator)` 会解析空——那时指定真实用户才能验通。
+### 2. 流程设计（React Flow）
 
-### 设计器不碰用户数据库
+- **字段来自模型**：在右侧流程设置里选「所属模型」后，系统按模型字段自动生成流程变量（`form/data/modelVars.ts::variablesFromModelFields` 的类型映射：数值 → `number`，逻辑 → `boolean`，附件 / 子表 / 复选框 / 下拉多选 → `list`，其余 → `string`；系统字段不进流程变量，同名变量的 `sample` 值保留）。
+  - 流程挂在哪个模型下，记在**模型记录的 `flows` 数组**里（流程定义本身 `extra="forbid"`，根上不加自定义字段）。
+  - 挂模型的流程在流程设置里展示「流程字段（来自模型）」**只读标签**，不提供手写流程变量编辑框；没挂模型的流程才允许手写变量。每次打开挂模型的流程会自动做一次字段对账（`reconcileFlowVarsFromModel`，不一致时更新并提示未保存）。
+- **绑定表单**：`start` / `user_task` 节点右侧有「表单」卡片（`FormBindingCard`），把表单编码写进节点 `properties.form`（引擎内核不认这个字段、也不用改内核代码，是给待办中心/宿主取表单用的约定）。可下拉选已有表单、一键新建（自动归到当前流程的模型）、或点「设计表单」跳到表单模式。
+- 画布编辑细节（插节点到线中间、拖线到空白快捷建节点、改接连线端点、自动磁吸对齐、蛇形整理布局、撤销重做、右键菜单、出错连线 `trigger: error`）见源码 `src/components/` 与 `src/store.ts`。出错处理 `on_error` 仅服务任务与子流程支持，`retry`（当场重试）仅服务任务支持。
+- **试跑与模拟**：
+  - 路由预演（dry-run）、整图模拟（simulate）和场景回归（scenario）可以选发起人 `start_user`——**强烈建议选一个组织目录里真实存在的用户**（默认 `simulator` 不在组织目录里，条件或取人公式里写 `manager_of(initiator)` 会取不到人）。
+  - 模拟在服务任务上是「桩」（默认按配置返回结果，不执行你注册的真实 Python handler），可以注入错误测 `on_error` 分支。
 
-设计器自己的引擎是一份**进程内临时库**(内存 SQLite),只装本次会话的模拟/场景执行痕迹,
-进程退出即消失。`PROCEDO_DB`(宿主的运行时库)被**有意忽略**——设了会在启动时打一行提示。
-需要留存会话痕迹时才用 `PROCEDO_DESIGNER_DB` 指向一个与生产库**物理分开**的专用临时库。
+### 3. 表单设计（`src/form/` 子树）
 
-定义的事实源有两种:
+- **字段面板**：页签顺序是「控件」在前、「字段」在后。绑定模型的表单，「字段」页列出所属模型的字段；没放过的字段**单击一下就加到画布末尾**，已经放过的字段单击是选中画布上的控件（也可拖拽摆放）。
+- **控件面板白名单**（`designer/src/form/spec/index.ts` 的 `BASIC_PALETTE_TYPES`）：只放 **19 个真正实现的内置控件**——
+  - 基础控件（13）：单行文本、长文本、日期、数值、单选框、复选框、下拉单选框、逻辑、附件、超链接、下拉多选框、电话、时间；
+  - 布局控件（6）：分组标题、子表、描述说明、分割线、容器、标签页。
+  - 原版导出的另外 27 种（地图定位/图片/手写签名/选人/关联表单/计算公式/关联查询/单据号/按钮/OCR/电子签章/AI/系统字段/网页嵌入等）只有占位壳、运行时渲染不了，所以不再出现在面板里。`spec/form-palette.json` 原始资产保持不动；旧表单里已经放了这些控件的，打开后照常显示和编辑。
+  - 另外面板会追加展示通过插件注册表注册的 **4 个示例插件控件**（星级评分、金额输入、标签多选、说明文本块，见 `src/form/features/form-designer/plugins/demo/index.tsx`），用来演示扩展控件怎么写。
+- **术语**：界面文案统一叫「字段」（原来叫「数据项」，属性面板标签由 `ui/property/terminology.ts` 的 `relabel` 统一替换显示文案，底层 spec 资产不动）。
+- **运行时产物编译**（`runtime/compileForm.ts` 的纯函数 `compileForm(doc, schemaFields?)`）：
+  - 输出 `input`（JSON Schema）和 `form_layout`（v1，交给 PUIForm 渲染）。保存/发布表单时写进表单记录的 `compiled` 字段。
+  - **映射注意**：`单选框` 和 `下拉单选框` 都编译成 `select`（PUIForm 词表虽有 `radio`，但渲染器没有 radio 分支，落 `radio` 会显示成纯文本）；没有对应 widget 的控件不进产物并生成诊断说明；条件必填只给告警、不写进 `input.required`；模型字段的静态必填和控件必填合并进 `input.required`；默认值控件优先、模型字段默认值兜底；`span` 取控件 `options.span`，没设置用 PUIForm 默认 span；分组标题把表单切成 sections。
+  - 「查看 DSL」抽屉里有一个「运行时产物」页签，实时显示编译结果和诊断信息。
+- **版本管理**：点「发布」弹确认框，可填 ≤100 字的版本备注（存进 `history[].remarks`）。头部「版本历史」抽屉（`VersionsDrawer`）能列出历次发布快照、只读预览任意一版、以及「恢复为草稿」（把那一版复制回当前草稿并重算 `compiled`，原来的历史发布记录不动）。
+- 持久化全部走后端 `/api/forms` 接口（文件 JSON），不用浏览器 IndexedDB。
 
-| | 无 `PROCEDO_DEFINITIONS_DIR` | 有 `PROCEDO_DEFINITIONS_DIR` |
+## 三、样式与主题：两条铁律（改坏了用户肉眼立刻可见）
+
+1. **`index.css` 必须最先 import**：`src/main.tsx` 和 `src/embed.tsx` 里 `import './index.css'` 都写在 `import App ...` **之前**。因为 CSS 后加载的同优先级规则会覆盖先加载的——如果把 `index.css` 挪到 App 后面，里面的全局样式会盖掉 `form-designer.css` 的 `.fd-item` 内边距等表单样式。仓库的 CSS 作用域守卫只扫 `index.css` 文本，管不到 import 顺序，改入口文件时务必手动检查。
+2. **通配 margin/padding 归零只限流程画布子树**：`index.css` 里 `margin: 0; padding: 0` 的选择器必须是 `.procedo-designer.designer, .procedo-designer.designer *`（流程画布根同时挂 `designer` 和 `procedo-designer` 两个类）。**不要加回 `.procedo-designer *`**——那会用更高优先级把 antd 的按钮内边距、表格行高（antd v5 用低优先级 `:where()` 选择器）压坏，列表和按钮看起来就会错位变形。`box-sizing` 可以全局设。
+3. 主题 token 对齐 PUI（`src/App.tsx` 的 antd `ConfigProvider` theme）：品牌主色 `#1456f0`（hover `#0f49d1`、active `#0c3da8`），成功/警告/失败 `#2ea121` / `#ff8800` / `#f54a45`，字号 13px，圆角 6px，控件高 32px，表格表头底色 `#f8f9fa`；按钮设 `autoInsertSpace: false`（防止「刷新」被渲染成「刷 新」）。
+
+## 四、后端数据存哪、不碰用户什么
+
+设计器后端是参考工程 `examples/web`（随 sdist 分发，不在 pip wheel 里）。**设计器有自己的会话引擎，不连宿主的业务生产库**：
+
+- 会话引擎默认是**进程内内存 SQLite**，`PROCEDO_DB` 环境变量被**故意忽略**（设了只会启动时打一行 warning）。需要把设计器会话库落盘留存时，设 `PROCEDO_DESIGNER_DB=/独立路径.sqlite`。
+- 会话引擎里保存的是「发布到设计器会话库的版本」和带 `simulated=True` 的模拟实例记录（日常任务查询默认排除模拟实例）。它们**不会出现在用户的业务库里**。
+
+**草稿、定义、表单、模型怎么存：**
+
+| 数据 | 存哪 | 落盘位置与规则 |
 |---|---|---|
-| 打开对话框列什么 | 本会话打开过的定义 | 目录里的 `*.json` |
-| 保存写到哪 | 会话临时库(关掉即失) | **写回那个 JSON 文件**(git 立刻可见) |
-| 发布按钮 | 有(写会话库,不影响生产) | **没有**——进生产是 CI/CD 的 `procedo deploy` |
-| 适用 | 临时试画一份图 | 日常开发 |
+| 流程草稿（未发布编辑稿） | `DraftStore`（`examples/web/drafts.py`）写的 **JSON 文件**（`<code>.json`，内含 `spec` + `layout` + `seq`），**不是数据库表** | 目录优先级：显式 `drafts_dir` > `<definitions_dir>/.drafts` > 会话库同目录 `.drafts` > 独立临时目录。发布到设计器会话库成功后草稿文件删除，下次草稿 `seq` 从 1 重算 |
+| 流程定义文件（文件模式） | `<definitions_dir>/*.json` | 保存前先过引擎装载和设计期校验（带病不落盘）；原子写入；保存时剥掉 `major` / `revision` / `status` / `version`（版本号由 `deploy` 判定，写回文件只会制造 git diff 噪音）。文件模式下前端**不显示「发布到库」按钮**——进生产走 CI/CD 的 `procedo deploy` |
+| 表单记录 | `<forms_dir>/<code>.json` | 含草稿、发布历史 `history`、`model_code`、`flow_code`（兼容旧表单）与编译产物 `compiled`；目录解析：显式 `forms_dir` > `<definitions_dir>/forms/` > 库同级 `.forms` > 独立临时目录 |
+| 业务模型记录 | `<models_dir>/<code>.json` | 目录解析同构（显式 `models_dir` > `<definitions_dir>/models/` > 库同级 `.models` > 独立临时目录） |
 
-文件形态的三条纪律:写入前过装载与设计期校验(带病不落盘);同一 `code` 只能有一份文件;
-落盘内容剥掉 `major/revision/status/version`(版本号由 deploy 判定,写进文件只是 git diff 噪音)。
+打开本地 JSON 文件（从选择框选、拖进画布、粘贴 JSON 文本）只在前端内存里看，不落盘不进目录，适合临时评审别人的流程图；后两种方式兼容屏蔽系统文件选择器的嵌入式 webview。
 
-### 只有一个页面:设计器
+## 五、把自定义函数、handler、组织目录带进设计器
 
-没有独立的定义列表页——设计器常驻,未打开流程时画布区是空态,「打开流程」按钮弹出选择框
-(列目录文件/会话内定义 + 新建 + 打开本地文件)。列表页在开发态只是把 IDE 已有的文件树再列一遍,
-不回答任何判断性问题;打开动作收进设计器后,首屏就是干活的地方。
+如果你的流程公式里写了 `manager_of(initiator)` 或调了自定义取人函数，设计器进程必须也认识这些函数，否则校验/预演/模拟会报「未声明函数」。
 
-**打开本地文件**不落库也不进目录,适合 review 别人提的图纸;该会话保存即下载(没有其他落盘通道)。
-三条打开路径按环境选:文件选择器(独立浏览器)、**整页拖入**(把 .json 拖到空态区)、
-**粘贴 JSON 文本**(对话框内)。后两条是为嵌入型 webview 准备的——这类环境会屏蔽系统文件选择器,
-点击选择文件既不开窗也无回调,用户只看到宿主报「无法加载」。
+**方式 A：挂进你自己的 FastAPI（推荐）**——你自己 `ProcessEngine` 上注册好的函数、handler、组织目录直接生效，且子应用的路由、`app.state`、异常处理完全隔离在 `/designer` 下，不会覆盖宿主自己的错误处理：
 
-## 画布交互
+```python
+from examples.web.app import create_designer_app, register_designer_routes
 
-- **加节点**:把左侧调色板项**拖进画布**(以光标为中心落下,画布出现可放置光晕),或直接点击(放在图最右侧)
-- **插节点到线中间**:把左侧调色板的节点**拖到连线上**(视觉上落在线上即可,悬停时该线高亮),松手拆线重连(原线一分为二,条件/默认标记随前段走)。仅面板拖入支持 —— 画布节点拖动是纯移动,不会改写拓扑
-- **拖拽聚焦**:拖动节点时其余元素自动压暗,只突出被拖节点与它的连线,落点一目了然(节点拖动不触发画布自动平移,需平移用滚轮/空格拖)
-- **连线**(两种等价方式):从节点右侧**出线口拖到**目标节点(**拖到节点身上即可**,无需瞄准端口;连接线为品牌色流动虚线);或先点出线口、再点目标节点;**Esc 取消**拉线。**拖线中所有节点显示虚线环**提示可放置
-- **快捷新建**:从出线口**拖线到空白处松手**,弹出节点类型菜单,点选即在该处建节点并自动连线(n8n/Dify 模式);Esc 或点空白取消
-- **连线容错**:非法连接实时禁止(end 不可出线 / start 不可入线 / 自环),重复连线给出提示而非静默
-- **边改道**:点选连线后**直接抓线身拖到目标节点松手**即改接箭头端(要改起点用起点侧拖点;重复/非法目标被拦截,Esc 取消,落在空白处会提示取消)。两端也有「起点/终点」大拖点,多条线连入/连出同一节点时自动上下错开;拖动悬停到候选节点会**绿色描边**,一眼看清落点
-- **调整位置**:直接拖动节点(拖拽期间自动校验不会使节点回弹);**接近其他节点的中心/边缘时自动磁吸对齐并显示红色参考线**(Figma 模式);一次拖动 = 一条撤销记录,拖乱 Ctrl+Z 即可找回;**长链点「⌗ 整理布局」自动蛇形折行成二维网格**(一维生长的解药);拖节点/连线甩出画布会自动折返,不会丢失操作
-- **保存**:手动保存(顶栏「● 保存」按钮 / Ctrl+S / Cmd+S);有未保存变更时按钮点亮,关页前会拦截提示
-- **编辑**:点节点/连线在右侧面板编辑(属性由 Spec 的 JSON Schema 生成);点连线选中后出现 ✕ 删除按钮;**右键节点**=拉线/复制/编辑/删除,**右键连线**=编辑/默认边/删除
-- **画布徽章**:等待节点显示等什么/等多久(✉ 消息名 · ⏱ 分钟 · ⚡ 竞速),子流程显示被调定义,服务任务显示动作——不必点开就能读图
-- **撤销/重做**:顶栏按钮或 Ctrl+Z / Ctrl+Shift+Z;**删除**:选中后 Delete
-- 校验编辑后自动运行;「校验」页可点击问题条目定位元素;ERROR 级问题阻塞发布
+# 挂法 1：独立子应用（推荐，路由和异常处理器隔离）
+designer_app = create_designer_app(
+    engine, definitions_dir="./flows", forms_dir="./flows/forms", models_dir="./flows/models"
+)
+app.mount("/designer", designer_app)   # 前端 mountProcedoDesigner 的 apiBase 就传 "/designer"
 
-## API 一览(均与 RepositoryService 一一映射)
+# 挂法 2：直接挂到现有 app 上
+# register_designer_routes(app, engine, definitions_dir="./flows")
+# 函数签名（两者一致）：(app 或首个参数, engine, *, definitions_dir=None, vocabulary_source=None,
+#   drafts_dir=None, forms_dir=None, models_dir=None)
+```
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET  | `/api/health` | 健康检查 |
-| GET  | `/api/runtime` | 运行形态(`db`/`files`)+ 会话库是否临时 + **已装配的表达式函数名**(自定义取人函数可见性) |
-| GET  | `/api/node-kinds` | 节点类型元数据 + 各 Spec 的 JSON Schema(含 setup 注册的自定义节点) |
-| GET  | `/api/files` | **文件清单**(仅 `--definitions-dir` 形态;含每份文件的装载结论,坏文件/重复 code 如实报错) |
-| GET  | `/api/files/{file_name}` | 读取目录里的定义 JSON(装载失败 → 422,不进画布) |
-| PUT  | `/api/files/{file_name}` | 保存到目录里的 JSON(校验不过不落盘;剥 `major/revision/status/version`;原子写) |
-| GET  | `/api/definitions` | 定义汇总(草稿/已发布版本号) |
-| GET  | `/api/definitions/{code}` | 定义详情(含最新草稿 Spec;`?source=published` 取已发布版——导出去 git 的正确来源) |
-| PUT  | `/api/definitions/{code}` | 保存草稿(就地更新或新建草稿版本) |
-| POST | `/api/definitions/{code}/publish` | 发布(校验失败 → 422 + issues;响应含版本判定全貌 triggered_rules/identical_to) |
-| POST | `/api/definitions/{code}/verdict` | **版本判定预演**(只判定不落库:下一版号/破坏性规则/幂等去重;编辑期看后果) |
-| POST | `/api/validate` | 设计时校验(不落库;`?deploy=true` 追加部署期校验预演) |
-| POST | `/api/dry-run` | 路由预演(样例变量走一遍图;等待节点支持假设:消息到达/超时/两面都试) |
-| POST | `/api/formula/preview` | CEL 公式试算(样例值) |
-| GET  | `/api/catalog` | 表达式词汇目录(保留词/函数,含位点;条件编辑器点选数据源) |
-| POST | `/api/definitions/{code}/diff` | 语义 diff(草稿 vs 最新发布) |
-| POST | `/api/definitions/{code}/simulate` | **整图模拟**(body 可带 spec/variables/controls/`start_user`;`?major=&revision=` 模拟已发布版本;零副作用) |
-| GET  | `/api/definitions/{code}/versions` | 已发布版本列表(新→旧) |
-| GET  | `/api/definitions/{code}/versions/{major}` | 按版本取已发布 spec(`?revision=`;只读模式的数据前提) |
-| GET  | `/api/handlers` | 已注册 handler 名录(服务任务动作下拉数据源) |
-| GET  | `/api/directory/summary` | 组织目录只读摘要(`PROCEDO_ORG=org.yaml` 装配;未配置降级) |
-| GET  | `/api/definitions/{code}/scenario` | 读场景文件（`<code>.scenario.json`，与定义同目录；没有则 404） |
-| PUT  | `/api/definitions/{code}/scenario` | 写场景文件（校验脚本形状后原子落盘，进 git） |
-| DELETE | `/api/definitions/{code}/scenario` | 删除场景文件 |
-| POST | `/api/definitions/{code}/scenarios/run` | 直跑脚本（`{script, spec?}`，零副作用；CI/临时验证口） |
-| GET  | `/api/forms` | **表单清单**（`<forms_dir>/*.json`；坏文件如实列出 valid=false） |
-| GET  | `/api/forms/{code}` | 表单文档全量记录（草稿 + 已发布 + 版本历史 + 数据项 + 运行时产物 compiled） |
-| GET  | `/api/forms/{code}/runtime` | **运行时表单产物**（`compiled.input` + `compiled.form_layout` + 诊断；宿主把 input/form_layout 交给 PUIForm 渲染；无 compiled → 404 提示先保存） |
-| GET  | `/api/models` | **业务模型清单**（`<models_dir>/*.json`；字段数/流程数/坏文件如实列出） |
-| GET  | `/api/models/{code}` | 模型记录（名称/说明/字段 fields/挂靠流程 flows） |
-| PUT  | `/api/models/{code}` | 保存模型（字段编码合法标识符且模型内唯一；code 一致；原子写） |
-| DELETE | `/api/models/{code}` | 删除模型 |
-| PUT  | `/api/forms/{code}` | 保存表单（新建/覆盖同一操作；code 与文件名一致性 + 文档形状检查；原子写） |
-| DELETE | `/api/forms/{code}` | 删除表单 |
+**方式 B：独立进程用环境变量装配**：
 
-表单目录解析（`resolve_forms_dir`）与草稿同构：显式 `forms_dir` > `<definitions_dir>/forms/` >
-文件库同级 `.forms` > 每实例临时目录。
+```bash
+PROCEDO_SETUP=myapp.designer_setup \
+PROCEDO_ORG=./examples/org.yaml \
+PROCEDO_DEFINITIONS_DIR=./examples \
+PROCEDO_VOCABULARY=myapp.extra:build_extra \
+PROCEDO_CORS_ORIGINS=http://localhost:5173 \
+  uv run uvicorn examples.web.app:app --port 8901
+```
 
-## 表单设计器（form/ 子树）
+- `PROCEDO_SETUP=模块路径` 指向一个 Python 模块，里面按需定义 4 个函数：`nodes(registry)`（注册自定义节点）、`org()`（返回组织目录对象）、`vocabulary(org)`（返回 `ExpressionFunctions` 取人/谓词函数集）、`handlers(engine)`（注册 service_task 的 handler）。
+- 表达式词汇优先级：代码显式传入 `vocabulary` > `PROCEDO_SETUP` 的 `vocabulary` 钩子 > `PROCEDO_VOCABULARY`（格式 `模块:工厂`，只补函数）> 配了 `PROCEDO_ORG` 时的默认组织目录词汇（`procedo.contrib.cel_vocabulary`）。
+- `PROCEDO_CORS_ORIGINS`：逗号分隔允许的跨域来源；默认**不挂 CORS**（本地开发走 vite 代理、嵌入产物同源部署都用不到；填 `*` 会放开所有来源，生产慎用）。
+- 自定义表达式函数会自动出现在「公式编辑器」的点选列表里（`/api/catalog` 从函数签名推导位点），当前已装配的函数名列表可以在 `/api/runtime` 和首页看到——**设计器不会偷偷帮你补一套假函数假装能跑**，避免「设计器里预演绿、上线就挂」。
 
-迁移自表单设计器 React 重写版（纯前端版→服务端持久化版），能力清单：
+## 六、`/api` 接口清单（有契约冻结守卫）
 
-- **基础控件 + 布局控件**（控件面板白名单，`spec/index.ts::BASIC_PALETTE_TYPES`）：
-  - 基础控件：单行文本、长文本、日期、数值、单选框、复选框、下拉单选框、逻辑、附件、
-    超链接、下拉多选框、电话、时间；
-  - 布局控件：分组标题、子表、描述说明、分割线、容器、标签页；
-  - 4 个示例插件（扩展控件机制见 `src/form/features/form-designer/plugins/`）；
-    控件可拖进容器、标签页各页、子表列。
-  原版导出的 46 种控件里，地图定位/图片/手写签名/选人/关联表单/计算公式/关联查询/单据号/
-  按钮/OCR/电子签章/AI/系统字段/网页嵌入等只有占位壳子、运行时没实现，面板不再提供；
-  `spec/form-palette.json` 保持导出资产原样，旧表单里已有的这些控件仍按原逻辑渲染/编辑。
-- **属性面板**由导出的描述符驱动（`src/form/spec/`，来自原版资产，勿手改）；
-  显示/必填/只读/校验沿用原版条件字符串（`[数据项] 操作符 值`,`&&`/`||` 连接）。
-- **数据项面板合并绑定流程的变量**：表单绑定流程后（新建时选,或经流程节点
-  `properties.form` 引用),左侧数据项列出该流程 `variables` 的映射(文本/数字/是否/多选),
-  标「流程变量」只读;拖入即成绑定控件——**表单字段与流程变量同名**,连线条件/取人公式
-  直接引用。控件画出来但还没保存的数据项按 pending 顶上来,保存表单时一并落盘。
-- **表单 DSL**:工具栏「查看 DSL」导出/导入(诊断式,往返字节等价有单测);「发布」把草稿
-  编译成 DSL 存版本记录(`compileSheet`,发布物是声明不是代码)。
-- **自定义 CSS**:表单级/控件级各一段,选择器自动改写到该表单作用域(`scopeCss`)。
-- **可交互预览**:预览与发布走同一条编译路径(`roundTripDoc`),看到的即发布的。
-- **运行时产物**(`runtime/compileForm.ts`,纯函数):表单文档 → `input`(JSON Schema)+
-  `form_layout` v1(ui-system-design §6,PUIForm 渲染)。保存/发布时随记录落盘
-  `compiled` 字段;无对应 widget 的控件(多选/关联表单…)不进产物并产诊断——
-  「查看 DSL → 运行时产物」页签可实时看编译结果与诊断。宿主经
-  `GET /api/forms/{code}/runtime` 取用(参考实现 `examples/todo_center` 的
-  `/api/form-model` 已接:绑定本流程的表单有产物就用它,没有回退硬编码表单)。
-- **字段写回流程变量**(`SyncFlowButton` + `runtime/flowSync.ts`):表单里新加的业务字段
-  (流程 `variables` 里还没有的)在头部出现「同步 N 字段 → 流程变量」;确认后写回流程定义
-  (文件模式 PUT `/api/files`、托管模式 PUT `/api/definitions`),类型由 Schema 推
-  (string/number/boolean/list/object),写完即变只读「流程变量」。
-- **版本历史**(`VersionsDrawer`):每次「发布」追加的快照列表——只读预览(走 `roundTripDoc`
-  + `RuntimeForm`,和发布物同一条编译路径)与「恢复为草稿」(历史行不动,恢复后还能撤销)。
-  「发布」改为确认弹窗,可填版本备注(≤100 字),备注随快照落进 `history[].remarks` 并在
-  版本历史列表显示。
+端点清单由 `examples/web/tests/test_web_api_surface.py` 冻结：基础 23 个路径 / 28 个 HTTP 操作始终存在；**只有显式配置了 `definitions_dir`（文件模式）才会额外注册 3 个路径 / 6 个操作**（`/api/files*` 和场景文件读写），合计 26 个路径 / 34 个操作。增删路径或方法都会让守卫测试变红。
 
-持久化(替代原 IndexedDB):`src/form/data/workspaceStore.ts` 以 `/api/forms` 为事实源,
-对组件暴露与原版相同的 Workspace 接口;绑定流程的变量经 `fetchFlowSpec` 取(文件模式
-`/api/files`、托管模式 `/api/definitions` 双形态自适应)。
+| 方法 | 路径 | 说明 | 可用条件 |
+|---|---|---|---|
+| GET | `/api/health` | 健康检查 | 始终 |
+| GET | `/api/runtime` | 当前存储形态（文件/库）、会话库是否临时、已装配表达式函数名列表 | 始终 |
+| GET | `/api/node-kinds` | 全部已注册节点类型元数据与各 Spec 的 JSON Schema（含自定义节点） | 始终 |
+| GET | `/api/definitions` | 定义汇总（合并草稿 `.drafts/` 与已发布版本） | 始终 |
+| GET | `/api/definitions/{code}` | 定义详情（含草稿 Spec；`?source=published` 取已发布版本） | 始终 |
+| PUT | `/api/definitions/{code}` | 保存草稿到 `.drafts/<code>.json` 文件 | 始终 |
+| POST | `/api/definitions/{code}/publish` | 发布到设计器会话库（校验失败 422 + issues） | 始终 |
+| POST | `/api/definitions/{code}/verdict` | 版本号/破坏性判定预演（只判定不落库） | 始终 |
+| POST | `/api/validate` | 设计时校验；`?deploy=true` 追加部署期规则预演 | 始终 |
+| POST | `/api/dry-run` | 路由预演（给定样例变量跑一遍条件走向；wait 节点可假设消息到达或超时） | 始终 |
+| POST | `/api/formula/preview` | 用样例数据试算一段 CEL 表达式 | 始终 |
+| GET | `/api/catalog` | 表达式词汇目录（保留标识符、可用函数与各自位点） | 始终 |
+| POST | `/api/definitions/{code}/diff` | 草稿与最新已发布版的语义差异对比 | 始终 |
+| POST | `/api/definitions/{code}/simulate` | 整图模拟（在模拟实例上执行，**不跑真实 service handler、不发真实消息、不建真实 Job**；会在会话库落 `simulated=True` 记录） | 始终 |
+| GET | `/api/definitions/{code}/versions` | 已发布版本列表（从新到旧，读设计器会话库） | 始终 |
+| GET | `/api/definitions/{code}/versions/{major}` | 取指定已发布版本 Spec（支持 `?revision=`） | 始终 |
+| POST | `/api/definitions/{code}/scenarios/run` | 按传入的场景脚本在模拟实例上跑一遍，返回步骤结果 | 始终 |
+| GET | `/api/handlers` | 当前已注册 service_task handler 名录 | 始终 |
+| GET | `/api/directory/summary` | 组织目录只读摘要（配了 `PROCEDO_ORG` 时可用） | 始终 |
+| GET / PUT / DELETE | `/api/forms`、`/api/forms/{code}` | 表单列表 / 读取 / 保存（PUT 新建或覆盖）/ 删除 | 始终 |
+| GET | `/api/forms/{code}/runtime` | 取编译产物 `input` + `form_layout`（没有 `compiled` 返回 404 提示先保存） | 始终 |
+| GET / PUT / DELETE | `/api/models`、`/api/models/{code}` | 模型列表 / 读取 / 保存 / 删除。后端 `PUT` 只校验并保存模型 JSON；前端 `workspaceStore` 保存模型后调 `recompileModelForms` 把该模型下其它表单的 `compiled` 逐一重算并重新落盘 | 始终 |
+| GET | `/api/files` | 文件模式下的 JSON 定义文件清单（含坏文件与重复 code 标注） | 仅配置 `definitions_dir` |
+| GET / PUT | `/api/files/{file_name}` | 读 / 写目录下的定义 JSON 文件（写入前校验，剥版本字段） | 仅配置 `definitions_dir` |
+| GET / PUT / DELETE | `/api/definitions/{code}/scenario` | 读写删除同目录场景文件 `<code>.scenario.json` | 仅配置 `definitions_dir` |
 
-流程侧入口:节点属性面板的「发起表单 / 任务表单」卡(`FormBindingCard`)——绑定存进
-节点 `properties.form`(FlowNode 扩展字段,引擎零改动),「设计表单」按钮直接跳到表单模式
-打开该表单,返回后流程画布原样保留。
+> 注意：`/api/definitions` 管的是设计器**草稿文件（`.drafts/`）**和**设计器会话库里的已发布版本**；`/api/files` 管的是**磁盘上的流程模板 JSON 文件**（日常 git 管理的 `examples/01_simple_approval.json` 这类文件）。两套文件用途不同，别混。
 
-## 源码嵌入(`@procedo/designer`)
+## 七、前端嵌入包（`dist-lib`）与子应用挂载
 
-设计器可构建为可嵌入包(`npm run build:lib` → `dist-lib/`):ESM 单文件 + CSS,
-宿主三行代码嵌入只读审计视图——
+构建产物 `dist-lib/` 下就两个文件（实测约 3.5 MB JS + 0.3 MB CSS，随依赖构建浮动）：
+- `procedo-designer.es.js`（ES 模块）
+- `procedo-designer.css`
+
+### 最简嵌入
 
 ```html
 <link rel="stylesheet" href="/designer-lib/procedo-designer.css">
@@ -254,76 +186,42 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
 </script>
 ```
 
-- 配置面:`apiBase` / `mode: 'edit' | 'readonly'`(缺省 readonly:
-  画布不可编辑、调色板/属性面板/保存/发布隐藏,保留试运行与场景) /
-  `definitionCode`(深链直开)。
-  **`apiBase` 是 `/api` 之前的前缀**——`api.ts` 里每个请求 URL 自带 `/api/...`：
-  同域根路径留空 `''`；宿主把设计器 API 挂在子路径（或 `app.mount('/designer', designer_app)`）
-  时传 `'/designer'`（实际请求 `/designer/api/...`）。传 `'/api'` 会拼成 `/api/api/...`，
-  `configureDesigner` 会对这种误写打 console.warn。每次配置都从缺省值复位，不沿用上次挂载的配置。
-- 宿主子应用挂载（不污染宿主 state / 错误映射 / 路由）：
+- **挂载容器必须有高度**（如上例 `style="height:100vh"` 或宿主给定高度），否则画布塌成 0 高。独立 dev 页已在 `index.html` 设好 `html, body, #root { height: 100% }`；嵌入宿主页面时由宿主容器负责高度，antd `App` 包裹层通过 `.procedo-designer-host` 传递高度。
+- 配置项：
+  - `apiBase`：**`/api` 之前的那截前缀**！前端代码里每个请求路径自己带 `/api/...`。同源根路径传 `''`（实际请求 `/api/...`）；挂在上面的 `app.mount('/designer', designer_app)` 下就传 `'/designer'`（实际请求 `/designer/api/...`）。**千万别传 `'/api'`**（会拼出 `/api/api/...`，`configureDesigner` 会打 console.warn 提醒）。每次调用 `configureDesigner` 都从默认值重新复位，不会粘滞上一次挂载的配置。
+  - `mode`：`'readonly'`（默认，隐藏左侧调色板、右侧编辑属性、保存/发布，保留查看与试运行）或 `'edit'`。
+  - `definitionCode`：打开页面直接定位到某个流程编码（深链）。
+  - **安全提醒**：`readonly` 只是把界面上的编辑按钮藏起来，**后端 `/api` 写接口本身不做登录和权限校验**。嵌入生产后台时请把设计器 API 放在需要权限的内网/网关后面，或在网关层拦截非只读请求。
+- 一键挂载「子应用 + 静态产物 + 只读看图页」：脚手架模板 `app/procedo_designer.py`（与 `examples/todo_center/procedo_designer.py` 逐字节一致）提供了 `mount_designer(app, engine, ...)`，挂好后可通过 `/designer-view?code=<流程编码>` 打开只读流程图，待办中心详情页在 `BOOT.designer` 就位时会自动显示「查看流程图 ↗」入口。
+- 本地直接预览嵌入页：启动后端时设 `PROCEDO_DESIGNER_LIB=./designer/dist-lib`（或 `create_app(..., designer_lib_dir=...)`），`examples/web` 会把该目录挂到 `/designer-lib` 并提供一个演示页 `/designer-demo?code=...`（不设置就不会自动猜仓库路径）。
 
-  ```python
-  from fastapi import FastAPI
-  from examples.web.app import create_designer_app   # 或 register_designer_routes(designer_app, engine, ...)
-
-  designer_app: FastAPI = create_designer_app(engine, definitions_dir=...)  # 独立子 FastAPI
-  app.mount('/designer', designer_app)                                       # 设计器 API → /designer/api/...
-  app.mount('/designer-lib', StaticFiles(directory=lib_dir))                 # 前端产物目录显式传入
-  # 页面：mountProcedoDesigner(el, { apiBase: '/designer', mode: 'readonly', definitionCode })
-  ```
-
-  `readonly` 是 UI 模式，不是鉴权——设计器 API 的写端点由宿主网关注入凭证与拦截。
-- 单进程 demo：`PROCEDO_DESIGNER_LIB=./designer/dist-lib` 时 `examples.web.app:create_app`
-  显式挂载该目录到 `/designer-lib` 并提供 `/designer-demo?code=xxx` 嵌入示例页（不设则自动跳过，
-  不猜路径）。
-- 契约纪律:扩展消费的 `/api` 面由 `tests/test_web_api_surface.py` 冻结(增删=显式动作)。
-
-## 目录
+## 八、目录结构速览
 
 ```
 designer/
-├── src/
-│   ├── api.ts               # fetch 封装(request 导出给表单子树复用)
-│   ├── store.ts             # zustand:Spec 状态 + 历史(undo/redo)+ 手动保存(dirty 标记)/校验防抖
-│   ├── shellStore.ts        # 统一外壳:流程/表单双模式切换(无 router,双面板常驻隐藏)
-│   ├── FormMode.tsx         # 表单模式:表单列表(FormHome)+ 设计器挂载点 + 新建(可绑流程)
-│   ├── adapter.ts           # Spec → React Flow 元素派生(带内容签名缓存,未变元素不重渲染) + 条件摘要
-│   ├── edgeInsert.ts        # 「节点插入连线中间」几何判定(smoothstep 路径采样找最近线)
-│   ├── types.ts             # 与 pydantic 模型同构的类型
-│   ├── App.tsx              # 统一外壳入口(模式条 + 双面板;readonly 只出流程面板)
-│   ├── main.tsx / index.css # 入口与样式(流程侧;外壳样式同文件尾部)
-│   ├── components/          # 流程设计器组件(见下)
-│   │   ├── EmptyState.tsx          # 空态:打开/拖入入口
-│   │   ├── OpenDialog.tsx          # 打开流程:目录/库里的定义 + 新建 + 本地文件(拖入/粘贴)
-│   │   ├── Canvas.tsx              # 画布(受控渲染)
-│   │   ├── FlowNodes.tsx           # 自定义节点(矩形/圆/菱形)+ 连线(点击连线/条件标签)
-│   │   ├── Palette.tsx             # registry 驱动调色板
-│   │   ├── RightPanel.tsx          # 属性 / Spec JSON / 校验 三 Tab
-│   │   ├── FormBindingCard.tsx     # start/user_task 的表单绑定卡(properties.form)
-│   │   ├── SchemaForm.tsx          # JSON Schema 递归表单
-│   │   ├── Topbar.tsx              # 生命周期状态 + 发布入口
-│   │   ├── PublishDialog.tsx       # 发布确认(错误拦截/警告提示)
-│   │   ├── DryRunDialog.tsx        # 试运行:路由预演 + 完整模拟(控制面四键)
-│   │   ├── ScenarioDialog.tsx      # 场景回归:只读运行(<code>.scenario.json)
-│   │   ├── ConnectMenu.tsx         # 拖线到空白处的快捷新建菜单
-│   │   └── DevErrorBoundary.tsx    # 开发期错误边界
-│   └── form/                # 表单设计器子树(自表单设计器重写版迁移;'@' 别名指向这里)
-│       ├── app/             # i18n(zh-CN)+ 外壳文案
-│       ├── assets/          # 图标字体(aufontAll)
-│       ├── spec/            # 控件注册表/属性描述符/调色板/枚举(导出资产,勿手改)
-│       ├── ui/              # 属性面板引擎(描述符 → 输入组件,弹窗宿主)
-│       ├── data/            # api(/api/forms 客户端 + fetchFlowSpec)+ workspaceStore(服务端事实源)
-│       ├── dataItems/       # 数据项属性弹窗(流程变量项只读)
-│       └── features/
-│           ├── history.ts   # immer patches 撤销重做
-│           └── form-designer/
-│               ├── model/   # store、布局操作、条件解析、规则求值、主题、controlMeta
-│               ├── canvas/  # 栅格、拖放、控件设计态、容器;runtime/ 可交互预览
-│               ├── editors/ # 属性弹窗编辑器(选项集/条件/公式/正则/单据号/页签)
-│               ├── panels/  # 左侧控件面板、右侧属性面板
-│               ├── runtime/ # 运行时产物 compileForm + 字段写回 flowSync
-│               ├── dsl/     # DSL 导出/导入/迁移/发布物编译(published)
-│               ├── styles/  # 自定义 CSS 作用域改写(scopeCss)+ 样式面板
-│               └── plugins/ # 控件插件注册表 + 4 个示例插件
+├── index.html / package.json / vite.config.ts / tsconfig.json
+└── src/
+    ├── main.tsx / embed.tsx    # 独立页入口与嵌入包入口（index.css 必须最先 import）
+    ├── App.tsx                 # 三模式外壳（模型/流程/表单）、ConfigProvider PUI token、快捷键分发
+    ├── shellStore.ts           # 当前模式状态（model / flow / form），不用 react-router，避免嵌包路由冲突
+    ├── sessionMemory.ts        # localStorage 记录刷新后要恢复的模式和打开对象
+    ├── ModelMode.tsx           # 模型模式页面（模型列表/详情/字段编辑/新建关联流程）
+    ├── FormMode.tsx            # 表单模式页面（表单列表、所属模型、挂载表单设计器）
+    ├── store.ts / adapter.ts   # 流程画布状态（zustand + 撤销重做 + reconcileFlowVarsFromModel）、Spec 转 React Flow
+    ├── api.ts / config.ts      # 请求封装与 apiBase 配置（configureDesigner）
+    ├── components/             # 流程模式组件（画布、节点、右侧 SchemaForm、FormBindingCard、发布/预演/场景弹窗等）
+    └── form/                   # 表单设计器子树（vite 和 tsconfig 的 '@' 别名指向 src/form）
+        ├── spec/               # 控件枚举、属性描述符、BASIC_PALETTE_TYPES 白名单（paletteGroups 只出两组共 19 项）
+        ├── data/               # /api/forms、/api/models 请求与 workspaceStore、modelVars.ts（模型字段→流程变量类型映射）
+        ├── ui/                 # 描述符驱动的属性面板渲染与术语替换（terminology.ts）
+        └── features/form-designer/
+            ├── model/          # 表单画布 store、规则求值、条件解析
+            ├── canvas/         # 栅格拖放画布、控件设计态与画布组件
+            ├── model/          # 表单画布 store、规则求值、条件解析与可交互预览逻辑
+            ├── panels/         # PalettePanel（控件+字段面板，合并示例插件）与属性面板
+            ├── runtime/        # compileForm.ts（编译出 input + form_layout，无 flowSync.ts——已删）
+            ├── dsl/            # 表单 DSL 导入导出与发布快照编译
+            └── plugins/        # 扩展控件注册表 + 4 个演示插件
 ```
+
+依赖只使用 React、React Flow、zustand、antd / `@ant-design/icons`、`@dnd-kit`、immer、i18next、dayjs 等——**刻意不引入** react-router、idb-keyval、html-to-image，降低嵌入宿主时的冲突面。

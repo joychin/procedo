@@ -1,55 +1,66 @@
 # procedo
 
 > Put a workflow engine in your app — an agent skill that generates, wires in and verifies your
-> approval flows. Underneath: an embeddable BPM workflow engine for Python — process definitions
-> are JSON + CEL; REST /v2 + 21 MCP tools; not a BPMN engine, no gateway vocabulary. Python >= 3.11;
-> start on SQLite, switch to PostgreSQL with one line.
->
-> 为你的应用装上流程引擎——一个 Skill：把审批需求告诉 AI 编码助手，它生成流程、接进应用、验证跑通。
-> 底下是可嵌入 Python 的 BPM 审批流程引擎：流程定义是 JSON + CEL，不解析 BPMN、没有「网关」这类词汇。
-> 嵌入 Python 应用（`procedo.api` 一个入口）或独立部署（REST /v2 + MCP 21 个工具）。
+> approval flows. Underneath: an embeddable approval/workflow engine for Python — process
+> definitions are JSON + CEL; optional REST `/v2` reference service + 21 MCP tools (contract
+> core in wheel, stdio shell in examples); not a BPMN engine, no BPMN XML / gateway vocabulary.
+> Python >= 3.11; start on SQLite, switch to PostgreSQL via SQLAlchemy URL.
+
+> 为你的应用装上流程引擎——一个 Skill：把审批需求告诉 AI 编码助手，它先和你对齐组织找人规则与业务流程，再生成流程、接进应用、验证跑通。
+> 底下是可嵌入 Python 的审批流程引擎：流程定义是 JSON + CEL，不解析 BPMN、没有「网关」这类概念。
+> 嵌入 Python 应用（`procedo.api` 一个入口）或独立部署（REST `/v2` 参考工程 + MCP 21 个工具）。
 > Python >= 3.11，SQLite 起步一行切 PostgreSQL。
 
 ## Language / 语言
 
 - [README.md](README.md)：English overview — positioning, quick start, features, architecture
-- [README.zh-CN.md](README.zh-CN.md)：简体中文总览（与英文版同构）
+- [README.zh-CN.md](README.zh-CN.md)：简体中文总览（与英文版章节一一对应）
 - In-depth docs (manual / API reference / integration guide) and the CLI are currently Chinese-first.
-  深入文档与 CLI 目前以中文为主。
+  深入文档与 CLI 目前以中文为主；英文总览见 `README.md`。
 
-## AI / coding agent 入口（集成首选）
+## AI / coding agent 入口（接入应用首选）
 
 - [skills/approval-workflow/SKILL.md](skills/approval-workflow/SKILL.md)：**审批工作流接入引导**（操作手册，
-  不是参考手册）——先读宿主代码、跟用户用业务话对齐流程、按「已接入 / 从零建」两条路走、
-  用资产地图拿现成东西（examples / contrib / 脚手架）、逐项长能力、按红线避坑、用场景脚本验收。
+  不是字段字典）——先读宿主代码、跟用户用大白话确认组织找人规则与流程、按「接进已有应用 / 从零新建」两条路走、
+  用资产地图拿现成资产（`examples/` / `procedo.contrib` / 脚手架）、按需扩展办理与流转能力、避开红线、用场景脚本验收。
+  同目录还附带 `references/engine-mechanics.md`（给 agent 的引擎机制速查与「对人说话」翻译规则）和 `icon.png`。
   字段全表与语义细节在 `docs/manual/`。让 agent「给应用加审批流」，先读这个。
-- [examples/README.md](examples/README.md)：可抄资产索引（流程模板 / 场景脚本 / 参考工程 / demo），
-  按「你要什么」取用。
-- [examples/todo_center/](examples/todo_center/)：可挂载待办中心参考实现（H 组装文件 +
-  E 路由模块 `procedo_host.py` + 外置 `static/todo-center/` 页面；默认脚手架模板已内置同源页面：
-  桌面 `/` 与移动端 `/m` 共用同一 BOOT 与 JSON 端点）。
+- [examples/README.md](examples/README.md)：可抄资产索引（流程 JSON 模板 / 场景脚本 / 演练剧本 / 参考工程 / demo），按「你要什么」取用。
+- [examples/todo_center/](examples/todo_center/)：可挂载待办中心参考实现——纯 JSON 待办路由模块 `procedo_host.py`、
+  宿主业务应用 `todo_center.py`、设计器挂载辅助 `procedo_designer.py` 与外置 `static/todo-center/` 页面；
+  默认脚手架模板已内置同源页面（桌面 `/` 四视图与移动端 `/m` 共用同一 BOOT 配置和 JSON 接口，另支持 `/api/form-model?node=` 取设计器表单产物）。
 
-## 使用者文档（示例全部实跑验证）
+## 使用者文档（代码示例均已实跑核对）
 
-- [README.zh-CN.md](README.zh-CN.md)（[README.md](README.md) 英文版）：定位、快速开始、特性、架构
-- [docs/manual/](docs/manual/README.md)：**内核手册（13 章）**——跑通/概念/定义/发布/
-  表达式/任务/实例/异步/观测/扩展/部署/FAQ/周边资产
-- [docs/API.md](docs/API.md)：Python API 速查（四服务 + 消息/Job + 扩展点）
-- [docs/integration.md](docs/integration.md)：集成与部署（表结构/调度/并发模型/日志接入/运维）
-- [examples/README.md](examples/README.md)：可抄资产分类（流程模板/剧本/参考应用/引擎 demo）
-- [designer/README.md](designer/README.md)：流程信任面前端（检视/调整/模拟；源码分发）
+- [README.zh-CN.md](README.zh-CN.md)（[README.md](README.md) 英文版）：定位、快速开始、9 种内置节点、特性、配置与安全边界、架构
+- [docs/manual/](docs/manual/README.md)：**内核手册（13 章）**——跑通 / 概念 / 定义 / 发布 / 表达式 / 任务 / 实例 / 异步 / 观测 / 扩展 / 部署 / FAQ / 周边资产
+- [docs/API.md](docs/API.md)：Python `procedo.api` 完整参考（构造与 EngineConfig 字段、runtime/task/repository/history 四服务、消息、超时 Job 与外部 worker Job、`procedo.api` 公开符号、组织目录与表达式、`procedo.contrib` 调用器例子、异常对照、21 个 MCP 工具、40 个 REST 路径模板与 41 个 HTTP 操作清单）
+- [docs/integration.md](docs/integration.md)：集成与部署（15 张表与 6 张目录表边界、Alembic 迁移链与 `PROCEDO_DB` 读取方对照、超时调度、并发/租约与嵌套命令语义、REST/MCP/设计器对接、日志接入、消息常见模式）
+- [designer/README.md](designer/README.md)：三模式设计器前端说明（**模型设计 | 流程设计 | 表单设计**，模型是字段来源、表单编译产物与流程绑定、源码与 `dist-lib` 嵌入方式、样式注入与 token 约束）
+- [CHANGELOG.md](CHANGELOG.md)：已发布版本（当前最新 tag `v0.6.0`）与未发布改动（表单/模型设计器、模型驱动单向字段流、Skill 更新、控件面板白名单等）明细
 
-## 维护者文档（改代码必读）
+## 当前版本与公开面速记（改文档或回答接入问题时先看）
 
-- [AGENTS.md](AGENTS.md)：构建测试命令、包结构地图、硬约束、当前快照
-- [docs/product/README.md](docs/product/README.md)：产品文档地图——范围权威
-  （[engine-v1/00-收敛版产品定义.md](docs/product/engine-v1/00-收敛版产品定义.md) ·
-  [kernel-v2/spec.md](docs/product/kernel-v2/spec.md)）与各专题设计稿索引
-- 关键入口：`procedo/api.py` 公开门面（107 符号冻结，`API_VERSION="3.0"`，宿主/AI 只准 import 这里）；
-  `procedo/definitions/definition.py` 定义模型与 JSON 编解码（内部实现阅读）
+- 当前包版本 `0.6.0`（`pyproject.toml` / `procedo.__version__`），`API_VERSION = "3.0"`，`procedo.api` 公开符号 **107** 个（快照守卫 `tests/test_api_surface.py`）。0.6.0 之后还有未发布的表单/模型设计器与 Skill 改动，详见 CHANGELOG「未发布」。
+- 内置节点 **9** 种：`start` / `end` / `user_task` / `service_task` / `call_activity` / `cc_task` / `branch` / `assign` / `wait`。
+- `DomainEvent` **48** 个成员；MCP **21** 个工具（契约核在 `procedo.contrib.mcp`，清单见 `catalog.py`）；REST `/v2` 共 **40** 个路径模板（41 个操作）。
+- Alembic 单 head `0013_instance_independent`，迁移链**没有 `0005`**；`wf_*` 运行时表共 **15** 张（另 6 张 `org_*` 在示例目录库里，不进内核元数据）。
+- 重要易错点：
+  - 顶层 `invocation` 与节点 `is_synchronous` 已删除；`call_activity` 用 `wait_for_completion`（默认 `true`）+ `independent`（默认 `false`），「不等 + 非独立」部署期报错。
+  - `prev_task.outcome` 是 `"agree"` / `"reject"`（不是 `complete`）；`node("x").runs` 是该节点已结束令牌轮数。
+  - `service_task` 同步失败会回滚原命令（上游待办原地保留）后另开事务把实例置 `suspended` 并开故障单；`resume`/`retry` 不会当场重跑 handler，需恢复后重新提交原上游待办。
+  - `complete_job` 只标 Job `done` 存结果，**不推进流程**；要推进流程需再调 `correlate_message` 发消息给 `wait` 节点。
+  - `ProcessEngine()` 只收 `EngineConfig` 参数且不读 `PROCEDO_DB`；CLI 用 `--db` 也不读 `PROCEDO_DB`；`examples/web` 故意忽略 `PROCEDO_DB`。
+  - `examples/` 下的 03 子流程示例 `process_code` 是 `compliance_check`，需先发布对应编码的子流程定义再发起主流程。
+
+## 维护者与改代码者文档
+
+- [AGENTS.md](AGENTS.md)：构建测试命令（含本机 uv 镜像坑）、包结构地图、七条硬约束、当前快照与挂账
+- [docs/product/README.md](docs/product/README.md)：产品文档地图——区分现行可依赖文档与历史方案/设计稿（历史稿保留原文并标注时效与现行替代指针）
+- 关键代码入口：`procedo/api.py` 公开门面（宿主/CLI/插件只准 import 这里）；`procedo/definitions/definition.py` 定义模型与 JSON 编解码；`procedo/engine/pipeline/` 命令管线与推进主循环；`procedo/contrib/` 官方插件（hostkit / conformance / scaffold / mcp 契约核 / callers 调用器例子）。
 
 ## 仓库布局
 
-`procedo/`（内核 + 公开门面 + 插件公共件；目录/REST/web/MCP 壳参考实现见 `examples/`）·
-`designer/`（信任面前端）· `skills/`（AI 集成技能）· `examples/`（可抄资产与参考工程）·
-`docs/`（手册/API/集成/产品规格）· `tests/`（质量防线）· `migrations/`（Alembic）
+`procedo/`（内核 + 公开门面 + 官方插件；REST/设计器后端/MCP stdio 壳/DB 目录/待办中心参考实现见 `examples/`）·
+`designer/`（三模式设计器前端源码）· `skills/`（AI 接入引导 Skill）· `scaffold/`（宿主脚手架模板）·
+`examples/`（流程模板、场景/演练剧本与参考工程）· `docs/`（手册/API/集成指南/产品文档）· `tests/`（测试与守卫）· `migrations/`（Alembic）

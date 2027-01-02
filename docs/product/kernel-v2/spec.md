@@ -1,5 +1,21 @@
 # procedo 流程内核 v2 —— 架构与功能说明书
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文是内核 v2 的**历史设计基线（v2.3）加后续数十轮修订记录**，
+> 记录了语义怎么一步步长出来，但**不再逐字等于今天的代码**。日常开发和使用请以按当前代码实测更新的
+> [使用者手册](../../manual/README.md)、[公开 API 参考](../../API.md) 和 [部署与集成](../../integration.md) 为准。
+> 本文与现行代码的主要差异：
+> 1. **已删字段与参数**：定义顶层 `invocation`、`call_activity.is_synchronous`、审批任务的 `reject` 撤回等均已删除且显式拒绝。
+>    `call_activity` 现行两属性是 `wait_for_completion`（默认 true）与 `independent`（默认 false），「不等 + 不独立」非法；
+>    `service_task` 新增 `retry`（当场重试）配置；引擎不提供业务幂等键字段。
+> 2. **表达式与词汇**：`prev_task` 现仅在 **7 个位点**可用（`condition, subjects, wait_correlation, response, assign, error_condition, error_mapping`，**不含** `reassign` 和 `mapping_input`）；
+>    `node("x")` 同为 7 位点且 `.runs` 计已完成轮数；`initiator` 是发起人字符串 id；`task` 在 `reassign` 与 `exit` 注入的字段不同。
+> 3. **包位置与外移**：REST `/v2` 已从 `procedo/contrib/rest` 移到 `examples/rest/`（40 个路径模板 / 41 个操作），
+>    MCP 21 工具契约核在 `procedo/contrib/mcp`（不是早期 19 个）而 stdio 传输壳在 `examples/mcp/`，
+>    设计器后端在 `examples/web/`；组织 DB 目录在 `examples/org_directory/`。内核表为 **15 张 `wf_*`**，
+>    `wf_designer_draft` / `wf_designer_scenario` 已不在模型中，草稿改落磁盘 `.drafts/*.json`；Alembic 单 head 为 `0013_instance_independent`。
+> 4. **公开面与语义细节**：`procedo.api` 现 **107 个符号、`API_VERSION="3.0"`**；`engine/` 顶层拆成 8 个子包。
+>    Outbox 消费是多副本无 `SKIP LOCKED` 保护、会重复投递（靠消费方幂等）而非「全局恰一次」；模拟试跑会写 `simulated=True` 的数据库行（查询默认排除）而非完全零落库。
+
 | | |
 |---|---|
 | 文档版本 | v2.3（v2.2 基础上按行业对标两轮定稿＋两批实施：动作票数语义/复活最近一轮/前视跳过列非目标（第八轮）；撤回下游闸门/动作表与 available_actions/WorkCalendar 端口删除（第九批，见附录 B；第九轮下游闸门与串行禁撤已于第三十八轮废止）；§4.1/§4.2 的 v2.3 标记为 2026-10-08 条件单轨化与位点统一批，统一升版） |

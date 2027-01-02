@@ -1,5 +1,13 @@
 # 表达式数据面设计（节点事实与注入清单）
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文讲「为什么只给表达式注入精选事实」，设计思想仍成立，但具体清单有收紧：
+> 13 个保留标识符在 **13 个公式位点**上的可用性并不全通——`initiator` / `instance` / `now` 全 13 位点可用，
+> `prev_task` 与 `node("x")` 只在 **7 个位点**可用（`condition`、`subjects`、`wait_correlation`、`response`、`assign`、
+> `error_condition`、`error_mapping`；**`reassign` 和 `mapping_input` 里没有 `prev_task`**，查不到时温和返回空）；
+> `task` 在 `reassign` 是任务快照（`id`/`assignee`/`outcome`/`created_at`/`deadline_at`），在 `exit` 是三计数
+> （`item_count`/`approve_count`/`disapprove_count`，注意**不是** `reject_count`）；`prev_task.outcome` 取值是 `"agree"`/`"reject"`。
+> 逐位点精确速查表请直接看 `docs/manual/05-expression.md` 和 `procedo/expr/catalog.py`。
+
 | | |
 |---|---|
 | 对应 spec | [spec.md](./spec.md) §4.2（位点清单）、§4.3（求值语义）、C.4（task.* 快照）、§12/§13（投影登记） |

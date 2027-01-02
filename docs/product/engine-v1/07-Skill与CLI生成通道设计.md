@@ -1,5 +1,10 @@
 # procedo 引擎 v1 · Skill 与 CLI 生成通道设计（配置即代码）
 
+> **阅读说明（2027-01-02 对照代码补注）**：「AI 生成定义 → 校验/部署走同一套引擎管线」的原则现行有效（定义格式只有 JSON，Mermaid 只是只读导出图）。
+> 具体工具现状：
+> - CLI 顶层现有 **18 个命令**：`assets, conformance, demo, demo-full, deploy, drift, graph, init, instance, message, purge, retire, scaffold, scenario, task, tick, validate, walkthrough`（完整参数表见 `docs/manual/11-deploy.md`）。`procedo validate` 只做文件设计时校验、不连库也不装组织函数，见任何 issue 退出码 1；`procedo deploy` 只把定义快照存库、同样不装组织函数。
+> - AI 接入手册现为 `skills/approval-workflow/SKILL.md`（精简操作指引，对人说话用大白话、先确认组织找人规则）加同目录速查卡 `references/engine-mechanics.md`（含可实跑 JSON 模板）；工程脚手架入口为 `procedo scaffold new/check/apply` 和 `procedo assets fetch`，现行操作说明见 `docs/manual/13-surrounding-assets.md`。
+
 > 要求②的落点："可视化配置之外，支持 coding agent 直接通过 skill 生成"。设计依据两条已有结论：①2026-10 中间件调研（记忆 ai-appgen-middleware-direction）——**Skill 承载程序性知识、validator 闭环是复杂配置的杠杆、golden examples + anti-patterns 优于 props 文档**；②05 §1 三面同构——生成物必须走同一校验发布管线，绝不给 agent 开旁门。
 
 ## 1. 配置即代码（Assets as Code）

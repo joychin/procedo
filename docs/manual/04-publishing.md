@@ -203,7 +203,7 @@ strict_deploy_validation=True` 全部升 ERROR 拦发布；**例外：L3a 无条
 
 | 层 | 查什么 | 默认级别 | 为什么不拦 |
 |---|---|---|---|
-| L3a | `call_activity` 目标定义：`binding=deployment` 未发布 | **ERROR（必拦）** | 部署时绑定关系就该成立（Zeebe 同语义） |
+| L3a | `call_activity` 目标定义：`binding=deployment` 未发布 | **ERROR（必拦）** | 指定具体部署版本绑定时，目标版本在部署时就必须已在库中 |
 | L3b | `call_activity` 目标：`binding=latest` 未发布 | WARNING | 子流程可独立部署，运行期解析最新版；自引用跳过 |
 | L3c | `service_task` 的 handler 未注册 | WARNING | **先部署后注册是合法模式**（第 10 章的 handler 随时可补） |
 | L4 | 取人位字符串字面量问目录「这个人存在吗」 | WARNING | 目录没实现该能力时零噪音跳过；False 才提示 |
@@ -233,13 +233,14 @@ engine.runtime.start_process("expense", start_user="u_z",
 新版本，这就是全部。查「多少实例还钉在老版本上」用
 `runtime.list_instances(major=..., revision=...)`。
 
-版本解析规则（`get_definition` 与 `start_process` 同一条路）：
+版本解析规则（`get_definition` 与 `start_process` 缺省解析走同一条路）：
 
-- 都不传：最高 published（major 优先、revision 次之）；
-- 只传 `major`：该 major 下的已发布版本（**没有「取该 major 最新 revision」
-  的排序保证**）——要钉死请 `major + revision` 成对传；
-- 查不到 published：报 `DefinitionNotPublishedError`；该 code 只要存在
-  retired 行就优先报 `DefinitionRetiredError`（提示重新 deploy 可恢复）。
+- 都不传：取 `status=published` 中版本号最高的一行（`major` 最大，同 major 下 `revision` 最大）；
+- 只传 `major`：取**该 major 下 `revision` 最大的 published 版本**（源码 `order_by(revision.desc()).limit(1)`，
+  放心用，它有明确排序保证）；`major + revision` 成对传则精确定位指定小版本；
+- `revision` 只配 `major=None` 单独传属于用法错误（抛 `ValueError`）；
+- 查不到目标 published 版本时：该 code 只要存在 `retired` 行，优先抛 `DefinitionRetiredError`
+  （提示「重新 deploy 可恢复」）；完全没有才抛 `DefinitionNotPublishedError`。
 
 ## 维护分支：给老 major 续发补丁
 
@@ -321,8 +322,8 @@ engine.repository.get_definition_json(code, major, revision)           # 原始 
 
 - 版本三段式（code + major + revision），deploy 即 publish、发布即不可变、
   内容哈希幂等去重——重复部署与并发部署都安全。
-- 破坏性四规则 R1（输入契约）/ R2（检索索引）/ R3（节点身份）/ R4（拓扑），
-  判定报告逐条可解释；业务可以带理由覆盖（force_major / allow_minor）。
+- 破坏性判定现行是 **5 条规则**：R1（输入契约）/ R2（检索索引）/ R3（节点身份）/ R4（入边拓扑）/ R6（响应契约）——
+  原 R5「调用方式声明」随顶层 `invocation` 字段一起退役，编号保留不复用。判定报告逐条可解释；业务可以带理由覆盖（`force_major_reason` / `allow_minor_reason`，互斥）。
 - 在跑实例钉快照，没有实例迁移这回事；老 major 可用 target_major 续发补丁
   （须指向已发布过的 major）；retire 可恢复（版本继续走），purge 不可逆；
   drift 对账防漂移。

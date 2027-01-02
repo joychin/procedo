@@ -27,19 +27,22 @@
 | world 夹具仓库镜像 | `conformance/` | 否（包内已有副本） | 是 | 查看对照用，内容与包内逐字节一致 |
 
 `sdist` 已做瘦身：排除 `designer/node_modules`、`designer/dist`、`designer/.vite`、`*.tsbuildinfo`、
-`__pycache__` 等构建残留，但**保留 `designer/dist-lib`**（约 668KB 预构建库，让不想装 Node 的宿主直接挂载）。
+`__pycache__` 等构建残留，但**保留 `designer/dist-lib`**（预构建库，让不想装 Node 的宿主直接挂载）。
+当前本地 `dist-lib/` 实测共 **2 个文件**：`procedo-designer.es.js`（约 3.5MB，ES Module 单文件包）与
+`procedo-designer.css`（约 290KB 样式表）；体积随依赖与构建配置浮动，文档不写死字节数，挂载时两个文件都要带上
+（具体 `<script type="module">` 与 `<link>` 引入方式见 `examples/todo_center` 或 `mount_designer` 的 `/designer-view` 页面）。
 
 ## 一、取周边资产：`procedo assets fetch`
 
 ```bash
 # 自动按当前已装的 procedo 版本取 sdist 并解包（只解包、不安装，不触发 PEP 517 构建）
-procedo assets fetch --dest ./vendor/procedo-0.5.1
+procedo assets fetch --dest ./vendor/procedo-0.6.0
 
 # 指定版本或内网 PyPI 镜像
-procedo assets fetch --dest ./vendor/proc-next --version 0.5.1 --index-url https://pypi.example.com/simple
+procedo assets fetch --dest ./vendor/proc-next --version 0.6.0 --index-url https://pypi.example.com/simple
 ```
 
-- 目标目录必须不存在或为空（防覆盖）；解包后剥掉单层顶层目录（`procedo-0.5.1/`），路径表直接对应 `--dest` 目录。
+- 目标目录必须不存在或为空（防覆盖）；解包后剥掉单层顶层目录（`procedo-0.6.0/`），路径表直接对应 `--dest` 目录。
 - **三级取包回退链**（只下载、绝不安装包到环境里）：
   1. PyPI JSON API（`.../pypi/<pkg>/<version>/json`）找 `.tar.gz` 下载；
   2. **PEP 503 simple HTML 页**解析 `<a href>` 直链下载——内网 simple 镜像大多不支持 JSON API 但都有 HTML 页，且 uv 创建的 venv 默认没有 `pip` 模块，这一级不需要 pip；
@@ -63,7 +66,7 @@ procedo assets fetch --dest ./vendor/proc-next --version 0.5.1 --index-url https
 | `may_act(task, actor, action)` / `same_person(a, b)` | 越权判定（`claim` 对候选池放行，其余核 assignee / `user:` 前缀互认）与人员等价比较 |
 | `describe_actions(available, hidden=())` / `validate_hidden` / `ACTION_SPECS` | 把引擎 `available_actions` 翻成带中文标签、分组、`requires` 入参的按钮规格；`ACTION_SPECS` 与 `KNOWN_TASK_ACTIONS` 有集合守卫（新动作不加标签会红测试） |
 | `http_status_for(exc)` / `problem_body(exc)` | 引擎 `ProcedoError` 家族 → HTTP 状态码与统一错误体 `{"error": {code, message, details}}`（与对外 REST `/v2` 共用 `_http_errors` 映射） |
-| `evidence(engine, instance_id)` | 一次性取审计三面：`task_history` / `route_decisions` / `events` |
+| `evidence(engine, instance_id)` | 一次性取留档四键（`state` + `task_history` + `route_decisions` + `events`）。边界要说清：`task_history` 只有 `node` 编码与 `assignee` id（无中文环节名/姓名）；`route_decisions` 解释条件连线选路（普通节点/纯 `assign` 记录常 `edges=[]`、`selected` 只是连线名），**不记录取人公式为什么算出某人**；`events` 每行精简为仅 `name`+`at`。要解释「为什么派给他」，结合节点找人公式查 `engine.runtime.variables_of` / `variable_history` 以及 `engine.history.events`（`EventInfo` 带完整 `payload`） |
 
 ### 宿主待办面的六条契约
 
@@ -143,7 +146,7 @@ BadHost 自检结果：`no_user_filter`→C1、`trust_body_actor`→C5、`no_403
 ### 1. 生成项目 `new`
 
 ```bash
-procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.1 --with todo-center
+procedo scaffold new ./expense-app --from ./vendor/procedo-0.6.0 --with todo-center
 # 不带 --from 时，内部自动调 assets fetch 从 PyPI 拉对应版本 sdist
 # 需要内网/离线已有解包目录时建议显式传 --from
 ```
@@ -188,9 +191,9 @@ procedo scaffold new ./expense-app --from ./vendor/procedo-0.5.1 --with todo-cen
 ### 3. 升级检查与快进 `check` / `apply`
 
 ```bash
-procedo scaffold check ./expense-app --from ./vendor/procedo-0.5.1 --format text
-procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.1 --dry-run   # 先预览
-procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.1             # 真快进
+procedo scaffold check ./expense-app --from ./vendor/procedo-0.6.0 --format text
+procedo scaffold apply ./expense-app --from ./vendor/procedo-0.6.0 --dry-run   # 先预览
+procedo scaffold apply ./expense-app --from ./vendor/procedo-0.6.0             # 真快进
 ```
 
 - `check` 以「锁文件 ∪ 上游文件清单」为并集：四态 `unchanged`（本地与锁一致且上游未变）/
@@ -217,16 +220,20 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.1             #
 ## 五、流程图可视化（Mermaid / designer）
 
 - **轻量只读图**：`procedo graph flows/x.json` 输出 Mermaid flowchart 文本（圆角起止、菱形分支、条件标签、默认边虚线），适合贴 Markdown/PR，不可回导。
-- **交互设计器 `designer/`**：React Flow 前端 + `examples/web/` 参考后端的 `register_designer_routes` API（把 `examples/web/` 拷进宿主挂载）。
+- **交互设计器 `designer/`**：React Flow + Ant Design，当前有 **模型设计 | 流程设计 | 表单设计** 三种模式：
+  - **模型设计是字段源头**：在模型里定义一次字段（编码/名称/类型/默认值/必填开关/字段规则），表单属于某个模型、流程挂在某个模型上（归属存在模型记录的 `flows` 数组里）。字段流转**只有一个方向——模型 → 表单与流程**：流程挂模型后自动把模型字段同步成流程字段（「流程字段（来自模型）」只读展示，打开流程时自动对账；映射规则为数值→`number`、逻辑→`boolean`、附件/子表/复选框/下拉多选→`list`、其余→`string`，系统字段不进流程变量）；早期中间态里的「同步回流程」按钮及 `SyncFlowButton` / `flowSync.ts` **均已删除**。
+  - **表单绑定与运行时产物**：流程节点属性面板用 `FormBindingCard` 绑定表单（写进定义 `properties.form`，内核不新增表单字段类型，零改动）；表单保存/发布时用 `compileForm` 编译出运行时产物 `compiled`（`input` JSON Schema + `form_layout` v1），改模型字段的必填或默认值会在前端触发 `recompileModelForms` **级联重算该模型下所有表单并经后端表单接口落盘**。
+  - **左侧面板开放的控件**：内置白名单 `BASIC_PALETTE_TYPES` 只放 19 种（13 种基础控件 + 6 种布局控件，见 `designer/src/form/spec/index.ts`）；`PalettePanel` 另从插件注册表合并显示 `demoPlugins` 里 **4 个示例插件**（星级评分、金额输入、标签选择、分组说明——不在白名单里但会显示；示例分组说明不绑字段）。早期导出资产里 46 种控件中还有一批只有占位壳、运行时没实现，面板已不再提供（老表单里已有的照常加载渲染）。
+
+  后端 API 在 `examples/web/` 的 `register_designer_routes` / `create_designer_app`（`examples/web/app.py`）。不带 `definitions_dir` 的裸 `create_app(db_file=':memory:')` 注册 **23 个 `/api` 路径（28 个 HTTP 操作）**，覆盖：`/api/forms`（含 `/{code}` 与 `/{code}/runtime`——表单 CRUD 5 个操作 + 运行时产物接口 1 个操作，无 `compiled` 时 404 提示先保存）、`/api/models`（模型 CRUD 5 个操作）、`/api/definitions`（草稿 CRUD、发布 `publish`、版本 `versions`、对比 `diff`、判定 `verdict`、试跑 `simulate` 与剧本 `scenarios/run`）、`/api/validate`、`/api/dry-run`、`/api/formula/preview`、`/api/node-kinds`、`/api/catalog`、`/api/handlers`、`/api/directory/summary`、`/api/runtime`、`/api/health`。传 `definitions_dir` 时额外开磁盘模板文件路由（`/api/files`、`/api/files/{file_name}` 与 `/api/definitions/{code}/scenario`，合计 **26 个路径 / 34 个操作**）。草稿是**文件**（`DraftStore` 落 `<草稿目录>/<code>.json`），不是数据库表；详见 `designer/README.md` 与 `examples/web/README.md`。
   推荐把设计器 API 挂成**独立子应用**（`app.mount('/designer', create_designer_app(engine))`）：路由 / state / 错误处理器都隔离在
   `/designer` 子树内，不覆盖宿主自己的错误映射；前端 `mountProcedoDesigner` 的 `apiBase` 传 `/api` **之前**的前缀
-  （同域根路径 `''`，挂在 `/designer` 就传 `'/designer'`）。脚手架模板的 `app/procedo_designer.py` 提供 `mount_designer`
-  把子应用、`designer/dist-lib` 产物与只读页面 `/designer-view?code=<定义>` 一次挂好，产物目录用
-  `PROCEDO_DESIGNER_LIB` 显式指定（不再按文件位置猜仓库路径）；参考实现 `examples/todo_center` 的实例详情页带
-  「查看流程图」入口。
+  （同域根路径 `''`，挂在 `/designer` 就传 `'/designer'`；误传带 `/api` 结尾的前缀会拼出重复的 `/api/api/...` 并在控制台告警）。脚手架模板的 `app/procedo_designer.py` 提供 `mount_designer`
+  把子应用、`designer/dist-lib` 产物与只读页面 `/designer-view?code=<定义>` 一次挂好——**只有后端注册函数与产物目录都到位**才下发 `BOOT.designer`，详情页才出现「查看流程图 ↗」；产物目录用
+  `PROCEDO_DESIGNER_LIB` 显式指定（不再按文件位置猜仓库路径，显式给了不存在的目录会直接报错）；参考实现 `examples/todo_center` 的实例详情页带「查看流程图」入口（todo_center 的 `/api/form-model` 与实例详情接口都已消费设计器 `compiled` 表单产物；脚手架模板 `app/main.py` 只有 `/api/form-model` 接了 `compiled`，实例详情接口仍用宿主默认表单字段）。
   三种接法：
-  1. **拷源码改造**（推荐要改 UI 时）：`cp -r <sdist>/designer ./designer`（不带 `node_modules`，进去 `npm install && npm run dev` 或 `npm run build:lib`）。
-  2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js` 等 2 个产物），直接拷贝静态文件或用 `mountProcedoDesigner` 挂载。
+  1. **拷源码改造**（推荐要改 UI 时）：`cp -r <sdist>/designer ./designer`（不带 `node_modules`，进去 `npm ci` 后 `npm run dev` 或 `npm run build:lib`）。
+  2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js` 与 `procedo-designer.css` 2 个产物），直接拷贝静态文件或用 `mountProcedoDesigner` 挂载。
   3. **脚手架登记**：`scaffold new --with designer` 只把来源写进锁文件并打印取法，后续想升级 designer 再拷新版覆盖你自己的拷贝。
 
 ## 六、共享 UI 基座（`static/pui`，E 归属）
@@ -245,7 +252,8 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.5.1             #
 - **已实测**：包内/CLI/pytest `--pyargs` 三入口跑 13 判例（真 uvicorn HTTP 与 TestClient 两形态）；
   BadHost 8 开关自检；本地模拟 HTTP 服务的 `assets fetch` JSON API 与 simple HTML 两路 + mock 测 `pip download` 第三路；
   `scaffold new → 真起 uvicorn → conformance run` 端到端链路（SQLite）。
-- **未实测（接入前请在你环境验证）**：
-  1. **公网 PyPI 真实 `procedo assets fetch`**（沙箱用本地 HTTP 服务模拟同源响应测试；离线/内网环境建议先跑通镜像 `--index-url`）；
-  2. **PostgreSQL 下套件引擎与宿主引擎同库并发写**（SQLite 文件库已跑；PG 建议先在测试库跑一轮观察锁冲突率）；
+  **公网 PyPI 真实安装与 `assets fetch`**：0.5.0 与 0.6.0 发布时都已在干净虚拟环境从官方 PyPI 实装对应版本、在线 `procedo assets fetch` 自动拉对应 sdist 并跑通流程验证通过（发版验收记录见 `CHANGELOG.md` 与版本发布 run）。
+- **仍需在各自环境自测的边界（未逐条覆盖所有外部环境）**：
+  1. **内网 / 第三方镜像与受限网络**：`--index-url` 指向内网 simple 页时，服务器是否完整提供 JSON API / HTML 链接格式、是否需要额外认证，请先在你的网络里跑一次 `assets fetch`；
+  2. **PostgreSQL 高并发同库写**：PostgreSQL 下契约套件的引擎与宿主引擎同库并发写（SQLite 文件库已跑；PG 建议先在测试库跑一轮观察锁冲突率）；
   3. **Node / 跨栈（非 Python 引擎）参考实现**：拍板明确暂不处理（conformance 本身是纯 HTTP 黑盒打宿主 + db 模式 oracle，非 Python 宿主可用 HTTP 形态对接，但官方未提供 Node 模板）。

@@ -1,5 +1,10 @@
 # NodeBehavior 与继承契约评审整改报告（S0–S5 全部完成）
 
+> **阅读说明（2027-01-02 对照代码补注）**：本文是 2026-12-30 的内部行为契约评审与整改复盘，S0–S5 已落地，
+> 帮助理解为什么行为类只观察与写变量、为什么用行为标志而不是在引擎里写 `kind` 分支。注意两点时效：
+> ① 引擎内部代码位置后来拆分为 `procedo/engine/` 下的 **8 个子包**（如 `pipeline/`、`flow/`、`services/`、`withdraw/` 等），
+> 文中旧模块路径请对照根 `AGENTS.md` 的「包结构地图」；② 公开面现为 `API_VERSION="3.0"`、`procedo.api` 107 个符号。
+
 日期：2026-12-30
 分支：`refactor/behavior-contract`（基于隔离 worktree `/private/tmp/flowork_behavior_refactor` 开发）
 范围：`procedo/runtime/behavior.py`、全部内置 `NodeBehavior` 子类、注册表、上下文契约、完成/路由序列与撤回重建链路。

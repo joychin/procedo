@@ -1,5 +1,10 @@
 # 变量读写接口设计（variable I/O）
 
+> **阅读说明（2027-01-02 对照代码补注）**：变量读写本体早已在内核 Python API 落地。现行四服务为
+> `engine.runtime` / `engine.task` / `engine.repository` / `engine.jobs`，变量更新方法签名、
+> 乐观锁期望版本参数与异常类型请以 `docs/API.md` 和 `docs/manual/07-instance.md` 为准（直接按签名调，别只按本文示意图猜参数名）。
+> `wf_variable_history` 仍在现行 15 张内核表内；MCP 面现有 **21** 个工具（含 `update_instance_variables`），完整清单见 `docs/API.md`。
+
 | | |
 |---|---|
 | 对应 spec | [spec.md](./spec.md) §10（variables_updated 事件）、§11（实例组三方法）、§12（/v2 端点登记）、§13（MCP 工具）、§14（wf_variable_history） |
