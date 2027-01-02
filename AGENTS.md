@@ -47,6 +47,7 @@ CI（`.github/workflows/`，`tests/test_workflows_yaml.py` 守卫 YAML 可解析
 - **vite 只监听 IPv6 `::1`**：访问用 `localhost`，`127.0.0.1` 连不上。
 - **批量改文件不要用 Python `write_text`**（曾把 `kernel.py` 写空）：一律用 Edit 工具改；脚本只做单行替换且先断言。
 - **测试里禁模块级 `logging.disable(...)`**：会静默毒化全量套件里排在后面的日志测试。
+- **designer 的 `tsc` 本机可能靠父目录假绿**：TypeScript 会向上找 `node_modules/@types`，本机 `/Users/<user>/node_modules/@types/node` 存在时 `node:fs`/`__dirname` 能过、CI（干净的 `npm ci`）报 TS2307。设计器测试或脚本用 Node 内置模块时必须在 `designer/package.json` 显式声明 `@types/node`；排查用 `tsc --noEmit --typeRoots ./node_modules/@types` 只认本地类型。
 
 ## 提交与协作纪律
 
