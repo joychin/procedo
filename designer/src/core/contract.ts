@@ -274,3 +274,49 @@ export type NodeDecoration = {
 export type NodeDecorationMap = Record<string, NodeDecoration[]>
 
 /* ── 前端候选稿结构对比（纯函数，随核心导出；见 diffSpecs.ts） ──── */
+
+/* ── 挂载与组件 props（外壳 embed.tsx / FlowEditor.tsx 的类型单源） ── */
+
+/** 外壳注入槽：核心不认识外壳（模型/表单/三模式），这些渲染钩子由宿主装配传入 */
+export type EditorShellSlots = {
+  /** 节点属性面板扩展区（如表单绑定卡），渲染在内置 SchemaForm 之后 */
+  nodePanel?: (ctx: { node: Record<string, unknown>; code: string; kind: string }) => ReactNode
+  /** 流程设置面板扩展区（如所属模型 + 显式导入字段），渲染在名称字段之后 */
+  processPanel?: (ctx: { code: string }) => ReactNode
+  /** 流程 code → 所属模型名（打开对话框的归属标注；外壳预取） */
+  flowModelNames?: Record<string, string>
+  /** 画布快捷键门卫（三模式外壳下仅 flow 模式响应；缺省＝恒响应） */
+  keyboardGate?: () => boolean
+}
+
+export type MountOptions = {
+  /** 引擎 API 前缀 = `/api` 之前的前缀（同域根路径留空；挂子路径如 '/designer'） */
+  apiBase?: string
+  /** edit(开发态全功能) | readonly(缺省,审计面:画布只读+无编辑动作) */
+  mode?: DesignerMode
+  /** 深链定义 code:挂载后直接打开(缺省=定义列表) */
+  definitionCode?: string | null
+  /** 受控：权威 spec 在宿主（与 defaultSpec 互斥） */
+  spec?: Spec
+  /** 非受控：初始图纸（DesignerHandle.setSpec 整份替换） */
+  defaultSpec?: Spec
+  /** 受控回吐（与 spec 成对；同引用/同内容回传被回声抑制） */
+  onSpecChange?: OnSpecChange
+  /** 能力注入口；缺省按 apiBase 构造 HTTP adapter，两者皆缺＝纯内存模式 */
+  adapter?: DesignerAdapter
+  /** 平铺能力覆盖（拍板 5；旧 mode 参数映射为对应能力集合） */
+  capabilities?: CapabilityOverrides
+  /** 调色板 kind 白名单（纯展示过滤，无角色含义） */
+  paletteKinds?: PaletteKinds
+  /** 外壳注入槽 */
+  shell?: EditorShellSlots
+  /** 实例级节点面板扩展（数组须唯一 id；Record 键即 id） */
+  extensions?: PropertySectionExtension[] | Record<string, PropertySectionExtension>
+  /** SchemaForm 字段控件覆盖（同字段名覆盖内置，如 process_code / reject_target） */
+  fieldOverrides?: FieldOverrideMap
+  /** 只读进度装饰（批 4；纯视觉：tone/角标/tooltip，宿主映射器产出，核心不推断业务进度；
+   *  未知节点 code 安全忽略） */
+  nodeDecorations?: NodeDecorationMap
+}
+
+export type FlowEditorProps = MountOptions

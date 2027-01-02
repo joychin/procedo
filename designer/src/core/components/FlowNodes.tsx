@@ -5,7 +5,8 @@ import { memo, useCallback, useRef, useState } from 'react'
 import { Handle, Position, BaseEdge, EdgeLabelRenderer, EdgeText, getSmoothStepPath, useReactFlow, useStore as useRFStore } from '@xyflow/react'
 import type { EdgeProps, NodeProps } from '@xyflow/react'
 import type { NodeData } from '../flowElements'
-import { useCanEdit, useEditor, useEditorInstance } from '../EditorProvider'
+import type { NodeDecoration } from '../contract'
+import { useCanEdit, useEditor, useEditorInstance, useNodeDecorations } from '../EditorProvider'
 
 export function Icon({ name, size = 14 }: { name?: string; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 16 16', fill: 'none' }
@@ -50,6 +51,58 @@ function BranchModeBadge({ mode }: { mode: string | null }) {
       {all ? '≡' : '?'}
     </span>
   )
+}
+
+
+/** 只读进度装饰（批 4；纯视觉，宿主映射器产出）：tone 调卡片边框、badge 叠角标、
+ *  tooltip 并进卡片 title。未知节点 code 查不到装饰＝空数组安全忽略；一个节点可
+ *  叠多个角标（如会签票数 2/3）。核心不推断业务进度，不耦合 /v2 或令牌表。 */
+const TONE_BORDER: Record<string, string> = {
+  active: '#2f6bff',
+  done: '#16a34a',
+  muted: '#9aa8bd',
+  danger: '#dc2626',
+  info: '#d97706',
+}
+
+function useNodeDecoration(code: string): NodeDecoration[] {
+  const decorations = useNodeDecorations()
+  return decorations?.[code] ?? []
+}
+
+function decorationToneBorder(list: NodeDecoration[]): string | undefined {
+  const tone = list.find((d) => d.tone)?.tone
+  return tone ? TONE_BORDER[tone] : undefined
+}
+
+function DecorationBadges({ list }: { list: NodeDecoration[] }) {
+  const badges = list.filter((d) => d.badge)
+  if (!badges.length) return null
+  return (
+    <>
+      {badges.map((d, i) => (
+        <span
+          key={i}
+          className="deco-badge"
+          title={d.tooltip ?? d.badge}
+          style={{
+            position: 'absolute', top: -8, right: -8 - i * 18, zIndex: 2,
+            maxWidth: 54, padding: '0 6px', height: 18, borderRadius: 9,
+            background: TONE_BORDER[d.tone ?? 'info'] ?? '#d97706', color: '#fff',
+            fontSize: 11, fontWeight: 700, lineHeight: '18px', textAlign: 'center',
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          }}
+        >
+          {d.badge}
+        </span>
+      ))}
+    </>
+  )
+}
+
+function decorationTitle(list: NodeDecoration[]): string | undefined {
+  const tips = list.map((d) => d.tooltip).filter((s): s is string => !!s)
+  return tips.length ? tips.join('；') : undefined
 }
 
 function useNodeActions() {
@@ -134,9 +187,17 @@ function RectNodeImpl({ data, selected }: NodeProps) {
   const color = d.meta?.ui?.color ?? '#2563eb'
   const onClick = useNodeClick(d)
   const actions = useNodeActions()
+  const deco = useNodeDecoration(d.code)
+  const decoBorder = decorationToneBorder(deco)
   return (
-    <div className={`fnode rect ${selected ? 'selected' : ''} ${d.pendingConnect ? 'connect-hint' : ''} ${d.hit ? 'hit' : ''}`} style={{ borderColor: color }} onClick={onClick}>
+    <div
+      className={`fnode rect ${selected ? 'selected' : ''} ${d.pendingConnect ? 'connect-hint' : ''} ${d.hit ? 'hit' : ''}`}
+      style={{ borderColor: decoBorder ?? color, boxShadow: decoBorder ? `0 0 0 2px ${decoBorder}33` : undefined }}
+      title={decorationTitle(deco)}
+      onClick={onClick}
+    >
       {handles(d, actions)}
+      <DecorationBadges list={deco} />
       {issueBadge(d.issueLevel)}
       {d.kind === 'branch' && <BranchModeBadge mode={d.routeMode} />}
       {d.badge && <span className="node-pill" title="节点关键参数(点节点可改)">{d.badge}</span>}
@@ -156,10 +217,13 @@ function CircleNodeImpl({ data, selected }: NodeProps) {
   const color = d.meta?.ui?.color ?? '#16a34a'
   const onClick = useNodeClick(d)
   const actions = useNodeActions()
+  const deco = useNodeDecoration(d.code)
+  const decoBorder = decorationToneBorder(deco)
   return (
-    <div className="fnode-circle-wrap" onClick={onClick}>
+    <div className="fnode-circle-wrap" title={decorationTitle(deco)} onClick={onClick}>
       {handles(d, actions)}
-      <div className={`fnode circle ${selected ? 'selected' : ''} ${d.pendingConnect ? 'connect-hint' : ''} ${d.hit ? 'hit' : ''}`} style={{ borderColor: color, background: `${color}1a`, color }}>
+      <DecorationBadges list={deco} />
+      <div className={`fnode circle ${selected ? 'selected' : ''} ${d.pendingConnect ? 'connect-hint' : ''} ${d.hit ? 'hit' : ''}`} style={{ borderColor: decoBorder ?? color, background: `${color}1a`, color }}>
         <Icon name={d.meta?.ui?.icon} size={18} />
         {issueBadge(d.issueLevel)}
       </div>

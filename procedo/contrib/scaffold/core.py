@@ -224,10 +224,13 @@ def create_project(
             f"后拷 ./procedo-src/designer/，或 git clone --depth 1 --branch v{src_ver} "
             "https://github.com/joychin/procedo"
             "（中国大陆网络可用镜像 https://gitee.com/teemo/procedo，tags 与发布版本一一对应）。"
-            "版本读源 designer/package.json；只读嵌入需 npm install && npm run build:lib"
-            "（或直接用 sdist 内预构建的 dist-lib）；模板 app/procedo_designer.py 的"
-            " mount_designer 已备好子应用/只读页面接线——把 dist-lib 目录设"
-            " PROCEDO_DESIGNER_LIB 并挂上设计器后端即启用。"
+            "版本读源 designer/package.json；免 Node 构建可直接用 sdist 内预构建的 dist-lib"
+            "（主 JS/CSS + 自包含 .es.d.ts + vendor/ React 运行时分块——目录整体拷走即可，"
+            "只读嵌入无需 import map；写宿主扩展组件时配 import map 把裸名 react 映射到"
+            " vendor/react.js 即共享同一 React 实例）；改 UI/写扩展走源码 npm install && "
+            "npm run build:lib。模板 app/procedo_designer.py 的 mount_designer 已备好"
+            "子应用/只读页面接线——把 dist-lib 目录设 PROCEDO_DESIGNER_LIB 并挂上设计器"
+            "后端即启用。详见 designer/README.md「嵌入与分发」。"
         )
 
     write_lock(target_path, lock)

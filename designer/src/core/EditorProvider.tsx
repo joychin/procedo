@@ -10,22 +10,16 @@ import { useStore } from 'zustand'
 import type {
   DesignerAdapter,
   DesignerCapabilities,
+  EditorShellSlots,
+  FieldOverrideMap,
+  NodeDecorationMap,
   PaletteKinds,
+  PropertySectionExtension,
 } from './contract'
 import { hasEditCapability } from './contract'
-import type { EditorStore, EditorStoreApi } from './editorStore'
 
-/** 外壳注入槽：核心不认识外壳（模型/表单/三模式），这些渲染钩子由宿主装配传入 */
-export type EditorShellSlots = {
-  /** 节点属性面板扩展区（如表单绑定卡），渲染在内置 SchemaForm 之后 */
-  nodePanel?: (ctx: { node: Record<string, unknown>; code: string; kind: string }) => ReactNode
-  /** 流程设置面板扩展区（如所属模型 + 显式导入字段），渲染在名称字段之后 */
-  processPanel?: (ctx: { code: string }) => ReactNode
-  /** 流程 code → 所属模型名（打开对话框的归属标注；外壳预取） */
-  flowModelNames?: Record<string, string>
-  /** 画布快捷键门卫（三模式外壳下仅 flow 模式响应；缺省＝恒响应） */
-  keyboardGate?: () => boolean
-}
+export type { EditorShellSlots } from './contract'
+import type { EditorStore, EditorStoreApi } from './editorStore'
 
 export type EditorContextValue = {
   store: EditorStoreApi
@@ -33,6 +27,12 @@ export type EditorContextValue = {
   capabilities: DesignerCapabilities
   paletteKinds?: PaletteKinds
   shell?: EditorShellSlots
+  /** 实例级扩展面板（已归一化、id 已去重） */
+  extensions?: PropertySectionExtension[]
+  /** SchemaForm 字段控件覆盖（宿主优先于内置） */
+  fieldOverrides?: FieldOverrideMap
+  /** 只读进度装饰（纯视觉；宿主映射器产出） */
+  nodeDecorations?: NodeDecorationMap
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null)
@@ -89,6 +89,21 @@ export function usePaletteKinds(): Set<string> | null {
 /** 外壳注入槽（纯嵌入模式＝undefined，扩展区不渲染） */
 export function useEditorShell(): EditorShellSlots | undefined {
   return useEditorContext().shell
+}
+
+/** 实例级扩展面板清单（已归一化） */
+export function useExtensions(): PropertySectionExtension[] {
+  return useEditorContext().extensions ?? []
+}
+
+/** SchemaForm 字段控件覆盖（宿主优先于内置） */
+export function useFieldOverrides(): FieldOverrideMap | undefined {
+  return useEditorContext().fieldOverrides
+}
+
+/** 只读进度装饰（纯视觉） */
+export function useNodeDecorations(): NodeDecorationMap | undefined {
+  return useEditorContext().nodeDecorations
 }
 
 /** 任一编辑能力开启＝进入写路径（组件按钮显隐与 store.mutate 咽喉同源） */

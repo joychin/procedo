@@ -28,8 +28,14 @@
 
 `sdist` 已做瘦身：排除 `designer/node_modules`、`designer/dist`、`designer/.vite`、`*.tsbuildinfo`、
 `__pycache__` 等构建残留，但**保留 `designer/dist-lib`**（预构建库，让不想装 Node 的宿主直接挂载）。
-当前本地 `dist-lib/` 实测共 **2 个文件**：`procedo-designer.es.js`（约 3.5MB，ES Module 单文件包）与
-`procedo-designer.css`（约 290KB 样式表）；体积随依赖与构建配置浮动，文档不写死字节数，挂载时两个文件都要带上
+当前本地 `dist-lib/` 实测共 **9 个文件**（framework 批 3 起）：`procedo-designer.es.js`（约 3.5MB ES Module
+主产物，react 系已重写为 `./vendor/*.js` 相对路径）、`procedo-designer.css`（约 290KB 样式表）、
+`procedo-designer.es.d.ts`（单一自包含声明文件，外部仅引用 react 类型）与 `vendor/` 下 6 个 React 运行时
+分块（react 与 jsx-runtime 共享内部 chunk，杜绝双 React）；体积随依赖浮动，文档不写死字节数。挂载时**目录
+整体拷走**：只读嵌入零 import map；宿主写扩展组件时加 import map 把裸名 `react` 映射到 `vendor/react.js`
+（同一 URL＝同一 React 实例），一页只允许一个 React 主版本。两条消费路径：免 Node 构建（整体拷 `dist-lib/`）
+或本地包 `npm install ./designer`（源码改造/写扩展；`exports`/`types`/peerDependencies 已齐，react/react-dom
+外置）
 （具体 `<script type="module">` 与 `<link>` 引入方式见 `examples/todo_center` 或 `mount_designer` 的 `/designer-view` 页面）。
 
 ## 一、取周边资产：`procedo assets fetch`

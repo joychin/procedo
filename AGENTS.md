@@ -131,7 +131,9 @@ examples/              流程模板 JSON + scenario/walkthrough 剧本 + 五个�
                        rest、web、mcp，各带 tests/，不在默认 testpaths）+ org.yaml + demo 脚本
 designer/              三模式设计器前端（模型设计 | 流程设计 | 表单设计，React Flow + antd + zustand + Vite）；
                        流程编辑器核心在 designer/src/core/（实例级 store 工厂 + EditorProvider + FlowEditorCore +
-                       contract.ts 冻结 TS 契约 + httpAdapter；静态守卫 coreBoundary.test.ts）
+                       contract.ts 冻结 TS 契约 + httpAdapter + extensions.ts 扩展点装配 + public-api.ts 公开
+                       类型入口；静态守卫 coreBoundary.test.ts）；dist-lib 产物 9 文件（含 vendor/ React 分块与
+                       自包含 .es.d.ts，vendor-src/ + scripts/build-vendor.mjs 构建）
 scaffold/              脚手架模板 python-fastapi（manifest.json 当前 version="7"；含 pui 纯 CSS 与 static/todo-center）
 skills/approval-workflow/  AI 接入引导 SKILL（SKILL.md + references/engine-mechanics.md + icon.png）
 migrations/            Alembic：链无 0005 文件；单 head 0013_instance_independent（15 张 wf_* 表）
@@ -175,6 +177,7 @@ docs_research/         调研/评审/拍板记录/专项——本地留档，被
 - **依赖与分发**：核心依赖 7 个（pyyaml / pydantic / sqlalchemy / typer / rich / cel-python / jsonschema）；extras 为 `conformance`（pytest + httpx + fastapi）、`jobs`（apscheduler）、`migrations`（alembic）、`callers`（httpx）。wheel 只含 `procedo/`；`examples/` 参考工程、`designer/` 源码、`scaffold/templates/`、`skills/`、`conformance/` 样例、`docs/` 均随 **sdist** 分发（由 `procedo assets fetch` / `procedo scaffold new` 取用；`designer/dist-lib` 由构建钩子打进 sdist）。
 - **`v0.6.0` 之后未发布的主要净变化（详见 `CHANGELOG.md`「未发布」段）**：
   - 设计器并入表单设计器并加第三模式「模型设计」（顺序：模型设计｜流程设计｜表单设计），确立**模型 → 表单/流程**单向字段流：流程挂模型后变量自动对账只读、模型字段变更级联重算表单 `compiled`；中间批加过的 `SyncFlowButton`/`flowSync.ts` 已删除。流程节点用 `properties.form` 绑表单，表单产物 `input` + `form_layout` 供 `GET /api/forms/{code}/runtime` 与待办中心 `/api/form-model`、`/api/instance-detail/{id}` 消费（模板 `/api/form-model` 支持 `?node=`，manifest 升 `7`）。
+  - **designer 框架化批 2+3（2027-01-02）**：`/publish` 可选 body `spec` 直发（不碰 `.drafts`、`?published_by=` 归因）；宿主挂载形态**模拟默认走独立会话引擎**（`simulation_engine=engine` 恢复直连）；前端组件全面走实例 `DesignerAdapter`、按钮显隐统一读平铺能力表、adapter 方法缺失显式置灰；`dist-lib` 产物 2→9 文件（React 外置 + vendor 相对路径、只读嵌入零 import map；`.es.d.ts` 自包含）；`package.json` 本地包元数据（宿主可 `npm install ./designer`）；实例级扩展点 `extensions`/`fieldOverrides`（数据权限面板官方示例）。
   - **designer 框架化批 0+1（2027-01-02）**：流程编辑器核心抽离到 `designer/src/core/`（`createEditorStore` 实例级 store、`EditorProvider`、`FlowEditorCore`、`contract.ts` 冻结 `DesignerAdapter`/平铺 `DesignerCapabilities`/扩展点/`DesignerHandle`、`httpAdapter`）；`mountProcedoDesigner` 扩 `spec`/`defaultSpec`/`onSpecChange`/`adapter`/`capabilities`/`paletteKinds` 参数（旧三行用法与 readonly 缺省不变），新增 `<FlowEditor />` 组件；受控 spec 回声抑制 + 整份替换（修 `applySpecJson` Object.assign 删键残留）；**流程变量不再随模型隐式自动对账**（改「从模型导入字段」显式动作，上条的单向自动对账口径已被推翻）；`examples/web/simulation_engine.py` 隔离模拟引擎装配 + 3 条回归。
   - 设计器控件面板白名单 19 个内置项（13 基础 + 6 布局）+ 4 个示例插件追加显示；样式修复（`index.css` 最先 import；margin/padding 归零只限 `.procedo-designer.designer` 子树；antd token 对齐 PUI `#1456f0`）。两条 CSS 铁律细节见 `designer/README.md`「样式与主题」。
   - Skill 更名并瘦身为接入手册（`name: approval-workflow`），补三坑（实装版本双查 / vendor 排除 pytest 收集 / vendor 用完即删）、组织找人确认与大白话规矩、随附 `references/engine-mechanics.md`；并按用户实测反馈修正验收口径（带组织函数流程禁用裸 CLI validate/scenario run，改挂 org 引擎跑 `run_scenario`）、`idempotency_key` 三前提、退回与越权两道闸示例、`evidence` 边界描述；`tests/test_skill_guide.py` 守卫（≤240 行、指针存在、命令真实、无流程定义 JSON、python 块可解析）。

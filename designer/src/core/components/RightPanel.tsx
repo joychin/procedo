@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { conditionSummary } from '../flowElements'
 import { parseEdgeId, type Catalog, type Spec } from '../../types'
 import { sampleVariables } from '../specIO'
-import { useEditor, useEditorAdapter, useEditorCapabilities, useEditorShell } from '../EditorProvider'
+import { useCanEdit, useEditor, useEditorAdapter, useEditorCapabilities, useEditorShell, useExtensions, useFieldOverrides } from '../EditorProvider'
 import { SchemaForm, requiredFieldErrors } from './SchemaForm'
-import type { FieldOverride } from '../contract'
+import type { FieldOverride, NodePanelProps, PropertySectionExtension } from '../contract'
+import { extensionApplies, mergeFieldOverrides, splitByPlacement } from '../extensions'
 import { ProcessSettings } from './ProcessSettings'
 import { Icon } from './FlowNodes'
 
@@ -51,13 +52,14 @@ function PropsTab() {
   const deleteSelection = useEditor((s) => s.deleteSelection)
   const setRightTab = useEditor((s) => s.setRightTab)
   const shell = useEditorShell()
+  const editable = useCanEdit()
 
   const refreshListing = useEditor((s) => s.refreshListing)
   const nodeKind = selection?.type === 'node' ? spec?.nodes.find((n) => n.code === selection.id)?.kind : undefined
   useEffect(() => {
     if (nodeKind === 'call_activity') void refreshListing()
   }, [nodeKind, refreshListing])
-  const overrides = useMemo<Record<string, FieldOverride> | undefined>(() => {
+  const builtinOverrides = useMemo<Record<string, FieldOverride> | undefined>(() => {
     if (nodeKind === 'call_activity') {
       return { process_code: ProcessCodePicker } as Record<string, FieldOverride>
     }
@@ -66,6 +68,12 @@ function PropsTab() {
     }
     return undefined
   }, [nodeKind])
+  const hostOverrides = useFieldOverrides()
+  const overrides = useMemo(
+    () => mergeFieldOverrides(builtinOverrides, hostOverrides),
+    [builtinOverrides, hostOverrides],
+  )
+  const allExtensions = useExtensions()
 
   if (!spec) return null
   if (!selection) {
@@ -110,6 +118,9 @@ function PropsTab() {
   const exclude = [...(meta?.form_exclude ?? ['code', 'kind', 'hooks', 'properties']), 'advance_policy']
   const incoming = spec.flows.filter((f) => f.target === node.code)
   const nodeIssues = issues.filter((i) => i.node === node.code)
+  const { before: beforeSections, after: afterSections } = splitByPlacement(
+    allExtensions.filter((ext) => extensionApplies(ext, { node, spec })),
+  )
 
   // 字段级内联错误(必填空值),与引擎校验同源的 schema 计算
   const fieldErrors = schema ? requiredFieldErrors(schema, schema.$defs ?? {}, node, exclude) : {}
@@ -130,6 +141,7 @@ function PropsTab() {
         <input value={node.code} disabled />
       </div>
       {shell?.nodePanel?.({ node, code: node.code, kind: node.kind })}
+      {renderSections(beforeSections, node, spec, mutate, editable)}
       {incoming.length >= 2 && (
         <AdvancePolicyField
           node={node}
@@ -158,9 +170,62 @@ function PropsTab() {
       ) : (
         <div className="form-empty">未注册的节点类型:{node.kind}</div>
       )}
+      {renderSections(afterSections, node, spec, mutate, editable)}
       <div className="panel-note">◉ 表单由 <b>{node.kind}Spec</b> 的 JSON Schema 自动生成 — 字段与引擎校验同源。</div>
     </div>
   )
+}
+
+/* ── 实例级扩展面板（批 3 拍板 6）──
+ * key=`${id}:${code}` 独立 hooks 边界：切换节点/扩展不残留上一节点的组件状态。
+ * updateProperties 对当前节点 properties 做一层浅合并（undefined 删键，兄弟
+ * 扩展命名空间键不动）；updateNode 走 mutate 的整字段 patch。readonly 由核心
+ * 按 capabilities 算好注入（editNodeProperties=false 则 true）。 */
+
+function renderSections(
+  sections: PropertySectionExtension[],
+  node: Spec['nodes'][number],
+  spec: Spec,
+  mutate: EditorMutate,
+  editable: boolean,
+): React.ReactNode[] {
+  return sections.map((ext) => {
+    const SectionComp = ext.component
+    const panelProps: NodePanelProps = {
+      node,
+      spec,
+      readOnly: !editable,
+      updateProperties: (patch) => updateNodeProperties(mutate, node.code, patch),
+      updateNode: (patch) => updateNodeFields(mutate, node.code, patch),
+    }
+    return <SectionComp key={`${ext.id}:${node.code}`} {...panelProps} />
+  })
+}
+
+type EditorMutate = (
+  fn: (draft: Spec) => void,
+  opts?: { history?: boolean; keepDryRun?: boolean; source?: 'canvas' | 'json' | 'extension' },
+) => void
+
+/** properties 一层浅合并：undefined 删键；未传的兄弟命名空间键保持不变 */
+function updateNodeProperties(mutate: EditorMutate, code: string, patch: Record<string, unknown>) {
+  mutate((draft) => {
+    const target = draft.nodes.find((n) => n.code === code)
+    if (!target) return
+    const props = { ...((target.properties as Record<string, unknown> | undefined) ?? {}) }
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete props[key]
+      else props[key] = value
+    }
+    target.properties = props
+  }, { source: 'extension' })
+}
+
+function updateNodeFields(mutate: EditorMutate, code: string, patch: Partial<Record<string, unknown>>) {
+  mutate((draft) => {
+    const target = draft.nodes.find((n) => n.code === code)
+    if (target) Object.assign(target, patch)
+  }, { source: 'extension' })
 }
 
 /* ── 校验问题内联(字段级反馈的节点/连线入口,可跳校验页) ── */

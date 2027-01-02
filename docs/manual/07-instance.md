@@ -182,6 +182,15 @@ report.final_state      # 'completed' —— 走大额臂还是默认边，直�
 **未部署的草稿**（`spec=` 传流程定义字典 `dict`），
 设计器与 CI 都用这条路做「证据先于发布」。
 
+**在单据详情页嵌只读流程图时**（designer `nodeDecorations` 形态）：图纸必须取
+实例钉住的版本——用实例的 `definition_major`/`definition_revision` 经
+`GET /v2/definitions/{code}?major=&revision=` 还原，或直接读实例的
+`definition_snapshot`；**不要拿最新发布版冒充**（在跑实例可能钉着旧版）。
+进度高亮是宿主映射器产出的纯视觉装饰（示例 `examples/web/token_decorations.py`：
+`engine.history.tokens` → tone/角标/tooltip），核心不推断业务进度；实例处理
+动作仍走引擎命令面，不经设计器。注意 `/v2` 没有令牌查询端点——纯 REST 宿主
+需要在进程内加一个小接口包 `engine.history.tokens`。
+
 ## 同步调用与流程响应
 
 有些流程没有人工节点——算个额度、判个风险。应用对它的期待是「调一下，拿结果」。

@@ -32,7 +32,7 @@ npm run dev        # 打开 http://localhost:5173（vite 只监听 ::1，用 loc
 ```bash
 npm run test        # vitest 单元测试（jsdom 环境，覆盖 src/ 下所有 *.test.ts/tsx）
 npm run build       # tsc 类型检查 + vite 应用打包
-npm run build:lib   # 构建可嵌入产物到 dist-lib/（procedo-designer.es.js + procedo-designer.css）
+npm run build:lib   # 构建可嵌入产物到 dist-lib/（主 ES 包 + CSS + 单一自包含 .es.d.ts + vendor/ React 分块，共 9 文件）
 ```
 
 `dist-lib/` 不进 git；打 sdist 时仓库的 `hatch_sdist_hook` 会现场执行 `build:lib` 把产物塞进 sdist（守卫测试 `tests/test_sdist_contents.py`）。宿主在线取用 `dist-lib` 或从源码 `npm run build:lib` 构建均可。
@@ -175,9 +175,68 @@ PROCEDO_CORS_ORIGINS=http://localhost:5173 \
 
 ## 七、前端嵌入包（`dist-lib`）与子应用挂载
 
-构建产物 `dist-lib/` 下就两个文件（实测约 3.5 MB JS + 0.3 MB CSS，随依赖构建浮动）：
-- `procedo-designer.es.js`（ES 模块）
+产物清单（批 3 起实测 9 文件；构建自检保证 vendor 分块引用完整与导出面覆盖）：
+
+- `procedo-designer.es.js`（ES 模块主产物，文件名不变——旧挂载 HTML 兼容；react 系已重写为 `./vendor/*.js` 相对路径）
 - `procedo-designer.css`
+- `procedo-designer.es.d.ts`（单一自包含声明文件，从 `src/public-api.ts` 生成；外部仅引用 react 类型）
+- `vendor/`（React 运行时分块：`react.js` / `jsx-runtime.js` / `react-dom.js` / `react-dom-client.js` + 共享 chunk——react 与 jsx-runtime 共享同一内部模块，杜绝双 React）
+
+**两条消费路径**：
+
+1. **免 Node 构建（推荐给静态页/任意后端）**：把 `dist-lib/` 目录**整体**拷进宿主静态目录。只读嵌入**零 import map**——`<script type="module"> import { mountProcedoDesigner } from '/designer-lib/procedo-designer.es.js'` 直开即可。
+2. **React/TS 本地包（推荐给要写扩展组件的宿主）**：`npm install ./designer`（或 `file:` / workspace）——`exports`/`types`/`peerDependencies`（react + react-dom 外置）已齐；类型入口 `procedo-designer.es.d.ts`。当前不发布公共 npm registry，是否首发另立项拍板。
+
+**宿主写扩展组件时共享同一 React**：页面加 import map 把裸名映射到 vendor（最终 URL 与主产物相对路径解析一致即同一模块记录，天然无双 React）：
+
+```html
+<script type="importmap">
+  { "imports": {
+      "react": "/designer-lib/vendor/react.js",
+      "react/jsx-runtime": "/designer-lib/vendor/jsx-runtime.js",
+      "react-dom": "/designer-lib/vendor/react-dom.js",
+      "react-dom/client": "/designer-lib/vendor/react-dom-client.js" } }
+</script>
+```
+
+一个页面只允许一个 React 主版本（import map 全局共享）。TS 宿主对 `procedo-designer.es.js` 的类型解析走同目录 `.es.d.ts`。
+
+**实例级扩展点（批 3）**：`extensions` + `fieldOverrides` 挂载参数——
+
+```jsx
+import { mountProcedoDesigner } from './procedo-designer.es.js'
+
+function DataPermissionPanel({ node, readOnly, updateProperties }) {
+  const saved = (node.properties ?? {}).acme_data_permission
+  return (
+    <div className="field">
+      <div className="field-label"><span>数据权限</span>
+        <span className="opt">随流程版本快照，只对该版本新发起的实例生效</span></div>
+      <select
+        disabled={readOnly}
+        value={saved?.level ?? ''}
+        onChange={(e) => updateProperties({ acme_data_permission: e.target.value ? { level: e.target.value } : undefined })}
+      >
+        <option value="">未设置</option>
+        <option value="dept">部门级</option>
+        <option value="company">公司级</option>
+      </select>
+    </div>
+  )
+}
+
+mountProcedoDesigner('#app', {
+  apiBase: '/designer', mode: 'edit',
+  extensions: [{ id: 'acme.data-permission', title: '数据权限',
+                 nodeKinds: ['user_task'], component: DataPermissionPanel }],
+  fieldOverrides: { /* 覆盖内置字段控件，键与 SchemaForm 字段路径一致 */ },
+})
+```
+
+- 扩展以组件类型声明（核心按 `key = "${id}:${node.code}"` 渲染，独立 hooks 边界、切节点不残留状态）；`nodeKinds` / `when` 过滤可见性，`placement: 'beforeBuiltin'` 插到内置表单之前（缺省之后）。
+- `updateProperties(patch)` 对节点 `properties` 做一层浅合并（值严格为 `undefined` 删键），一条撤销记录可回；`updateNode(patch)` 改节点其余字段。约定一个扩展只拥有 `properties` 下一个命名空间子键。
+- **双轨存储**：写 `node.properties.*` 属版本快照轨道（随新版本只对新实例生效）；要立即作用于在跑任务的配置（如数据权限策略）应写宿主自己的外部策略接口（扩展组件经闭包捕获宿主 client 自行读写），核心只提供面板容器。
+- `id` 重复直接抛错（数组形式）；`fieldOverrides` 同字段名覆盖内置（内置有 `process_code` / `reject_target` 下拉）。扩展的自定义校验在自己的 `adapter.validate` 包装里返回 `ValidateIssue[]` 即并入现有校验 UI。
 
 ### 最简嵌入
 
@@ -198,6 +257,7 @@ PROCEDO_CORS_ORIGINS=http://localhost:5173 \
   - **spec 直入（框架化用法，2027-01-02 起）**：`spec` + `onSpecChange`（受控：权威 JSON 在宿主，画布每次修改吐回，同引用回传被回声抑制不会重放撤销栈）或 `defaultSpec`（非受控，`DesignerHandle.setSpec` 整份替换）。两者二选一，同时传直接抛错。此时界面按编辑态默认全开（拍板：不传 `mode` 的旧嵌入仍落只读）。
   - `adapter`：实现 `DesignerAdapter` 契约注入引擎/传输能力（缺省按 `apiBase` 构造 HTTP adapter；`spec` 直入且未给 `apiBase` 时＝纯内存模式，引擎能力如实缺席置灰）。方法全部可选——缺哪个界面说明哪个，不假绿。
   - `capabilities`：平铺技术开关逐项覆盖（`editTopology` / `editNodeProperties` / `editEdgeConditions` / `editVariables` / `editFlowSettings` / `editRawJson` / `saveDraft` / `publish` / `simulate` / `viewVersions` / `viewDiff`）；`paletteKinds` 只过滤调色板展示的节点 kind。能力表只管 UI，真实安全由宿主后端保证。
+  - `extensions`：实例级节点面板扩展（组件类型声明，详见上方「实例级扩展点」）；`fieldOverrides`：SchemaForm 字段控件覆盖（同字段名覆盖内置）。
   - `DesignerHandle`：`getSpec() / setSpec(next) / focusNode(code) / unmount()`——`setSpec` 是外部整份替换（重置撤销基线、不回吐）。
   - React 宿主可直接用组件形态：`import { FlowEditor } from '@procedo/designer'`（props 同上，另可传 `shell` 注入节点面板扩展/流程面板扩展/键盘门卫）。
   - **安全提醒**：`readonly` 只是把界面上的编辑按钮藏起来，**后端 `/api` 写接口本身不做登录和权限校验**。嵌入生产后台时请把设计器 API 放在需要权限的内网/网关后面，或在网关层拦截非只读请求。
@@ -218,8 +278,12 @@ designer/
     ├── FormMode.tsx            # 表单模式页面（表单列表、所属模型、挂载表单设计器）
     ├── core/                   # 流程编辑器核心（拍板 1/2）：editorStore.ts 实例级 store 工厂 + EditorProvider
     │                           # 上下文 + contract.ts 公开契约（Adapter/Capabilities/扩展点）+ httpAdapter.ts +
+    │                           # extensions.ts（propertySections/fieldOverrides 装配）+ public-api.ts 公开类型入口 +
     │                           # FlowEditorCore.tsx + components/（画布、节点、右侧 SchemaForm、发布/预演/场景弹窗）
     ├── FlowEditor.tsx          # 公开 React 组件（受控/非受控 spec + DesignerHandle）
+    ├── vendor-src/             # React 运行时 vendor 包装入口（显式具名导出；scripts/build-vendor.mjs 消费）
+    ├── scripts/                # build-vendor.mjs（esbuild splitting + 导出面自检）
+    ├── tsconfig.dts.json       # d.ts 生成专用最小工程（只进 public-api.ts 的图）
     ├── api.ts / config.ts      # 外壳直连请求封装与 apiBase 配置（configureDesigner）
     ├── components/             # 外壳侧组件（FormBindingCard、ModelSection——模型绑定与显式导入字段）
     └── form/                   # 表单设计器子树（vite 和 tsconfig 的 '@' 别名指向 src/form）

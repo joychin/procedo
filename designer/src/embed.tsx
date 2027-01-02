@@ -25,47 +25,13 @@
 import './index.css'
 import { createRoot, type Root } from 'react-dom/client'
 import { createRef } from 'react'
-import { configureDesigner, type DesignerMode } from './config'
+import { configureDesigner } from './config'
 import App from './App'
 import { FlowEditor } from './FlowEditor'
-import {
-  readonlyCapabilities,
-  type CapabilityOverrides,
-  type DesignerAdapter,
-  type DesignerHandle,
-  type OnSpecChange,
-  type PaletteKinds,
-} from './core/contract'
-import type { EditorShellSlots } from './core/EditorProvider'
-import type { Spec } from './types'
+import { readonlyCapabilities, type DesignerHandle, type MountOptions } from './core/contract'
 
-export type MountOptions = {
-  // —— 原有参数（保持兼容）——
-  /** 引擎 API 前缀 = `/api` 之前的前缀（同域根路径留空；挂子路径如 '/designer'） */
-  apiBase?: string
-  /** edit(开发态全功能) | readonly(缺省,审计面:画布只读+无编辑动作) */
-  mode?: DesignerMode
-  /** 深链定义 code:挂载后直接打开(缺省=定义列表) */
-  definitionCode?: string | null
+export type { MountOptions } from './core/contract'
 
-  // —— 新增数据入口（spec 与 defaultSpec 二选一；给出时走 FlowEditor 核心）——
-  /** 受控：权威 spec 在宿主；核心每次修改经 onSpecChange 吐回 */
-  spec?: Spec
-  /** 非受控：初始图纸；外部整份替换走 DesignerHandle.setSpec */
-  defaultSpec?: Spec
-  /** 受控回吐（与 spec 成对使用；同引用/同内容回传被回声抑制） */
-  onSpecChange?: OnSpecChange
-
-  // —— 新增框架配置（实例级；mode='edit' 缺省全开，可逐项覆盖）——
-  /** 能力注入口；缺省按 apiBase 构造 HTTP adapter，两者皆缺＝纯内存模式 */
-  adapter?: DesignerAdapter
-  /** 平铺能力覆盖（拍板 5；旧 mode 参数映射为对应能力集合） */
-  capabilities?: CapabilityOverrides
-  /** 调色板 kind 白名单（纯展示过滤，无角色含义） */
-  paletteKinds?: PaletteKinds
-  /** 外壳注入槽（节点面板扩展/流程面板扩展/键盘门卫等） */
-  shell?: EditorShellSlots
-}
 
 export function mountProcedoDesigner(el: HTMLElement | string, opts: MountOptions = {}): DesignerHandle {
   const host = typeof el === 'string' ? document.querySelector<HTMLElement>(el) : el
@@ -74,7 +40,8 @@ export function mountProcedoDesigner(el: HTMLElement | string, opts: MountOption
   const hasSpecEntry = opts.spec !== undefined || opts.defaultSpec !== undefined
     || opts.onSpecChange !== undefined || opts.adapter !== undefined
     || opts.capabilities !== undefined || opts.paletteKinds !== undefined
-    || opts.shell !== undefined
+    || opts.shell !== undefined || opts.extensions !== undefined || opts.fieldOverrides !== undefined
+    || opts.nodeDecorations !== undefined
 
   const unmountRef = createRef<DesignerHandle>()
 
@@ -93,6 +60,9 @@ export function mountProcedoDesigner(el: HTMLElement | string, opts: MountOption
         {...(readonlyOnly ? { capabilities: readonlyCapabilities() } : opts.capabilities !== undefined ? { capabilities: opts.capabilities } : {})}
         {...(opts.paletteKinds !== undefined ? { paletteKinds: opts.paletteKinds } : {})}
         {...(opts.shell !== undefined ? { shell: opts.shell } : {})}
+        {...(opts.extensions !== undefined ? { extensions: opts.extensions } : {})}
+        {...(opts.fieldOverrides !== undefined ? { fieldOverrides: opts.fieldOverrides } : {})}
+        {...(opts.nodeDecorations !== undefined ? { nodeDecorations: opts.nodeDecorations } : {})}
       />,
     )
     return {
@@ -129,5 +99,5 @@ export type {
   OnSpecChange,
   PaletteKinds,
   EditorShellSlots,
-  Spec,
-}
+} from './core/contract'
+export type { Spec } from './types'

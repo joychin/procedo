@@ -7,6 +7,17 @@
 > 以下汇总 `v0.6.0`（tag commit `5315252`，版本提交 `77859c6` 打在 tag 内）之后合入 `main` 的改动（`git log v0.6.0..HEAD` 共 21 个提交）。
 > 条目按**最终合并后的净效果**描述：中间批曾短暂加入、随后又被后续修正撤掉的实现（如表单字段写回流程的 `SyncFlowButton` / `flowSync.ts`）明确标出已移除，避免误导。此段所有改动均未发布，`API_VERSION="3.0"`、`procedo.api` 公开面 **107** 符号、Alembic 单 head `0013_instance_independent`（15 张 `wf_*` 表）均未变（模型/表单数据一律存 JSON 文件目录，不进运行时库）。
 
+- **designer 框架化批 4a（2027-01-02）：nodeDecorations 只读进度装饰 + SKILL 对话预览规则**：
+  - 挂载参数 `nodeDecorations`（纯视觉：tone/角标/tooltip；宿主映射器产出，核心不推断业务进度，未知节点 code 安全忽略，一个节点可叠多角标）。宿主映射器示例 `examples/web/token_decorations.py`（`engine.history.tokens` → active/票数角标/暂停与挂起提示/子流程汇总到父图 call_activity——示例策略非引擎语义），回归 3 条。
+  - SKILL 资产行补 designer 三形态、能力菜单加「想看着图确认/边聊边改」操作规则（读回 JSON 必须重跑挂 org 验收）、红线并入「未经用户确认不把预览稿直发生产库」与「老单照旧、新单走新流程」话术（240 行上限保持）；`test_skill_guide` 加正/负 needles（旧三模式/单向字段流/自动对账口径回流即红）；`engine-mechanics.md` 补 `properties` 快照轨道与实例配图取数纪律（252 行 ≤320、JSON 块仍 2 个）。
+  - **未包含（批 4b）**：定义管理样例壳、Agent 对话协同最小示例、根 README 定位段（对应功能落地时同批更新，不提前教未实现形态）。
+
+- **designer 框架化批 3（2027-01-02）：打包产物正式化 + 本地包元数据 + 实例级扩展点**：
+  - `dist-lib` 产物从 2 文件扩为 **9 文件**（主 ES 包 + CSS + 单一自包含 `procedo-designer.es.d.ts` + `vendor/` 下 6 个 React 运行时分块）：react/react-dom/jsx-runtime 外置并经 rollup `output.paths` 重写为 `./vendor/*.js` 相对路径——**只读嵌入零 import map、旧挂载 HTML 兼容**；宿主写扩展组件时经 import map 把裸名 react 映射到同一 URL 即共享同一 React 实例。vendor 构建自检两道：chunk 相对引用可解析 + 主产物对 vendor 的具名导入全覆盖（实测抓过 `useSyncExternalStore` / `unstable_batchedUpdates` 漏导出）。
+  - `package.json` 正式化为可本地消费的包（去 `private`；`exports`/`types`/`files`/`main`；peerDependencies 收敛为 react + react-dom，@xyflow/zustand/antd 等进 dependencies）——宿主可 `npm install ./designer` 源码消费；公共 npm registry 是否首发另立项。
+  - 实例级扩展点落地：`extensions`（`propertySections`：组件类型声明、`key=${id}:${code}` 独立 hooks 边界、`nodeKinds`/`when`/`placement` 过滤、id 去重抛错）与 `fieldOverrides`（同字段名覆盖内置 `process_code`/`reject_target`）；`updateProperties` 一层浅合并（`undefined` 删键、一条撤销记录）；官方示例「节点数据权限面板」演示版本化 `properties.acme_data_permission` 快照轨道与外部策略轨说明（示例只编辑配置，不宣称引擎自动执行数据权限）。扩展契约 vitest 5 条。
+  - 公开 TS 面正式化：`src/public-api.ts` 纯类型单一入口 → `dts-bundle-generator` 生成自包含 `.es.d.ts`（外部仅 react 类型；`tsconfig.dts.json` 最小工程；公开面同形守卫测试防运行时/声明双向漂移）；`hatch_sdist_hook` 与 `test_sdist_contents` 扩为 9 文件口径（d.ts 外部引用白名单 + vendor chunk 引用完整性）。**不改 `procedo.api` Python 公开面与 `API_VERSION`。**
+
 - **designer 框架化批 2（2027-01-02）：`/publish` 可选 body spec 直发 + 模拟默认隔离 + 前端 adapter/capabilities 全面接管**：
   - **行为变更（升级者知悉）**：宿主挂载形态下 `simulate` / `scenarios/run` **默认走独立模拟会话引擎**（独立内存库，共享宿主节点注册表/词汇端口/组织目录/handler 名录），`simulated=True` 实例行/任务行不再落宿主传入引擎的库；`simulation_engine=engine` 显式恢复直连。`?major=&revision=` 的已发布版模拟改为「主库取已发布内容 → 隔离会话库同内容直通」，主库零实例行。
   - `POST /api/definitions/{code}/publish` 新增可选 body `{"spec": ...}`：直发当前内存内容（不读不写 `.drafts`，校验失败 422 且库与草稿目录零痕迹）；不带 body 保持旧行为（读草稿发布、成功删文件）；`?published_by=` 发布归因（缺省 `designer`）。路径与方法集合不变（`test_web_api_surface` 冻结不破）。

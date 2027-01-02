@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tarfile
@@ -69,6 +70,10 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
         "scaffold/templates/python-fastapi/static/pui/form.js",
         "designer/package.json",
         "designer/dist-lib/procedo-designer.es.js",  # 开放项 3：有意保留预构建产物
+        "designer/dist-lib/procedo-designer.es.d.ts",  # 批 3：单一自包含声明文件
+        "designer/dist-lib/vendor/react.js",  # 批 3：React 运行时 vendor（只读嵌入零 import map）
+        "designer/dist-lib/vendor/react-dom-client.js",
+        "designer/dist-lib/vendor/jsx-runtime.js",
         "conformance/org.yaml",
         "skills/approval-workflow/SKILL.md",
         "procedo/cli/app.py",
@@ -85,6 +90,41 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
         css_member = next(m for m in tf.getmembers() if m.name.endswith(LIB_CSS_SUFFIX))
     assert es_member.size > 100_000, f"dist-lib ES 包异常小：{es_member.size}"
     assert css_member.size > 5_000, f"dist-lib CSS 异常小：{css_member.size}"
+
+    # 批 3：d.ts 单一自包含（react 之外零外部 import）、vendor chunk 相对引用可解析
+    with tarfile.open(archive, "r:gz") as tf:
+        dts_member = next(
+            m
+            for m in tf.getmembers()
+            if m.name.endswith("/designer/dist-lib/procedo-designer.es.d.ts")
+        )
+        dts_text = tf.extractfile(dts_member).read().decode("utf-8")
+        external_imports = {
+            m.group(1)
+            for m in re.finditer(
+                r"""(?:import|from)\s+(?:type\s+)?[^'"]*?from\s*['"]([^'"]+)['"]""", dts_text
+            )
+        }
+        external_imports.update(
+            m.group(1) for m in re.finditer(r"""import\s*\(?\s*['"]([^'"]+)['"]""", dts_text)
+        )
+        assert external_imports <= {"react"}, (
+            f"d.ts 暴露了 react 之外的依赖类型：{external_imports - {'react'}}"
+        )
+        vendor_prefix = "/designer/dist-lib/vendor/"
+        vendor_names = [n for n in names if vendor_prefix in n]
+        assert len(vendor_names) >= 6, (
+            f"vendor 产物不齐（应含 4 入口 + 共享 chunk）：{vendor_names}"
+        )
+        chunk_refs: set[str] = set()
+        for member in tf.getmembers():
+            if vendor_prefix not in member.name or not member.name.endswith(".js"):
+                continue
+            text = tf.extractfile(member).read().decode("utf-8")
+            chunk_refs.update(m.group(1) for m in re.finditer(r'from\s*"\./([^"]+)"', text))
+    available = {n.rsplit("/", 1)[-1] for n in vendor_names}
+    missing = {r for r in chunk_refs if r not in available}
+    assert not missing, f"vendor chunk 相对引用解析失败：{missing}"
 
 
 def test_wheel_stays_clean_of_surrounding_assets(tmp_path: Path) -> None:

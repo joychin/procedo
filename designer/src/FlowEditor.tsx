@@ -22,37 +22,20 @@ import {
 import {
   fullCapabilities,
   mergeCapabilities,
-  type CapabilityOverrides,
   type DesignerAdapter,
   type DesignerCapabilities,
   type DesignerHandle,
+  type FlowEditorProps,
   type OnSpecChange,
-  type PaletteKinds,
 } from './core/contract'
 import { createHttpDesignerAdapter } from './core/httpAdapter'
 import { EditorProvider, type EditorShellSlots } from './core/EditorProvider'
 import { FlowEditorCore } from './core/FlowEditorCore'
 import { ensureLayout } from './core/specIO'
+import { normalizeExtensions } from './core/extensions'
 import type { Spec } from './types'
 
-export type FlowEditorProps = {
-  /** 受控：权威 spec 在宿主（与 defaultSpec 互斥，同时传入直接抛错） */
-  spec?: Spec
-  /** 非受控：初始图纸（整份替换走 handle.setSpec） */
-  defaultSpec?: Spec
-  /** 受控回吐：核心每次有效修改调用一次；同引用/同内容回传会被回声抑制 */
-  onSpecChange?: OnSpecChange
-  /** 能力注入口；缺省按 apiBase 构造 HTTP adapter，两者皆缺＝纯内存模式 */
-  adapter?: DesignerAdapter
-  /** /api 之前的前缀（未显式传 adapter 时用） */
-  apiBase?: string
-  /** 平铺能力覆盖（拍板 5：编辑态默认全开，逐项覆盖） */
-  capabilities?: CapabilityOverrides
-  /** 调色板 kind 白名单（纯展示过滤） */
-  paletteKinds?: PaletteKinds
-  /** 外壳注入槽（节点面板扩展/流程面板扩展/键盘门卫等） */
-  shell?: EditorShellSlots
-}
+export type { FlowEditorProps } from './core/contract'
 
 /** 纯内存 adapter：全部方法缺席——引擎能力显式降级（校验/模拟/发布入口置灰或说明） */
 export function createMemoryDesignerAdapter(): DesignerAdapter {
@@ -91,6 +74,12 @@ export const FlowEditor = forwardRef(function FlowEditor(
   const shell = useMemo(() => props.shell, [])
   const paletteKinds = useMemo(() => props.paletteKinds, [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  const extensions = useMemo(() => normalizeExtensions(props.extensions), [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fieldOverrides = useMemo(() => props.fieldOverrides, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nodeDecorations = useMemo(() => props.nodeDecorations, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const specProp = props.spec
 
   useImperativeHandle(ref, () => ({
@@ -101,7 +90,7 @@ export const FlowEditor = forwardRef(function FlowEditor(
   }), [store])
 
   return (
-    <EditorProvider value={{ store, adapter, capabilities, paletteKinds, shell }}>
+    <EditorProvider value={{ store, adapter, capabilities, paletteKinds, shell, extensions, fieldOverrides, nodeDecorations }}>
       <FlowEditorCore store={store} spec={specProp} shell={shell} />
     </EditorProvider>
   )

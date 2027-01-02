@@ -248,3 +248,5 @@ WARNING（只提示，发布不拦，但互斥分流不该这么写）；并行�
 2. **模拟是真实数据库行但默认落在隔离会话库**：`simulate` / `scenarios/run` 产生的 `simulated=True` 实例与任务是真实行（默认业务查询会排除），宿主挂载形态下**默认走独立模拟会话引擎**（独立内存库，共享宿主注册表/词汇/目录/handler 名录）——不写宿主业务库；`simulation_engine=engine` 显式恢复直连（旧行为）。
 3. **发布才进版本序列**：`POST /api/definitions/{code}/publish` 带 body `{"spec": ...}` 直发当前内存内容（不碰 `.drafts`，`?published_by=` 归因）；不带 body 走草稿通道。它与 CLI `procedo deploy`、宿主进程内 `engine.repository.deploy(...)` 是**同一条校验与版本判定管线**。
 4. 验收口径不变：图形预览和模拟报告都不能替代挂 `org` 引擎的校验与 `run_scenario` 行为断言。
+5. **节点附加配置的官方位置与生效时机**：宿主/界面附加配置放节点 `properties`（引擎原样保存，不自动执行业务规则）；`properties` 属版本快照的一部分，随新版本**只对新发起实例生效**，在跑实例按发起时 `definition_snapshot` 执行——要求立即覆盖在跑任务的策略存宿主外部表实时读取，别混两条轨。
+6. **给实例详情配图要取实例钉住的版本**：用实例的 `definition_major`/`definition_revision` 或 `definition_snapshot` 取图纸，不要拿「最新发布版」冒充；进度高亮用宿主映射器产出的纯视觉 `nodeDecorations`（示例 `examples/web/token_decorations.py`），实例处理动作仍走引擎命令面。

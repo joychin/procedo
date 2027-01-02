@@ -19,7 +19,9 @@ HOOK_FILE_NAME = "hatch_sdist_hook.py"
 LIB_FILES = (
     "designer/dist-lib/procedo-designer.es.js",
     "designer/dist-lib/procedo-designer.css",
+    "designer/dist-lib/procedo-designer.es.d.ts",
 )
+VENDOR_DIR = "designer/dist-lib/vendor"
 
 
 class CustomHook(BuildHookInterface):
@@ -31,13 +33,31 @@ class CustomHook(BuildHookInterface):
         root = Path(self.root)
         es_js = root / LIB_FILES[0]
         css = root / LIB_FILES[1]
-        if not (es_js.is_file() and css.is_file() and self._fresh(root, es_js, css)):
+        dts = root / LIB_FILES[2]
+        vendor_dir = root / VENDOR_DIR
+        vendor_files = sorted(vendor_dir.glob("*.js")) if vendor_dir.is_dir() else []
+        complete = (
+            es_js.is_file()
+            and css.is_file()
+            and dts.is_file()
+            # vendor 必须齐：react/jsx-runtime/react-dom/client 四入口 + hash chunk
+            and any(f.name == "react.js" for f in vendor_files)
+            and any(f.name == "jsx-runtime.js" for f in vendor_files)
+            and any(f.name == "react-dom-client.js" for f in vendor_files)
+        )
+        if not (complete and self._fresh(root, es_js, css)):
             self._build_lib(root)
+        vendor_dir = root / VENDOR_DIR
+        vendor_files = sorted(vendor_dir.glob("*.js")) if vendor_dir.is_dir() else []
         force_include = build_data.setdefault("force_include", {})
         for rel in (*LIB_FILES, HOOK_FILE_NAME):
             force_include[str(root / rel)] = rel
+        # vendor 产物文件名带 content hash（chunk-XXXX.js）：按构建后实况全量收集
+        for path in vendor_files:
+            rel = f"{VENDOR_DIR}/{path.name}"
+            force_include[str(path)] = rel
         artifacts = build_data.setdefault("artifacts", [])
-        for rel in LIB_FILES:
+        for rel in (*LIB_FILES, *(f"{VENDOR_DIR}/{p.name}" for p in vendor_files)):
             if rel not in artifacts:
                 artifacts.append(rel)
 
@@ -48,7 +68,12 @@ class CustomHook(BuildHookInterface):
             root / "designer" / "package.json",
             root / "designer" / "vite.lib.config.ts",
             root / "designer" / "tsconfig.json",
+            root / "designer" / "tsconfig.dts.json",
         ]
+        for extra in ("designer/scripts", "designer/vendor-src"):
+            extra_dir = root / extra
+            if extra_dir.is_dir():
+                inputs.extend(p for p in extra_dir.rglob("*") if p.is_file())
         src_dir = root / "designer" / "src"
         if src_dir.is_dir():
             inputs.extend(p for p in src_dir.rglob("*") if p.is_file())
