@@ -16,7 +16,7 @@ import { useDesigner } from '../model/designerStore';
 
 const PAGE = 'languages.Apps.FormDesignPage';
 
-/** 左侧面板：数据项、控件两个页签。条目可以单击直接加到画布末尾，也可以拖到指定位置。 */
+/** 左侧面板：控件、数据项两个页签。条目可以单击直接加到画布末尾，也可以拖到指定位置。 */
 export const PalettePanel = memo(function PalettePanel({
   onAdd,
   onAddDataItem,
@@ -30,11 +30,11 @@ export const PalettePanel = memo(function PalettePanel({
     <div className="fd-palette no-select">
       <Tabs
         size="small"
-        defaultActiveKey="dataItems"
+        defaultActiveKey="controls"
         items={[
+          { key: 'controls', label: tf(`${PAGE}.Control`), children: <ControlList onAdd={onAdd} /> },
           // 术语统一（模型驱动批）：数据项在模型设计里叫「字段」，这里同叫「字段」
           { key: 'dataItems', label: '字段', children: <DataItemList onAdd={onAddDataItem} /> },
-          { key: 'controls', label: tf(`${PAGE}.Control`), children: <ControlList onAdd={onAdd} /> },
         ]}
       />
     </div>
