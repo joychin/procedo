@@ -1,7 +1,7 @@
 """子流程同步 / 异步收口（2027-01-01，同步异步收口批 1）。
 
 来源：方案 docs_research/同步异步实施方案-2026-12-31.md §2（拍板记录第 5 条 + 第二轮
-复核 + 第三轮确认）。call_activity 采用 BPM 引擎 reusable sub-process 的两属性模型：
+复核 + 第三轮确认）。call_activity 采用可复用子流程的两属性模型：
 ``wait_for_completion``（父令牌等不等子结算）× ``independent``（父被终止 / 取消 /
 撤回时子是否一并取消）。四组合三种合法：等 + 绑树（缺省＝现行行为）、等 + 独立、
 不等 + 独立；不等 + 绑树非法。
@@ -139,7 +139,7 @@ def test_output_mappings_require_wait():
 
 def test_mi_completion_requires_wait():
     """不等却配 MI 提前收工：父不等时阈值无意义；MI + 不等 + completion=all 合法
-    （按 BPM 引擎 保留：发起即走的展开）。"""
+    （保留：发起即走的展开）。"""
     early = _parent(
         "p_mi_wait",
         wait_for_completion=False,

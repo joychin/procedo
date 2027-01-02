@@ -7,7 +7,7 @@ const apiOrigin = process.env.PROCEDO_API_ORIGIN ?? 'http://127.0.0.1:8901'
 
 export default defineConfig({
   plugins: [react()],
-  // '@' 指向表单设计器子树(自 procedo 重写版迁移,保留其内部导入路径零改写);
+  // '@' 指向表单设计器子树(保留其内部导入路径零改写);
   // 流程设计器代码不用 '@',互不干扰
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src/form', import.meta.url)) },

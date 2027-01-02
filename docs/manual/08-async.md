@@ -144,7 +144,7 @@ engine.messages.publish_message("order_created",
 | `wait_for_completion` | `true` | 父节点等全部子实例**结算**才推进。设 `false`＝**发起即走**：子实例一建出来父就继续往下走，不等结果、也不回传（`output_mappings` 不能配，配了发布报错） |
 | `independent` | `false` | 父被终止 / 取消 / 撤回时子实例是否一并结算。设 `true`＝**独立**：子不跟父死，继续自己的生命周期，跑完无人收口（靠 `parent_id` 可查、有自己的事件与故障单） |
 
-四种组合三种合法（对齐 BPM 引擎 可复用子流程）：
+四种组合三种合法（可复用子流程两属性模型）：
 
 | 等不等 | 独立 | 效果 |
 |---|---|---|

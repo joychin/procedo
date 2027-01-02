@@ -1,6 +1,6 @@
 /** 表单宿主存储：以服务端 /api/forms + /api/models 为事实源的 Workspace 同形实现。
 
-迁移自 procedo 版的 IndexedDB 工作区，对表单设计器暴露同一套接口，事实源从
+迁移自原表单设计器的 IndexedDB 工作区，对表单设计器暴露同一套接口，事实源从
 「浏览器本地」换成设计器后端——模型、表单、流程定义一样落文件、进 git。
 组件照旧通过 `useWorkspace((s) => s.workspace.xxx)` 订阅。
 
@@ -29,7 +29,7 @@ import {
 } from './api';
 import { compileForm } from '@/features/form-designer/runtime/compileForm';
 
-/** 保留 procedo 版的 Workspace 形状，apps 恒空（本设计器没有应用实体） */
+/** 保留原表单设计器的 Workspace 形状，apps 恒空（本设计器没有应用实体） */
 export interface Workspace {
   version: 1;
   apps: never[];
@@ -78,7 +78,7 @@ export function schemaCodeOf(record: FormRecord): string {
   return record.model_code || record.flow_code || record.code;
 }
 
-/** 新模型的系统字段（创建人/时间/单据号这一列由系统给值，不可删除；与procedo口径一致） */
+/** 新模型的系统字段（创建人/时间/单据号这一列由系统给值，不可删除） */
 export function systemModelFields(schemaCode: string): DataItem[] {
   const field = (code: string, name: string, propertyType: DataItemType, controlType: FormControlType): DataItem => ({
     code,

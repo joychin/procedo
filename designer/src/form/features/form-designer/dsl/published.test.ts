@@ -155,7 +155,7 @@ describe('readPublished', () => {
   it('DSL 里有认不出的控件类型：带 error 诊断并回退 content', () => {
     const doc = sampleDoc();
     const broken = JSON.stringify({
-      $schema: 'https://procedo.local/schemas/form-dsl/v1.json',
+      $schema: 'https://procedo.dev/schemas/form-dsl/v1.json',
       version: 1,
       form: { name: '坏的' },
       children: [{ key: 'a', type: 'no-such-control', props: {} }],

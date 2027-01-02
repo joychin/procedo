@@ -30,7 +30,7 @@
   与 `todo_center` E/H 可挂载化——E 路由模块单源、`static/todo-center` 独立页面壳、H 登录/业务/表单注入
 - [designer-simulation-plan.md](designer-simulation-plan.md) / [designer-plugin-plan.md](designer-plugin-plan.md)：设计器定位与模拟补全（主体已落地；批 3 排练面已于 2026-10-18 移除，见计划文首注记）
 - [designer-form-integration.md](designer-form-integration.md)：表单设计器并入流程设计器（2027-01-01 落地）——
-  procedo 表单设计器整体迁入 `designer/src/form/`，流程/表单双模式统一外壳；
+  表单设计器整体迁入 `designer/src/form/`，流程/表单双模式统一外壳；
   表单文档落 `/api/forms`（`<definitions_dir>/forms/`），流程经节点 `properties.form` 引用；
   表单数据项面板合并绑定流程的变量（字段与流程变量同名同源）；**运行时产物已接**：
   compileForm 把文档编译成 `input + form_layout` v1（PUIForm 渲染），存记录 `compiled`、

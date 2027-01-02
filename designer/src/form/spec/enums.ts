@@ -1,5 +1,4 @@
 // 由 tools/extract-assets/extract.cjs 自动生成，不要手改。
-// 来源：procedo v8.5.52 admin 产物（模块 780643 / 342914 / 204990 / 830769）。
 
 export const FormControlType = {
   Label: 0,

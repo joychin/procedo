@@ -11,7 +11,7 @@ MI 提前收工（subprocess_mi._terminate_running_children）不走本件：那
 
 **独立子实例**（``independent=true``）不在树里：BFS 收集后代时跳过它、也不把它的 id
 放进 frontier——它自己的后代归它自己的生命周期。它仍带 parent 指针可查、自己的
-事件与故障单照常；父被撤回重建会再起一个子实例，旧的独立子继续跑（BPM 引擎 同此）。
+事件与故障单照常；父被撤回重建会再起一个子实例，旧的独立子继续跑。
 """
 
 from __future__ import annotations

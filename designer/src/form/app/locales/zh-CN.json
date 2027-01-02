@@ -1,5 +1,5 @@
 {
-  "title": "procedo设计器",
+  "title": "procedo 设计器",
   "brand": "procedo",
   "menu": {
     "apps": "应用"
@@ -16,7 +16,7 @@
     "importInvalid": "文件格式不正确，需要是本应用导出的 JSON"
   },
   "login": {
-    "title": "进入procedo设计器",
+    "title": "进入 procedo 设计器",
     "subtitle": "本地版：不连后端，数据保存在这台浏览器里",
     "namePlaceholder": "你的名字",
     "nameRequired": "请输入名字",

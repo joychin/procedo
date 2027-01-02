@@ -30,7 +30,7 @@ import type { SheetContent } from '@/spec/types';
  */
 
 export const DSL_VERSION = 1;
-export const DSL_SCHEMA = 'https://procedo.local/schemas/form-dsl/v1.json';
+export const DSL_SCHEMA = 'https://procedo.dev/schemas/form-dsl/v1.json';
 
 /** 控件在 DSL 里的一个节点 */
 export interface DslNode {

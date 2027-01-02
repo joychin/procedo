@@ -190,8 +190,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   （显式工作栈，`engine/pipeline/route_work.py`，深直通链调用栈深度与链长无关）。
 - **同步 / 异步收口三批**（方案 `docs_research/同步异步实施方案-2026-12-31.md`，本地留档；拍板记录同目录）已全部落地、未发版：
   批 0 `1f8d46f` 删定义顶层 `invocation` + 公开面 108→107（major → 3.0）；批 1 `349bd86` `call_activity` 两属性
-  `wait_for_completion` / `independent`（BPM 引擎 模型，不等 + 绑树 ERROR、旧键 `is_synchronous` 部署期 ERROR、
-  独立子实例不参与父终止 / 撤回 / 取消级联、MI + 不等按 BPM 引擎 保留）+ `Job` 租约过期即拒不续租 + 迁移 `0013`；
+  `wait_for_completion` / `independent`（可复用子流程两属性模型，不等 + 绑树 ERROR、旧键 `is_synchronous` 部署期 ERROR、
+  独立子实例不参与父终止 / 撤回 / 取消级联、MI + 不等保留）+ `Job` 租约过期即拒不续租 + 迁移 `0013`；
   批 2 `41838fa` `service_task.retry` 当场重试（每次尝试包存档点 + `CommandMark` 复原命令级缓冲，退避不推进引擎时钟）
   + `procedo.contrib.callers` 的 `sql_execute` / `http_request` **实现例子**（不留痕、不新增事件）。
   幂等键字段已拍板不做。破坏性变更清单在 `CHANGELOG.md`「未发布（目标 0.6.0）」升级必读。
@@ -262,8 +262,8 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   `test_skill_keeps_setup_pitfalls`。来源＝opencode 技能改造之旅对打（归档 `out/opencode-retrofit-20270101/`，
   沙盒 `/tmp/procedo-retrofit-20270101`；用户 review 后坐实：0.5.1 撞上 0.6.0 已修的 reject_target
   可达性误报，属镜像滞后的二次伤害）。
-- **表单设计器并入流程设计器（2027-01-01，未发版）**：procedo 表单设计器 React 重写版
-  （`procedo_compile_frontend/react`，仓库外）整树迁入 `designer/src/form/`（约 1 万行 +
+- **表单设计器并入流程设计器（2027-01-01，未发版）**：表单设计器 React 重写版
+  （仓库外）整树迁入 `designer/src/form/`（约 1 万行 +
   导出资产；vite/tsconfig `'@'` 别名指向该子树，内部导入零改写）。统一外壳＝流程/表单双模式
   （`shellStore.ts` 一行状态，无 router——嵌包形态 BrowserRouter 会与宿主路由打架；双面板
   常驻 CSS 隐藏，键盘按当前模式分发；readonly 审计嵌入不出表单模式）。表单持久化＝
@@ -314,7 +314,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   无产物回退 `DETAIL_FORM_INPUT/DETAIL_LAYOUT`。`tests/test_todo_center_designed_form.py`
   3→5 例。
 - **模型驱动：模型（字段）设计（2027-01-01，未发版，第五批）**：设计器三模式（模型设计｜流程设计｜
-  表单设计，模式条按此序）——业务模型（业务对象）是字段定义层（对齐飞书 aPaaS 数据表 / procedo业务模型）：
+  表单设计，模式条按此序）——业务模型（业务对象）是字段定义层（对齐飞书 aPaaS 数据表 / 业务模型）：
   字段在模型上定义一次（编码/名称/类型/默认值/必填/规则；系统字段 4 个 isSystem 不可删）；表单属于模型
   （数据项面板列模型字段、控件绑模型字段编码、画布新拖控件保存时写回模型）；流程挂在模型上（模型字段
   可同步成流程变量）。后端 `examples/web/model_routes.py`：`/api/models` CRUD 落
@@ -420,7 +420,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 5. 待拍板：`docs_research/engine-v1空头承诺处置建议-2026-10.md` 六项（business_object / 审计哈希链 / 任务页 /
    docker / webhook / CLI apply）。
 5. ~~已知未修观察：`CallActivitySpec.is_synchronous` 引擎零消费~~ → 已随同步异步收口批 1 删除，换
-   `wait_for_completion` / `independent` 两属性（BPM 引擎 模型，设计期 / 部署期显式拒绝旧键）。
+   `wait_for_completion` / `independent` 两属性（可复用子流程模型，设计期 / 部署期显式拒绝旧键）。
 6. **引擎测试方法论后续**（方法论附录 E，不挡发版）：四张表已盘点完（拒绝 168 格+暂停 12 格 / 结构 56 格还剩
    15 格未探 / 节点×事件 40 点全覆盖 / service 策略 16 组合全覆盖）；探针与 44 条清单已入库。剩余：结构矩阵
    15 格未探 → 风暴按表引导 → agent 进程内探索出疑点 → 规则清单与自动检查、手册承诺句加标记。
@@ -429,6 +429,5 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
 
 - 逐批过程历史（2026-10-07 → 2027-01-01）：`docs/agents-history.md`；发布级变更：`CHANGELOG.md`；其余 `git log`。
 - `docs_research/`：调研 / 评审 / 拍板记录 / 专项——**本地留档，`.gitignore` 不入库**（新克隆没有这些文件）。
-- 仓库外（不入库，本机路径）：《本期建设边界》（范围权威 + backlog 附录）
-  `../procedo_compile/out/本期建设边界.md`；同目录另有命名规范、节点抽象与扩展设计、AI 友好设计、
+- 仓库外（不入库，本机路径以本地留档为准）：《本期建设边界》（范围权威 + backlog 附录）；同目录另有命名规范、节点抽象与扩展设计、AI 友好设计、
   主流流程引擎借鉴分析、实施规划等早期文档。

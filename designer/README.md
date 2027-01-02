@@ -6,13 +6,13 @@ React + TypeScript 实现的 procedo 设计界面,**模型 / 流程 / 表单三�
 - **模型设计**(2027-01-01 第五批)——业务对象 + 字段定义:字段在模型上定义一次(编码/名称/类型/
   默认值/必填/校验规则,系统字段不可删);表单属于模型(数据项面板列模型字段、控件绑模型字段编码、
   画布新拖的字段保存时写回模型);流程挂在模型上(模型字段可同步成流程变量)。
-  对齐飞书 aPaaS 的数据表与procedo的业务模型;落 `/api/models`(`<definitions_dir>/models/`)。
+  对齐飞书 aPaaS 的数据表与业务模型;落 `/api/models`(`<definitions_dir>/models/`)。
 
 - **流程设计**(React Flow)——定位(2026-10-16 拍板)＝**流程的信任面**:
   ① **可视化检视**——AI 能审,人看一眼仍不可替代;② **调整编辑**——不是主战场,保留全套能力;
   ③ **模拟测试**——发布前拿证据(路由预演/整图模拟,补全计划见 `docs/product/designer-simulation-plan.md`)。
   画布仍是 **Spec(模板 JSON)的编辑视图**,与 CLI / API / AI 写路径等价。
-- **表单设计**(2027-01-01 自 procedo 表单设计器 React 重写版整体迁移,见
+- **表单设计**(2027-01-01 自表单设计器 React 重写版整体迁移,见
   `docs/product/designer-form-integration.md`)——基础控件 + 布局控件、嵌套布局(容器/标签页/子表)、
   属性面板、显示/必填/只读/校验规则、可交互预览、自定义 CSS、控件插件、表单 DSL(发布物)。
   控件面板只开放真正实现的基础控件(见「表单设计器」节);原版里只有占位壳子的控件不开放,
@@ -196,7 +196,7 @@ PROCEDO_SETUP=myapp.designer_setup PROCEDO_ORG=./examples/org.yaml \
 
 ## 表单设计器（form/ 子树）
 
-迁移自 procedo 表单设计器 React 重写版（纯前端版→服务端持久化版），能力清单：
+迁移自表单设计器 React 重写版（纯前端版→服务端持久化版），能力清单：
 
 - **基础控件 + 布局控件**（控件面板白名单，`spec/index.ts::BASIC_PALETTE_TYPES`）：
   - 基础控件：单行文本、长文本、日期、数值、单选框、复选框、下拉单选框、逻辑、附件、
@@ -308,7 +308,7 @@ designer/
 │   │   ├── ScenarioDialog.tsx      # 场景回归:只读运行(<code>.scenario.json)
 │   │   ├── ConnectMenu.tsx         # 拖线到空白处的快捷新建菜单
 │   │   └── DevErrorBoundary.tsx    # 开发期错误边界
-│   └── form/                # 表单设计器子树(自 procedo 重写版迁移;'@' 别名指向这里)
+│   └── form/                # 表单设计器子树(自表单设计器重写版迁移;'@' 别名指向这里)
 │       ├── app/             # i18n(zh-CN)+ 外壳文案
 │       ├── assets/          # 图标字体(aufontAll)
 │       ├── spec/            # 控件注册表/属性描述符/调色板/枚举(导出资产,勿手改)

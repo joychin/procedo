@@ -1,7 +1,6 @@
 # 表单设计器并入流程设计器（设计稿与落地实录）
 
-> 2027-01-01。把 procedo 表单设计器（`procedo_compile_frontend/react`，procedo管理后台
-> 设计器的 React 重写版）整体迁进本仓库 `designer/`，与既有流程设计器合成一个双模式设计器。
+> 2027-01-01。把表单设计器（React 重写版）整体迁进本仓库 `designer/`，与既有流程设计器合成一个双模式设计器。
 > 本文记「为什么这么做、边界在哪」；操作说明在 `designer/README.md` 的「表单设计器」一节。
 
 ## 1. 要解决什么问题
@@ -73,7 +72,7 @@ zustand 状态；两个面板都保持挂载、切走时 CSS 隐藏，流程画�
 
 随迁移进 `designer/package.json`：antd、@ant-design/icons、@dnd-kit/\*、immer、i18next、
 react-i18next、dayjs（antd 伴生）。**不引**：react-router（见 D5）、idb-keyval（存储换掉了）、
-html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zustand（与流程侧同版本 v5）。
+html-to-image（只属原流程画布，未迁）。表单子树沿用 zustand（与流程侧同版本 v5）。
 测试设施 vitest + jsdom + testing-library 随迁，原版 211 个单元测试原样保留并全绿。
 
 ## 3. 边界（本批不做的）
@@ -243,8 +242,8 @@ html-to-image（只属procedo流程画布，未迁）。表单子树沿用 zusta
 前四批把表单设计器搬进来、接上运行时与流程变量，但字段定义散在三处：表单自己的
 `data_items`、流程 `variables`、跨表单靠「同步」互相追——**没有业务对象**。业务上讲不通：
 同一张单据的「发起表单」和「审批表单」应该共享一套字段；流程跑的是同一个业务对象的数据；
-改字段的默认值/必填不该在每张表单上各改一遍。对齐飞书 aPaaS（数据表=模型）与procedo
-（业务模型 → 数据项 / 表单 / 流程），补上**模型（业务对象）设计**这一层：
+改字段的默认值/必填不该在每张表单上各改一遍。对齐飞书 aPaaS（数据表=模型）与
+业务模型（字段 → 数据项 / 表单 / 流程）的行业口径，补上**模型（业务对象）设计**这一层：
 
 ```
 模型（业务对象） expense 费用报销单

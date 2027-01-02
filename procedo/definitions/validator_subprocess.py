@@ -1,23 +1,23 @@
 """子流程节点的组合校验（validator 编排件的规则组）。
 
-``call_activity`` 采用 BPM 引擎 reusable sub-process 的两属性模型：``wait_for_completion``
+``call_activity`` 采用可复用子流程的两属性模型：``wait_for_completion``
 （父令牌等不等子结算）× ``independent``（父被终止 / 取消 / 撤回时子是否一并取消）。
 两属性各自独立，组合却互相约束——全部设计期 ERROR（拦发布）：
 
-- ``call_activity.detached_bound``：不等 + 绑树非法（四组合里唯一的非法组合，与 BPM 引擎
-  一致）。不只是对齐行业：父令牌发起子实例后立即完成，父实例很快走完，
+- ``call_activity.detached_bound``：不等 + 绑树非法（四组合里唯一的非法组合）。
+  不只是对齐行业：父令牌发起子实例后立即完成，父实例很快走完，
   ``instance_completed`` 收尾 / 终止级联会把刚发起（多实例时甚至尚未激活）的子实例
   一并砍掉——「不等」在这套引擎里只有配「独立」才自洽；
 - ``call_activity.output_without_wait``：不等却没有结果回传，写了输出映射等于静默丢弃；
 - ``call_activity.mi_completion_without_wait``：父不等时多实例的提前收工阈值无意义；
 - ``call_activity.mi_completion_with_independent``：提前收工会砍掉用户显式要求独立的
-  子实例，两条语义在运行期没有「都对」的解释（比 BPM 引擎 严——它没有代码级组合校验）；
+  子实例，两条语义在运行期没有「都对」的解释（组合校验比通用可复用子流程模型更严）；
 - ``call_activity.legacy_is_synchronous``：旧键 ``is_synchronous`` 显式拒绝（true /
   false 一律）。它从未被引擎消费，``FlowNode`` 又是 ``extra="allow"``——只删字段会让
   它变成新的被静默吞掉的假开关。检测必须看 ``model_extra``（``getattr`` 对 false
   落袋的值会漏报）。``node.field.unknown`` 的 WARNING 会同时报——接受双报，可见优于静默。
 
-多实例 + 不等（``completion=all``）按 BPM 引擎 保留：发起即走的展开，父立即继续。
+多实例 + 不等（``completion=all``）保留：发起即走的展开，父立即继续。
 """
 
 from __future__ import annotations

@@ -7,7 +7,7 @@
 
 ## 两种模拟，两个层
 
-**第一层 · 令牌模拟（零副作用，dry_run 的延伸）**：不调用 handler、不写 outbox/事件、不建实例；条件边**默认不求值**（用显式选择，等价 bpmn-js-token-simulation 的 activeOutgoing——**此层不能当验证器**，业界明确令牌模拟验证不了表达式）；输出＝全路径枚举 + 逐边走向（参考 BPM 引擎 "find all possible paths"、SpiffWorkflow 的 PREDICTED 预测）。落点：`definitions/dry_run.py` 扩展。
+**第一层 · 令牌模拟（零副作用，dry_run 的延伸）**：不调用 handler、不写 outbox/事件、不建实例；条件边**默认不求值**（用显式选择，等价 bpmn-js-token-simulation 的 activeOutgoing——**此层不能当验证器**，业界明确令牌模拟验证不了表达式）；输出＝全路径枚举 + 逐边走向（参考业界 "find all possible paths"、SpiffWorkflow 的 PREDICTED 预测）。落点：`definitions/dry_run.py` 扩展。
 
 **第二层 · 打桩真执行（simulated 实例）**：
 - `ProcessInstanceRow.simulated: bool = False`（§14 迁移一列）+ `RuntimeService.start_process(..., simulated=True)` 或独立 `engine.simulate(definition, variables) -> SimulationReport`；

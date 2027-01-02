@@ -213,7 +213,7 @@ autouse，exclude 豁免有意留运行态的实例），接入场景随机两�
 **行业对标两轮+第一批落地（2026-10-09，spec v2.3 第八轮）**：
 ① 对标三篇入 docs/product/kernel-v2/：对标明细两篇（A/B/C 三档速览与 A1–A11 逐项详设，行业列
 ✅⚠❌；已移出仓库、仅本地留档）+ delta-industry-benchmark.md
-（Camunda 7.23/8、Flowable 7、BPM 引擎 7.74、Temporal、SpiffWorkflow、Conductor 源码级对拍）。
+（Camunda 7.23/8、Flowable 7、Temporal、SpiffWorkflow、Conductor 源码级对拍）。
 **行业对拍撤销 A7 前视跳过**（全行业零实现+语义不可判定+失效=审批链空洞，列 spec 非目标）、
 **推翻 A5 双日历**（全行业历史耗时一律墙钟、零引擎按人算）、修正 A1（state×task_type 动作表
 而非节点级配置）/A8（advisory 子任务而非 assignee 轮转）/A11（默认 WARNING+strict 可选+补 L3
@@ -238,7 +238,7 @@ _assert_operable/_complete/_reject 三点）。678 测试全绿。第二批（A2
 进展→拒绝并提示改用驳回（错误带进展明细）；闸门生效后"取消全部未完令牌"与"只取消下游"
 等价（拍板④自然覆盖）。withdraw 归类实例修改类动作（授权归宿主）。
 ② A1 动作表+available_actions：`tasks/actions.py` 按 (state×task_type×认领态) 声明动作可用性
-（BPM 引擎 操作表形态，非节点级配置）；TaskInfo.available_actions 服务端算完下发（主流引擎均无
+（操作×状态声明表形态，非节点级配置）；TaskInfo.available_actions 服务端算完下发（主流引擎均无
 此面——AI/前端拿到任务即知能做什么）；入口守卫接线 _assert_operable(action=...)/_complete/
 _reject；分组 work/dispatch（Camunda 8 动词切分）。
 ③ A5 WorkCalendar 端口删除（死端口收口第三例）：spi/api/快照测试三处同步；spec §5.1 定稿
@@ -1650,7 +1650,7 @@ ImportError 类型）。`import procedo.api` + `ProcessEngine()` + 部署 + `job
 根 README 中英、`docs/API.md`、`docs/integration.md`、`docs/manual/11-deploy.md`、`13-surrounding-assets.md`
 （含速览表五行与 `--with` 四项示例）、`designer-plugin-plan.md`、`kernel-v2/spec.md`（§15 模块布局与 §12/§13 落地注记）、
 `surrounding-delivery-design.md`（§1.2 改判）、`scaffold/templates/python-fastapi/README.md`（补 uvicorn 安装）。
-外部《本期建设边界》（`/Users/chenzhuo/dev_projects/procedo_compile/out/本期建设边界.md`）backlog 附录已追加。
+外部《本期建设边界》（仓库外路径，仅本地留档）backlog 附录已追加。
 
 **批 4 ORM 拆表收口落地（2026-12-31，拍板 A 六批之批 4）**：
 15 个 Row 按域分片进 `persistence/tables/`（definitions / instances / tokens / tasks〔含 CcItem、IdentityLink〕/
@@ -1709,7 +1709,7 @@ postgres、audit）全绿（run `52920851891`）；`v0.5.0` tag 指 `9a32d0a`（
 （三轮复核后定稿，拍板记录同目录）。批 0 `1f8d46f` 纯减法：删定义顶层 `invocation`（定义层 / 三道校验 / 422 拒绝 / 改版规则 R5 / 设计器分组）、
 公开面删 `InvocationNotSupportedError`（108→107，major → `API_VERSION="3.0"`）、删 `start_process_result(sync=)` 空参数，
 `validator_response.py` 的 `BLOCKING_KINDS` / `blocking_nodes` 随之成死码一并删。批 1 `349bd86` 难块测试先行：
-`call_activity` 按 BPM 引擎 reusable sub-process 两属性建模（`wait_for_completion=true` / `independent=false` 默认＝现行行为），
+`call_activity` 按可复用子流程两属性建模（`wait_for_completion=true` / `independent=false` 默认＝现行行为），
 `validator_subprocess.py` 五条规则（旧键 / 不等+绑树 / 不等却配输出 / MI 阈值+不等 / MI 阈值+独立）且旧键检测必须查
 `model_extra`（`getattr` 对未写键的节点会误报、对 `false` 会漏报）；独立子实例判定走子实例表 `independent` 列（迁移 `0013`），
 级联出口逐个加 `independent.is_(False)`（`cascade_terminate` / `cancel_child_instances` / `_terminate_running_children`），

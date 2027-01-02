@@ -179,7 +179,7 @@ class ServiceTaskSpec(FlowNode):
 class CallActivitySpec(FlowNode):
     """子流程调用：process_code 指向被调定义；数据映射 M5。
 
-    父等不等 / 子是否绑父树（BPM 引擎 reusable sub-process 两属性模型）：
+    父等不等 / 子是否绑父树（可复用子流程两属性模型）：
     ``wait_for_completion``（缺省 true＝父令牌等全部子实例结算才推进，输出映射
     此时回写父变量；false＝发起即走、不回传）；``independent``（缺省 false＝绑树，
     父被终止 / 取消 / 撤回时子一并结算；true＝子不参与父级联，跑完无人收口、靠

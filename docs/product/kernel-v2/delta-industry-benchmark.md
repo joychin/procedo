@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | 日期 | 2026-10-09 |
-| 对象 | Camunda 7（7.23/7.21）、Camunda 8（含 Zeebe ≥8.2）、Flowable 7、Activiti、BPM 引擎 7.74、Temporal、SpiffWorkflow、Netflix Conductor/Orkes，以及 BPMN 2.0 XSD、WS-HumanTask 1.1、BPSim |
+| 对象 | Camunda 7（7.23/7.21）、Camunda 8（含 Zeebe ≥8.2）、Flowable 7、Activiti、Temporal、SpiffWorkflow、Netflix Conductor/Orkes，以及 BPMN 2.0 XSD、WS-HumanTask 1.1、BPSim |
 | 方法 | 官方文档 + **引擎源码逐行核对**（沙箱内 `docs.camunda.org` 不可达，Camunda 7 结论均以 `camunda-engine-7.23.0-sources.jar` 与 GitHub 源码为准，权威性高于手册）+ 官方论坛工单 |
 | 定位 | 对标明细（已移出仓库、本地留档）的行业依据篇。**含三处对其建议的推翻/修正**（见第 0 节标 ⚠ 的行） |
 | 与既有调研的分工 | 仓库已有《主流流程引擎借鉴分析》（架构层：Command 管线、Identity Link、历史分级等）与《内核能力基准调研》（七维评分卡）。本篇只回答一个问题：**A1–A11 这些具体机制，主流引擎到底怎么做**——不重复架构层结论 |
@@ -14,17 +14,17 @@
 
 | # | 机制 | 行业答案一句话 | 对原推荐的处置 |
 |---|---|---|---|
-| A1 | 节点级动作权限 | **BPMN 无此位置，主流引擎都不做**。最近的是 BPM 引擎 的 (操作×状态×身份) 声明表（引擎级，非节点级）；C7/C8 是授权模型不是动作模型 | ⚠ **修正形态**：不做节点级配置，做 (state × task_type) 声明表；"返回 allowed_actions 数组"是行业空白，可作差异化 |
+| A1 | 节点级动作权限 | **BPMN 无此位置，主流引擎都不做**。最近的是某 BPM 引擎的 (操作×状态×身份) 声明表（引擎级，非节点级）；C7/C8 是授权模型不是动作模型 | ⚠ **修正形态**：不做节点级配置，做 (state × task_type) 声明表；"返回 allowed_actions 数组"是行业空白，可作差异化 |
 | A2 | 撤回下游守卫 | **完成不可变是五家零例外的铁律**；撤回=取消当前+新建上游实例，不是状态回滚；"下游未处理才可撤"业界**零实现** | ✅ **确认并锐化**：撤回应提为特权操作；守卫语义 procedo 首创；抄 C8 的"显式拒绝" |
 | A3 | 复活"最近一轮" | **轮次在主流引擎里根本不存在**（`loopCounter` 是本次激活的位置索引，重入归零；跨引擎 0/1 起都不一致） | ✅ 确认：默认"最近一轮"；另发现 procedo 已有做这件事更好的数据基础（`token_no`），主流反而做不到 |
-| A4 | 协办随主任务清理 | 四种做法：不做（C7，产生孤儿）/ 隐式删（Flowable，不可配）/ 命名策略（BPM 引擎，默认**不**清理）/ 取消剩余开关（C8）；共同点：**必须与主任务终态同事务** | ✅ 确认：抄 BPM 引擎 的形状 + Flowable 的默认值；新增"意见收齐才放行"（BPM 引擎 反向级联）可用 `exit_reached` 表达 |
-| A5 | 工作日历 / 耗时口径 | **历史耗时全行业一律墙钟**；**没有任何引擎按人算 due date**（C7 那个 `Task` 参数是死参数，Flowable 主动删了）；BPM 引擎 是唯一有真工作日语义的引擎 | ⚠ **推翻**：不做"按发起人/按办理人各算一份"双口径——那是对标产品私货，主流零实现且 C7 结构性做不到。历史保持墙钟；端口要么删要么只接 deadline 投影 |
+| A4 | 协办随主任务清理 | 四种做法：不做（C7，产生孤儿）/ 隐式删（Flowable，不可配）/ 命名策略（某 BPM 引擎，默认**不**清理）/ 取消剩余开关（C8）；共同点：**必须与主任务终态同事务** | ✅ 确认：抄该命名策略的形状 + Flowable 的默认值；新增"意见收齐才放行"（子驱动父反向级联）可用 `exit_reached` 表达 |
+| A5 | 工作日历 / 耗时口径 | **历史耗时全行业一律墙钟**；**没有任何引擎按人算 due date**（C7 那个 `Task` 参数是死参数，Flowable 主动删了）；某开源任务引擎是唯一有真工作日语义的引擎 | ⚠ **推翻**：不做"按发起人/按办理人各算一份"双口径——那是对标产品私货，主流零实现且 C7 结构性做不到。历史保持墙钟；端口要么删要么只接 deadline 投影 |
 | A6 | 参与者上限 | **没有引擎有业务级人数上限**；上限都是基础设施级（Zeebe batch record、Temporal 51200 事件/2000 挂起）；**全样本零静默截断**（要么扛、要么明确报错、要么失败重试） | ✅ 确认并锐化：主机制是异步分批物化（procedo 已有 Job 面）；护栏"整笔拒绝+落痕"；关键约束转移到"`item_count` 必须保持计划总数语义" |
 | A7 | 后审批自动通过 | **全行业零实现**（`lookAheadParticipants` 全域零命中）。语义上不可判定（未来的变量现在不存在），失效模式是**审批链空洞且审计不可见** | ⚠ **推翻**：建议**不做**取人/路由决策，只做 `anticipate` 只读提示；优先加强已有的向后看三策略 |
-| A8 | 前置加签/咨询 | C7 的 `delegateTask/resolveTask`（owner/assignee 轮转 + PENDING/RESOLVED）是唯一的"两轮形态"；BPM 引擎 的 delegate 是转手不回来；C8 没有 delegation | ⚠ **修正形态**：不抄 assignee 轮转；用派生 advisory 子实例（独立记录/时限/意见面）；"意见不占票"要显式建模 |
+| A8 | 前置加签/咨询 | C7 的 `delegateTask/resolveTask`（owner/assignee 轮转 + PENDING/RESOLVED）是唯一的"两轮形态"；某 BPM 引擎的 delegate 是转手不回来；C8 没有 delegation | ⚠ **修正形态**：不抄 assignee 轮转；用派生 advisory 子实例（独立记录/时限/意见面）；"意见不占票"要显式建模 |
 | A9 | 多实例子流程 | BPMN 标准**原生有** `loopDataOutputRef/outputDataItem`，但 C7 没实现（输出**后写覆盖**——正是 procedo 现存的洞）；Zeebe 的 `inputCollection/outputCollection` + **index 对齐**是业界最清晰契约；Flowable 有插件式聚合器 | ✅ 确认+定稿：按 Zeebe 契约设计；`completionCondition` 只做提前收工不做失败机制；中止时**不聚合 partial**（可测试契约） |
-| A10 | 模拟试跑 | 三个物种：**令牌模拟**（零副作用、条件不求值、人指定走哪条）/ **打桩测试**（真跑+mock+跳时间）/ **真环境测试**（有副作用，官方只能警告）；BPM 引擎 是唯一内置 BPSim 统计模拟的引擎；"模拟实例"一等公民是行业空白 | ✅ 确认并重构：`dry_run` 拆两层；模拟实例隔离 + 硬性禁写；"模拟不验证表达式"文档化 |
-| A11 | 引用完整性校验 | **组织实体引用全行业不校验**（C7/C8/Flowable/BPM 引擎 全推给运行期）；但**表达式语法** Zeebe 部署期硬失败、**同发布单元资源引用** Zeebe 校验 | ⚠ **修正强度**：默认 WARNING + strict 可选（不要默认拦发布）；补 L3 层（同单元引用 + handler 注册）；抄 Flowable 的 `ValidationError` 形态（分级+定位） |
+| A10 | 模拟试跑 | 三个物种：**令牌模拟**（零副作用、条件不求值、人指定走哪条）/ **打桩测试**（真跑+mock+跳时间）/ **真环境测试**（有副作用，官方只能警告）；某开源任务引擎是唯一内置 BPSim 统计模拟的引擎；"模拟实例"一等公民是行业空白 | ✅ 确认并重构：`dry_run` 拆两层；模拟实例隔离 + 硬性禁写；"模拟不验证表达式"文档化 |
+| A11 | 引用完整性校验 | **组织实体引用全行业不校验**（C7/C8/Flowable 等全推给运行期）；但**表达式语法** Zeebe 部署期硬失败、**同发布单元资源引用** Zeebe 校验 | ⚠ **修正强度**：默认 WARNING + strict 可选（不要默认拦发布）；补 L3 层（同单元引用 + handler 注册）；抄 Flowable 的 `ValidationError` 形态（分级+定位） |
 
 三处推翻（A5 双日历、A7 做取人决策、A1 节点级配置形态）的详细说明见各节，修正后的建议已回写两篇 delta 文档。
 
@@ -36,7 +36,7 @@
 
 **BPMN 标准没有位置。** Camunda 的 BPMN 模型类 `UserTask` 暴露的标准槽位只有 `implementation` 与 `renderings`（UI 呈现描述），其余全是 `camunda:*` 扩展——`assignee`、`candidateGroups`、`candidateUsers`、`dueDate`、`followUpDate`、`formKey`。标准覆盖了"谁办"和"怎么办"，**唯独没有"能办哪些动作"**。这不是遗漏，是设计取向：动作集合被视为引擎能力，不属于流程模型。
 
-**BPM 引擎 是唯一把「动作 × 状态 × 身份」写成显式声明表的引擎。** `operations-dsl.mvel` 用 MVEL 声明每个操作在哪些状态可用、允许哪些角色、办完进入什么状态——例如 `Operation.Complete` 要求 `status=[InProgress]`、`allowed=[Owner, BusinessAdministrator]`、`newStatus=Completed`；`MVELLifeCycleManager.isAllowed()` 逐项判定，不通过抛 `PermissionDeniedException`。18 个操作（Claim/Start/Stop/Release/Suspend/Resume/Skip/Delegate/Forward/Complete/Fail/Register/Remove/Activate/Exit/Nominate/Modify/View）× 6 个身份（Owner/Initiator/PotentialOwner/BusinessAdministrator/TaskStakeholders/Anyone）。**但它是引擎级全局配置，不是按节点配置**——单任务想收敛动作集只能靠局部开关。
+**某 BPM 引擎是唯一把「动作 × 状态 × 身份」写成显式声明表的引擎。** `operations-dsl.mvel` 用 MVEL 声明每个操作在哪些状态可用、允许哪些角色、办完进入什么状态——例如 `Operation.Complete` 要求 `status=[InProgress]`、`allowed=[Owner, BusinessAdministrator]`、`newStatus=Completed`；`MVELLifeCycleManager.isAllowed()` 逐项判定，不通过抛 `PermissionDeniedException`。18 个操作（Claim/Start/Stop/Release/Suspend/Resume/Skip/Delegate/Forward/Complete/Fail/Register/Remove/Activate/Exit/Nominate/Modify/View）× 6 个身份（Owner/Initiator/PotentialOwner/BusinessAdministrator/TaskStakeholders/Anyone）。**但它是引擎级全局配置，不是按节点配置**——单任务想收敛动作集只能靠局部开关。
 
 **Camunda 7 是授权模型，不是动作模型。** 权限枚举里任务相关的有 `TASK_WORK`（办）与 `TASK_ASSIGN`（分派/认领），分挂在 `Resources.TASK` 或 `Resources.PROCESS_DEFINITION` 上。这是"谁能办"，不是"这个节点允许什么动作"。
 
@@ -50,13 +50,13 @@
 
 - C8 的 `x-required-permissions` 只算权限不算状态（见上），Tasklist 曾因用错命令（`ASSIGN` 代替 `CLAIM`）击穿权限模型（camunda/camunda#51814）——**动作权限必须落到具体 command 上**。
 - C7 的 TaskListener 是观察型钩子，不是权限门禁；用它"禁止某动作"只能靠抛异常，属 abuse。C8 的 user task listener 是唯一的阻塞型门禁（`creating/assigning/updating/completing/canceling`），代价是监听器卡住会让请求 504。
-- BPM 引擎 的 `Operation.Modify`/`View` 把**终态也纳入 status 列表**——"对已完成任务能做什么"在 BPM 引擎 里有形式化位置。
+- 该引擎的 `Operation.Modify`/`View` 把**终态也纳入 status 列表**——"对已完成任务能做什么"在那里有形式化位置。
 
 ### 对 procedo 的结论（⚠ 修正形态）
 
-**不要照对标产品做节点级 `permitted_actions` 配置。** 行业事实是：BPMN 无位置、主流不做节点级、唯一做的 BPM 引擎 是引擎级表。修正为三条：
+**不要照对标产品做节点级 `permitted_actions` 配置。** 行业事实是：BPMN 无位置、主流不做节点级、唯一做的是某引擎级表。修正为三条：
 
-1. **按 `(state × task_type)` 定义声明式动作表，不按节点。** procedo 的 `TaskRow.state ∈ {ready, completed, cancelled}` × `task_type ∈ {approval, assist}` 正好与 BPM 引擎 的表结构同构——动作可用性天然是"状态问题"（终态不能重办、assist 不能驳回），不是"节点问题"。节点级配置会在节点数增长后失控，且和已有的 `_assert_operable`（实例态守卫）职责重叠。
+1. **按 `(state × task_type)` 定义声明式动作表，不按节点。** procedo 的 `TaskRow.state ∈ {ready, completed, cancelled}` × `task_type ∈ {approval, assist}` 正好与该引擎的表结构同构——动作可用性天然是"状态问题"（终态不能重办、assist 不能驳回），不是"节点问题"。节点级配置会在节点数增长后失控，且和已有的 `_assert_operable`（实例态守卫）职责重叠。
 2. **`allowed_actions` 作为 API 响应返回——这是行业空白，值得做。** 前提：服务端必须把"状态"和"目录权限" **两条都算完**再返回（避开 C8 那个"渲染出必然 409"的坑）。这也让 REST/MCP/TaskInfo 三面同构免费受益（`TaskInfo` 加一个数组字段）。
 3. **抄 C8 的动词切分**：把"办"（complete/reject）与"分派"（transfer/claim/assist/add_countersigner）分两组权限位，加签/协办天然落"分派类"。**不要**抄 C8 的授权表结构（resource/permission 枚举 + 属性 matcher + 过程级短路）——那是多租户 SaaS 的复杂度；procedo 的"谁能办"来自目录（M-A），引入第三张授权表会让问题分裂到两个数据源。
 
@@ -145,7 +145,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 | Camunda 7 | `parentTaskId`（**纯引用字段**） | **无**（文档检索 subtask/parent task 生命周期零命中） | 会产出孤儿任务，且无内建清理手段 |
 | Camunda 8 | 无（用 MI / ad-hoc） | `cancelRemainingInstances`（**默认 true**） | 管的是 MI/ad-hoc 内层实例；是可配开关 |
 | Flowable | `parentTaskId` + `getSubTasks` | **有，隐式且不可配**——`completeTask` → `internalDeleteTask` → `handleRelatedEntities` 无条件递归删子任务 | 完成时 `cascade=false`（历史置结束时间而非删除） |
-| BPM 引擎 | `parentId` + `SubTasksStrategy` | **命名策略，默认 NoAction（不清理）** | `EndParentOnAllSubTasksEnd`（子全完→**自动完成父**）、`SkipAllSubTasksOnParentSkip`（父被跳过→跳过所有子） |
+| 某 BPM 引擎 | `parentId` + `SubTasksStrategy` | **命名策略，默认 NoAction（不清理）** | `EndParentOnAllSubTasksEnd`（子全完→**自动完成父**）、`SkipAllSubTasksOnParentSkip`（父被跳过→跳过所有子） |
 | Temporal | child workflow / activity | `ParentClosePolicy`：ABANDON / REQUEST_CANCEL / TERMINATE（默认 TERMINATE），触发于父 Closed | 策略最完整；activity 层**无条件**取消、不可配 |
 
 **加签在各引擎的对应物**：Flowable 的 `addMultiInstanceExecution` 是业界唯一运行时动态加签 API；C7/C8 都没有。
@@ -154,16 +154,16 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 
 - Flowable 的隐式清理**会触发子任务的 DELETE 监听器**——如果监听器有副作用，"主任务完成"会静默触发一串子任务通知。
 - `cascade` 参数用错会**永久丢历史**（true=删历史）。procedo 的"只追加"约束在这里反而是护城河。
-- BPM 引擎 默认 `NoAction` 是静默的（"以为会自动清"是最常见误解）；其反向级联用 `instanceService.complete(parentTask.getId(), "Administrator", data)`——**以 Administrator 身份完成父任务**，留下假办理人。procedo 的"所有操作带 actor 归因"会直接拒绝这种写法。
+- 该引擎默认 `NoAction` 是静默的（"以为会自动清"是最常见误解）；其反向级联用 `instanceService.complete(parentTask.getId(), "Administrator", data)`——**以 Administrator 身份完成父任务**，留下假办理人。procedo 的"所有操作带 actor 归因"会直接拒绝这种写法。
 - Temporal 的 `TERMINATE` 是默认值：不显式设置，父一 Closed 子就被强杀且无清理。
 - C8 ad-hoc 的三条硬限制：elements only activated on entry（**临时加协办做不到**）、`cancelRemainingInstances` 默认 true（会杀掉在途协办）、官方禁止手改 `adHocSubProcessElements`。
 
 ### 对 procedo 的结论（✅ 确认 + 一个高价值增量）
 
 1. **抄"清理与主任务终态同事务"**（Flowable 在命令上下文内 / C8 "apply all or nothing"）。procedo 单库 + 乐观锁天然支持，这条应做成**硬不变式**：主任务进入终态时，其 `root_task_id` 链上的 assist 任务必须在同一事务内进入终态。这是 `tests/edge` 竞态套件该覆盖的场景。
-2. **抄 BPM 引擎 的命名策略形状，但把默认从 NoAction 改成"清理"**（Flowable 的默认）。对"协办"这类纯附属任务，默认清理才符合直觉。
+2. **抄该引擎的命名策略形状，但把默认从 NoAction 改成"清理"**（Flowable 的默认）。对"协办"这类纯附属任务，默认清理才符合直觉。
 3. **抄 C8 的教训：把这个行为做成显式字段**（哪怕默认值与"不可配"一致），而不是埋在代码里。它同时解决"A2 一票否决后残留 ready 任务"的问题——两个问题共享同一个机制，应一起设计。
-4. **【增量】BPM 引擎 的 `EndParentOnAllSubTasksEnd` 反向级联——本次调研性价比最高的吸收点。** 这是业界唯一的"子驱动父"，恰好对应真实刚需："协办意见未齐，主任务不可办"。procedo 表达它非常自然：复用 `exit_reached`（会签出口统一批的那套 CEL 计数），把"已终态 assist 数 vs item_count"写成一个出口公式——**同一个出口求值器，两种用途**。建议作为可选策略落进 A8 的 consult 设计。
+4. **【增量】该引擎的 `EndParentOnAllSubTasksEnd` 反向级联——本次调研性价比最高的吸收点。** 这是业界唯一的"子驱动父"，恰好对应真实刚需："协办意见未齐，主任务不可办"。procedo 表达它非常自然：复用 `exit_reached`（会签出口统一批的那套 CEL 计数），把"已终态 assist 数 vs item_count"写成一个出口公式——**同一个出口求值器，两种用途**。建议作为可选策略落进 A8 的 consult 设计。
 5. **不要抄**：Flowable 的隐式删除（不可配、静默副作用、与只追加历史张力最大）；C7 的纯引用字段（有引用无生命周期必然产孤儿）；Temporal 的活动层"无条件取消不可配"（"主任务被撤但咨询意见已给出需留档"是常见诉求）；C8 的 ad-hoc（硬限制否掉临时加人）。
 
 ---
@@ -179,17 +179,17 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 | Camunda 7 | `BusinessCalendarManager` 注册表，三个内建（dueDate/duration/cycle） | **计时器类型** | ❌ 纯墙钟（`DateTime.plus(Period)`），工作日靠宿主实现接口 | ❌ **结构性不可能**（见下） |
 | Flowable | `businessCalendarName` 节点级属性 | **节点级、可表达式** | ❌ 同纯墙钟 | ❌ 接口已删 `Task` 参数 |
 | Camunda 8 | 无 | — | ❌ 完全没有（官方论坛确认"no direct replacement for Business Calendars"） | ❌ |
-| BPM 引擎 | `BusinessCalendarImpl` + properties | 引擎全局单例 | ✅ **唯一完整实现**（周工作日/日工时/上下班时点/假日区间/时区，含真正的日历步进循环） | ❌ |
+| 某 BPM 引擎 | `BusinessCalendarImpl` + properties | 引擎全局单例 | ✅ **唯一完整实现**（周工作日/日工时/上下班时点/假日区间/时区，含真正的日历步进循环） | ❌ |
 
 **关键证据（源码级）**：C7 的 `TaskDecorator.initializeTaskDueDate` 看似把 `Task` 传进了 `resolveDuedate(String, Task)`，但 ① `getBusinessCalender()` **硬编码**写死默认日历，无读取节点级名字的路径；② `UserTaskActivityBehavior.performExecution` 的顺序是 `insert() → decorate() → transitionTo()`，而 `decorate()` 内部 due date 初始化在 **assignee 赋值之前**——即 **C7 算 due date 时 task 的 assignee 还没赋值，这个 `Task` 参数在真实执行路径上是空的**。Flowable 干脆把参数删了。这是演进方向上的一次主动纠偏。
 
-**历史耗时一律墙钟（三处源码级验证）**：C7 `DefaultHistoryEventProducer` 三处 `setDurationInMillis(end - start)`；Flowable `HistoricTaskInstanceEntityImpl.durationInMillis = endTime - createTime`；BPM 引擎 `ProcessInstanceLog.duration` 同族口径。
+**历史耗时一律墙钟（三处源码级验证）**：C7 `DefaultHistoryEventProducer` 三处 `setDurationInMillis(end - start)`；Flowable `HistoricTaskInstanceEntityImpl.durationInMillis = endTime - createTime`；该引擎 `ProcessInstanceLog.duration` 同族口径。
 
 **"同一时长对不同人算不同工作日值"没有任何引擎实现**，也没有引擎为此预留字段。唯一真实客户诉求（Camunda forum 45961）是"外部系统有工作时间 + 个人日历，**我们自己算完再喂给引擎**"。
 
 ### 坑与边界
 
-1. **`P1D` ≠ 1 个自然日，取决于谁解析**：BPM 引擎 下 `P1D` = 8 小时工作时间；C7/Flowable 下 = 24 小时墙钟。同一 BPMN 文件跨引擎语义漂移。
+1. **`P1D` ≠ 1 个自然日，取决于谁解析**：某引擎下 `P1D` = 8 小时工作时间；C7/Flowable 下 = 24 小时墙钟。同一 BPMN 文件跨引擎语义漂移。
 2. **日历是"往前投影"函数，不可逆推**——不能用日历把 actual duration 折算成工作日（区间含非工作时段、跨假日、办理人实际在非工作时间操作）。这是"历史耗时不用日历口径"的根本原因，**不是遗漏**。
 3. Flowable 的 `businessCalendarName` 拼错不报错、静默回落——**发布期校验名字已注册**是它缺的一环。
 4. 改派/加签后 due date 不重算（C7/Flowable 均只在创建时算一次）；暂停/挂起不顺延。
@@ -247,7 +247,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 - **Camunda 7**：`taskCandidateUser` / `taskCandidateGroupIn` / `taskAssigneeNotIn`——全是**查询过滤器**，作用于已存在任务；候选人解析本身无排除能力。
 - **Camunda 8**：官方文档给的惯用法是**模型侧排除**：`= remove(reviewers, book.author)`——在表达式里自己算，且**激活时求值，只能看到已存在的变量**（无前视）。
 - **Flowable**：`taskCandidateOrAssigned`，无排除。
-- **BPM 引擎**：`excludedOwners`（WS-HumanTask 标准概念，黑名单/拒绝访问，**语义相反**）+ `skipable`（任务可被跳过，第三种含义）+ Autoclaim/swimlane（**同一人继续做**后续任务，也是相反）。
+- **某 BPM 引擎**：`excludedOwners`（WS-HumanTask 标准概念，黑名单/拒绝访问，**语义相反**）+ `skipable`（任务可被跳过，第三种含义）+ Autoclaim/swimlane（**同一人继续做**后续任务，也是相反）。
 - **Temporal / SpiffWorkflow**：无参与者概念。
 
 **社区共识：这是建模/用户代码问题，不是引擎开关。** 三个高度相关的 Camunda 论坛工单答案一致：
@@ -270,7 +270,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 
 ### 对 procedo 的结论（⚠ 推翻前一版：建议不做）
 
-前一版建议"`UserTaskSpec.auto_pass_later: bool` + 按可达性解析后置节点的人 + WARNING 兜底"。行业对标后**推翻**——三个理由：① 全行业零实现（含拥有 `excludedOwners` 原语的 BPM 引擎 也不做）；② 语义不可判定；③ 失效模式（审批链空洞 + 审计不可见）与 procedo 的只追加历史 + actor 归因硬约束正面冲突。修正为：
+前一版建议"`UserTaskSpec.auto_pass_later: bool` + 按可达性解析后置节点的人 + WARNING 兜底"。行业对标后**推翻**——三个理由：① 全行业零实现（含拥有 `excludedOwners` 原语的引擎也不做）；② 语义不可判定；③ 失效模式（审批链空洞 + 审计不可见）与 procedo 的只追加历史 + actor 归因硬约束正面冲突。修正为：
 
 1. **不做取人/路由决策。** 把需求拆两类，各用已存在的正确工具：**真诉求大概率是"同一人不要重复审批"** → 用已有的 `auto_pass_participated` / `auto_pass_previous`（向后看，确定、可复现、可审计）；若不够，**优先加强这两个**（如按审批链而非全实例限定范围）。**"业务上确实想合并同一人"** → 落建模层（合并节点，或让下游节点的取人公式显式排除，照 C8 官方的 `remove(...)` 惯用法）。
 2. **若一定要提供前视信息，只做成只读预判**：procedo 已有完美载体——`TaskService.anticipate`（纯读、不落库、docstring 自称"主流引擎无等价 API（AI 原生差异点）"）。正确形态：用**当前变量**沿路由投影未来节点、解析其取人表达式、返回"后续还会参与的人"作为**提示**（UI 显示"张三为后续节点审批人，本关可考虑免审"）；**状态与决策权仍在引擎 + 条件**（符合硬约束 #3），并明确标注"基于当前变量近似，变量变更后可能失效"（`anticipate` 的现有 docstring 已有同类谨慎口径，直接沿用）。
@@ -291,7 +291,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 - `TaskService.resolveTask`："Can only be called when this task is PENDING delegation. After this method returns, the delegation state is set to RESOLVED and the task can be completed."
 - 实现：`delegate()` = `setDelegationState(PENDING); if(owner==null) setOwner(assignee); setAssignee(newUser);`；`resolve()` = `setDelegationState(RESOLVED); setAssignee(owner);`。`ResolveTaskCmd extends CompleteTaskCmd` 但覆写为 `task.resolve()`，记 `OPERATION_TYPE_RESOLVE` **不是 COMPLETE**。
 
-**BPM 引擎 的 `delegate` 是转手（不回来）**：WS-HT 语义 "making that user the actual owner ... transitions the task into the **Reserved** state"；`forward` 则是"replacing himself by those people in the list of potential owners"。
+**某 BPM 引擎的 `delegate` 是转手（不回来）**：WS-HT 语义 "making that user the actual owner ... transitions the task into the **Reserved** state"；`forward` 则是"replacing himself by those people in the list of potential owners"。
 
 **Camunda 8 没有 delegation**（引擎侧无 `DELEGATED` 状态、无 owner/assignee 分离）；替代物是 assign/reassign/unassign + user task listener（`assigning` 事件可纠正 assignee，但**不能表达"临时借出再归还"**——没有 owner 概念）。
 
@@ -310,7 +310,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 
 1. **用派生 advisory 子实例 / 子任务表达咨询**，每个顾问一个独立工作项（独立记录、独立时限、独立查询、独立审计）——满足 procedo 的"只追加历史"。这比 C7 的轮转更现代（"独立工作项 > 同任务轮转"）。
 2. **"意见不占票"显式建模**：节点/子任务上加 `advisory: true`（或 `vote_weight: 0`）标记，会签计数只统计被声明为 voting 的实例。主流引擎全靠人肉建模约束，procedo 可以在 DSL 层做成类型化约束（净增量）。
-3. **"原办理人最后拍板"用显式两轮任务链**（原任务 → 咨询子任务集合 → 原任务的"拍板"轮次），而不是改 assignee。结合 A4 的增量：**"意见收齐才放行"用 `exit_reached` 出口公式表达**（抄 BPM 引擎 的反向级联语义，但不用它的 Administrator 身份代办）。
+3. **"原办理人最后拍板"用显式两轮任务链**（原任务 → 咨询子任务集合 → 原任务的"拍板"轮次），而不是改 assignee。结合 A4 的增量：**"意见收齐才放行"用 `exit_reached` 出口公式表达**（用子驱动父的反向级联语义，但不做 Administrator 身份代办）。
 4. **明确不做的**：C8 式 ad-hoc（"elements only activated on entry"否掉临时加人）；Temporal 的活动层无条件取消（咨询意见需留档）。
 
 ---
@@ -370,7 +370,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 
 - **Camunda 7**：测试框架（`assertThat(instance).isWaitingAt(...)`、`@ExtendWith(ProcessEngineExtension.class)`）+ mock 层（`autoMock()`、`ProcessExpressions.registerCallActivityMock()` 可 mock 外部子流程并赋予行为）。没有"整图不执行副作用跑一遍"的模拟器。
 - **Camunda 8** 三条并存：Web Modeler token simulation（pause/play/reset、simulation log）；CPT（`@CamundaProcessTest`，断言是阻塞式轮询、默认 10s 超时）；**JSON test cases**（`testCases[].instructions[]` 声明式资产，`TestCaseRunner` 跑成参数化 JUnit）；Modeler Test mode（**真跑**，官方明确警告 "Test mode executes real process logic against the selected environment ... If you target a production environment, this can affect live data"）。
-- **BPM 引擎 是唯一内置 BPSim 统计模拟的**：*"Designer includes a powerful simulation engine which is based on BPM 引擎 and 规则引擎"*、*"based on the BPSim 1.0 specification"*、*"When selecting Process Paths, the simulation engine find all possible paths in the business model"*（全路径枚举）。**BPSim 是 WfMC 标准**，取向是容量/统计/成本分析（吞吐、等待时间、资源利用率），不是"带 stub 的工程试跑"。
+- **某开源任务引擎是唯一内置 BPSim 统计模拟的**：其 Designer 的模拟引擎基于 BPSim 1.0 规范，选 Process Paths 时会枚举业务模型中的所有可能路径（全路径枚举）。**BPSim 是 WfMC 标准**，取向是容量/统计/成本分析（吞吐、等待时间、资源利用率），不是"带 stub 的工程试跑"。
 - **bpmn-js-token-simulation**（社区最流行）：**条件边不参与求值**——排他网关 `"depends on UI to properly configure activeOutgoing"`，未配置则直接离开作用域；**包容网关未配置直接 `throw new Error('no outgoing configured')`**。用户任务/服务任务一视同仁为"等待+可触发"的令牌，通过 context pad 触发。**不要把它当验证器**（用模拟验证不了网关表达式）。
 - **Temporal**：mock activities（按名字替换）+ **time skipping**（内存 server 快进 Timer，"except when Activities are running"）+ replay（确定性回归，只保证"老实例还能继续"，不发现业务错误）。**注意**：replay 不是模拟，是回归门禁。
 - **"模拟实例"是不是一等公民？——不是。** 找不到任何引擎有模拟实例类型标记。C8 的做法是打环境（Testcontainers / dev / 警告 prod），并用 `coveredFlowNodes`/`coveredSequenceFlows` 记覆盖率。**"把模拟实例隔离开"是明确的市场空白。**
@@ -386,7 +386,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 ### 对 procedo 的结论（✅ 确认并重构）
 
 1. **`dry_run` 拆成两层**：
-   - **令牌模拟层（零副作用）**：不调用任何 handler、不写 outbox/事件；条件边**默认不求值**，用显式选择（等价 bpmn-js-token-simulation 的 `activeOutgoing`）；MI 按集合长度展开 N 个占位实例、按 index 落输出槽位。用途：连线路由审查 + **全路径枚举**（参考 BPM 引擎 的 "find all possible paths" 与 SpiffWorkflow 的 PREDICTED/MAYBE 预测）。
+   - **令牌模拟层（零副作用）**：不调用任何 handler、不写 outbox/事件；条件边**默认不求值**，用显式选择（等价 bpmn-js-token-simulation 的 `activeOutgoing`）；MI 按集合长度展开 N 个占位实例、按 index 落输出槽位。用途：连线路由审查 + **全路径枚举**（参考业界的 "find all possible paths" 与 SpiffWorkflow 的 PREDICTED/MAYBE 预测）。
    - **打桩真执行层**：真引擎跑，但 `service_task` 走注册的 stub handler、`call_activity` 指向 stub 定义、**定时器可跳过**（Temporal time skipping 是这里最值得抄的原语——`now` 由 Clock SPI 驱动，procedo 已有可注入时钟）。
 2. **模拟实例做成一等公民**（行业空白，且 procedo 有落点）：instance 打 `simulation: true` 标记 + **查询隔离** + **硬性禁写**（不投 outbox、不推消息、不写真实分区的变量历史）+ 生产环境护栏（照抄 C8 Hub 的 prod 警告 + 直接拒绝）。C8 的 Test mode 会真跑真数据、官方只能警告；procedo 可以在引擎层根治。
 3. **stub 与 handler 按同一标识注册**（Temporal "同名替换" + C7 `autoMock()` 的共同模式）：`service_task` 的 handler key 就是 stub 挂载点。
@@ -401,7 +401,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 
 **核心事实：组织实体引用在部署期一律不校验。** 四个引擎全推给运行期：
 
-| 检查项 | C7 | C8/Zeebe | Flowable | BPM 引擎 |
+| 检查项 | C7 | C8/Zeebe | Flowable | 某 BPM 引擎 |
 |---|---|---|---|---|
 | XSD/结构 | 部署失败 | 部署失败 | 可开关（redeploy 默认关） | 部署校验 |
 | 表达式**语法** | 解析期创建表达式（异常收成部署错误） | **部署期编译 FEEL 并拒绝** | 解析期创建表达式 | 部署期编译 MVEL |
@@ -411,7 +411,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 
 **Camunda 8 的官方口径最清楚**（job priority 文档）：*"Invalid FEEL expressions are handled differently depending on when they fail: **If the expression is invalid at deployment time, BPMN deployment fails and the process is not deployed.** If the expression fails at runtime, for example because a referenced variable is missing, Camunda raises an **incident** and the job is not created."*
 
-**部署期校验的扩展点**（按开放度）：BPM 引擎（`ProcessValidatorRegistry.registerAdditonalValidator`，可加 validator）> Flowable（`setProcessValidator` 替换整个校验器 + `ValidationError` 带 `xmlLineNumber`/`activityId`/`isWarning` 分级）> C7（`BpmnParseListener`，40+ 方法，成本高）> Zeebe（内置 validator，宿主扩展面最窄）。
+**部署期校验的扩展点**（按开放度）：某 BPM 引擎（`ProcessValidatorRegistry.registerAdditonalValidator`，可加 validator）> Flowable（`setProcessValidator` 替换整个校验器 + `ValidationError` 带 `xmlLineNumber`/`activityId`/`isWarning` 分级）> C7（`BpmnParseListener`，40+ 方法，成本高）> Zeebe（内置 validator，宿主扩展面最窄）。
 
 **仍不校验的示例**（C8 自己的 open issue）：task header 里的 FEEL（"The engine treats task headers as opaque strings and never checks their syntax"）、表单里的 FEEL（"Deployment completes without error, even if FEEL expressions are invalid in the form"）。
 
@@ -431,7 +431,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
    - **L2 表达式语法 → ERROR**（硬门禁，对齐 Zeebe 的 `hasValidExpression(mandatory)`）。procedo 的 CEL 静态检查（`iter_expression_positions` 覆盖连线位/节点位）**比 Flowable 更强**，保持。
    - **L3 定义内引用完整性 → ERROR（新增层）**：`call_activity` 的目标定义是否存在于**同一发布单元**（抄 Zeebe `ZeebeCalledElementDeploymentBindingValidator` 的"Expected to find process with id '%s' in current deployment, but not found"）；`service_task` 的 handler key 是否已注册；建议引入 `bindingType` 语义（`deployment` 绑定=强校验，`latest` 绑定=只警告）——这正是 procedo 已有的"定义可独立部署"能力需要的配套。
    - **L4 外部实体引用（组织/角色/用户/Agent）→ 默认 WARNING + strict 可选**。**修正点**：业界一致放弃的原因是"组织模型独立于流程定义演进，部署期成立不代表明天成立"；但 procedo 自己就是目录权威（M-A），**有能力做别人做不了的事**——只是**别默认拦发布**（部署期有效会随时间失效）。所以：`subject_exists` 钩子返回 False 时给 **WARNING**；提供一个可配置的 strict 模式（或 CLI 开关）把它升为 ERROR。
-2. **把 L4 做成"部署期扩展点"，不写进内核**：照 BPM 引擎 `ProcessValidatorRegistry` / Flowable `setProcessValidator` 的形态，在公开面暴露 validator 端口（输入：定义 + 目录读取接口；输出：`findings[] {severity, code, position, message, suggestion}`），默认注册"内建目录校验器"。满足"内核不得 import contrib"的双向铁律，宿主可注入自己的校验。
+2. **把 L4 做成"部署期扩展点"，不写进内核**：照该引擎 `ProcessValidatorRegistry` / Flowable `setProcessValidator` 的形态，在公开面暴露 validator 端口（输入：定义 + 目录读取接口；输出：`findings[] {severity, code, position, message, suggestion}`），默认注册"内建目录校验器"。满足"内核不得 import contrib"的双向铁律，宿主可注入自己的校验。
 3. **不要校验"变量是否会在运行期存在"**（业界一致不做；procedo 现状 FormulaError → 挂起+故障单与 C8 的 incident 语义一致，保持，并写成 spec 对照说明）。
 4. **抄 Flowable 的 `ValidationError` 形态**：分级（isWarning）+ 精确定位。JSON DSL 没有 XML 行号，用**节点 id / 连线 id / 表达式位点路径**定位（`iter_expression_positions` 已有位点信息）；warning 不拦发布（与现有 `validator_graph` 全 WARNING 策略一致）。
 5. **发布语义显式化**：`deploy`（含 VersionVerdict 报告）**始终跑 L1–L3**，把校验报告作为发布产物（`procedo deploy` 命令 + designer 校验闭环已有位置）——"跳过校验"永远不会成为隐式默认。
@@ -444,7 +444,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 |---|---|---|---|
 | A1 | 节点级 `permitted_actions` 配置 | → (state × task_type) 声明表 + `allowed_actions` API 响应 | detail 篇 |
 | A3 | 复活"最近一轮" | 保持；补充"procedo 有轮次数据（token_no）、主流没有"与"复活原办理人 vs 重入重新解析"的差异声明 | detail 篇 |
-| A4 | 协办清理 + 修链 | 保持；新增 BPM 引擎 反向级联可用 `exit_reached` 表达 | detail 篇 |
+| A4 | 协办清理 + 修链 | 保持；新增子驱动父反向级联可用 `exit_reached` 表达 | detail 篇 |
 | A5 | 双日历口径（发起人/办理人各一份） | **推翻**：历史一律墙钟；端口只接 deadline 投影；不做按人各算 | detail 篇 |
 | A6 | 参与者上限（报错） | 保持；主机制修正为异步分批物化；关键约束是 `item_count` 语义 | detail 篇 |
 | A7 | `auto_pass_later` 实现 | **推翻**：不做取人决策，只做 anticipate 只读提示 | detail 篇 |
@@ -463,7 +463,7 @@ procedo 的 `TaskRow` 三态 + 只追加历史 + 乐观锁，天然落在"完成
 
 **Flowable 7**：[BPMN 构造（MI / business calendar / call activity）](https://www.flowable.com/open-source/docs/bpmn/ch07b-BPMN-Constructs)、[RuntimeService.addMultiInstanceExecution](https://github.com/flowable/flowable-engine/blob/main/modules/flowable-engine/src/main/java/org/flowable/engine/RuntimeService.java)、[AddMultiInstanceExecutionCmd](https://github.com/flowable/flowable-engine/blob/main/modules/flowable-engine/src/main/java/org/flowable/engine/impl/cmd/AddMultiInstanceExecutionCmd.java)、[TaskHelper（子任务级联删除）](https://github.com/flowable/flowable-engine/blob/main/modules/flowable-engine/src/main/java/org/flowable/engine/impl/util/TaskHelper.java)、[ChangeActivityStateBuilder](https://github.com/flowable/flowable-engine/blob/main/modules/flowable-engine/src/main/java/org/flowable/engine/runtime/ChangeActivityStateBuilder.java)、[AbstractDynamicStateManager（守卫）](https://github.com/flowable/flowable-engine/blob/main/modules/flowable-engine/src/main/java/org/flowable/engine/impl/dynamic/AbstractDynamicStateManager.java)、[UserTaskValidator](https://github.com/flowable/flowable-engine)、[ValidationError](https://github.com/flowable/flowable-engine/tree/main/modules/flowable-process-validation)、`VariableAggregationDefinition.java` + `MultiInstanceVariableAggregationTest`、[issue #787 动态加实例](https://github.com/flowable/flowable-engine/issues/787)
 
-**BPM 引擎 7.74**：[文档（business calendar / MI Designer 属性 / assignment strategy / excludedOwners）](https://docs.参考引擎.org/BPM 引擎/release/7.74.1.Final/BPM 引擎-docs/html_single/)、`operations-dsl.mvel`、`MVELLifeCycleManager.java`、`Allowed.java`、[SubTasksStrategy.java](https://github.com/参考引擎/规则引擎BPM 引擎-knowledge/blob/main/kie-internal/src/main/java/org/kie/internal/task/api/model/SubTasksStrategy.java)、[ProcessSubTaskCommand.java](https://github.com/参考引擎/BPM 引擎/blob/main/BPM 引擎-human-task/BPM 引擎-human-task-core/src/main/java/org/BPM 引擎/services/task/commands/ProcessSubTaskCommand.java)、`BusinessCalendarImpl.java`、`ProcessValidatorRegistry.java`、`RuleFlowProcessValidator.java`
+**某开源任务引擎**：business calendar / MI Designer 属性 / assignment strategy / excludedOwners 等文档与 operations-dsl.mvel、MVELLifeCycleManager.java、Allowed.java、SubTasksStrategy.java、ProcessSubTaskCommand.java、BusinessCalendarImpl.java、ProcessValidatorRegistry.java、RuleFlowProcessValidator.java 等源码核对记录（仅本地留档，不记出处链接）。
 
 **Temporal**：[Cancellation and Termination](https://docs.temporal.io/encyclopedia/workflow/cancellation-and-termination)、[Parent Close Policy](https://docs.temporal.io/parent-close-policy)、[Workflow Execution Limits](https://docs.temporal.io/workflow-execution/limits)、[测试套件（time skipping / mock / replay）](https://docs.temporal.io/develop/python/best-practices/testing-suite)
 
