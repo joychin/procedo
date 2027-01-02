@@ -1,9 +1,10 @@
 /** 试运行对话框:双 Tab——路由预演(静态模拟条件路由) / 完整模拟(引擎真跑,草稿主场景) */
 
 import { useEffect, useState } from 'react'
-import { api, sampleVariables } from '../api'
-import type { SimulationReport } from '../types'
-import { useStore } from '../store'
+import { useEditorAdapter } from '../EditorProvider'
+import { sampleVariables } from '../specIO'
+import type { SimulationReport } from '../../types'
+import { useEditor } from '../EditorProvider'
 
 const WAIT_ASSUMPTIONS: [string, string][] = [
   ['auto', '自动(消息到达与超时两面都试)'],
@@ -38,13 +39,14 @@ const STATE_LABELS: Record<string, string> = {
 }
 
 export function DryRunDialog() {
-  const open = useStore((s) => s.dryRunOpen)
-  const result = useStore((s) => s.dryRun)
-  const close = useStore((s) => s.closeDryRun)
-  const run = useStore((s) => s.runDryRun)
-  const spec = useStore((s) => s.spec)
-  const defInfo = useStore((s) => s.defInfo)
-  const showToast = useStore((s) => s.showToast)
+  const adapter = useEditorAdapter()
+  const open = useEditor((s) => s.dryRunOpen)
+  const result = useEditor((s) => s.dryRun)
+  const close = useEditor((s) => s.closeDryRun)
+  const run = useEditor((s) => s.runDryRun)
+  const spec = useEditor((s) => s.spec)
+  const defInfo = useEditor((s) => s.defInfo)
+  const showToast = useEditor((s) => s.showToast)
   const [tab, setTab] = useState<'route' | 'sim'>('route')
   const [varsText, setVarsText] = useState('{}')
   // 发起人：initiator 是取人公式最常用的输入（manager_of(initiator) 是标准写法）；
@@ -109,13 +111,16 @@ export function DryRunDialog() {
     setSim(null)
     try {
       // 主场景=当前草稿(含未保存编辑):证据先于发布,无需先保存
-      const report = await api.simulate(
-        defInfo.code,
-        spec,
+      if (!adapter.simulate) {
+        showToast('当前环境未接入模拟能力')
+        setRunning(false)
+        return
+      }
+      const report = await adapter.simulate(spec, {
         variables,
-        Object.keys(waits).length > 0 ? { waits } : undefined,
-        startUser.trim() || undefined,
-      )
+        ...(Object.keys(waits).length > 0 ? { controls: { waits } } : {}),
+        ...(startUser.trim() ? { start_user: startUser.trim() } : {}),
+      })
       setSim(report)
     } catch (err) {
       showToast(`模拟失败:${err instanceof Error ? err.message : String(err)}`)

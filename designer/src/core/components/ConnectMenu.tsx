@@ -2,17 +2,19 @@
  *  松手位置弹出节点类型选择,点选即在该处建节点并自动连上来源节点。 */
 
 import { useEffect, useMemo, useRef } from 'react'
-import { singletonTaken, useStore } from '../store'
-import { nodeSize } from '../adapter'
+import { useEditor, useEditorInstance } from '../EditorProvider'
+import { singletonTaken } from '../specIO'
+import { nodeSize } from '../flowElements'
 import { Icon } from './FlowNodes'
 
 export function ConnectMenu() {
-  const menu = useStore((s) => s.connectMenu)
-  const meta = useStore((s) => s.meta)
-  const spec = useStore((s) => s.spec)
-  const metaByKind = useStore((s) => s.metaByKind)
-  const addNodeAndConnect = useStore((s) => s.addNodeAndConnect)
-  const close = useStore((s) => s.closeConnectMenu)
+  const editor = useEditorInstance()
+  const menu = useEditor((s) => s.connectMenu)
+  const meta = useEditor((s) => s.meta)
+  const spec = useEditor((s) => s.spec)
+  const metaByKind = useEditor((s) => s.metaByKind)
+  const addNodeAndConnect = useEditor((s) => s.addNodeAndConnect)
+  const close = useEditor((s) => s.closeConnectMenu)
   const rootRef = useRef<HTMLDivElement | null>(null)
 
   const items = useMemo(() => {
@@ -50,7 +52,7 @@ export function ConnectMenu() {
 
   const pick = (item: { kind: string; defaults: Record<string, unknown>; label: string; color: string; icon: string }) => {
     // 节点以落点为中心放置
-    const meta = useStore.getState().metaByKind[item.kind]
+    const meta = editor.getState().metaByKind[item.kind]
     const size = nodeSize(meta)
     addNodeAndConnect(item.kind, item.defaults, { x: menu.fx - size.w / 2, y: menu.fy - size.h / 2 }, menu.source)
   }

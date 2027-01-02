@@ -3,7 +3,7 @@
  *  拖拽中校验/保存响应到达、点击选中、连线高亮等只重绘真正受影响的元素。 */
 
 import type { Edge, Node as RFNode } from '@xyflow/react'
-import { edgeId, type NodeKindMeta, type Spec, type ValidateIssue } from './types'
+import { edgeId, type NodeKindMeta, type Spec, type ValidateIssue } from '../types'
 
 export type NodeData = {
   code: string

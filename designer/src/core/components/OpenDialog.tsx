@@ -5,22 +5,22 @@
  */
 
 import { useEffect, useState } from 'react'
-import { useStore } from '../store'
-import { useWorkspace } from '../form/data/workspaceStore'
+import { useEditor, useEditorShell } from '../EditorProvider'
 
 export function OpenDialog({ onClose }: { onClose: () => void }) {
-  const runtime = useStore((s) => s.runtime)
-  const files = useStore((s) => s.files)
-  const listing = useStore((s) => s.listing)
-  const listingLoading = useStore((s) => s.listingLoading)
-  const listingError = useStore((s) => s.listingError)
-  const refreshListing = useStore((s) => s.refreshListing)
-  const openFile = useStore((s) => s.openFile)
-  const openDefinition = useStore((s) => s.openDefinition)
-  const openLocalSpec = useStore((s) => s.openLocalSpec)
-  const createDefinition = useStore((s) => s.createDefinition)
-  const createFile = useStore((s) => s.createFile)
-  const showToast = useStore((s) => s.showToast)
+  const shell = useEditorShell()
+  const runtime = useEditor((s) => s.runtime)
+  const files = useEditor((s) => s.files)
+  const listing = useEditor((s) => s.listing)
+  const listingLoading = useEditor((s) => s.listingLoading)
+  const listingError = useEditor((s) => s.listingError)
+  const refreshListing = useEditor((s) => s.refreshListing)
+  const openFile = useEditor((s) => s.openFile)
+  const openDefinition = useEditor((s) => s.openDefinition)
+  const openLocalSpec = useEditor((s) => s.openLocalSpec)
+  const createDefinition = useEditor((s) => s.createDefinition)
+  const createFile = useEditor((s) => s.createFile)
+  const showToast = useEditor((s) => s.showToast)
 
   const fileMode = runtime.source === 'files'
   const [code, setCode] = useState('')
@@ -29,29 +29,14 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
   const [pasting, setPasting] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
-  // 流程→所属模型（模型驱动：流程属于模型，列表上标出归属，层级一眼可见）
-  const [flowModel, setFlowModel] = useState<Record<string, string>>({})
+  // 流程→所属模型（模型驱动：流程属于模型，列表上标出归属，层级一眼可见）。
+  // 数据由外壳预取注入（core 不认识表单工作区）；纯嵌入模式无标注。
+  const flowModel = shell?.flowModelNames ?? {}
 
   // 每次打开都刷新一次：目录里可能刚被别人（或 IDE）改了文件
   useEffect(() => {
     void refreshListing()
   }, [refreshListing])
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const ws = useWorkspace.getState()
-        if (ws.status !== 'ready') await ws.load()
-        const map: Record<string, string> = {}
-        for (const model of useWorkspace.getState().models) {
-          for (const flowCode of model.flows) map[flowCode] = model.name || model.code
-        }
-        setFlowModel(map)
-      } catch {
-        /* 模型清单取不到：不标归属，不影响打开流程 */
-      }
-    })()
-  }, [])
 
   const loadText = (raw: string, name: string) => {
     try {

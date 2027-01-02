@@ -1,19 +1,19 @@
-/** 右侧面板:属性(schema 驱动、分组)/ Spec JSON / 校验 三个 Tab;空选态 = 流程设置 */
+/** 右侧面板:属性(schema 驱动、分组)/ Spec JSON / 校验 三个 Tab;空选态 = 流程设置。
+ *  节点面板扩展区经外壳注入（useEditorShell().nodePanel，如表单绑定卡）——core 不认识表单子树。 */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { conditionSummary } from '../adapter'
-import { parseEdgeId, type Catalog, type Spec } from '../types'
-import { sampleVariables } from '../api'
-import { api } from '../api'
-import { useStore } from '../store'
-import { SchemaForm, requiredFieldErrors, type FieldOverride } from './SchemaForm'
+import { conditionSummary } from '../flowElements'
+import { parseEdgeId, type Catalog, type Spec } from '../../types'
+import { sampleVariables } from '../specIO'
+import { useEditor, useEditorAdapter, useEditorShell } from '../EditorProvider'
+import { SchemaForm, requiredFieldErrors } from './SchemaForm'
+import type { FieldOverride } from '../contract'
 import { ProcessSettings } from './ProcessSettings'
-import { FormBindingCard } from './FormBindingCard'
 import { Icon } from './FlowNodes'
 
 export function RightPanel() {
-  const tab = useStore((s) => s.rightTab)
-  const setTab = useStore((s) => s.setRightTab)
+  const tab = useEditor((s) => s.rightTab)
+  const setTab = useEditor((s) => s.setRightTab)
   return (
     <aside className="right-panel">
       <div className="tabs" role="tablist">
@@ -31,7 +31,7 @@ export function RightPanel() {
 }
 
 function IssueCount() {
-  const issues = useStore((s) => s.issues)
+  const issues = useEditor((s) => s.issues)
   const errors = issues.filter((i) => i.level === 'error').length
   if (!issues.length) return null
   return <span className={`issue-count ${errors ? 'bad' : ''}`}>{issues.length}</span>
@@ -40,15 +40,16 @@ function IssueCount() {
 /* ── 属性 Tab ─────────────────────────────────────────── */
 
 function PropsTab() {
-  const selection = useStore((s) => s.selection)
-  const spec = useStore((s) => s.spec)
-  const metaByKind = useStore((s) => s.metaByKind)
-  const issues = useStore((s) => s.issues)
-  const mutate = useStore((s) => s.mutate)
-  const deleteSelection = useStore((s) => s.deleteSelection)
-  const setRightTab = useStore((s) => s.setRightTab)
+  const selection = useEditor((s) => s.selection)
+  const spec = useEditor((s) => s.spec)
+  const metaByKind = useEditor((s) => s.metaByKind)
+  const issues = useEditor((s) => s.issues)
+  const mutate = useEditor((s) => s.mutate)
+  const deleteSelection = useEditor((s) => s.deleteSelection)
+  const setRightTab = useEditor((s) => s.setRightTab)
+  const shell = useEditorShell()
 
-  const refreshListing = useStore((s) => s.refreshListing)
+  const refreshListing = useEditor((s) => s.refreshListing)
   const nodeKind = selection?.type === 'node' ? spec?.nodes.find((n) => n.code === selection.id)?.kind : undefined
   useEffect(() => {
     if (nodeKind === 'call_activity') void refreshListing()
@@ -125,7 +126,7 @@ function PropsTab() {
         <div className="field-label"><span>activity_code</span></div>
         <input value={node.code} disabled />
       </div>
-      {(node.kind === 'start' || node.kind === 'user_task') && <FormBindingCard node={node} />}
+      {shell?.nodePanel?.({ node, code: node.code, kind: node.kind })}
       {incoming.length >= 2 && (
         <AdvancePolicyField
           node={node}
@@ -241,8 +242,9 @@ function EdgeForm({ flow, onChange }: {
   flow: Spec['flows'][number]
   onChange: (patch: Partial<Spec['flows'][number]>) => void
 }) {
-  const spec = useStore((s) => s.spec)
-  const showToast = useStore((s) => s.showToast)
+  const spec = useEditor((s) => s.spec)
+  const showToast = useEditor((s) => s.showToast)
+  const adapter = useEditorAdapter()
   const formula = typeof flow.condition === 'string' ? flow.condition : ''
   const isError = flow.trigger === 'error' // 出错连线：源节点出错并被接住时才走
   const setFormula = (text: string) => {
@@ -252,7 +254,7 @@ function EdgeForm({ flow, onChange }: {
   const areaRef = useRef<HTMLTextAreaElement | null>(null)
   // 词汇目录(F4):与 validator 同源;连线条件位点 = 'condition'
   const [catalog, setCatalog] = useState<Catalog | null>(null)
-  useEffect(() => { api.catalog().then(setCatalog).catch(() => {}) }, [])
+  useEffect(() => { adapter.getCatalog?.().then(setCatalog).catch(() => {}) }, [adapter])
   const insert = (token: string) => {
     const el = areaRef.current
     if (!el) return
@@ -271,8 +273,12 @@ function EdgeForm({ flow, onChange }: {
       setPreview({ ok: false, text: '先填写公式' })
       return
     }
+    if (!adapter.previewFormula) {
+      setPreview({ ok: false, text: '当前环境未接入公式试算' })
+      return
+    }
     try {
-      const result = await api.formulaPreview(formula, sampleVariables(spec?.variables))
+      const result = await adapter.previewFormula(formula, sampleVariables(spec?.variables))
       setPreview(
         result.ok
           ? { ok: true, text: `按样例值试算结果:${result.result}` }
@@ -355,8 +361,8 @@ function EdgeForm({ flow, onChange }: {
 /* ── Spec JSON Tab ────────────────────────────────────── */
 
 function JsonTab() {
-  const spec = useStore((s) => s.spec)
-  const applySpecJson = useStore((s) => s.applySpecJson)
+  const spec = useEditor((s) => s.spec)
+  const applySpecJson = useEditor((s) => s.applySpecJson)
   const [text, setText] = useState('')
 
   const serialized = useMemo(() => (spec ? JSON.stringify(spec, null, 2) : ''), [spec])
@@ -378,11 +384,11 @@ function JsonTab() {
 /* ── 校验 Tab ─────────────────────────────────────────── */
 
 function IssuesTab() {
-  const issues = useStore((s) => s.issues)
-  const spec = useStore((s) => s.spec)
-  const select = useStore((s) => s.select)
-  const validateNow = useStore((s) => s.validateNow)
-  const pending = useStore((s) => s.saveState)
+  const issues = useEditor((s) => s.issues)
+  const spec = useEditor((s) => s.spec)
+  const select = useEditor((s) => s.select)
+  const validateNow = useEditor((s) => s.validateNow)
+  const pending = useEditor((s) => s.saveState)
   const [deployCheck, setDeployCheck] = useState(false)
 
   if (!spec) return null
@@ -430,7 +436,7 @@ function IssuesTab() {
 /* ── 字段控件覆盖:子流程定义下拉 / 驳回目标节点下拉(不再手打 code) ── */
 
 function ProcessCodePicker({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
-  const listing = useStore((s) => s.listing)
+  const listing = useEditor((s) => s.listing)
   const current = typeof value === 'string' ? value : ''
   const known = listing.some((d) => d.code === current)
   return (
@@ -451,8 +457,8 @@ function ProcessCodePicker({ value, onChange }: { value: unknown; onChange: (v: 
 }
 
 function RejectTargetPicker({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
-  const spec = useStore((s) => s.spec)
-  const selection = useStore((s) => s.selection)
+  const spec = useEditor((s) => s.spec)
+  const selection = useEditor((s) => s.selection)
   const current = typeof value === 'string' ? value : ''
   return (
     <select
@@ -483,7 +489,7 @@ function FormulaChips({ catalog, onInsert, position = 'condition' }: {
   /** 词汇位点:普通连线条件 / 出错连线条件(与 validator 的位点白名单同源) */
   position?: 'condition' | 'error_condition'
 }) {
-  const spec = useStore((s) => s.spec)
+  const spec = useEditor((s) => s.spec)
   if (!catalog) return null
   const vars = (spec?.variables ?? []).filter((v) => v.name)
   const idents = catalog.identifiers.filter((e) => e.positions.includes(position))

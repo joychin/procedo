@@ -5,17 +5,17 @@
  */
 
 import { useState } from 'react'
-import { useStore } from '../store'
-import { designerConfig } from '../config'
+import { useCanEdit, useEditor } from '../EditorProvider'
 import { OpenDialog } from './OpenDialog'
 
 export function EmptyState() {
-  const runtime = useStore((s) => s.runtime)
-  const openLocalSpec = useStore((s) => s.openLocalSpec)
-  const showToast = useStore((s) => s.showToast)
+  const editable = useCanEdit()
+  const runtime = useEditor((s) => s.runtime)
+  const openLocalSpec = useEditor((s) => s.openLocalSpec)
+  const showToast = useEditor((s) => s.showToast)
   const [opening, setOpening] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const readonly = designerConfig.readonly()
+  const readonly = !editable
 
   const drop = async (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()

@@ -1,9 +1,8 @@
 /** 发布确认对话框:语义 diff 预览 / 错误拦截 / 警告提示 / 版本判定全貌呈现(批 B2) */
 
 import { useEffect, useState } from 'react'
-import { api } from '../api'
-import type { PublishResult, VerdictPreview } from '../types'
-import { useStore } from '../store'
+import type { PublishResult, VerdictPreview } from '../../types'
+import { useEditor, useEditorAdapter, useEditorInstance } from '../EditorProvider'
 
 const ACTION_LABELS: Record<string, string> = { added: '+', removed: '−', changed: '~', info: '·' }
 const TYPE_LABELS: Record<string, string> = {
@@ -14,14 +13,16 @@ const TYPE_LABELS: Record<string, string> = {
 }
 
 export function PublishDialog() {
-  const open = useStore((s) => s.publishOpen)
-  const setOpen = useStore((s) => s.setPublishOpen)
-  const issues = useStore((s) => s.issues)
-  const defInfo = useStore((s) => s.defInfo)
-  const spec = useStore((s) => s.spec)
-  const diff = useStore((s) => s.publishDiff)
-  const diffLoading = useStore((s) => s.publishDiffLoading)
-  const loadVerdict = useStore((s) => s.loadVerdict)
+  const editor = useEditorInstance()
+  const adapter = useEditorAdapter()
+  const open = useEditor((s) => s.publishOpen)
+  const setOpen = useEditor((s) => s.setPublishOpen)
+  const issues = useEditor((s) => s.issues)
+  const defInfo = useEditor((s) => s.defInfo)
+  const spec = useEditor((s) => s.spec)
+  const diff = useEditor((s) => s.publishDiff)
+  const diffLoading = useEditor((s) => s.publishDiffLoading)
+  const loadVerdict = useEditor((s) => s.loadVerdict)
   // 发布由对话框本地编排(保存草稿→发布→呈现判定);store 只在成功后更新状态
   const [verdict, setVerdict] = useState<PublishResult | null>(null)
   const [publishing, setPublishing] = useState(false)
@@ -57,37 +58,42 @@ export function PublishDialog() {
     // 发布的是服务端草稿：本地/文件来源没有「服务端这份」可发
     // （2026-12-28 全仓 review P0-4：本地来源保存只导出，发布却发库里的同 code 旧草稿）
     if (defInfo.source !== 'db') {
-      useStore.getState().showToast('仅数据库来源的定义可在设计器发布（文件来源请走 CI deploy）')
+      editor.getState().showToast('仅数据库来源的定义可在设计器发布（文件来源请走 CI deploy）')
+      return
+    }
+    if (!adapter.publish) {
+      editor.getState().showToast('当前环境未接入发布能力')
       return
     }
     setPublishing(true)
     try {
-      const saved = await useStore.getState().saveNow()
+      const saved = await editor.getState().saveNow()
       if (!saved) {
         // 保存失败/在途时发布＝把上一版草稿发出去——绝不允许
-        useStore.getState().showToast('保存未成功，已取消发布')
+        editor.getState().showToast('保存未成功，已取消发布')
         return
       }
-      const result = await api.publish(defInfo.code)
+      // 契约：publish 收当前内存 spec（草稿直发/直连发布由 adapter 实现决定）
+      const result = await adapter.publish(spec)
       setVerdict(result)
-      useStore.setState((s) => ({
+      editor.setState((s) => ({
         defInfo: s.defInfo
           ? { ...s.defInfo, publishedVersion: result.version, draftVersion: null }
           : s.defInfo,
         dirty: false,
       }))
-      void useStore.getState().refreshListing()
+      void editor.getState().refreshListing()
     } catch (err) {
       const payload = (err as { payload?: { issues?: unknown } }).payload
       if (payload && typeof payload === 'object' && Array.isArray(payload.issues)) {
-        useStore.setState({
+        editor.setState({
           issues: payload.issues as typeof issues,
           rightTab: 'issues',
           publishOpen: false,
         })
-        useStore.getState().showToast('✕ 校验未通过,已禁止发布 — 详见「校验」页')
+        editor.getState().showToast('✕ 校验未通过,已禁止发布 — 详见「校验」页')
       } else {
-        useStore.getState().showToast(`发布失败:${err instanceof Error ? err.message : String(err)}`)
+        editor.getState().showToast(`发布失败:${err instanceof Error ? err.message : String(err)}`)
       }
     } finally {
       setPublishing(false)

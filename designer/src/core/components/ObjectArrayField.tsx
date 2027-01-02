@@ -2,7 +2,7 @@
  *  此前这类字段被数组分支无差别按字符串标签处理,对象被 String() 成
  *  「[object Object]」,既看不懂也改不了 —— 多级超时(deadlines)因此在界面上不可配置。 */
 
-import type { JSONSchema } from '../types'
+import type { JSONSchema } from '../../types'
 import { SchemaForm } from './SchemaForm'
 
 type Props = {

@@ -159,7 +159,7 @@ install_error_handlers(app)  # 宿主顶层挂一次统一错误体（把 Proced
 | 带组织规则的验收 runner | 自建脚本（如 `scripts/check_flow.py`）+ `run_scenario`（`procedo.api`） | 用已配 `org` 和 `cel_vocabulary` 的 `engine` 校验并跑剧本（脚本见「验收与收尾」第 1 条），别用裸 CLI 验组织函数流程 |
 | 取人（上级/部门/角色） | `procedo.contrib.cel_vocabulary` + 组织目录（`examples/org_directory/` 或自定义端口） | 配齐 `EngineConfig.org` + `expression_functions` 两行（见 `examples/org_directory/README.md`） |
 | 调数据库 / HTTP / 完整新项目 | `procedo.contrib.callers` / `procedo scaffold new` | 调用器是 handler 例子（见 `docs/manual/10-extend.md`）；脚手架模板自带待办页与契约测试 |
-| 流程图轻看 / 三模式设计器 | `procedo graph` / `designer/` + `examples/web/` | Mermaid 只读不可回导；设计器模型→表单/流程单向字段流，`mount_designer` 挂载（见 `designer/README.md`） |
+| 流程图轻看 / 可嵌入设计器 | `procedo graph` / `designer/` + `examples/web/` | Mermaid 只读不可回导；`designer/` 是可嵌入流程编辑器（只读看图/定义编辑，挂载与参数见 `designer/README.md`） |
 | 契约套件 / 外部系统接入 | `procedo.contrib.conformance` / `examples/rest/`（`/v2`）与 `examples/mcp/` | `procedo conformance run` 验宿主没用歪（见 `docs/manual/13-surrounding-assets.md`）；非 Python 宿主走 REST/MCP |
 
 ## 动手装包与取资产时（工程细节，别念给用户）

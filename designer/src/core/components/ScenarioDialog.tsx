@@ -7,18 +7,19 @@
  */
 
 import { useEffect, useState } from 'react'
-import { api, type ScenarioReport } from '../api'
-import type { Spec } from '../types'
-import { useStore } from '../store'
+import type { ScenarioRunReport } from '../contract'
+import type { Spec } from '../../types'
+import { useEditor, useEditorAdapter } from '../EditorProvider'
 
 type Props = { spec: Spec; code: string; onClose: () => void }
 
 export function ScenarioDialog({ spec, code, onClose }: Props) {
-  const showToast = useStore((s) => s.showToast)
-  const runtime = useStore((s) => s.runtime)
+  const adapter = useEditorAdapter()
+  const showToast = useEditor((s) => s.showToast)
+  const runtime = useEditor((s) => s.runtime)
   const [fileName, setFileName] = useState<string | null>(null)
   const [script, setScript] = useState<Record<string, unknown> | null>(null)
-  const [report, setReport] = useState<ScenarioReport | null>(null)
+  const [report, setReport] = useState<ScenarioRunReport | null>(null)
   const [busy, setBusy] = useState(false)
   const nodeNames: Record<string, string> = {}
   for (const n of spec.nodes) nodeNames[n.code] = n.name || n.code
@@ -28,9 +29,9 @@ export function ScenarioDialog({ spec, code, onClose }: Props) {
   useEffect(() => {
     let alive = true
     void (async () => {
-      if (!canRead) return
+      if (!canRead || !adapter.getScenario) return
       try {
-        const loaded = await api.getScenario(code)
+        const loaded = await adapter.getScenario(code)
         if (!alive) return
         setFileName(loaded.file)
         setScript(loaded.script)
@@ -43,15 +44,18 @@ export function ScenarioDialog({ spec, code, onClose }: Props) {
     return () => {
       alive = false
     }
-  }, [code, canRead])
+  }, [code, canRead, adapter])
 
   const run = async () => {
-    if (!script) return
+    if (!script || !adapter.runScenario) {
+      if (!adapter.runScenario) showToast('当前环境未接入场景运行能力')
+      return
+    }
     setBusy(true)
     setReport(null)
     try {
       // 当前草稿 spec 直传：跑的是正在编辑的图，不是磁盘上的旧版本
-      setReport(await api.runScenario(code, script, spec))
+      setReport(await adapter.runScenario(code, script, spec))
     } catch (err) {
       showToast(`场景运行失败：${err instanceof Error ? err.message : String(err)}`)
     }

@@ -11,12 +11,12 @@ import { useShell } from '../shellStore'
 import { formApi } from '../form/data/api'
 import type { FormSummary } from '../form/data/api'
 import { useWorkspace } from '../form/data/workspaceStore'
-import { useStore } from '../store'
+import { useEditor } from '../core/EditorProvider'
 import type { SpecNode } from '../types'
 
 export function FormBindingCard({ node }: { node: SpecNode }) {
-  const defInfo = useStore((s) => s.defInfo)
-  const mutate = useStore((s) => s.mutate)
+  const defInfo = useEditor((s) => s.defInfo)
+  const mutate = useEditor((s) => s.mutate)
   const openForm = useShell((s) => s.openForm)
   const [forms, setForms] = useState<FormSummary[]>([])
   const [busy, setBusy] = useState(false)

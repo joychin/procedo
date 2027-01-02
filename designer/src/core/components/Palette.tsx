@@ -3,14 +3,15 @@
  *  入口在源头就断掉,而不是放进来再靠校验报红。 */
 
 import { useMemo } from 'react'
-import { singletonTaken, useStore } from '../store'
+import { useEditor } from '../EditorProvider'
+import { singletonTaken } from '../specIO'
 import { Icon } from './FlowNodes'
 
 export function Palette() {
-  const meta = useStore((s) => s.meta)
-  const spec = useStore((s) => s.spec)
-  const metaByKind = useStore((s) => s.metaByKind)
-  const startPaletteDrag = useStore((s) => s.startPaletteDrag)
+  const meta = useEditor((s) => s.meta)
+  const spec = useEditor((s) => s.spec)
+  const metaByKind = useEditor((s) => s.metaByKind)
+  const startPaletteDrag = useEditor((s) => s.startPaletteDrag)
 
   const groups = useMemo(() => {
     const out = new Map<string, { kind: string; label: string; defaults: Record<string, unknown>; color: string; icon: string }[]>()

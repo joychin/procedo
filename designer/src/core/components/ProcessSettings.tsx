@@ -1,25 +1,25 @@
 /** 流程设置(空选态):流程名称 / 变量声明 / 入参契约 / 实例时限 / 消息启动 / 响应契约。
  *  从 RightPanel 拆出(该文件超 500 行);这些配置都是 ProcessDefinition 一等字段,
- *  PUT 草稿直接落库,后端零改动。折叠节与 JSON 映射框在 SectionKit(响应契约节共用)。 */
+ *  PUT 草稿直接落库,后端零改动。折叠节与 JSON 映射框在 SectionKit(响应契约节共用)。
+ *
+ *  拍板 3（framework 化 2027-01-02）：流程 JSON 自洽——本面板不再隐式对账模型字段，
+ *  「所属模型 / 从模型导入」是外壳经 processPanel 槽注入的可选节；变量区恒可直接编辑。 */
 
-import { useEffect, useState } from 'react'
-import type { ProcessVariable, Spec, StartMessageDecl } from '../types'
-import { useStore } from '../store'
-import { useShell } from '../shellStore'
-import { useWorkspace } from '../form/data/workspaceStore'
-import { variablesFromModelFields } from '../form/data/modelVars'
-import type { ModelRecord } from '../form/data/api'
+import { useState } from 'react'
+import type { ProcessVariable, Spec, StartMessageDecl } from '../../types'
+import { useEditor, useEditorShell } from '../EditorProvider'
 import { ResponseContractSection } from './ResponseContractSection'
 import { Collapsible, JsonMappingField } from './SectionKit'
 
 export function ProcessSettings({ spec }: { spec: Spec }) {
-  const openDryRun = useStore((s) => s.openDryRun)
+  const openDryRun = useEditor((s) => s.openDryRun)
+  const shell = useEditorShell()
   return (
     <div>
       <PanelHead code={spec.code} />
       <NameField spec={spec} />
-      <ModelSection spec={spec} />
-      <FlowFieldsSection spec={spec} />
+      {shell?.processPanel?.({ code: spec.code })}
+      <VariablesSection spec={spec} />
       <InputContractSection spec={spec} />
       <InstanceDeadlineSection spec={spec} />
       <StartOnMessageSection spec={spec} />
@@ -45,7 +45,7 @@ function PanelHead({ code }: { code: string }) {
 }
 
 function NameField({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
+  const mutate = useEditor((s) => s.mutate)
   return (
     <div className="field">
       <div className="field-label"><span>流程名称</span></div>
@@ -54,119 +54,6 @@ function NameField({ spec }: { spec: Spec }) {
         placeholder="给流程起个名字"
         onChange={(e) => mutate((draft) => { draft.name = e.target.value })}
       />
-    </div>
-  )
-}
-
-/* ── 业务模型(模型驱动:流程挂在模型上,模型字段同步成流程变量) ───── */
-
-/** 数据项类型(DataItem.propertyType) → 流程变量类型 */
-function varTypeOfDataItem(propertyType: number): ProcessVariable['type'] {
-  if (propertyType === 2) return 'number' // 数值
-  if (propertyType === 4) return 'boolean' // 逻辑
-  if ([6, 8, 13, 15, 51, 61].includes(propertyType)) return 'list' // 附件/子表/复选/下拉多选/人员多选/部门多选
-  return 'string'
-}
-
-function ModelSection({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
-  const showToast = useStore((s) => s.showToast)
-  const openModel = useShell((s) => s.openModel)
-  const status = useWorkspace((s) => s.status)
-  const load = useWorkspace((s) => s.load)
-  const models = useWorkspace((s) => s.models)
-  const linkFlowModel = useWorkspace((s) => s.linkFlowModel)
-  useEffect(() => {
-    if (status === 'loading') void load()
-  }, [status, load])
-
-  const model = models.find((m) => m.flows.includes(spec.code)) ?? null
-
-  // 绑定模型即把流程字段同步为模型字段（模型驱动：字段定义唯一在模型上；保存流程写回定义）
-  const onPick = (code: string) => {
-    void (async () => {
-      await linkFlowModel(spec.code, code || null)
-      const picked = code ? models.find((m) => m.code === code) : null
-      if (picked) {
-        const next = variablesFromModelFields(picked.fields, spec.variables ?? [])
-        mutate((draft) => {
-          draft.variables = next
-        })
-        showToast(`流程字段已按模型「${picked.name}」同步（保存后写回定义）`)
-      }
-    })()
-  }
-
-  return (
-    <div className="field">
-      <div className="field-label">
-        <span>所属模型</span>
-        <span className="opt">模型是底座：表单字段与流程字段都来自模型</span>
-      </div>
-      <div className="form-bind">
-        <select value={model?.code ?? ''} onChange={(e) => onPick(e.target.value)}>
-          <option value="">未设置模型（手写流程变量）</option>
-          {models.map((m) => (
-            <option key={m.code} value={m.code}>
-              {m.name}（{m.fields.length} 字段）
-            </option>
-          ))}
-        </select>
-        {model && (
-          <button className="btn" onClick={() => openModel(model.code)} title="打开模型设计查看/编辑字段">
-            模型设计
-          </button>
-        )}
-      </div>
-      {!model && (
-        <div className="empty-sub">
-          流程的字段来自所属模型：选一个模型，字段自动同步；未设模型时只能用手写的流程变量。
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** 流程字段区：有模型时只读展示模型字段（字段定义在模型上，打开流程自动对账）；
- *  没有模型时退回旧的手写流程变量编辑器。 */
-function FlowFieldsSection({ spec }: { spec: Spec }) {
-  const status = useWorkspace((s) => s.status)
-  const load = useWorkspace((s) => s.load)
-  const models = useWorkspace((s) => s.models)
-  useEffect(() => {
-    if (status === 'loading') void load()
-  }, [status, load])
-  const model = models.find((m) => m.flows.includes(spec.code)) ?? null
-  if (!model) return <VariablesSection spec={spec} />
-  return <ModelFieldsSection model={model} />
-}
-
-function ModelFieldsSection({ model }: { model: ModelRecord }) {
-  const fields = model.fields.filter((field) => !field.isSystem)
-  return (
-    <div className="field">
-      <div className="field-label">
-        <span>流程字段（来自模型）</span>
-        <span className="opt">{fields.length} 个 · 定义在模型上改</span>
-      </div>
-      {fields.length === 0 ? (
-        <div className="empty-sub">模型还没有字段——去「模型设计」加字段，打开流程时自动同步。</div>
-      ) : (
-        <div className="model-field-list">
-          {fields.map((field) => (
-            <span
-              key={field.code}
-              className="model-field-chip"
-              title={`${field.name}（${field.code}）· ${VAR_TYPE_LABELS[varTypeOfDataItem(field.propertyType)]}`}
-            >
-              {field.name} <code>{field.code}</code>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="empty-sub">
-        连线条件、取人公式、试运行样例直接用这些字段；字段定义/必填在「模型设计」里改。
-      </div>
     </div>
   )
 }
@@ -182,7 +69,7 @@ const VAR_TYPE_LABELS: Record<ProcessVariable['type'], string> = {
 }
 
 function VariablesSection({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
+  const mutate = useEditor((s) => s.mutate)
   const variables = spec.variables ?? []
   const setVar = (index: number, patch: Partial<ProcessVariable>) => {
     mutate((draft) => {
@@ -315,8 +202,8 @@ const VAR_TYPE_TO_JSON: Record<ProcessVariable['type'], string> = {
 }
 
 function InputContractSection({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
-  const showToast = useStore((s) => s.showToast)
+  const mutate = useEditor((s) => s.mutate)
+  const showToast = useEditor((s) => s.showToast)
   const text = spec.input ? JSON.stringify(spec.input, null, 2) : ''
   const [draft, setDraft] = useState(text)
   const [bad, setBad] = useState(false)
@@ -372,7 +259,7 @@ const DEADLINE_STRATEGIES: [string, string][] = [
 ]
 
 function InstanceDeadlineSection({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
+  const mutate = useEditor((s) => s.mutate)
   const deadline = spec.deadline ?? null
   const enabled = deadline != null
   return (
@@ -424,7 +311,7 @@ function InstanceDeadlineSection({ spec }: { spec: Spec }) {
 /* ── 消息启动(发布同名消息即发起实例;声明随定义发布生效) ────── */
 
 function StartOnMessageSection({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
+  const mutate = useEditor((s) => s.mutate)
   const decls = spec.start_on_message ?? []
   const setDecl = (index: number, patch: Partial<StartMessageDecl>) => {
     mutate((draft) => {

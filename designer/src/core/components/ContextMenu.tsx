@@ -2,12 +2,14 @@
  *  打开即挂窗口级关闭器(点击任意处 / Esc / 滚动画布),动作执行前先关菜单。 */
 
 import { useEffect } from 'react'
-import { singletonKind, singletonLast, useStore } from '../store'
+import { useEditor, useEditorInstance } from '../EditorProvider'
+import { singletonKind, singletonLast } from '../specIO'
 
 export function ContextMenu() {
-  const menu = useStore((s) => s.ctxMenu)
-  const spec = useStore((s) => s.spec)
-  const close = useStore((s) => s.closeContextMenu)
+  const editor = useEditorInstance()
+  const menu = useEditor((s) => s.ctxMenu)
+  const spec = useEditor((s) => s.spec)
+  const close = useEditor((s) => s.closeContextMenu)
 
   useEffect(() => {
     if (!menu) return
@@ -41,8 +43,8 @@ export function ContextMenu() {
   const items: Item[] = []
 
   if (node) {
-    const select = useStore.getState().select
-    const { spec: liveSpec, metaByKind } = useStore.getState()
+    const select = editor.getState().select
+    const { spec: liveSpec, metaByKind } = editor.getState()
     // 单例约束(引擎 ui.singleton,如 start/end)集中判据:最后一枚不可删(与删除
     // 守卫同源),多余实例(手工 JSON 来的)可删;复制单例只会多出一枚,不给入口
     const label = metaByKind[node.kind]?.ui.name ?? node.kind
@@ -56,14 +58,14 @@ export function ContextMenu() {
         disabled: node.kind === 'end',
         run: () => {
           select({ type: 'node', id: node.code })
-          useStore.getState().setPendingConnect(node.code)
+          editor.getState().setPendingConnect(node.code)
         },
       },
       {
         label: '复制节点',
         hint: duplicatable ? '连配置一起克隆' : `「${label}」只保留一个`,
         disabled: !duplicatable,
-        run: () => useStore.getState().duplicateNode(node.code),
+        run: () => editor.getState().duplicateNode(node.code),
       },
       { label: '编辑属性', run: () => select({ type: 'node', id: node.code }) },
       {
@@ -73,14 +75,14 @@ export function ContextMenu() {
         hint: !deletable ? `「${label}」必须保留一个` : undefined,
         run: () => {
           select({ type: 'node', id: node.code })
-          useStore.getState().deleteSelection()
+          editor.getState().deleteSelection()
         },
       },
     )
   }
 
   if (flow) {
-    const select = useStore.getState().select
+    const select = editor.getState().select
     const edgeId = `${flow.source}->${flow.target}`
     // 默认边只在条件分支的路由里被引擎消费(routing/validator 均只认 branch 出边),
     // 其他连线设了是发布不拦、运行不用的死配置——菜单直接拦在门口
@@ -93,14 +95,14 @@ export function ContextMenu() {
         label: flow.is_default ? '取消默认边' : '设为默认边',
         hint: flow.is_default ? undefined : defaultEligible ? '同源互斥;原条件清空' : '仅条件分支的出线可设',
         disabled: !flow.is_default && !defaultEligible,
-        run: () => useStore.getState().toggleDefaultEdge(flow.source, flow.target),
+        run: () => editor.getState().toggleDefaultEdge(flow.source, flow.target),
       },
       {
         label: '删除连线',
         danger: true,
         run: () => {
           select({ type: 'edge', id: edgeId })
-          useStore.getState().deleteSelection()
+          editor.getState().deleteSelection()
         },
       },
     )

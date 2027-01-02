@@ -4,9 +4,8 @@
 import { memo, useCallback, useRef, useState } from 'react'
 import { Handle, Position, BaseEdge, EdgeLabelRenderer, EdgeText, getSmoothStepPath, useReactFlow, useStore as useRFStore } from '@xyflow/react'
 import type { EdgeProps, NodeProps } from '@xyflow/react'
-import type { NodeData } from '../adapter'
-import { useStore } from '../store'
-import { designerConfig } from '../config'
+import type { NodeData } from '../flowElements'
+import { useCanEdit, useEditor, useEditorInstance } from '../EditorProvider'
 
 export function Icon({ name, size = 14 }: { name?: string; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 16 16', fill: 'none' }
@@ -54,10 +53,10 @@ function BranchModeBadge({ mode }: { mode: string | null }) {
 }
 
 function useNodeActions() {
-  const select = useStore((s) => s.select)
-  const pendingConnect = useStore((s) => s.pendingConnect)
-  const setPendingConnect = useStore((s) => s.setPendingConnect)
-  const connect = useStore((s) => s.connect)
+  const select = useEditor((s) => s.select)
+  const pendingConnect = useEditor((s) => s.pendingConnect)
+  const setPendingConnect = useEditor((s) => s.setPendingConnect)
+  const connect = useEditor((s) => s.connect)
   return { select, pendingConnect, setPendingConnect, connect }
 }
 
@@ -184,10 +183,12 @@ function SmoothEdgeImpl(props: EdgeProps) {
   const dragFocus = draggingId != null && (draggingId === source || draggingId === target)
   const active = selected || highlight || dragFocus
   const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14 })
-  const deleteEdge = useStore((s) => s.deleteSelection)
-  const select = useStore((s) => s.select)
-  const reconnectFlow = useStore((s) => s.reconnectFlow)
-  const showToast = useStore((s) => s.showToast)
+  const editor = useEditorInstance()
+  const editable = useCanEdit()
+  const deleteEdge = useEditor((s) => s.deleteSelection)
+  const select = useEditor((s) => s.select)
+  const reconnectFlow = useEditor((s) => s.reconnectFlow)
+  const showToast = useEditor((s) => s.showToast)
   // 改道拖拽:选中后从两端拖点拖到目标节点身上松手;也可直接抓线身拖(按按下点靠近哪端改哪端)。
   // 多线汇入同一节点时拖点按兄弟偏移错开
   const [rehover, setRehover] = useState<string | null>(null)
@@ -229,7 +230,7 @@ function SmoothEdgeImpl(props: EdgeProps) {
       const startX = e.clientX
       const startY = e.clientY
       const valid = (a: string, b: string) => {
-        const st = useStore.getState().spec
+        const st = editor.getState().spec
         if (!st || a === b) return false
         const an = st.nodes.find((n) => n.code === a)
         const bn = st.nodes.find((n) => n.code === b)
@@ -281,7 +282,7 @@ function SmoothEdgeImpl(props: EdgeProps) {
       window.addEventListener('pointerup', onUp)
       window.addEventListener('keydown', onKey)
     },
-    [source, target, reconnectFlow, showToast, nodeUnder, markHover, screenToFlowPosition],
+    [source, target, reconnectFlow, showToast, nodeUnder, markHover, screenToFlowPosition, editor],
   )
   // 整条线可拖:选中后在线身按下即开始改接,**恒改终点(箭头端)** ——「把 A→B 的线拖到 C」
   // 语义就是箭头指向 C;要改起点用起点端的拖点手柄。未选中时这次按下只负责选中(上层
@@ -304,11 +305,11 @@ function SmoothEdgeImpl(props: EdgeProps) {
       onClick={() => select({ type: 'edge', id })}
       onPointerDown={onEdgeBodyPointerDown}
       onContextMenu={(e) => {
-        if (designerConfig.readonly()) return // 与 Canvas 两处右键守卫同款（review P0-2）
+        if (!editable) return // 与 Canvas 两处右键守卫同款（review P0-2）
         e.preventDefault()
         e.stopPropagation()
         select({ type: 'edge', id })
-        useStore.getState().openContextMenu({ x: e.clientX, y: e.clientY, kind: 'edge', id })
+        editor.getState().openContextMenu({ x: e.clientX, y: e.clientY, kind: 'edge', id })
       }}
       style={{ cursor: 'pointer' }}
     >

@@ -5,8 +5,10 @@
  */
 
 import { useState } from 'react'
-import type { FormGroup, JSONSchema } from '../types'
+import type { FormGroup, JSONSchema } from '../../types'
+import type { FieldOverride } from '../contract'
 import { useSuggestions, type Suggestion } from '../options'
+import { useEditorAdapter } from '../EditorProvider'
 import { ObjectArrayField } from './ObjectArrayField'
 
 /** 字段中文名(引擎 schema title 为英文时兜底) */
@@ -121,7 +123,6 @@ function resolve(schema: JSONSchema | undefined, defs: Record<string, JSONSchema
   return { schema, nullable: false }
 }
 
-export type FieldOverride = (ctx: { value: unknown; onChange: (v: unknown) => void }) => React.ReactNode
 
 type Props = {
   schema: JSONSchema
@@ -260,9 +261,10 @@ type FieldProps = {
 }
 
 function SchemaField({ path, name, schema, defs, labels, required, error, value, onChange }: FieldProps) {
+  const adapter = useEditorAdapter()
   const { schema: target, nullable } = resolve(schema, defs)
   // 下拉辅助(批 D):handler 名录/目录建议,未命中建议的字段恒空列表
-  const suggestions = useSuggestions(name)
+  const suggestions = useSuggestions(adapter, name)
   if (!target) return null
   const label = fieldLabel(path, name, target, labels)
   const desc = target.description

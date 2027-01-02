@@ -6,7 +6,7 @@ React + TypeScript + Vite 写的设计界面，一个页面里按顺序排三个
 - **流程设计**（React Flow 画布）：画流程节点和连线、配条件公式、配表单绑定、看校验结果、做路由预演 / 整图模拟 / 场景回归。它定位是「让人和 AI 都能看懂并检查流程、能改图也能改 JSON 的地方」。
 - **表单设计**：拖控件画表单（基础输入控件、布局容器、字段规则、条件显隐/必填、预览、自定义 CSS、发布版本管理），并把表单**编译成引擎前端能直接渲染的运行时产物**（`input` JSON Schema + `form_layout`）。
 
-**核心规则只有一句话：模型是字段的根，字段只从模型单向流向流程和表单（模型 → 流程变量 / 表单字段），不做表单往流程里反向写变量的功能。**
+**流程定义 JSON 自洽：流程变量在流程自己的 `variables` 里声明与编辑，不依赖模型文件也能读懂一份流程。** 模型仍是表单/流程的归属底座：绑模型只记归属关系；要把模型字段带进流程变量，走流程设置里「从模型导入字段」的显式动作（覆盖现有流程变量，可撤销）。字段不做表单往流程里反向写的功能。
 
 两个模式面板始终同时挂载、切走时只隐藏不销毁——流程画布的缩放、撤销栈和表单草稿互不丢失。刷新浏览器会恢复上次打开的三种模式之一和打开的对象（`src/sessionMemory.ts` 存 localStorage；带 `?code=` 深链或只读嵌入时不参与自动恢复）。只读模式（`readonly`）只保留流程查看，不显示表单设计。
 
@@ -44,16 +44,15 @@ npm run build:lib   # 构建可嵌入产物到 dist-lib/（procedo-designer.es.j
 - 左边是模型列表，右边是模型详情（字段表 + 关联表单列表 + 挂靠流程列表）。
 - 新建模型自动带 4 个系统字段；业务字段可新增/编辑编码、名称、类型、默认值、必填（字段表上有「必填」一键 Switch，系统字段不给开关）、校验规则。
 - **模型字段改必填/规则后，会自动重算这个模型名下所有表单的运行时产物（`recompileModelForms`）并写回磁盘**——不会出现「模型上改了必填，别的表单没重新保存就不生效」。
-- 详情页点「新建流程（属于此模型）」会：建一份最简流程 JSON → 把流程 code 加进模型记录的 `flows` 数组 → 切到流程设计打开它并自动按模型字段填好流程变量。
+- 详情页点「新建流程（属于此模型）」会：建一份最简流程 JSON → 把流程 code 加进模型记录的 `flows` 数组 → 切到流程设计打开它（字段进流程变量走流程设置里「从模型导入字段」显式动作）。
 - 模型保存接口 `PUT /api/models/{code}` 校验：字段编码是合法 Python 标识符、模型内不重复、`code` 与路径一致；数据落盘在 `<models_dir>/<code>.json`（默认 `<definitions_dir>/models/`）。
 
 ### 2. 流程设计（React Flow）
 
-- **字段来自模型**：在右侧流程设置里选「所属模型」后，系统按模型字段自动生成流程变量（`form/data/modelVars.ts::variablesFromModelFields` 的类型映射：数值 → `number`，逻辑 → `boolean`，附件 / 子表 / 复选框 / 下拉多选 → `list`，其余 → `string`；系统字段不进流程变量，同名变量的 `sample` 值保留）。
+- **流程变量自洽 + 模型显式导入**（framework 化拍板 2027-01-02）：流程设置里的变量表恒可直接手写；右侧「所属模型」选完后只是记录归属，点**「从模型导入字段」**才把模型字段覆盖进流程变量（`form/data/modelVars.ts::variablesFromModelFields` 的类型映射：数值 → `number`，逻辑 → `boolean`，附件 / 子表 / 复选框 / 下拉多选 → `list`，其余 → `string`；系统字段不进流程变量，同名变量的 `sample` 值保留；一条撤销记录可回）。打开流程不再自动对账模型字段。
   - 流程挂在哪个模型下，记在**模型记录的 `flows` 数组**里（流程定义本身 `extra="forbid"`，根上不加自定义字段）。
-  - 挂模型的流程在流程设置里展示「流程字段（来自模型）」**只读标签**，不提供手写流程变量编辑框；没挂模型的流程才允许手写变量。每次打开挂模型的流程会自动做一次字段对账（`reconcileFlowVarsFromModel`，不一致时更新并提示未保存）。
 - **绑定表单**：`start` / `user_task` 节点右侧有「表单」卡片（`FormBindingCard`），把表单编码写进节点 `properties.form`（引擎内核不认这个字段、也不用改内核代码，是给待办中心/宿主取表单用的约定）。可下拉选已有表单、一键新建（自动归到当前流程的模型）、或点「设计表单」跳到表单模式。
-- 画布编辑细节（插节点到线中间、拖线到空白快捷建节点、改接连线端点、自动磁吸对齐、蛇形整理布局、撤销重做、右键菜单、出错连线 `trigger: error`）见源码 `src/components/` 与 `src/store.ts`。出错处理 `on_error` 仅服务任务与子流程支持，`retry`（当场重试）仅服务任务支持。
+- 画布编辑细节（插节点到线中间、拖线到空白快捷建节点、改接连线端点、自动磁吸对齐、蛇形整理布局、撤销重做、右键菜单、出错连线 `trigger: error`）见源码 `src/core/components/` 与 `src/core/editorStore.ts`（实例级 store 工厂，每挂载一份、支持受控 spec 往返）。出错处理 `on_error` 仅服务任务与子流程支持，`retry`（当场重试）仅服务任务支持。
 - **试跑与模拟**：
   - 路由预演（dry-run）、整图模拟（simulate）和场景回归（scenario）可以选发起人 `start_user`——**强烈建议选一个组织目录里真实存在的用户**（默认 `simulator` 不在组织目录里，条件或取人公式里写 `manager_of(initiator)` 会取不到人）。
   - 模拟在服务任务上是「桩」（默认按配置返回结果，不执行你注册的真实 Python handler），可以注入错误测 `on_error` 分支。
@@ -191,6 +190,11 @@ PROCEDO_CORS_ORIGINS=http://localhost:5173 \
   - `apiBase`：**`/api` 之前的那截前缀**！前端代码里每个请求路径自己带 `/api/...`。同源根路径传 `''`（实际请求 `/api/...`）；挂在上面的 `app.mount('/designer', designer_app)` 下就传 `'/designer'`（实际请求 `/designer/api/...`）。**千万别传 `'/api'`**（会拼出 `/api/api/...`，`configureDesigner` 会打 console.warn 提醒）。每次调用 `configureDesigner` 都从默认值重新复位，不会粘滞上一次挂载的配置。
   - `mode`：`'readonly'`（默认，隐藏左侧调色板、右侧编辑属性、保存/发布，保留查看与试运行）或 `'edit'`。
   - `definitionCode`：打开页面直接定位到某个流程编码（深链）。
+  - **spec 直入（框架化用法，2027-01-02 起）**：`spec` + `onSpecChange`（受控：权威 JSON 在宿主，画布每次修改吐回，同引用回传被回声抑制不会重放撤销栈）或 `defaultSpec`（非受控，`DesignerHandle.setSpec` 整份替换）。两者二选一，同时传直接抛错。此时界面按编辑态默认全开（拍板：不传 `mode` 的旧嵌入仍落只读）。
+  - `adapter`：实现 `DesignerAdapter` 契约注入引擎/传输能力（缺省按 `apiBase` 构造 HTTP adapter；`spec` 直入且未给 `apiBase` 时＝纯内存模式，引擎能力如实缺席置灰）。方法全部可选——缺哪个界面说明哪个，不假绿。
+  - `capabilities`：平铺技术开关逐项覆盖（`editTopology` / `editNodeProperties` / `editEdgeConditions` / `editVariables` / `editFlowSettings` / `editRawJson` / `saveDraft` / `publish` / `simulate` / `viewVersions` / `viewDiff`）；`paletteKinds` 只过滤调色板展示的节点 kind。能力表只管 UI，真实安全由宿主后端保证。
+  - `DesignerHandle`：`getSpec() / setSpec(next) / focusNode(code) / unmount()`——`setSpec` 是外部整份替换（重置撤销基线、不回吐）。
+  - React 宿主可直接用组件形态：`import { FlowEditor } from '@procedo/designer'`（props 同上，另可传 `shell` 注入节点面板扩展/流程面板扩展/键盘门卫）。
   - **安全提醒**：`readonly` 只是把界面上的编辑按钮藏起来，**后端 `/api` 写接口本身不做登录和权限校验**。嵌入生产后台时请把设计器 API 放在需要权限的内网/网关后面，或在网关层拦截非只读请求。
 - 一键挂载「子应用 + 静态产物 + 只读看图页」：脚手架模板 `app/procedo_designer.py`（与 `examples/todo_center/procedo_designer.py` 逐字节一致）提供了 `mount_designer(app, engine, ...)`，挂好后可通过 `/designer-view?code=<流程编码>` 打开只读流程图，待办中心详情页在 `BOOT.designer` 就位时会自动显示「查看流程图 ↗」入口。
 - 本地直接预览嵌入页：启动后端时设 `PROCEDO_DESIGNER_LIB=./designer/dist-lib`（或 `create_app(..., designer_lib_dir=...)`），`examples/web` 会把该目录挂到 `/designer-lib` 并提供一个演示页 `/designer-demo?code=...`（不设置就不会自动猜仓库路径）。
@@ -207,9 +211,12 @@ designer/
     ├── sessionMemory.ts        # localStorage 记录刷新后要恢复的模式和打开对象
     ├── ModelMode.tsx           # 模型模式页面（模型列表/详情/字段编辑/新建关联流程）
     ├── FormMode.tsx            # 表单模式页面（表单列表、所属模型、挂载表单设计器）
-    ├── store.ts / adapter.ts   # 流程画布状态（zustand + 撤销重做 + reconcileFlowVarsFromModel）、Spec 转 React Flow
-    ├── api.ts / config.ts      # 请求封装与 apiBase 配置（configureDesigner）
-    ├── components/             # 流程模式组件（画布、节点、右侧 SchemaForm、FormBindingCard、发布/预演/场景弹窗等）
+    ├── core/                   # 流程编辑器核心（拍板 1/2）：editorStore.ts 实例级 store 工厂 + EditorProvider
+    │                           # 上下文 + contract.ts 公开契约（Adapter/Capabilities/扩展点）+ httpAdapter.ts +
+    │                           # FlowEditorCore.tsx + components/（画布、节点、右侧 SchemaForm、发布/预演/场景弹窗）
+    ├── FlowEditor.tsx          # 公开 React 组件（受控/非受控 spec + DesignerHandle）
+    ├── api.ts / config.ts      # 外壳直连请求封装与 apiBase 配置（configureDesigner）
+    ├── components/             # 外壳侧组件（FormBindingCard、ModelSection——模型绑定与显式导入字段）
     └── form/                   # 表单设计器子树（vite 和 tsconfig 的 '@' 别名指向 src/form）
         ├── spec/               # 控件枚举、属性描述符、BASIC_PALETTE_TYPES 白名单（paletteGroups 只出两组共 19 项）
         ├── data/               # /api/forms、/api/models 请求与 workspaceStore、modelVars.ts（模型字段→流程变量类型映射）

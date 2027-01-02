@@ -1,33 +1,34 @@
 /** 顶栏:返回 / 定义信息 / 生命周期状态 / 保存状态 / 校验与发布动作(只读模式裁剪) */
 
 import { useState } from 'react'
-import { useStore } from '../store'
-import { designerConfig } from '../config'
+import { useCanEdit, useEditor, useEditorInstance } from '../EditorProvider'
 import { ScenarioDialog } from './ScenarioDialog'
 
 export function Topbar() {
-  const defInfo = useStore((s) => s.defInfo)
-  const viewingPublished = useStore((s) => s.viewingPublished)
-  const spec = useStore((s) => s.spec)
-  const issues = useStore((s) => s.issues)
-  const saveState = useStore((s) => s.saveState)
-  const dirty = useStore((s) => s.dirty)
-  const saveNow = useStore((s) => s.saveNow)
-  const back = useStore((s) => s.closeDefinition)
-  const setPublishOpen = useStore((s) => s.setPublishOpen)
-  const setRightTab = useStore((s) => s.setRightTab)
-  const undo = useStore((s) => s.undo)
-  const redo = useStore((s) => s.redo)
-  const relayout = useStore((s) => s.relayout)
-  const openDryRun = useStore((s) => s.openDryRun)
-  const exportSpec = useStore((s) => s.exportSpec)
-  const runtime = useStore((s) => s.runtime)
-  const past = useStore((s) => s.past.length)
-  const future = useStore((s) => s.future.length)
+  const editor = useEditorInstance()
+  const editable = useCanEdit()
+  const defInfo = useEditor((s) => s.defInfo)
+  const viewingPublished = useEditor((s) => s.viewingPublished)
+  const spec = useEditor((s) => s.spec)
+  const issues = useEditor((s) => s.issues)
+  const saveState = useEditor((s) => s.saveState)
+  const dirty = useEditor((s) => s.dirty)
+  const saveNow = useEditor((s) => s.saveNow)
+  const back = useEditor((s) => s.closeDefinition)
+  const setPublishOpen = useEditor((s) => s.setPublishOpen)
+  const setRightTab = useEditor((s) => s.setRightTab)
+  const undo = useEditor((s) => s.undo)
+  const redo = useEditor((s) => s.redo)
+  const relayout = useEditor((s) => s.relayout)
+  const openDryRun = useEditor((s) => s.openDryRun)
+  const exportSpec = useEditor((s) => s.exportSpec)
+  const runtime = useEditor((s) => s.runtime)
+  const past = useEditor((s) => s.past.length)
+  const future = useEditor((s) => s.future.length)
   // 场景(审阅动作,只读模式同样可用(零副作用))
   const [scenarioOpen, setScenarioOpen] = useState(false)
   // 只读(宿主嵌入):审计面——保存/撤销/重排/校验/发布全部隐藏
-  const readonly = designerConfig.readonly()
+  const readonly = !editable
 
   // 未打开流程:编辑态不渲染顶栏(品牌与模式切换在外壳模式条里,空 header 会留一条白带);
   // 只读嵌入没有模式条,品牌留在这里
@@ -102,7 +103,7 @@ export function Topbar() {
             {saveState === 'error' && '✕ 保存失败'}
             {saveState === 'idle' && ''}
           </span>
-          <button className={`btn ${errorCount ? 'btn-danger' : ''}`} onClick={() => { setRightTab('issues'); void useStore.getState().validateNow() }} title="运行设计时校验">
+          <button className={`btn ${errorCount ? 'btn-danger' : ''}`} onClick={() => { setRightTab('issues'); void editor.getState().validateNow() }} title="运行设计时校验">
             校验{errorCount ? ` · ${errorCount}错` : ''}{!errorCount && warnCount ? ` · ${warnCount}警` : ''}
           </button>
           {/* 本地会话没有「已保存」这个概念（保存即下载），独立导出按钮只对入库来源有意义 */}

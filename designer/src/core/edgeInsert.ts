@@ -3,8 +3,8 @@
  *  对“落点是否在线上”的判定足够精确,且开销为微秒级,拖拽/拖放帧路径零负担。
  *  仅用于调色板拖入(显式插入意图);画布节点拖动不做插线检测,避免移动节点时误改拓扑。 */
 
-import { nodeSize } from './adapter'
-import type { NodeKindMeta, Spec } from './types'
+import { nodeSize } from './flowElements'
+import type { NodeKindMeta, Spec } from '../types'
 
 function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax

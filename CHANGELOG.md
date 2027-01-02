@@ -7,9 +7,15 @@
 > 以下汇总 `v0.6.0`（tag commit `5315252`，版本提交 `77859c6` 打在 tag 内）之后合入 `main` 的改动（`git log v0.6.0..HEAD` 共 21 个提交）。
 > 条目按**最终合并后的净效果**描述：中间批曾短暂加入、随后又被后续修正撤掉的实现（如表单字段写回流程的 `SyncFlowButton` / `flowSync.ts`）明确标出已移除，避免误导。此段所有改动均未发布，`API_VERSION="3.0"`、`procedo.api` 公开面 **107** 符号、Alembic 单 head `0013_instance_independent`（15 张 `wf_*` 表）均未变（模型/表单数据一律存 JSON 文件目录，不进运行时库）。
 
+- **designer 框架化批 0+1（2027-01-02，拍板见方案文档）：流程编辑器核心抽离 + 实例级 store + 受控 spec 往返 + 去隐式模型对账**：
+  - **行为变更（升级者知悉）**：流程变量不再随模型绑定隐式自动对账——流程定义 JSON 自洽（`variables` 在流程上直接编辑）；挂模型只记归属，模型字段经流程设置「从模型导入字段」显式动作进入流程变量（覆盖式、一条撤销记录可回）。
+  - `designer/src/core/` 新增流程编辑器核心：`createEditorStore` 实例级 store 工厂（每挂载独立 spec/撤销栈，旧模块级 `useStore` 单例删除）、`EditorProvider` 上下文、`FlowEditorCore` 组件（顶栏/调色板/画布/右栏/对话框快捷键与关页拦截整体入核）、`contract.ts` 冻结公开 TS 契约（`DesignerAdapter` / 平铺 `DesignerCapabilities` 无角色预设 / `PropertySectionExtension` / `FieldOverride` / `NodeDecoration` / `DesignerHandle` / `diffSpecs` 候选稿对比纯函数）、`createHttpDesignerAdapter`（apiBase 显式注入）。静态守卫 `coreBoundary.test.ts` 禁止 core 引全局单例/表单子树/直接 api。
+  - `mountProcedoDesigner` 新增可选参数（旧三行用法与 `mode` 缺省 readonly 完全兼容）：`spec`+`onSpecChange`（受控）或 `defaultSpec`（非受控，二选一互斥）、`adapter`、`capabilities`、`paletteKinds`、`shell`；返回 `DesignerHandle`（`getSpec`/`setSpec`/`focusNode`/`unmount`）；新增 React 组件形态 `<FlowEditor />`。受控协议：单写主 mutate → `editSeq` 递增 → `onSpecChange`；回传同引用/同内容被回声抑制；外部替换整份替换并**修掉旧 `applySpecJson` 用 `Object.assign` 合并导致「外部删掉的顶层键残留」的缺陷**（回归测试钉住）。只读进度装饰（`nodeDecorations`）与扩展面板按后续批次落地。
+  - `examples/web/simulation_engine.py` 新增 `create_simulation_engine`：独立模拟会话引擎装配（共享宿主 node registry/词汇端口/组织目录/handler 名录，独立会话库），配 3 条隔离回归测试；`examples/{web,rest,mcp}/tests/` 补包标记 `__init__.py`（隔离工作树下 `examples` 解析到本树而非 editable 安装路径）。
+
 - **模型设计第三模式与模型驱动（净效果，`253d328` + `587fda9`）**：
   - 设计器顶部模式条定为 **模型设计｜流程设计｜表单设计**。业务模型是字段定义底座（字段编码/名称/类型/默认值/必填规则 + 4 个不可删系统字段 `isSystem`）；新增后端 `examples/web/model_routes.py` `/api/models` CRUD（落盘 `<definitions_dir>/models/<code>.json`，字段编码校验合法标识符且模型内唯一）。
-  - 流程挂在模型上：归属关系存在**模型记录的 `flows` 数组**（流程定义 `extra="forbid"`，不加根字段）；ProcessSettings 选所属模型即按模型字段生成流程变量（`form/data/modelVars.ts::variablesFromModelFields`：数值→number、逻辑→boolean、附件/子表/复选/多选→list、其余→string，系统字段不进、同名 sample 保留）；打开流程自动 `reconcileFlowVarsFromModel` 对账（不一致就地更新标 dirty 并 toast）。挂模型的流程只读展示「流程字段（来自模型）」chips，**移除手写流程变量编辑器与手动「同步模型字段」按钮**（未挂模型时才退回手写变量）；模型详情提供「新建流程（属于此模型）」一键建最简流程并挂模型。
+  - 流程挂在模型上：归属关系存在**模型记录的 `flows` 数组**（流程定义 `extra="forbid"`，不加根字段）；ProcessSettings 选所属模型即按模型字段生成流程变量（`form/data/modelVars.ts::variablesFromModelFields`：数值→number、逻辑→boolean、附件/子表/复选/多选→list、其余→string，系统字段不进、同名 sample 保留）；（**后续被下方「designer 框架化批 0+1」推翻：打开流程不再自动对账、流程变量恢复恒可编辑，模型字段改走「从模型导入字段」显式动作**）；模型详情提供「新建流程（属于此模型）」一键建最简流程并挂模型。
   - 表单属于模型（表单记录带 `model_code`）：表单设计器数据面板列出所属模型的字段，拖入/点击生成的控件以模型字段编码为绑定键，新拖入控件保存时写回模型；FormBindingCard「新建表单」自动归入流程已挂的模型。
   - 字段流向最终定为**单向：模型 → 表单 / 流程**。中间批（`6961ce2`）加的「表单字段写回流程变量」按钮 `SyncFlowButton`、`flowSync.ts`、`appendFlowVariables` / `refreshFlowVars` 已在 `587fda9` **删除**；表单头部改为「模型 · XX」chip 跳转模型设计。旧表单 `flow_code` 运行时绑定与未挂模型流程的手写变量仅为兼容保留。
 

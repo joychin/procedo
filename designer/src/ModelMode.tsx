@@ -34,7 +34,7 @@ import type { DataItem } from './form/spec/types';
 import { dataItemTypes, getDataItemTypeMeta } from './form/spec';
 import { DataItemPropertiesModal } from './form/dataItems/DataItemPropertiesModal';
 import { api } from './api';
-import { useStore } from './store';
+import { useEditorInstance } from './core/EditorProvider';
 
 const FIELD_CODE_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** 系统字段专用类型（单据号/创建人/时间戳……），用户新建字段不提供 */
@@ -240,6 +240,7 @@ function ModelFormModal({
 
 /** 模型详情：字段表 + 关联表单 + 关联流程 */
 function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
+  const flowEditor = useEditorInstance();
   const { message } = AntdApp.useApp();
   const model = useWorkspace((s) => s.models.find((m) => m.code === code) ?? null);
   const records = useWorkspace((s) => s.records);
@@ -297,11 +298,11 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
         const { files } = await api.listFiles();
         const hit = files.find((f) => f.valid && f.code === flowCode);
         if (hit) {
-          await useStore.getState().openFile(hit.file);
+          await flowEditor.getState().openFile(hit.file);
           return;
         }
       }
-      await useStore.getState().openDefinition(flowCode);
+      await flowEditor.getState().openDefinition(flowCode);
     } catch (err) {
       message.error(`打开流程失败：${err instanceof Error ? err.message : String(err)}`);
     }
@@ -613,6 +614,7 @@ function CreateFieldModal({
 
 /** 新建属于此模型的流程：最简流程定义落盘 + 挂到模型上；打开流程时自动把模型字段同步成流程字段。 */
 function CreateFlowModal({ model, onClose }: { model: ModelRecord; onClose: () => void }) {
+  const flowEditor = useEditorInstance();
   const { message } = AntdApp.useApp();
   const linkFlowModel = useWorkspace((s) => s.linkFlowModel);
   const setMode = useShell((s) => s.setMode);
@@ -636,12 +638,12 @@ function CreateFlowModal({ model, onClose }: { model: ModelRecord; onClose: () =
         message.error(`流程编码已存在：${code}`);
         return;
       }
-      // 先挂模型、再创建并打开——打开时自动按模型字段同步流程字段
+      // 先挂模型、再创建并打开（字段经流程设置里「从模型导入」显式进入流程变量）
       await linkFlowModel(code, model.code);
       setMode('flow');
       const name = values.name.trim();
-      if (runtime.source === 'files') await useStore.getState().createFile(code, name);
-      else await useStore.getState().createDefinition(code, name);
+      if (runtime.source === 'files') await flowEditor.getState().createFile(code, name);
+      else await flowEditor.getState().createDefinition(code, name);
       onClose();
     } catch (err) {
       message.error(`新建流程失败：${err instanceof Error ? err.message : String(err)}`);

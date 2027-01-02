@@ -36,8 +36,8 @@
 - [docs/manual/](docs/manual/README.md)：**内核手册（13 章）**——跑通 / 概念 / 定义 / 发布 / 表达式 / 任务 / 实例 / 异步 / 观测 / 扩展 / 部署 / FAQ / 周边资产
 - [docs/API.md](docs/API.md)：Python `procedo.api` 完整参考（构造与 EngineConfig 字段、runtime/task/repository/history 四服务、消息、超时 Job 与外部 worker Job、`procedo.api` 公开符号、组织目录与表达式、`procedo.contrib` 调用器例子、异常对照、21 个 MCP 工具、40 个 REST 路径模板与 41 个 HTTP 操作清单）
 - [docs/integration.md](docs/integration.md)：集成与部署（15 张表与 6 张目录表边界、Alembic 迁移链与 `PROCEDO_DB` 读取方对照、超时调度、并发/租约与嵌套命令语义、REST/MCP/设计器对接、日志接入、消息常见模式）
-- [designer/README.md](designer/README.md)：三模式设计器前端说明（**模型设计 | 流程设计 | 表单设计**，模型是字段来源、表单编译产物与流程绑定、源码与 `dist-lib` 嵌入方式、样式注入与 token 约束）
-- [CHANGELOG.md](CHANGELOG.md)：已发布版本（当前最新 tag `v0.6.0`）与未发布改动（表单/模型设计器、模型驱动单向字段流、Skill 更新、控件面板白名单等）明细
+- [designer/README.md](designer/README.md)：可嵌入流程编辑器前端说明（模型设计 | 流程设计 | 表单设计三模式外壳；流程编辑器核心可带 spec 独立挂载，流程 JSON 自洽、模型字段显式导入；源码与 `dist-lib` 嵌入方式、样式注入与 token 约束）
+- [CHANGELOG.md](CHANGELOG.md)：已发布版本（当前最新 tag `v0.6.0`）与未发布改动（表单/模型设计器、designer 框架化批 0+1（实例级 store/受控 spec/去隐式模型对账）、Skill 更新、控件面板白名单等）明细
 
 ## 当前版本与公开面速记（改文档或回答接入问题时先看）
 

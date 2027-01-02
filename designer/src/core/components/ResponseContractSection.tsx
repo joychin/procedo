@@ -5,12 +5,12 @@
  *  跑不完如实返回 202,不再需要定义侧承诺。 */
 
 import { useState } from 'react'
-import type { FlowResponse, Spec } from '../types'
-import { useStore } from '../store'
+import type { FlowResponse, Spec } from '../../types'
+import { useEditor } from '../EditorProvider'
 import { Collapsible, JsonMappingField } from './SectionKit'
 
 export function ResponseContractSection({ spec }: { spec: Spec }) {
-  const mutate = useStore((s) => s.mutate)
+  const mutate = useEditor((s) => s.mutate)
   const response = spec.response ?? null
   const enabled = response != null
   const set = (patch: Partial<FlowResponse>) => mutate((d) => {

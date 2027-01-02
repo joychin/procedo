@@ -36,10 +36,9 @@ import {
   newElementsCache,
   nodeSize,
   toFlowElements,
-} from "../adapter";
+} from "../flowElements";
 import { findEdgeNear } from "../edgeInsert";
-import { designerConfig } from "../config";
-import { useStore } from "../store";
+import { useCanEdit, useEditor, useEditorInstance } from "../EditorProvider";
 import { ConnectMenu } from "./ConnectMenu";
 import { ContextMenu } from "./ContextMenu";
 import { edgeTypes, nodeTypes, Icon } from "./FlowNodes";
@@ -53,19 +52,21 @@ export function Canvas() {
 }
 
 function CanvasInner() {
-  const spec = useStore((s) => s.spec);
-  const metaByKind = useStore((s) => s.metaByKind);
-  const issues = useStore((s) => s.issues);
-  const selection = useStore((s) => s.selection);
-  const pendingConnect = useStore((s) => s.pendingConnect);
-  const dryRun = useStore((s) => s.dryRun);
-  const select = useStore((s) => s.select);
-  const setNodePos = useStore((s) => s.setNodePos);
-  const connect = useStore((s) => s.connect);
-  const setPendingConnect = useStore((s) => s.setPendingConnect);
-  const addNode = useStore((s) => s.addNode);
-  const insertNodeOnFlow = useStore((s) => s.insertNodeOnFlow);
-  const openConnectMenu = useStore((s) => s.openConnectMenu);
+  const editor = useEditorInstance();
+  const editable = useCanEdit();
+  const spec = useEditor((s) => s.spec);
+  const metaByKind = useEditor((s) => s.metaByKind);
+  const issues = useEditor((s) => s.issues);
+  const selection = useEditor((s) => s.selection);
+  const pendingConnect = useEditor((s) => s.pendingConnect);
+  const dryRun = useEditor((s) => s.dryRun);
+  const select = useEditor((s) => s.select);
+  const setNodePos = useEditor((s) => s.setNodePos);
+  const connect = useEditor((s) => s.connect);
+  const setPendingConnect = useEditor((s) => s.setPendingConnect);
+  const addNode = useEditor((s) => s.addNode);
+  const insertNodeOnFlow = useEditor((s) => s.insertNodeOnFlow);
+  const openConnectMenu = useEditor((s) => s.openConnectMenu);
   const rf = useReactFlow();
   const [hintOpen, setHintOpen] = useState(true);
   const [dropReady, setDropReady] = useState(false);
@@ -371,8 +372,8 @@ function CanvasInner() {
   // ── 面板拖拽会话(指针驱动):不用 HTML5 原生拖拽 —— 原生拖拽的幽灵图由 OS 渲染,
   //    macOS/Electron 上跟手延迟明显;自绘幽灵走 transform,和画布拖节点一样跟手。
   //    原地松手 = 点击添加;落到连线中间 = 插入。 ──
-  const paletteDrag = useStore((s) => s.paletteDrag);
-  const cancelPaletteDrag = useStore((s) => s.cancelPaletteDrag);
+  const paletteDrag = useEditor((s) => s.paletteDrag);
+  const cancelPaletteDrag = useEditor((s) => s.cancelPaletteDrag);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const dragSession = useRef<{
@@ -508,24 +509,24 @@ function CanvasInner() {
           setPendingConnect(null);
         }}
         onNodeContextMenu={(event, node) => {
-          if (designerConfig.readonly()) return; // 只读审计:右键菜单是编辑面
+          if (!editable) return; // 只读审计:右键菜单是编辑面
           event.preventDefault();
           select({ type: "node", id: node.id });
-          useStore.getState().openContextMenu({ x: event.clientX, y: event.clientY, kind: 'node', id: node.id });
+          editor.getState().openContextMenu({ x: event.clientX, y: event.clientY, kind: 'node', id: node.id });
         }}
         onEdgeContextMenu={(event, edge) => {
-          if (designerConfig.readonly()) return;
+          if (!editable) return;
           event.preventDefault();
           select({ type: "edge", id: edge.id });
-          useStore.getState().openContextMenu({ x: event.clientX, y: event.clientY, kind: 'edge', id: edge.id });
+          editor.getState().openContextMenu({ x: event.clientX, y: event.clientY, kind: 'edge', id: edge.id });
         }}
         onPaneContextMenu={(event) => event.preventDefault()}
-        onMoveStart={() => useStore.getState().closeContextMenu()}
+        onMoveStart={() => editor.getState().closeContextMenu()}
         isValidConnection={isValidConnection}
         // 只读(宿主嵌入):节点不可拖、不可连线、不可选中——画布退化为可缩放视图
-        nodesDraggable={!designerConfig.readonly()}
-        nodesConnectable={!designerConfig.readonly()}
-        elementsSelectable={!designerConfig.readonly()}
+        nodesDraggable={editable}
+        nodesConnectable={editable}
+        elementsSelectable={editable}
         onlyRenderVisibleElements
         // 拖节点到视口边缘时不自动平移画布 —— 画布跟着鼠标跑是"失控/卡"手感的来源
         // (需要平移时滚轮/空格拖/触摸板即可;连线拖到边缘的自动平移保留)
