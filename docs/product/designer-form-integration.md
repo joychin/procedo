@@ -415,3 +415,103 @@ index.css 挪回 App 后面**。
   提交报「此项为必填项」；开关来回切后 `/api/forms/{code}/runtime` 立刻 `required:['amount']`
   （级联重算）；刷新回模型详情；流程打开 04 后刷新直接重开；系统字段必填列显示「—」。
 
+## 11. 层级修正：模型是根，流程字段与表单字段都来自模型（第八批，2027-01-02）
+
+**用户指正**：上一版 UI 把「流程变量」做成一等公民、模型只是流程设置里一个可选挂件，还要
+手动「同步 N 个模型字段 → 流程变量」——层级关系反了。正确关系：**模型（业务对象+字段）是根，
+表单和流程都是模型的下游**——表单字段来自模型（控件绑模型字段编码，已成立），**流程字段也
+来自模型**（不是流程自己手写、再从别处同步）。
+
+### 11.1 流程字段来自模型（流程设置重做）
+
+- **所属模型**（原「业务模型」）：可选模型；**选中即把流程字段同步为模型字段**
+  （`variablesFromModelFields(model.fields, existing)`，`form/data/modelVars.ts` 纯函数：
+  数值→number、逻辑→boolean、附件/子表/复选/多选→list、其余 string；系统字段不进；
+  同名变量的 sample 保留；保存流程写回定义）。
+- **流程字段（来自模型）**：模型绑定时 **只读** 展示模型字段 chips（名称+编码+悬浮类型），
+  说明「定义/必填在模型设计里改」；**手写流程变量编辑器与「同步模型字段→流程变量」按钮移除**。
+  没有模型时才退回旧的手写流程变量编辑器（兼容未挂模型的示例流程，提示写明）。
+- **打开流程自动对账**：`store.ts` 的 `reconcileFlowVarsFromModel` —— 流程挂模型时，打开后
+  比对 `spec.variables` 与模型字段派生结果，不一致就地 mutate（标 dirty + toast「已按模型字段
+  同步，保存写回」）；只读审计面不参与；模型取不到按未挂模型处理、不拦打开。
+- **打开流程对话框**：流程卡片标「模型 · XX」归属（来自模型记录 `flows`），层级一眼可见。
+
+### 11.2 去掉表单 → 流程的字段推送（方向修正）
+
+表单设计器头部的「同步 N 字段 → 流程变量」按钮删除（连同 `SyncFlowButton`、`flowSync.ts`
+与其单测、`appendFlowVariables`、`workspaceStore.refreshFlowVars` 一并退役）——字段流转方向
+只有一条：**模型字段 → 表单 / 流程**，不存在表单往流程推字段的路。
+表单设计器头部加「**模型 · XX**」chip（`model_code` 归属，点击跳模型设计）。
+
+### 11.3 模型详情：流程是模型的下游
+
+- 「关联流程」改名「**流程**（属于这个模型的流程；流程字段来自上方模型字段）」；
+- 新增「**新建流程（属于此模型）**」：弹窗填名称/编码（可留空自动生成）→ 校验编码不重复 →
+  `linkFlowModel` 先把流程挂到模型 → 进流程设计写最简流程定义并打开 → 打开即按模型字段
+  自动同步流程字段（复用的 11.1 对账）。冒烟实测：建流程后流程设置直接显示所属模型 +
+  「流程字段（来自模型）5 个」。
+- 模型列表副标题/流程设置副标题文案统一为「模型（业务对象）是字段定义的唯一来源」。
+
+### 11.4 验收（第八批）
+
+- 设计器 vitest **240**（+modelVars 4、−flowSync 3）；tsc 零错；build / build:lib 通过。
+- Python 代码未动（静态门 + 默认套件 2318 保持绿）。
+- Playwright 实测：打开 `04_expense_claim` → 流程设置显示所属模型「费用报销单（9 字段）」+
+  「流程字段（来自模型）5 个」只读 chips（打开时自动对账、标脏提示保存）；模型详情「流程」
+  区块新建流程 → 直接落流程设计且字段已带出；打开流程对话框卡片标「模型 · 费用报销单」；
+  表单设计器头部「模型 · 费用报销单」chip、同步按钮消失。
+
+## 12. UI REVIEW：列表/按钮残样的根因（全局 reset 压掉 antd）与 pui token 对齐（2027-01-02）
+
+**用户反馈**：「列表、button 都很怪异，自己好好做一下 UI REVIEW 对照我们的设计 token 看看」。
+
+### 12.1 根因（样式丢失 #2，与 §10.5 的注入顺序是两件事）
+
+`index.css` 顶部那层通配重置 `.procedo-designer, .procedo-designer *{ margin:0; padding:0 }`
+一直压着 **antd v5 组件**：antd 的样式用 `:where()` 包裹（`.css-xxx:where(.ant-btn)`），
+特异性只有 `(0,1,0)`，而重置选择器 `.procedo-designer *` 也是 `(0,1,0)` 且 index.css 注入更晚
+——同分比先后，按钮的内边距/高度、表格单元格内边距、输入框 padding 全被清零。
+实测 computed：`.ant-btn` `padding: 0px; height: 24px`（应为 `0 15px` / 32），`ant-table-cell`
+padding 错乱——列表缩进、按钮残样都出在这里。§10.5 修的是 `form-designer.css` 与 index.css
+的注入顺序，这一层是 antd 自己也中招，修 import 顺序治不了。
+
+**修法**：`box-sizing: border-box` 保留通用；**margin/padding 归零只作用于流程设计器自有 DOM**
+（`.procedo-designer.designer, .procedo-designer.designer *`——流程根元素同时挂 `designer` 与
+`procedo-designer` 两个类，readonly 直接渲染根时也命中）。表单设计器(.fd-*)、模型/表单列表页
+与所有 antd 组件不再吃这层通配重置。**别再把 margin/padding 加回通用选择器**
+（`tests/test_designer_css_scope.py` 只查顶层选择器以 `.procedo-designer` 开头，管不到这层通配）。
+修后 computed：主按钮 padding `0 15px` / 高 32、小按钮 `0 7px` / 28、表格单元 padding 8px /
+13px 字、流程面板自带 input/select 仍 32/13（重置作用域覆盖到它们）。
+
+### 12.2 antd 主题对齐 pui tokens
+
+`App.tsx` 的 `ConfigProvider` 只设了 `colorPrimary/colorLink` 与 `autoInsertSpace:false`——其余
+全走 antd 默认（蓝 `#1677ff`、字 14、圆角 6、控件高 32、表头灰不对）。现按
+`docs/product/ui-system-design.md` §3 与 `scaffold/templates/python-fastapi/static/pui/tokens.css`
+把 token 补齐（antd 组件与 pui 页面同一套观感）：
+
+| 项 | token 值 |
+|---|---|
+| 品牌 | `#1456f0` / hover `#0f49d1` / active `#0c3da8`（`colorInfo` 同品牌） |
+| 语义 | `colorSuccess #2ea121` / `colorWarning #ff8800` / `colorError #f54a45` |
+| 文字 | ink `#1f2329` / sub `#646a73` / faint `#8f959e` / disabled `#bbbfc4` |
+| 底色 | `colorBgLayout #f5f6f7` / `colorFillAlter #f8f9fa` / `colorFillSecondary #f2f3f5` |
+| 描边 | `colorBorder #dee0e3` / `colorBorderSecondary #eff0f1` |
+| 圆角 | `borderRadius 6` / `SM 4` / `LG 8`；Modal `borderRadiusLG:12` |
+| 字号 | `fontSize:13`（紧凑口径）+ 系统字体栈 |
+| 控件高 | `controlHeight 32` / `SM 28` / `LG 40` |
+| Table | 表头底 `#f8f9fa`、表头字 `#646a73`、边线 `#eff0f1` |
+
+同时把外壳自定义样式的几处游离色值拉回 token：模式条 `.modebar` 描边 `#dee0e3`、页签字
+`#646a73`、hover `#f2f3f5`、激活 `#ebf1fe`；模型详情关联行描边 `#eff0f1`、必填星 `#f54a45`。
+流程设计器自带 `.btn/.field/.chip` 等已在批 4 token 映射里（border-ctrl `#d0d3d6` 属 token 的
+`--pui-border-ctrl`，不是游离值）。
+
+### 12.3 验收（UI REVIEW 批）
+
+- 逐屏 Playwright 复核 + computed 抽查：模型列表/详情、表单列表、表单设计器画布、流程空态/
+  画布+右面板、打开流程弹窗——按钮 32/28、表头 `#f8f9fa`、Tag 软蓝、输入 32/13、弹窗圆角 12
+  均对齐；流程画布节点/连线/缩放不受 reset 收缩影响。
+- vitest **240**、`tsc -b` 零错、`npm run build` 与 `npm run build:lib` 通过。
+- Python 未动（静态门 + 默认套件 2318 保持绿）。
+

@@ -7,6 +7,8 @@ import type { ProcessVariable, Spec, StartMessageDecl } from '../types'
 import { useStore } from '../store'
 import { useShell } from '../shellStore'
 import { useWorkspace } from '../form/data/workspaceStore'
+import { variablesFromModelFields } from '../form/data/modelVars'
+import type { ModelRecord } from '../form/data/api'
 import { ResponseContractSection } from './ResponseContractSection'
 import { Collapsible, JsonMappingField } from './SectionKit'
 
@@ -17,7 +19,7 @@ export function ProcessSettings({ spec }: { spec: Spec }) {
       <PanelHead code={spec.code} />
       <NameField spec={spec} />
       <ModelSection spec={spec} />
-      <VariablesSection spec={spec} />
+      <FlowFieldsSection spec={spec} />
       <InputContractSection spec={spec} />
       <InstanceDeadlineSection spec={spec} />
       <StartOnMessageSection spec={spec} />
@@ -79,32 +81,31 @@ function ModelSection({ spec }: { spec: Spec }) {
   }, [status, load])
 
   const model = models.find((m) => m.flows.includes(spec.code)) ?? null
-  const existing = new Set((spec.variables ?? []).map((v) => v.name))
-  const missing = model
-    ? model.fields
-        .filter((field) => !field.isSystem && !existing.has(field.code))
-        .map((field) => ({ name: field.code, type: varTypeOfDataItem(field.propertyType), label: field.name }))
-    : []
 
-  const sync = () => {
-    mutate((draft) => {
-      draft.variables = [...(draft.variables ?? []), ...missing]
-    })
-    showToast(`已把 ${missing.length} 个模型字段加入流程变量——保存流程后写回定义`)
+  // 绑定模型即把流程字段同步为模型字段（模型驱动：字段定义唯一在模型上；保存流程写回定义）
+  const onPick = (code: string) => {
+    void (async () => {
+      await linkFlowModel(spec.code, code || null)
+      const picked = code ? models.find((m) => m.code === code) : null
+      if (picked) {
+        const next = variablesFromModelFields(picked.fields, spec.variables ?? [])
+        mutate((draft) => {
+          draft.variables = next
+        })
+        showToast(`流程字段已按模型「${picked.name}」同步（保存后写回定义）`)
+      }
+    })()
   }
 
   return (
     <div className="field">
       <div className="field-label">
-        <span>业务模型</span>
-        <span className="opt">模型是底座：字段定义一次，表单与流程共用</span>
+        <span>所属模型</span>
+        <span className="opt">模型是底座：表单字段与流程字段都来自模型</span>
       </div>
       <div className="form-bind">
-        <select
-          value={model?.code ?? ''}
-          onChange={(e) => void linkFlowModel(spec.code, e.target.value || null)}
-        >
-          <option value="">未挂模型</option>
+        <select value={model?.code ?? ''} onChange={(e) => onPick(e.target.value)}>
+          <option value="">未设置模型（手写流程变量）</option>
           {models.map((m) => (
             <option key={m.code} value={m.code}>
               {m.name}（{m.fields.length} 字段）
@@ -117,23 +118,55 @@ function ModelSection({ spec }: { spec: Spec }) {
           </button>
         )}
       </div>
-      {model && missing.length > 0 && (
-        <button
-          className="btn"
-          onClick={sync}
-          title="把模型字段追加为流程变量（条件、取人公式里可点选），保存流程后写回定义"
-        >
-          同步 {missing.length} 个模型字段 → 流程变量
-        </button>
-      )}
-      {model && missing.length === 0 && (
-        <div className="empty-sub">模型字段已全部同步为流程变量。</div>
-      )}
       {!model && (
         <div className="empty-sub">
-          挂上业务模型后，模型字段可一键同步成流程变量（连线条件、取人公式里就能点选）。
+          流程的字段来自所属模型：选一个模型，字段自动同步；未设模型时只能用手写的流程变量。
         </div>
       )}
+    </div>
+  )
+}
+
+/** 流程字段区：有模型时只读展示模型字段（字段定义在模型上，打开流程自动对账）；
+ *  没有模型时退回旧的手写流程变量编辑器。 */
+function FlowFieldsSection({ spec }: { spec: Spec }) {
+  const status = useWorkspace((s) => s.status)
+  const load = useWorkspace((s) => s.load)
+  const models = useWorkspace((s) => s.models)
+  useEffect(() => {
+    if (status === 'loading') void load()
+  }, [status, load])
+  const model = models.find((m) => m.flows.includes(spec.code)) ?? null
+  if (!model) return <VariablesSection spec={spec} />
+  return <ModelFieldsSection model={model} />
+}
+
+function ModelFieldsSection({ model }: { model: ModelRecord }) {
+  const fields = model.fields.filter((field) => !field.isSystem)
+  return (
+    <div className="field">
+      <div className="field-label">
+        <span>流程字段（来自模型）</span>
+        <span className="opt">{fields.length} 个 · 定义在模型上改</span>
+      </div>
+      {fields.length === 0 ? (
+        <div className="empty-sub">模型还没有字段——去「模型设计」加字段，打开流程时自动同步。</div>
+      ) : (
+        <div className="model-field-list">
+          {fields.map((field) => (
+            <span
+              key={field.code}
+              className="model-field-chip"
+              title={`${field.name}（${field.code}）· ${VAR_TYPE_LABELS[varTypeOfDataItem(field.propertyType)]}`}
+            >
+              {field.name} <code>{field.code}</code>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="empty-sub">
+        连线条件、取人公式、试运行样例直接用这些字段；字段定义/必填在「模型设计」里改。
+      </div>
     </div>
   )
 }

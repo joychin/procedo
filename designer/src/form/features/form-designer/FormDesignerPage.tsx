@@ -20,7 +20,6 @@ import type { DropTarget } from './model/layoutOps';
 import { useDesigner } from './model/designerStore';
 import { DesignerBody } from './DesignerBody';
 import { SchemaEditorProvider } from './SchemaEditorProvider';
-import { SyncFlowButton } from './SyncFlowButton';
 import { VersionsDrawer } from './VersionsDrawer';
 import { useDesignerShortcuts } from './useDesignerShortcuts';
 import { useShell } from '../../../shellStore';
@@ -68,12 +67,14 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
   const { message, modal } = AntdApp.useApp();
 
   const workspaceStatus = useWorkspace((s) => s.status);
-  // schemaCode = 绑定流程的 code（数据项面板合并该流程的变量）；独立表单 = 表单自己的 code
+  // schemaCode = 所属模型 code（模型驱动：字段面板列模型字段）；旧口径才是流程 code / 表单 code
   const schemaCode = useWorkspace(
     (s) => s.workspace.sheets.find((item) => item.code === sheetCode)?.schemaCode ?? '',
   );
-  // 绑定流程的 code（独立表单为空串）：只影响「同步字段 → 流程变量」按钮与数据项面板
-  const flowCode = useWorkspace((s) => s.records.find((r) => r.code === sheetCode)?.flow_code ?? '');
+  // 所属模型（模型驱动：表单字段来自模型）——头部 chip 可跳模型设计
+  const modelCode = useWorkspace((s) => s.records.find((r) => r.code === sheetCode)?.model_code ?? '');
+  const modelName = useWorkspace((s) => s.models.find((m) => m.code === modelCode)?.name ?? modelCode);
+  const openModel = useShell((s) => s.openModel);
   const versionCount = useWorkspace((s) => s.records.find((r) => r.code === sheetCode)?.sheet.history.length ?? 0);
   // 下面这些选择器都不会在每次编辑文档时变化，所以输入属性不会让整个页面重渲染
   const loadedCode = useDesigner((s) => s.sheetCode);
@@ -283,7 +284,15 @@ export function FormDesignerPage({ sheetCode, onExit }: { sheetCode: string; onE
         <span className="fd-header__status" role="status">
           {statusText}
         </span>
-        <SyncFlowButton flowCode={flowCode} />
+        {modelCode && (
+          <button
+            className="chip"
+            onClick={() => openModel(modelCode)}
+            title="所属模型：表单字段来自模型，点击打开模型设计"
+          >
+            模型 · {modelName}
+          </button>
+        )}
         <div className="fd-header__spacer" />
         <Tooltip title={`${t('shell.designer.undo')} (Ctrl+Z)`}>
           <Button type="text" icon={<UndoOutlined />} disabled={!canUndo} onClick={() => useDesigner.getState().undo()} />

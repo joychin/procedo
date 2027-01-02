@@ -29,6 +29,7 @@ import { I18nextProvider } from 'react-i18next';
 import { i18n } from './form/app/i18n';
 import { useShell } from './shellStore';
 import { schemaCodeOf, useWorkspace } from './form/data/workspaceStore';
+import type { ModelRecord } from './form/data/api';
 import type { DataItem } from './form/spec/types';
 import { dataItemTypes, getDataItemTypeMeta } from './form/spec';
 import { DataItemPropertiesModal } from './form/dataItems/DataItemPropertiesModal';
@@ -104,7 +105,7 @@ function ModelHome({ onOpen }: { onOpen: (code: string) => void }) {
             模型
           </Typography.Title>
           <Typography.Text type="secondary">
-            业务对象是字段定义层：表单从模型字段搭界面，流程挂在模型上引用字段（模型驱动）。
+            模型（业务对象）是字段定义的唯一来源：表单用模型字段搭界面，流程的字段也来自模型（模型驱动）。
           </Typography.Text>
         </div>
         <Space>
@@ -250,6 +251,7 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
   const openForm = useShell((s) => s.openForm);
   const setMode = useShell((s) => s.setMode);
   const [creatingField, setCreatingField] = useState(false);
+  const [creatingFlow, setCreatingFlow] = useState(false);
   const [editingItem, setEditingItem] = useState<DataItem | null>(null);
   const [editingModel, setEditingModel] = useState(false);
   const [flowNames, setFlowNames] = useState<Record<string, string>>({});
@@ -460,10 +462,10 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
 
       <div className="model-section">
         <div className="model-section__title">
-          关联流程 <Typography.Text type="secondary">（挂在模型上的流程；在流程设计器「流程设置 → 业务模型」绑定/解绑）</Typography.Text>
+          流程 <Typography.Text type="secondary">（属于这个模型的流程；流程字段来自上方模型字段）</Typography.Text>
         </div>
         {model.flows.length === 0 ? (
-          <Typography.Text type="secondary">还没有流程挂在模型上。</Typography.Text>
+          <Typography.Text type="secondary">还没有属于这个模型的流程。</Typography.Text>
         ) : (
           <div className="model-links">
             {model.flows.map((flowCode) => (
@@ -494,8 +496,17 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
             ))}
           </div>
         )}
+        <Button
+          size="small"
+          icon={<PlusOutlined />}
+          style={{ marginTop: 8 }}
+          onClick={() => setCreatingFlow(true)}
+        >
+          新建流程（属于此模型）
+        </Button>
       </div>
 
+      {creatingFlow && <CreateFlowModal model={model} onClose={() => setCreatingFlow(false)} />}
       {creatingField && (
         <CreateFieldModal
           modelCode={code}
@@ -596,6 +607,80 @@ function CreateFieldModal({
           <Checkbox>必填（任何用这个字段的表单里都必填）</Checkbox>
         </Form.Item>
       </Form>
+    </Modal>
+  );
+}
+
+/** 新建属于此模型的流程：最简流程定义落盘 + 挂到模型上；打开流程时自动把模型字段同步成流程字段。 */
+function CreateFlowModal({ model, onClose }: { model: ModelRecord; onClose: () => void }) {
+  const { message } = AntdApp.useApp();
+  const linkFlowModel = useWorkspace((s) => s.linkFlowModel);
+  const setMode = useShell((s) => s.setMode);
+  const [form] = Form.useForm<{ name: string; code?: string }>();
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    const values = await form.validateFields();
+    setBusy(true);
+    try {
+      const runtime = await api.runtime();
+      const existing = new Set<string>();
+      if (runtime.source === 'files') {
+        const { files } = await api.listFiles();
+        for (const file of files) if (file.code) existing.add(file.code);
+      } else {
+        for (const item of await api.listDefinitions()) existing.add(item.code);
+      }
+      const code = values.code?.trim() || `flow_${Date.now().toString(36)}`;
+      if (existing.has(code)) {
+        message.error(`流程编码已存在：${code}`);
+        return;
+      }
+      // 先挂模型、再创建并打开——打开时自动按模型字段同步流程字段
+      await linkFlowModel(code, model.code);
+      setMode('flow');
+      const name = values.name.trim();
+      if (runtime.source === 'files') await useStore.getState().createFile(code, name);
+      else await useStore.getState().createDefinition(code, name);
+      onClose();
+    } catch (err) {
+      message.error(`新建流程失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      title="新建流程"
+      okText="创建并进入流程设计"
+      cancelText="取消"
+      confirmLoading={busy}
+      onCancel={onClose}
+      onOk={() => void submit()}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="name"
+          label="流程名称"
+          rules={[{ required: true, whitespace: true, message: '给流程起个名字' }]}
+        >
+          <Input placeholder={`如：${model.name}审批`} maxLength={50} autoFocus />
+        </Form.Item>
+        <Form.Item
+          name="code"
+          label="编码（可选）"
+          extra="小写字母开头，只含小写字母、数字、下划线；留空自动生成"
+          rules={[{ pattern: /^[a-z][a-z0-9_]*$/, message: '小写字母开头，只含小写字母、数字、下划线' }]}
+        >
+          <Input placeholder="如：expense_approval" maxLength={40} />
+        </Form.Item>
+      </Form>
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        流程属于模型「{model.name}」：创建后流程字段自动取模型字段，连线条件、取人公式可直接点选。
+      </Typography.Text>
     </Modal>
   );
 }

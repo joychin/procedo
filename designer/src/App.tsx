@@ -175,15 +175,44 @@ export default function App() {
   if (readonly) return <FlowDesigner />
 
   return (
-    // 统一品牌 token（ui-system-design 品牌深蓝 #1456F0）：antd 控件（表单/模型/弹窗）
-    // 与模式条、流程画布同一支蓝；两字按钮不自动插空格（「刷 新」→「刷新」）
+    // antd 主题 token 对齐设计系统（docs/product/ui-system-design.md §3 / pui tokens.css）：
+    // 品牌深蓝 #1456F0、飞书中性色阶、细描边、控件高 32 / 圆角 6 / Modal 圆角 12、13px 紧凑字号；
+    // 两字按钮不自动插空格（「刷 新」→「刷新」）
     <ConfigProvider
       locale={zhCN}
       theme={{
         token: {
           colorPrimary: '#1456f0',
+          colorPrimaryHover: '#0f49d1',
+          colorPrimaryActive: '#0c3da8',
+          colorInfo: '#1456f0',
           colorLink: '#1456f0',
+          colorLinkHover: '#0f49d1',
+          colorSuccess: '#2ea121',
+          colorWarning: '#ff8800',
+          colorError: '#f54a45',
+          colorText: '#1f2329',
+          colorTextSecondary: '#646a73',
+          colorTextTertiary: '#8f959e',
+          colorTextQuaternary: '#bbbfc4',
+          colorBorder: '#dee0e3',
+          colorBorderSecondary: '#eff0f1',
+          colorBgLayout: '#f5f6f7',
+          colorFillAlter: '#f8f9fa',
+          colorFillSecondary: '#f2f3f5',
           borderRadius: 6,
+          borderRadiusSM: 4,
+          borderRadiusLG: 8,
+          fontSize: 13,
+          fontFamily:
+            "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
+          controlHeight: 32,
+          controlHeightSM: 28,
+          controlHeightLG: 40,
+        },
+        components: {
+          Modal: { borderRadiusLG: 12 },
+          Table: { headerBg: '#f8f9fa', headerColor: '#646a73', borderColor: '#eff0f1' },
         },
       }}
       button={{ autoInsertSpace: false }}

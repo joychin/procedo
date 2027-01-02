@@ -373,6 +373,35 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   后注入、同特异性压掉 `form-designer.css` 的 `.fd-item{padding:4px 8px}` 等规则（迁移起就埋着，
   控件多才显眼）。修法：index.css 提到最前（重置先注入）。**别把 index.css 挪回 App 后面**；
   CSS 作用域守卫只查 index.css 文本，管不到注入顺序。设计稿 §10.5。
+- **模型驱动层级修正（2027-01-02，未发版，第八批）**：用户指正「模型是根，表单和流程的字段都来自
+  模型」后把流程侧关系扳正。① **流程设置重做**：所属模型（原业务模型）选中即
+  `variablesFromModelFields` 同步流程字段（`form/data/modelVars.ts` 纯函数：数值→number、逻辑→
+  boolean、附件/子表/复选/多选→list、其余 string、系统字段不进、同名 sample 保留）；有模型时
+  「流程字段（来自模型）」只读 chips、**手写流程变量编辑器与「同步模型字段→流程变量」按钮移除**
+  （无模型才退回手写变量）；**打开流程自动对账** `store.ts reconcileFlowVarsFromModel`（挂模型才
+  生效；不一致就地 mutate 标 dirty+toast；只读不参与；取不到模型不拦打开）。② **删表单→流程
+  推送**：SyncFlowButton / flowSync.ts+test / appendFlowVariables / refreshFlowVars 退役——字段
+  流转只剩 模型→表单/流程 一条；表单设计器头部加「模型 · XX」chip 跳模型设计。③ **模型详情
+  流程区块**：改名「流程」+「新建流程（属于此模型）」弹窗（linkFlowModel 先挂 → 进流程设计
+  写最简定义并打开 → 自动按模型字段同步）；**打开流程对话框**卡片标「模型 · XX」。测试：
+  vitest **240**（+modelVars 4 −flowSync 3）；设计稿 §11。实测：04 打开显示模型 9 字段/流程字段
+  5 只读 chips；新建流程展开即带模型字段；表单头部模型 chip。**注意**：`flow_code` 表单运行时
+  绑定与 legacy 手写变量仍保留（兼容旧示例流程/旧表单），新流程一律从模型出。
+- **UI REVIEW 批：reset 收缩 + antd token 对齐 pui（2027-01-02，未发版）**：用户反馈「列表/button
+  都很怪异」→ 根因②＝`index.css` 的 `.procedo-designer * { margin:0; padding:0 }` 以同特异性
+  `(0,1,0)` 且更晚注入压掉 antd v5 的 `:where()` 样式（`.ant-btn` padding 0/height 24、
+  `ant-table-cell` 内边距错乱）。修法：`box-sizing` 保留通用；**margin/padding 归零收缩到流程
+  设计器子树 `.procedo-designer.designer, .procedo-designer.designer *`**（流程根同时挂 `designer`
+  + `procedo-designer` 两类；表单/模型/列表页与全部 antd 不再中招）。**别再把 margin/padding
+  加回通用选择器**（CSS 作用域守卫只查顶层选择器，管不到）。`App.tsx` 的 `ConfigProvider` theme
+  按 `ui-system-design.md` §3 / `pui/tokens.css` 补齐：品牌 `#1456f0`（hover `#0f49d1` active
+  `#0c3da8`）、语义 ok/warn/err `#2ea121/#ff8800/#f54a45`、文字/底色/描边色阶、圆角 6/4/8
+  （Modal 12）、`fontSize:13`、控件高 32/28/40、Table 表头 `#f8f9fa`/`#646a73`/边线 `#eff0f1`；
+  外壳 .modebar 描边/页签字/激活底、模型关联行描边/必填星同步拉回 token。验证：vitest 240、
+  tsc/build/build:lib 通过，逐屏截图+computed 抽查（模型列表/详情、表单列表/画布、流程空态/
+  画布、打开弹窗）均对齐。设计稿 §12。
+
+## 下一步与挂账
 ## 下一步与挂账
 
 1. ~~第⑥批：深直通链推进递归迭代化~~ **已落地（2026-12-31，专项文档有实施状态头）**。

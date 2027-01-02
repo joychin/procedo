@@ -15,7 +15,12 @@
   --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
 }
 
-.procedo-designer, .procedo-designer *{ box-sizing: border-box; margin: 0; padding: 0; }
+.procedo-designer, .procedo-designer *{ box-sizing: border-box; }
+/* 流程设计器自有 DOM（.designer 子树，自定义 CSS 按「无 UA 默认」编写）才做 margin/padding 归零。
+   表单设计器(.fd-*) / 模型·表单列表页 / antd 组件不吃这层通配 reset——antd v5 的样式用 :where()
+   包裹、特异性只有 (0,1,0)，这层通配 reset 会把按钮/表格/输入框的内边距全部清零（列表、按钮残样）。
+   别再把 margin/padding 加回通用选择器。 */
+.procedo-designer.designer, .procedo-designer.designer *{ margin: 0; padding: 0; }
 .procedo-designer{ height: 100%; }
 .procedo-designer{
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
@@ -842,12 +847,12 @@
 
 /* ── 统一外壳(表单设计器迁移批):模式条 + 双模式面板 ───────────────── */
 .procedo-designer.designer-shell{ height: 100%; display: flex; flex-direction: column; }
-.procedo-designer .modebar{ display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-bottom: 1px solid #e5eaf1; background: #fff; flex: none; }
+.procedo-designer .modebar{ display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-bottom: 1px solid #dee0e3; background: #fff; flex: none; }
 .procedo-designer .modebar .brand-name{ font-weight: 700; font-size: 14px; color: #1456f0; letter-spacing: 0.2px; }
 .procedo-designer .modebar-tabs{ display: flex; gap: 4px; margin-left: 10px; }
-.procedo-designer .modebar-tab{ border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 3px 12px; font-size: 13px; color: #5a6b82; }
-.procedo-designer .modebar-tab:hover{ background: #f2f6fb; }
-.procedo-designer .modebar-tab.on{ background: #e8f0fe; color: #1456f0; font-weight: 600; }
+.procedo-designer .modebar-tab{ border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 3px 12px; font-size: 13px; color: #646a73; }
+.procedo-designer .modebar-tab:hover{ background: #f2f3f5; }
+.procedo-designer .modebar-tab.on{ background: #ebf1fe; color: #1456f0; font-weight: 600; }
 .procedo-designer .shell-pane{ flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .procedo-designer .shell-pane > *{ flex: 1; min-height: 0; }
 .procedo-designer .shell-pane.is-hidden{ display: none; }
@@ -864,5 +869,10 @@
 .procedo-designer .model-section{ margin-top: 6px; }
 .procedo-designer .model-section__title{ font-size: 13px; font-weight: 600; margin: 6px 0 8px; }
 .procedo-designer .model-links{ display: flex; flex-direction: column; gap: 6px; }
-.procedo-designer .model-link-row{ display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border: 1px solid #eef0f4; border-radius: 6px; }
-.procedo-designer .model-field__req{ color: #f5222d; }
+.procedo-designer .model-link-row{ display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border: 1px solid #eff0f1; border-radius: 6px; }
+.procedo-designer .model-field__req{ color: #f54a45; }
+
+/* ── 流程字段（来自模型）只读展示（模型驱动层级修正批） ─────────────── */
+.procedo-designer .model-field-list{ display: flex; flex-wrap: wrap; gap: 6px; }
+.procedo-designer .model-field-chip{ display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: #fff; font-size: 12px; color: var(--ink); }
+.procedo-designer .model-field-chip code{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--sub); }

@@ -218,6 +218,8 @@ export const useStore = create<Store>((set, get) => ({
       viewingPublished,
     })
     get().validateNow()
+    // 模型驱动：流程字段来自所属模型——打开后与模型对一次账（不一致就地同步，保存写回）
+    void reconcileFlowVarsFromModel(get, set)
   },
 
   async openFile(fileName) {
@@ -253,6 +255,7 @@ export const useStore = create<Store>((set, get) => ({
       viewingPublished: false,
     })
     get().validateNow()
+    void reconcileFlowVarsFromModel(get, set)
   },
 
   openLocalSpec(input, fileName) {
@@ -898,6 +901,37 @@ function layoutSpec(spec: Spec, { force }: { force: boolean }) {
     codes.forEach((code, i) => {
       spec.layout[code] = { x: 60 + level * GAP_X, y: 200 - height / 2 + i * GAP_Y }
     })
+  }
+}
+
+/**
+ * 模型驱动：流程挂在模型上时，流程的字段（variables）来自模型字段。
+ * 流程打开后与所属模型对一次账——不一致就地同步（标 dirty，保存后写回定义文件）；
+ * 未挂模型 / 工作区取不到 / 只读审计面则保持旧口径不动。
+ */
+async function reconcileFlowVarsFromModel(
+  get: () => Store,
+  set: (partial: Partial<StoreState>) => void,
+): Promise<void> {
+  try {
+    const code = get().defInfo?.code
+    if (!code || designerConfig.readonly()) return
+    const { useWorkspace } = await import('./form/data/workspaceStore')
+    const ws = useWorkspace.getState()
+    if (ws.status !== 'ready') await ws.load()
+    const model = useWorkspace.getState().models.find((m) => m.flows.includes(code))
+    if (!model) return
+    const { variablesFromModelFields, sameModelFlowVars } = await import('./form/data/modelVars')
+    const spec = get().spec
+    if (!spec || spec.code !== code) return // 打开过程中已切走
+    const next = variablesFromModelFields(model.fields, spec.variables ?? [])
+    if (sameModelFlowVars(spec.variables, next)) return
+    get().mutate((draft) => {
+      draft.variables = next
+    }, { history: false })
+    get().showToast(`已按模型「${model.name}」字段同步流程变量（保存后写回定义）`)
+  } catch {
+    /* 模型/工作区不可用：按未挂模型处理，不拦打开 */
   }
 }
 

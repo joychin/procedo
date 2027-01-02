@@ -62,8 +62,6 @@ export interface WorkspaceState {
   removeDataItem(schemaCode: string, code: string): Promise<void>;
   /** 绑定流程的变量数据项（含 origin: 'flow' 标记；未绑定/未取到时为空数组） */
   flowDataItems(schemaCode: string): DataItem[];
-  /** 重新取绑定流程的变量（表单字段写回流程变量后刷新数据项面板） */
-  refreshFlowVars(flowCode: string): Promise<void>;
   /** 把已发布历史版本的内容恢复为草稿（重算运行时产物；历史行不动） */
   restoreSheetVersion(code: string, version: number): Promise<void>;
 
@@ -374,16 +372,6 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
 
     flowDataItems: (schemaCode) => get().flowItemsBySchema[schemaCode] ?? [],
-
-    refreshFlowVars: async (flowCode) => {
-      const spec = await fetchFlowSpec(flowCode);
-      set((state) => ({
-        flowItemsBySchema: {
-          ...state.flowItemsBySchema,
-          [flowCode]: flowVariableDataItems(spec?.variables, flowCode),
-        },
-      }));
-    },
 
     restoreSheetVersion: async (code, version) => {
       await mutateRecord(code, (record) => {

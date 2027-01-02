@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
+import { useWorkspace } from '../form/data/workspaceStore'
 
 export function OpenDialog({ onClose }: { onClose: () => void }) {
   const runtime = useStore((s) => s.runtime)
@@ -28,11 +29,29 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
   const [pasting, setPasting] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
+  // 流程→所属模型（模型驱动：流程属于模型，列表上标出归属，层级一眼可见）
+  const [flowModel, setFlowModel] = useState<Record<string, string>>({})
 
   // 每次打开都刷新一次：目录里可能刚被别人（或 IDE）改了文件
   useEffect(() => {
     void refreshListing()
   }, [refreshListing])
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const ws = useWorkspace.getState()
+        if (ws.status !== 'ready') await ws.load()
+        const map: Record<string, string> = {}
+        for (const model of useWorkspace.getState().models) {
+          for (const flowCode of model.flows) map[flowCode] = model.name || model.code
+        }
+        setFlowModel(map)
+      } catch {
+        /* 模型清单取不到：不标归属，不影响打开流程 */
+      }
+    })()
+  }, [])
 
   const loadText = (raw: string, name: string) => {
     try {
@@ -106,6 +125,7 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
                   </div>
                   <div className="def-card-code">{entry?.file ?? def.code}</div>
                   <div className="def-card-chips">
+                    {flowModel[def.code] && <span className="chip chip-pub">模型 · {flowModel[def.code]}</span>}
                     {fileMode ? (
                       <span className="chip">JSON 文件</span>
                     ) : (
