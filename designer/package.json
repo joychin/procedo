@@ -8,14 +8,19 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "build:lib": "tsc -b && vite build --config vite.lib.config.ts && node scripts/build-vendor.mjs && dts-bundle-generator --project tsconfig.dts.json --no-banner -o dist-lib/procedo-designer.es.d.ts src/public-api.ts",
+    "build:lib": "tsc -b && vite build --config vite.lib.config.ts && vite build --config vite.pkg.config.ts && node scripts/build-vendor.mjs && dts-bundle-generator --project tsconfig.dts.json --no-banner -o dist-lib/procedo-designer.es.d.ts src/public-api.ts && node scripts/smoke-package.mjs",
+    "smoke:pkg": "node scripts/smoke-package.mjs",
     "test": "vitest run"
   },
-  "main": "dist-lib/procedo-designer.es.js",
-  "module": "dist-lib/procedo-designer.es.js",
+  "main": "dist-lib/procedo-designer.pkg.es.js",
+  "module": "dist-lib/procedo-designer.pkg.es.js",
   "types": "dist-lib/procedo-designer.es.d.ts",
   "exports": {
     ".": {
+      "types": "./dist-lib/procedo-designer.es.d.ts",
+      "import": "./dist-lib/procedo-designer.pkg.es.js"
+    },
+    "./standalone": {
       "types": "./dist-lib/procedo-designer.es.d.ts",
       "import": "./dist-lib/procedo-designer.es.js"
     },

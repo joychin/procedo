@@ -1,6 +1,6 @@
 # 设计器后端参考示例（examples/web）
 
-给 `designer/` 三模式设计器前端（模型设计 | 流程设计 | 表单设计）配套的后端 FastAPI 工程。随源码包（sdist）分发、**不在 pip wheel 里**，定位是「可以拷进宿主改改的参考工程」——路由、文件目录解析、鉴权方式都可按你的项目定制。
+给 `designer/` 前端（可嵌入流程编辑器核心 `<FlowEditor />`、独立三模式外壳、定义管理样例 `DefinitionManagerShell`、Agent 对话协同面板 `AgentCollabPanel`）配套的后端 FastAPI 参考工程。随源码包（sdist）分发、**不在 pip wheel 里**，定位是「可以拷进宿主改改的参考工程」——路由、文件目录解析、鉴权方式都可按你的项目定制。
 
 前端组件用法、三模式职责、完整接口表与样式铁律见 [designer/README.md](../../designer/README.md)。
 
@@ -79,9 +79,9 @@ register_designer_routes(app, engine, definitions_dir="./flows")
 | `PROCEDO_JOBS` | 是否开启后台超时 Job 轮询 | **`off`（默认关闭）**；设为 `on` 开启（仍需装 `procedo[jobs]`） |
 | `PROCEDO_DESIGNER_DB` | 设计器会话库落盘路径 | 不设则内存 SQLite |
 | `PROCEDO_DB` | —— | **被忽略**（启动打 warning），防止误写宿主生产库 |
-| `PROCEDO_DESIGNER_LIB` | 前端嵌入产物目录（指向 `npm run build:lib` 生成的 `designer/dist-lib` 或 sdist 预构建目录） | 不设则不挂 `/designer-lib` 与 `/designer-demo`；目录不存在直接报错（不会静默猜路径） |
+| `PROCEDO_DESIGNER_LIB` | 前端嵌入产物目录（指向 `npm run build:lib` 生成的 `designer/dist-lib` 或 sdist 预构建目录） | 不设则不挂 `/designer-lib` 与 `/designer-demo`、`/designer-manager`、`/designer-agent` 演示页；目录不存在直接报错（不会静默猜路径） |
 
-独立进程内置路由前缀都是 `/api`；`/designer-lib`、`/designer-demo` 只有在提供了 `designer_lib_dir` 或 `PROCEDO_DESIGNER_LIB` 时才挂载。用 `create_app` / `create_designer_app` / `register_designer_routes` 自己传参时，目录参数优先于对应环境变量（或传给设计器的默认推导）。
+独立进程内置 `/api` 路由前缀都是 `/api`；`/designer-lib`、`/designer-demo`（只读嵌入）、`/designer-manager`（定义管理样例，`?mode=readonly` 看默认只读）、`/designer-agent`（Agent 对话协同演示）只有在提供了 `designer_lib_dir` 或 `PROCEDO_DESIGNER_LIB` 时才挂载（它们是非 `/api` 宿主便利页，不进 23/28 接口契约冻结）。用 `create_app` / `create_designer_app` / `register_designer_routes` 自己传参时，目录参数优先于对应环境变量（演示页只在 `create_app` 挂载）。
 
 ## 5. `/api` 接口面与测试
 
@@ -90,7 +90,35 @@ register_designer_routes(app, engine, definitions_dir="./flows")
 
 ## ⚠️ 安全提醒
 
-设计器 API **没有登录和写权限校验**：只要能访问这些接口的人就能保存/删除流程文件、表单和模型，也能调用发布/模拟接口。`readonly` 只是前端隐藏编辑按钮的界面模式，后端写端点照样开放。嵌入生产环境时，请把 `/designer` 路由放在需要登录鉴权的网关/反向代理之后（或自己改写中间件拦截写请求）。
+设计器 API **没有登录和写权限校验**：只要能访问这些接口的人就能保存/删除流程文件、表单和模型，也能调用发布/模拟接口。`readonly` 或 `DefinitionManagerShell` 默认只读只是前端隐藏编辑按钮的界面模式，后端写端点照样开放。
+
+管理员写面正确挂法（依赖挂在承载路由的子 `FastAPI` 实例上，再 `mount` 到宿主）：
+
+```python
+from fastapi import Depends, FastAPI, Header, HTTPException
+from examples.web.app import register_designer_routes
+
+
+def require_admin(x_actor: str | None = Header(default=None)) -> str:
+    if x_actor != "u_admin":  # 换成宿主真实登录态与角色校验
+        raise HTTPException(status_code=403, detail="需要流程管理员权限")
+    return x_actor
+
+
+sub = FastAPI(dependencies=[Depends(require_admin)])
+register_designer_routes(sub, engine, drafts_dir="./.drafts")
+app.mount("/designer", sub)
+```
+
+> 注意：把 `dependencies` 挂在**父** `FastAPI(dependencies=[...])` 再 `mount` 子应用不会拦住子应用路由，必须挂在承载路由的这个 `sub` 上（回归测试 `tests/test_agent_session.py` 已钉住）。
+
+## 5.1 Agent 对话协同会话辅助（`agent_session.py`）
+
+给宿主后端的对话/Agent 循环用的纯逻辑参考实现（不依赖前端 React，也不自带 HTTP 路由）：
+
+- `AgentDraftSession(initial_spec)`：持有权威 `spec` 与单调 `seq`；`submit_candidate(spec, base_seq=...)` 提交 Agent 完整流程 JSON（保留最近 50 版底稿快照，晚到回调的 `base_seq` 落后也会立即判 `stale`）；`edit_from_canvas(spec)` 把画布手改回写并 `seq+1`。
+- `adopt_candidate(force=False)`：过期候选默认抛 `StaleCandidateError` 拒绝盲盖；只有人明确确认后才传 `force=True` 覆盖并推进 `seq`。前端可配 `<AgentCollabPanel />` 或 TS 纯函数 `createAgentSession` 等同构状态机。
+- `deploy_confirmed(engine, spec, published_by=..., confirm=True)`：只有 `confirm=True` 且 `published_by` 非空才走 `engine.repository.deploy`（与 `/publish` body `spec`、`procedo deploy` 同一条校验与版本判定管线）；`published_by` 在生产中应由服务端会话身份提供，不要轻信前端自报。
 
 ## 跑本示例测试
 

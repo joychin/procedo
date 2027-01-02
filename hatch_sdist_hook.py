@@ -20,8 +20,11 @@ LIB_FILES = (
     "designer/dist-lib/procedo-designer.es.js",
     "designer/dist-lib/procedo-designer.css",
     "designer/dist-lib/procedo-designer.es.d.ts",
+    # 本地 npm 包 bundler 入口（bare react external，区别于 script 标签直开主产物）
+    "designer/dist-lib/procedo-designer.pkg.es.js",
 )
 VENDOR_DIR = "designer/dist-lib/vendor"
+VENDOR_ENTRY_NAMES = ("react.js", "jsx-runtime.js", "react-dom.js", "react-dom-client.js")
 
 
 class CustomHook(BuildHookInterface):
@@ -40,12 +43,12 @@ class CustomHook(BuildHookInterface):
             es_js.is_file()
             and css.is_file()
             and dts.is_file()
+            # 免构建入口 + 本地 npm 包 bundler 入口都在
+            and (root / LIB_FILES[3]).is_file()
             # vendor 必须齐：react/jsx-runtime/react-dom/client 四入口 + hash chunk
-            and any(f.name == "react.js" for f in vendor_files)
-            and any(f.name == "jsx-runtime.js" for f in vendor_files)
-            and any(f.name == "react-dom-client.js" for f in vendor_files)
+            and all(any(f.name == name for f in vendor_files) for name in VENDOR_ENTRY_NAMES)
         )
-        if not (complete and self._fresh(root, es_js, css)):
+        if not (complete and self._fresh(root, es_js, css, dts)):
             self._build_lib(root)
         vendor_dir = root / VENDOR_DIR
         vendor_files = sorted(vendor_dir.glob("*.js")) if vendor_dir.is_dir() else []
@@ -62,11 +65,12 @@ class CustomHook(BuildHookInterface):
                 artifacts.append(rel)
 
     @staticmethod
-    def _fresh(root: Path, es_js: Path, css: Path) -> bool:
-        oldest_output = min(es_js.stat().st_mtime, css.stat().st_mtime)
+    def _fresh(root: Path, *outputs: Path) -> bool:
+        oldest_output = min(p.stat().st_mtime for p in outputs)
         inputs = [
             root / "designer" / "package.json",
             root / "designer" / "vite.lib.config.ts",
+            root / "designer" / "vite.pkg.config.ts",
             root / "designer" / "tsconfig.json",
             root / "designer" / "tsconfig.dts.json",
         ]

@@ -13,7 +13,8 @@
  *     h.setSpec(newJson)        // 外部整份替换（重置撤销基线，不回吐）
  *     h.getSpec()               // 取当前画布 spec
  *
- * React 宿主可直接用组件形态：`import { FlowEditor } from '@procedo/designer'`。
+ * React 宿主（bundler 内）可直接用组件形态：`import { FlowEditor } from 'procedo-designer'`
+ * （本地包默认入口保留裸 react 外部依赖，由宿主 bundler 解析同一份 React）。
  *
  * apiBase 是 `/api` **之前**的前缀（api.ts 里每个 URL 自带 `/api/...`）：同域根路径留空；
  * 宿主把设计器 API 挂在子路径（如 `app.mount('/designer', designer_app)`）时传 `'/designer'`，
@@ -92,6 +93,12 @@ export function mountProcedoDesigner(el: HTMLElement | string, opts: MountOption
 
 export { configureDesigner }
 export { FlowEditor }
+export { DefinitionManagerShell, mountDefinitionManager } from './shells/DefinitionManagerShell'
+export { AgentCollabPanel, mountAgentCollabPanel } from './shells/AgentCollabPanel'
+export type {
+  DefinitionManagerHandle,
+  DefinitionManagerShellProps,
+} from './shells/DefinitionManagerShell'
 export type {
   CapabilityOverrides,
   DesignerAdapter,

@@ -876,3 +876,8 @@
 .procedo-designer .model-field-list{ display: flex; flex-wrap: wrap; gap: 6px; }
 .procedo-designer .model-field-chip{ display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: #fff; font-size: 12px; color: var(--ink); }
 .procedo-designer .model-field-chip code{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--sub); }
+
+/* ── Agent 对话协同示例面板：左会话栏 + 编辑器内右属性栏并存，收起窄容器放不下的拖拽调色板并收窄右栏，画布保底宽（批 5 实测 380+190+316 挤压画布至 12px） ── */
+.procedo-designer.procedo-agent-collab .palette{ display: none; }
+.procedo-designer.procedo-agent-collab .right-panel{ width: 276px; }
+.procedo-designer.procedo-agent-collab .canvas-wrap{ min-width: 120px; }

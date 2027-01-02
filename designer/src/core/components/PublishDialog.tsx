@@ -55,25 +55,14 @@ export function PublishDialog() {
       : '1.1'
 
   const publishNow = async () => {
-    // 发布的是服务端草稿：本地/文件来源没有「服务端这份」可发
-    // （2026-12-28 全仓 review P0-4：本地来源保存只导出，发布却发库里的同 code 旧草稿）
-    if (defInfo.source !== 'db') {
-      editor.getState().showToast('仅数据库来源的定义可在设计器发布（文件来源请走 CI deploy）')
-      return
-    }
+    // 契约：publish 直发当前内存 spec（默认 HTTP adapter 走 /publish body {spec}，
+    // 不读也不写 .drafts）；本地/内存来源也直接发当前这份 spec，不再先存草稿再发旧稿。
     if (!adapter.publish) {
       editor.getState().showToast('当前环境未接入发布能力')
       return
     }
     setPublishing(true)
     try {
-      const saved = await editor.getState().saveNow()
-      if (!saved) {
-        // 保存失败/在途时发布＝把上一版草稿发出去——绝不允许
-        editor.getState().showToast('保存未成功，已取消发布')
-        return
-      }
-      // 契约：publish 收当前内存 spec（草稿直发/直连发布由 adapter 实现决定）
       const result = await adapter.publish(spec)
       setVerdict(result)
       editor.setState((s) => ({

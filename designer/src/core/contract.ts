@@ -239,7 +239,8 @@ export interface NodePanelProps {
   updateNode: (patch: Partial<SpecNode>) => void
 }
 
-/** SchemaForm 字段控件覆盖（与 SchemaForm basePath 对齐；仅顶层生效） */
+/** SchemaForm 字段控件覆盖（键为字段点路径，与 SchemaForm basePath/labels 规则一致：
+ *  顶层如 `process_code`，嵌套对象如 `timeout.action`，数组条目如 `deadlines[].rule`） */
 export type FieldOverride = (ctx: { value: unknown; onChange: (v: unknown) => void }) => ReactNode
 
 export type FieldOverrideMap = Record<string, FieldOverride>
@@ -312,7 +313,7 @@ export type MountOptions = {
   shell?: EditorShellSlots
   /** 实例级节点面板扩展（数组须唯一 id；Record 键即 id） */
   extensions?: PropertySectionExtension[] | Record<string, PropertySectionExtension>
-  /** SchemaForm 字段控件覆盖（同字段名覆盖内置，如 process_code / reject_target） */
+  /** SchemaForm 字段控件覆盖（点路径对齐 basePath/labels，如 process_code、timeout.action） */
   fieldOverrides?: FieldOverrideMap
   /** 只读进度装饰（批 4；纯视觉：tone/角标/tooltip，宿主映射器产出，核心不推断业务进度；
    *  未知节点 code 安全忽略） */

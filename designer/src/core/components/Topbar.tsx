@@ -134,10 +134,9 @@ export function Topbar() {
               导出
             </button>
           )}
-          {/* 发布只存在于数据库形态：文件形态下进生产的那一步是 CI/CD 的 deploy；
-              本地打开的 JSON（source=local）没有服务端草稿可发，同样不给入口。
-              capabilities.publish 关闭或 adapter.publish 缺失时也不出/置灰 */}
-          {caps.publish && runtime.source === 'db' && defInfo.source === 'db' && (
+          {/* 发布按钮按 capabilities.publish 显示、adapter.publish 缺失时置灰说明；
+              file 目录来源保持 CI deploy 纪律不给直发入口，db/memory/local 可直接发当前 spec */}
+          {caps.publish && defInfo.source !== 'file' && (
             <button
               className="btn btn-primary"
               disabled={publishMissing}

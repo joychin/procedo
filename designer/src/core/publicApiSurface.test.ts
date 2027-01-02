@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import * as embedRuntime from '../embed'
 import * as flowEditorRuntime from '../FlowEditor'
+import * as pkgEntry from '../pkg-entry'
 import * as coreExports from './exports'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -44,6 +45,10 @@ describe('公开面同形（批 3 冻结）', () => {
       }
     }
     expect([...runtime].sort()).toEqual([...new Set(declared)].sort())
+    // 本地 npm 包 bundler 入口导出面也须与 public-api 完全一致
+    expect(Object.keys(pkgEntry).filter((k) => !k.startsWith('_')).sort()).toEqual(
+      [...new Set(declared)].sort(),
+    )
   })
 
   it('FlowEditor 是可渲染的组件函数', () => {

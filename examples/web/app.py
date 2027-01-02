@@ -270,6 +270,16 @@ def create_app(
             """三行代码嵌入的只读审计示例（?code=xxx 深链到指定定义）。"""
             return _demo_page(code)
 
+        @app.get("/designer-manager", response_class=HTMLResponse)
+        def designer_manager() -> str:
+            """批 4b 定位 1 管理样例页（?mode=readonly 看默认只读兜底，缺省 edit）。"""
+            return _manager_demo_page()
+
+        @app.get("/designer-agent", response_class=HTMLResponse)
+        def designer_agent() -> str:
+            """批 4b 定位 2 Agent 对话协同示例页（内置初始流程稿）。"""
+            return _agent_collab_page()
+
     jobs_enabled = os.environ.get("PROCEDO_JOBS", "off").lower() not in ("off", "0", "false")
     try:
         job_interval = int(os.environ.get("PROCEDO_JOB_INTERVAL", "30"))
@@ -311,6 +321,65 @@ def _demo_page(code: str | None) -> str:
         '<script type="module">'
         "import { mountProcedoDesigner } from '/designer-lib/procedo-designer.es.js';"
         f"mountProcedoDesigner('#audit', {{ apiBase: '', mode: 'readonly'{deep} }});"
+        "</script></body></html>"
+    )
+
+
+def _manager_demo_page() -> str:
+    """定义管理样例壳免构建演示（非 /api 便利页，不参与 /api 路由契约冻结）。"""
+    return (
+        '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
+        "<title>procedo 流程定义管理样例</title>"
+        '<link rel="stylesheet" href="/designer-lib/procedo-designer.css">'
+        "<style>body{margin:0}#manager{height:100vh;padding:8px;box-sizing:border-box}</style></head><body>"
+        '<div id="manager"></div>'
+        '<script type="module">'
+        "import { mountDefinitionManager } from '/designer-lib/procedo-designer.es.js';"
+        "const mode = location.search.includes('readonly') ? 'readonly' : 'edit';"
+        "mountDefinitionManager('#manager', { apiBase: '', mode });"
+        "</script></body></html>"
+    )
+
+
+def _agent_collab_page() -> str:
+    """Agent 对话协同免构建演示（候选 diff + seq 防覆盖 + 隔离模拟 + 显式确认发布）。"""
+    import json as _json
+
+    starter: dict[str, Any] = {
+        "code": "agent_leave_demo",
+        "name": "请假流程对话预览",
+        "nodes": [
+            {"code": "start", "name": "发起", "kind": "start"},
+            {
+                "code": "approve",
+                "name": "主管审批",
+                "kind": "user_task",
+                "assignee": "'u_boss'",
+            },
+            {"code": "end", "name": "结束", "kind": "end"},
+        ],
+        "flows": [
+            {"source": "start", "target": "approve"},
+            {"source": "approve", "target": "end"},
+        ],
+        "layout": {},
+    }
+    spec_literal = (
+        _json.dumps(starter, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+    return (
+        '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
+        "<title>procedo Agent 对话协同示例</title>"
+        '<link rel="stylesheet" href="/designer-lib/procedo-designer.css">'
+        "<style>body{margin:0}#agent{height:100vh}</style></head><body>"
+        '<div id="agent"></div>'
+        '<script type="module">'
+        "import { mountAgentCollabPanel } from '/designer-lib/procedo-designer.es.js';"
+        f"mountAgentCollabPanel('#agent', {{ initialSpec: {spec_literal}, apiBase: '', "
+        "publishedBy: 'u_admin' });"
         "</script></body></html>"
     )
 

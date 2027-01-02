@@ -70,8 +70,10 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
         "scaffold/templates/python-fastapi/static/pui/form.js",
         "designer/package.json",
         "designer/dist-lib/procedo-designer.es.js",  # 开放项 3：有意保留预构建产物
+        "designer/dist-lib/procedo-designer.pkg.es.js",  # 批 4a 复核：bundler 包入口（bare react）
         "designer/dist-lib/procedo-designer.es.d.ts",  # 批 3：单一自包含声明文件
         "designer/dist-lib/vendor/react.js",  # 批 3：React 运行时 vendor（只读嵌入零 import map）
+        "designer/dist-lib/vendor/react-dom.js",
         "designer/dist-lib/vendor/react-dom-client.js",
         "designer/dist-lib/vendor/jsx-runtime.js",
         "conformance/org.yaml",
@@ -111,6 +113,22 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
         assert external_imports <= {"react"}, (
             f"d.ts 暴露了 react 之外的依赖类型：{external_imports - {'react'}}"
         )
+        # 批 4a 复核 P0 防回归：免构建入口只走 ./vendor，npm 包入口保留裸 react 且不碰 ./vendor
+        standalone_text = tf.extractfile(es_member).read().decode("utf-8")
+        pkg_member = next(
+            m
+            for m in tf.getmembers()
+            if m.name.endswith("/designer/dist-lib/procedo-designer.pkg.es.js")
+        )
+        pkg_text = tf.extractfile(pkg_member).read().decode("utf-8")
+        assert "./vendor/" in standalone_text
+        assert not re.search(r"""(?:from|import)\s*['"]react(?:/|['"])""", standalone_text), (
+            "免构建入口残留裸 react 引用"
+        )
+        assert re.search(r"""(?:from|import)\s*['"]react['"]""", pkg_text), (
+            "npm 包入口未保留裸 react 外部引用"
+        )
+        assert "./vendor/" not in pkg_text, "npm 包入口引用了 ./vendor/（bundler 会打进双 React）"
         vendor_prefix = "/designer/dist-lib/vendor/"
         vendor_names = [n for n in names if vendor_prefix in n]
         assert len(vendor_names) >= 6, (

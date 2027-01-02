@@ -138,18 +138,15 @@ export function createHttpDesignerAdapter(opts: HttpAdapterOptions): DesignerAda
       )
     },
 
-    /** 发布：服务端草稿通道（saveDraft 落 .drafts → publish 消费草稿文件）。
-     *  批 2 起改走 /publish 可选 body spec 直发（不碰 .drafts）。 */
+    /** 发布：当前内存 spec 直发（POST /publish body {spec}，不读也不写 .drafts）。
+     *  持久化目标与副作用由宿主 adapter 契约自行声明；本默认 HTTP 实现对应设计器 `/publish` body 直发分支。 */
     async publish(spec: Spec, publishOpts?: PublishOptions) {
       const code = spec.code
-      await req<{ code: string; version: number; status: string }>(
-        `/api/definitions/${encodeURIComponent(code)}`,
-        { method: 'PUT', body: JSON.stringify(spec) },
-      )
       const actor = publishOpts?.published_by ?? opts.actor
       const actorQuery = actor ? `?published_by=${encodeURIComponent(actor)}` : ''
       return req<PublishResult>(`/api/definitions/${encodeURIComponent(code)}/publish${actorQuery}`, {
         method: 'POST',
+        body: JSON.stringify({ spec }),
       })
     },
 

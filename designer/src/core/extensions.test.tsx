@@ -53,10 +53,14 @@ function dpExtension(): PropertySectionExtension {
 }
 
 describe('extensions 归一化', () => {
-  it('数组形式重复 id 直接抛错；Record 键即 id', () => {
+  it('数组重复 id 抛错；Record 键与 id 不一致抛错、一致或缺省则归一为键', () => {
     expect(() => normalizeExtensions([dpExtension(), dpExtension()])).toThrowError(/重复/)
-    const record = { 'acme.data-permission': { ...dpExtension(), id: 'another' } }
-    expect(normalizeExtensions(record)[0]?.id).toBe('acme.data-permission')
+    const mismatched = { 'acme.data-permission': { ...dpExtension(), id: 'another' } }
+    expect(() => normalizeExtensions(mismatched)).toThrowError(/不一致/)
+    const noId = {
+      'acme.data-permission': { title: '数据权限', component: DataPermissionPanel } as PropertySectionExtension,
+    }
+    expect(normalizeExtensions(noId)[0]?.id).toBe('acme.data-permission')
   })
 })
 

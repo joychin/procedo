@@ -7,10 +7,15 @@
 > 以下汇总 `v0.6.0`（tag commit `5315252`，版本提交 `77859c6` 打在 tag 内）之后合入 `main` 的改动（`git log v0.6.0..HEAD` 共 21 个提交）。
 > 条目按**最终合并后的净效果**描述：中间批曾短暂加入、随后又被后续修正撤掉的实现（如表单字段写回流程的 `SyncFlowButton` / `flowSync.ts`）明确标出已移除，避免误导。此段所有改动均未发布，`API_VERSION="3.0"`、`procedo.api` 公开面 **107** 符号、Alembic 单 head `0013_instance_independent`（15 张 `wf_*` 表）均未变（模型/表单数据一律存 JSON 文件目录，不进运行时库）。
 
+- **designer 框架化批 4b 与批 4a 后复核修复（2027-01-02，均在 `designer-framework` 分支待合并）**：
+  - **管理样例与 Agent 协同示例落地**：新增 `<DefinitionManagerShell />` / `mountDefinitionManager`（默认 `readonly` 安全只读兜底，左侧清单区分 `/api/definitions` 与 `/api/files`；版本历史/线上 diff/版本判定/隔离模拟复用同一 `FlowEditorCore`）；新增 `<AgentCollabPanel />` / `mountAgentCollabPanel` 与零 React 依赖纯函数状态机 `createAgentSession` 等，以及 Python 宿主会话参考 `examples/web/agent_session.py`（`AgentDraftSession` 记录最近 50 版底稿快照、过期候选默认抛 `StaleCandidateError`；`deploy_confirmed` 强制 `confirm=True` + 非空 `published_by` 走同一 `deploy` 管线）。`examples/web` 在指定 `designer_lib_dir` / `PROCEDO_DESIGNER_LIB` 时新增三个免构建便利页 `/designer-demo`、`/designer-manager`、`/designer-agent`（非 `/api` 面，`/api` 23/28 与 26/34 冻结不变）。文档与测试给出正确鉴权示范：依赖挂在承载路由的子 `FastAPI(dependencies=[...])` 上再 `mount`（挂在父应用再 mount 不会拦子应用路由）。
+  - **P0 修复（本地 npm 包双 React）**：本地包 `exports["."]` 改指新构建的 `procedo-designer.pkg.es.js`（裸 `react`/`react-dom` external、不引用 `./vendor/`），免构建 script 标签主产物保持 `procedo-designer.es.js`（`./vendor/*.js` 相对路径）并另暴露 `./standalone` 子路径；`build:lib` 末尾串真实宿主 React `renderToString` 冒烟（`scripts/smoke-package.mjs`）与 vendor 引用白名单/裸 react 残留自检，CI `designer` job 增加 `npm run build:lib` 步骤。包名统一为 `procedo-designer`（README 误写的 `@procedo/designer` 已纠正）。
+  - **P1 修复**：前端发布链路统一改为直接发布当前内存 `spec`（`httpAdapter.publish` 单次带 body POST `/publish` 不再先 PUT 草稿；`PublishDialog` 移除必须先 `saveNow` 与 `source==='db'` 限制；顶栏发布对内存来源开放）；`spec`/`defaultSpec` 直入时补齐 `defInfo`（`source='memory'`），修复纯内存模式顶栏不渲染与 `publish()` 早退，内存预览保存不再触发浏览器下载；`fieldOverrides` 支持嵌套点路径（`timeout.action`、`deadlines[].rule` 递归透传）；`normalizeExtensions` 对 Record 键与 `id` 不一致改为显式抛错；sdist 钩子与完整性自检补 `procedo-designer.pkg.es.js` 和 `vendor/react-dom.js`、新鲜度比较覆盖全部入口产物；`tests/test_sdist_contents.py` 断言两类入口的 react 引用形态。
+
 - **designer 框架化批 4a（2027-01-02）：nodeDecorations 只读进度装饰 + SKILL 对话预览规则**：
   - 挂载参数 `nodeDecorations`（纯视觉：tone/角标/tooltip；宿主映射器产出，核心不推断业务进度，未知节点 code 安全忽略，一个节点可叠多角标）。宿主映射器示例 `examples/web/token_decorations.py`（`engine.history.tokens` → active/票数角标/暂停与挂起提示/子流程汇总到父图 call_activity——示例策略非引擎语义），回归 3 条。
   - SKILL 资产行补 designer 三形态、能力菜单加「想看着图确认/边聊边改」操作规则（读回 JSON 必须重跑挂 org 验收）、红线并入「未经用户确认不把预览稿直发生产库」与「老单照旧、新单走新流程」话术（240 行上限保持）；`test_skill_guide` 加正/负 needles（旧三模式/单向字段流/自动对账口径回流即红）；`engine-mechanics.md` 补 `properties` 快照轨道与实例配图取数纪律（252 行 ≤320、JSON 块仍 2 个）。
-  - **未包含（批 4b）**：定义管理样例壳、Agent 对话协同最小示例、根 README 定位段（对应功能落地时同批更新，不提前教未实现形态）。
+  - 批 4a 当时未包含的定义管理样例壳、Agent 对话协同最小示例与根 README 定位段，已在上方「批 4b 与批 4a 后复核修复」条目补齐。
 
 - **designer 框架化批 3（2027-01-02）：打包产物正式化 + 本地包元数据 + 实例级扩展点**：
   - `dist-lib` 产物从 2 文件扩为 **9 文件**（主 ES 包 + CSS + 单一自包含 `procedo-designer.es.d.ts` + `vendor/` 下 6 个 React 运行时分块）：react/react-dom/jsx-runtime 外置并经 rollup `output.paths` 重写为 `./vendor/*.js` 相对路径——**只读嵌入零 import map、旧挂载 HTML 兼容**；宿主写扩展组件时经 import map 把裸名 react 映射到同一 URL 即共享同一 React 实例。vendor 构建自检两道：chunk 相对引用可解析 + 主产物对 vendor 的具名导入全覆盖（实测抓过 `useSyncExternalStore` / `unstable_batchedUpdates` 漏导出）。

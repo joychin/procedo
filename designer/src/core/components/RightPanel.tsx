@@ -495,7 +495,7 @@ function IssuesTab() {
           </span>
         </button>
       ))}
-      {issues.length === 0 && <div className="empty-sub">修改任意配置后会自动重新校验(引擎侧 repository.validate)。</div>}
+      {issues.length === 0 && <div className="empty-sub">修改任意配置后会经当前校验通道自动重新校验（可在 adapter.validate 扩展自定义规则）。</div>}
     </div>
   )
 }

@@ -84,6 +84,32 @@ for (const [spec, file] of Object.entries(specToVendor)) {
     throw new Error(`vendor/${file} 缺少主产物需要的导出: ${missing.join(', ')}（补进 vendor-src/${file} 的显式具名导出）`)
   }
 }
+
+// 自检 3：主产物所有 ./vendor/*.js 引用必须落在四个入口白名单内，且不得残留裸 react 引用
+// （批 4a 复核加固：output.paths 未覆盖的新 react 子路径会导致浏览器裸标识符解析失败）
+const allowedVendorSpecifiers = new Set(Object.values(specToVendor).map((f) => `./vendor/${f}`))
+for (const m of esMain.matchAll(/(?:from|import)\s*['"]([^'"]+)['"]/g)) {
+  const spec = m[1]
+  if (spec.startsWith('./vendor/') && !allowedVendorSpecifiers.has(spec)) {
+    throw new Error(`主产物引用了未白名单的 vendor 路径：${spec}（检查 vite.lib.config.ts output.paths）`)
+  }
+  if (/^react(?:-dom)?(?:\/|$)/.test(spec)) {
+    throw new Error(`免构建主产物残留裸 react 说明符：${spec}（浏览器无 import map 会解析失败）`)
+  }
+}
+
+// 自检 4：本地 npm 包 bundler 入口必须保留裸 react 外部引用，且不得引用 ./vendor/
+// （否则宿主 React 渲染器调 vendor React hooks → 双 React Invalid hook call，批 4a 复核 P0）
+const pkgPath = join(designerDir, 'dist-lib', 'procedo-designer.pkg.es.js')
+const pkgMain = readFileSync(pkgPath, 'utf-8')
+const pkgSpecs = [...pkgMain.matchAll(/(?:from|import)\s*['"]([^'"]+)['"]/g)].map((m) => m[1])
+if (!pkgSpecs.some((s) => s === 'react' || s.startsWith('react/'))) {
+  throw new Error('本地包入口缺少裸 react 外部引用（检查 vite.pkg.config.ts external）')
+}
+if (pkgSpecs.some((s) => s.startsWith('./vendor/'))) {
+  throw new Error('本地包入口不应引用 ./vendor/（bundler 会打进第二份 React）')
+}
+console.log('本地包入口 bare react 外置自检通过')
 console.log('vendor 导出面与主产物导入核对通过')
 
 console.log('vendor 构建完成 → dist-lib/vendor/')

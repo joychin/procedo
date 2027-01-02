@@ -17,22 +17,31 @@ import type {
   PropertySectionExtension,
 } from './contract'
 
-/** 归一化扩展清单（数组或 Record 皆可），重复/不一致 id 直接抛错。 */
+/** 归一化扩展清单（数组或 Record 皆可），重复 id 或 Record 键与 id 不一致直接抛错。 */
 export function normalizeExtensions(
   input: PropertySectionExtension[] | Record<string, PropertySectionExtension> | undefined,
 ): PropertySectionExtension[] {
   if (!input) return []
-  const list = Array.isArray(input) ? input : Object.entries(input).map(([key, ext]) => ({ ...ext, id: key }))
-  const seen = new Map<string, string>()
+  const list: PropertySectionExtension[] = Array.isArray(input)
+    ? input
+    : Object.entries(input).map(([key, ext]) => {
+        if (!ext || typeof ext !== 'object' || Array.isArray(ext)) {
+          throw new Error(`extensions['${key}'] 必须是扩展配置对象`)
+        }
+        if (ext.id !== undefined && ext.id !== key) {
+          throw new Error(`extensions Record 键 '${key}' 与扩展 id '${ext.id}' 不一致（请统一或删掉对象里的 id）`)
+        }
+        return { ...ext, id: key }
+      })
+  const seen = new Set<string>()
   for (const ext of list) {
-    if (Array.isArray(ext)) {
+    if (!ext || typeof ext !== 'object' || Array.isArray(ext)) {
       throw new Error('extensions 须为 PropertySectionExtension 数组或 Record<string, PropertySectionExtension>')
     }
-    const prev = seen.get(ext.id)
-    if (prev !== undefined && prev !== 'record-key') {
+    if (seen.has(ext.id)) {
       throw new Error(`extensions id 重复：'${ext.id}'（每个扩展须唯一 id，建议带业务命名空间如 'acme.data-permission'）`)
     }
-    seen.set(ext.id, Array.isArray(input) ? 'array' : 'record-key')
+    seen.add(ext.id)
   }
   return list
 }

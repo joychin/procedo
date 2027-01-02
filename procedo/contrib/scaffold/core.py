@@ -230,7 +230,7 @@ def create_project(
             " vendor/react.js 即共享同一 React 实例）；改 UI/写扩展走源码 npm install && "
             "npm run build:lib。模板 app/procedo_designer.py 的 mount_designer 已备好"
             "子应用/只读页面接线——把 dist-lib 目录设 PROCEDO_DESIGNER_LIB 并挂上设计器"
-            "后端即启用。详见 designer/README.md「嵌入与分发」。"
+            "后端即启用。详见 designer/README.md「前端嵌入包」小节。"
         )
 
     write_lock(target_path, lock)

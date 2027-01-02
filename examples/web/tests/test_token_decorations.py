@@ -78,7 +78,10 @@ def test_completed_instance_has_no_decorations() -> None:
 
 
 def test_paused_instance_marks_active_nodes() -> None:
-    """暂停实例：未完结节点仍 active 且带「已暂停」提示（挂起=故障态走 danger，此处验证 paused 文案）。"""
+    """暂停实例：未完结节点仍 active 且带「已暂停」提示。
+
+    挂起=故障态走 danger，此处验证 paused 文案。
+    """
     from procedo.api import load_definition
 
     engine = _engine()

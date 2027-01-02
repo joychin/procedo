@@ -10,3 +10,11 @@ export {
   mergeCapabilities,
 } from './contract'
 export { createMemoryDesignerAdapter } from '../FlowEditor'
+export {
+  createAgentSession,
+  submitAgentCandidate,
+  applyCanvasEdit,
+  evaluateCandidate,
+  adoptCandidate,
+  discardCandidate,
+} from './agentSession'

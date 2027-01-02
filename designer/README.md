@@ -1,6 +1,9 @@
-# procedo Designer（模型 / 流程 / 表单三模式设计器）
+# procedo Designer（可嵌入流程编辑器核心 + 独立管理台外壳）
 
-React + TypeScript + Vite 写的设计界面，一个页面里按顺序排三个模式：**模型设计 ｜ 流程设计 ｜ 表单设计**。
+designer 定位是**引擎 + 框架下的可嵌入流程编辑器框架**（可拷改、可经本地 npm 包引入、可 script 标签免构建挂载）：
+核心组件 `<FlowEditor />` / `mountProcedoDesigner` 承载流程编辑（节点/连线/条件/属性面板/扩展点/模拟与发布确认），宿主可注入自己的 `adapter`、`capabilities`（平铺技术开关，不做角色预设）、`extensions`、`fieldOverrides` 与 `nodeDecorations`；独立 dev 启动页只是这套核心上的参考外壳（含**模型设计 ｜ 流程设计 ｜ 表单设计**三种模式）。
+
+React + TypeScript + Vite 写的独立外壳里，一个页面按顺序排三个模式：**模型设计 ｜ 流程设计 ｜ 表单设计**（宿主嵌入 `<FlowEditor />` 时用的是其中的流程编辑器核心，不绑模型页/表单页/会话）。
 
 - **模型设计**：先定义「业务对象有哪些字段」（比如请假单的 `days` 数值、`reason` 文本），字段编码、名称、类型、默认值、必填规则都记在模型里，外加 4 个不可删的系统字段（`isSystem`）。流程和表单都挂在这个模型上。
 - **流程设计**（React Flow 画布）：画流程节点和连线、配条件公式、配表单绑定、看校验结果、做路由预演 / 整图模拟 / 场景回归。它定位是「让人和 AI 都能看懂并检查流程、能改图也能改 JSON 的地方」。
@@ -32,7 +35,7 @@ npm run dev        # 打开 http://localhost:5173（vite 只监听 ::1，用 loc
 ```bash
 npm run test        # vitest 单元测试（jsdom 环境，覆盖 src/ 下所有 *.test.ts/tsx）
 npm run build       # tsc 类型检查 + vite 应用打包
-npm run build:lib   # 构建可嵌入产物到 dist-lib/（主 ES 包 + CSS + 单一自包含 .es.d.ts + vendor/ React 分块，共 9 文件）
+npm run build:lib   # 构建可嵌入产物到 dist-lib/（免构建主 ES 包 + 本地包 pkg ES 入口 + CSS + 单一自包含 .es.d.ts + vendor/，末尾自动跑 vendor 引用自检与宿主 React 冒烟）
 ```
 
 `dist-lib/` 不进 git；打 sdist 时仓库的 `hatch_sdist_hook` 会现场执行 `build:lib` 把产物塞进 sdist（守卫测试 `tests/test_sdist_contents.py`）。宿主在线取用 `dist-lib` 或从源码 `npm run build:lib` 构建均可。
@@ -151,7 +154,7 @@ PROCEDO_CORS_ORIGINS=http://localhost:5173 \
 | GET | `/api/definitions` | 定义汇总（合并草稿 `.drafts/` 与已发布版本） | 始终 |
 | GET | `/api/definitions/{code}` | 定义详情（含草稿 Spec；`?source=published` 取已发布版本） | 始终 |
 | PUT | `/api/definitions/{code}` | 保存草稿到 `.drafts/<code>.json` 文件 | 始终 |
-| POST | `/api/definitions/{code}/publish` | 发布到设计器会话库（校验失败 422 + issues） | 始终 |
+| POST | `/api/definitions/{code}/publish` | 发布到设计器会话库（校验失败 422 + issues）；可选 body `{"spec": ...}` 直发当前 spec 不落 `.drafts`，无 body 发草稿 | 始终 |
 | POST | `/api/definitions/{code}/verdict` | 版本号/破坏性判定预演（只判定不落库） | 始终 |
 | POST | `/api/validate` | 设计时校验；`?deploy=true` 追加部署期规则预演 | 始终 |
 | POST | `/api/dry-run` | 路由预演（给定样例变量跑一遍条件走向；wait 节点可假设消息到达或超时） | 始终 |
@@ -175,17 +178,20 @@ PROCEDO_CORS_ORIGINS=http://localhost:5173 \
 
 ## 七、前端嵌入包（`dist-lib`）与子应用挂载
 
-产物清单（批 3 起实测 9 文件；构建自检保证 vendor 分块引用完整与导出面覆盖）：
+产物清单（`npm run build:lib` 构建自检 + 宿主 React 渲染冒烟通过；hash chunk 文件名随依赖变化，不写死文件数）：
 
-- `procedo-designer.es.js`（ES 模块主产物，文件名不变——旧挂载 HTML 兼容；react 系已重写为 `./vendor/*.js` 相对路径）
-- `procedo-designer.css`
+- `procedo-designer.es.js`（**免构建 script 标签主产物**，文件名不变；react 系已重写为 `./vendor/*.js` 相对路径）
+- `procedo-designer.pkg.es.js`（**本地 npm 包 bundler 入口**：`react` / `react-dom` 保留裸外部引用，不引用 `./vendor/`，由 bundler 与宿主共用同一份 React）
+- `procedo-designer.css`（两个入口共用的样式文件）
 - `procedo-designer.es.d.ts`（单一自包含声明文件，从 `src/public-api.ts` 生成；外部仅引用 react 类型）
 - `vendor/`（React 运行时分块：`react.js` / `jsx-runtime.js` / `react-dom.js` / `react-dom-client.js` + 共享 chunk——react 与 jsx-runtime 共享同一内部模块，杜绝双 React）
 
-**两条消费路径**：
+**两条消费路径（产物入口不同，切勿混用）**：
 
-1. **免 Node 构建（推荐给静态页/任意后端）**：把 `dist-lib/` 目录**整体**拷进宿主静态目录。只读嵌入**零 import map**——`<script type="module"> import { mountProcedoDesigner } from '/designer-lib/procedo-designer.es.js'` 直开即可。
-2. **React/TS 本地包（推荐给要写扩展组件的宿主）**：`npm install ./designer`（或 `file:` / workspace）——`exports`/`types`/`peerDependencies`（react + react-dom 外置）已齐；类型入口 `procedo-designer.es.d.ts`。当前不发布公共 npm registry，是否首发另立项拍板。
+1. **免 Node 构建（推荐给静态页/任意后端）**：把 `dist-lib/` 目录**整体**拷进宿主静态目录（`vendor/` 必须一起拷，HTML 或静态挂载目录须能访问 `./vendor/*.js`）。只读嵌入**零 import map**——`<script type="module"> import { mountProcedoDesigner } from '/designer-lib/procedo-designer.es.js'` 直开即可。
+2. **React/TS 本地包（推荐给要写扩展组件的 React 宿主）**：`npm install ./designer`（或 `file:` / workspace，包名 `procedo-designer`）——默认入口 `procedo-designer` 解析到 `procedo-designer.pkg.es.js`（裸 react external，**不是** script 标签那份 `./vendor` 产物），`import { FlowEditor } from 'procedo-designer'` 并 `import 'procedo-designer/style.css'`；只读 script 产物也可显式从 `procedo-designer/standalone` 引入。类型入口 `procedo-designer.es.d.ts`。当前不发布公共 npm registry，是否首发另立项拍板。
+
+包入口与免构建主产物共同提供下列组件/挂载函数（TS 类型见 `.es.d.ts`）：流程编辑器 `<FlowEditor />` / `mountProcedoDesigner`；定义管理样例壳 `<DefinitionManagerShell />` / `mountDefinitionManager`；Agent 对话协同面板 `<AgentCollabPanel />` / `mountAgentCollabPanel` 与纯函数状态机 `createAgentSession` / `submitAgentCandidate` / `applyCanvasEdit` / `evaluateCandidate` / `adoptCandidate` / `discardCandidate`；候选结构对比 `diffSpecs` 与能力表辅助函数。
 
 **宿主写扩展组件时共享同一 React**：页面加 import map 把裸名映射到 vendor（最终 URL 与主产物相对路径解析一致即同一模块记录，天然无双 React）：
 
@@ -229,14 +235,15 @@ mountProcedoDesigner('#app', {
   apiBase: '/designer', mode: 'edit',
   extensions: [{ id: 'acme.data-permission', title: '数据权限',
                  nodeKinds: ['user_task'], component: DataPermissionPanel }],
-  fieldOverrides: { /* 覆盖内置字段控件，键与 SchemaForm 字段路径一致 */ },
+  fieldOverrides: { /* 覆盖内置字段控件：键为字段路径（顶层如 'reject_target'，嵌套点路径如 'timeout.action'、数组项 'deadlines[].rule'）*/ },
 })
 ```
 
 - 扩展以组件类型声明（核心按 `key = "${id}:${node.code}"` 渲染，独立 hooks 边界、切节点不残留状态）；`nodeKinds` / `when` 过滤可见性，`placement: 'beforeBuiltin'` 插到内置表单之前（缺省之后）。
 - `updateProperties(patch)` 对节点 `properties` 做一层浅合并（值严格为 `undefined` 删键），一条撤销记录可回；`updateNode(patch)` 改节点其余字段。约定一个扩展只拥有 `properties` 下一个命名空间子键。
 - **双轨存储**：写 `node.properties.*` 属版本快照轨道（随新版本只对新实例生效）；要立即作用于在跑任务的配置（如数据权限策略）应写宿主自己的外部策略接口（扩展组件经闭包捕获宿主 client 自行读写），核心只提供面板容器。
-- `id` 重复直接抛错（数组形式）；`fieldOverrides` 同字段名覆盖内置（内置有 `process_code` / `reject_target` 下拉）。扩展的自定义校验在自己的 `adapter.validate` 包装里返回 `ValidateIssue[]` 即并入现有校验 UI。
+- `id` 重复直接抛错；Record 形式键与 `id` 同时给出且不一致也直接抛错（不允许静默覆盖）。`fieldOverrides` 按键覆盖内置控件（顶层 `process_code` / `reject_target` 等，以及 `basePath` 下嵌套点路径字段），支持到对象子表单与数组项子表单层级。
+- 扩展的自定义校验在自己的 `adapter.validate` 包装里返回 `ValidateIssue[]` 即并入现有校验 UI（`level: 'error'` 会阻断发布确认按钮）。
 
 ### 最简嵌入
 
@@ -259,12 +266,78 @@ mountProcedoDesigner('#app', {
   - `capabilities`：平铺技术开关逐项覆盖（`editTopology` / `editNodeProperties` / `editEdgeConditions` / `editVariables` / `editFlowSettings` / `editRawJson` / `saveDraft` / `publish` / `simulate` / `viewVersions` / `viewDiff`）；`paletteKinds` 只过滤调色板展示的节点 kind。能力表只管 UI，真实安全由宿主后端保证。
   - `extensions`：实例级节点面板扩展（组件类型声明，详见上方「实例级扩展点」）；`fieldOverrides`：SchemaForm 字段控件覆盖（同字段名覆盖内置）。
   - `DesignerHandle`：`getSpec() / setSpec(next) / focusNode(code) / unmount()`——`setSpec` 是外部整份替换（重置撤销基线、不回吐）。
-  - React 宿主可直接用组件形态：`import { FlowEditor } from '@procedo/designer'`（props 同上，另可传 `shell` 注入节点面板扩展/流程面板扩展/键盘门卫）。
+  - React 宿主可直接用组件形态：`import { FlowEditor } from 'procedo-designer'`（默认入口保留裸 react 外部引用，与宿主共用同一份 React；样式 `import 'procedo-designer/style.css'`）。props 同上，另可传 `shell` 注入节点面板扩展/流程面板扩展/键盘门卫。挂载后 `defaultSpec` / `spec` 直入会自动补齐 `memory` 来源的编辑器元信息（顶栏/校验/导出/发布均可用）；受控 `onSpecChange` 把每次画布改动吐给宿主，内存预览态保存按钮只提示已同步，不触发浏览器下载文件。发布确认直接把当前内存 `spec` 发给 `adapter.publish(spec)`，不再强制先存草稿。
   - **安全提醒**：`readonly` 只是把界面上的编辑按钮藏起来，**后端 `/api` 写接口本身不做登录和权限校验**。嵌入生产后台时请把设计器 API 放在需要权限的内网/网关后面，或在网关层拦截非只读请求。
 - 一键挂载「子应用 + 静态产物 + 只读看图页」：脚手架模板 `app/procedo_designer.py`（与 `examples/todo_center/procedo_designer.py` 逐字节一致）提供了 `mount_designer(app, engine, ...)`，挂好后可通过 `/designer-view?code=<流程编码>` 打开只读流程图，待办中心详情页在 `BOOT.designer` 就位时会自动显示「查看流程图 ↗」入口。
 - 本地直接预览嵌入页：启动后端时设 `PROCEDO_DESIGNER_LIB=./designer/dist-lib`（或 `create_app(..., designer_lib_dir=...)`），`examples/web` 会把该目录挂到 `/designer-lib` 并提供一个演示页 `/designer-demo?code=...`（不设置就不会自动猜仓库路径）。
 
-## 八、目录结构速览
+## 八、三种典型接入场景（对应定位拍板）
+
+designer 首先是**给引擎 + 框架宿主拿去嵌入的流程编辑器框架**，独立 dev 页的模型/流程/表单三模式外壳只是参考外壳之一。三种已落地的典型用法：
+
+### 场景 1：只读看图（实例详情 / 审计页）
+
+- 页面嵌只读流程图：`mountProcedoDesigner(el, { apiBase: '/designer', mode: 'readonly', definitionCode })`（脚手架 `mount_designer` 已备好 `/designer-view`）。
+- 配在跑实例的进度高亮：用实例发起时钉住的版本或 `definition_snapshot` 取图纸，再传 `nodeDecorations`（映射器参考 `examples/web/token_decorations.py`）；**不要拿最新发布版冒充在跑实例的图纸**。
+
+### 场景 2：定义管理样例（管理员维护流程草稿与定义）
+
+组件直接复用 `<FlowEditor />` 核心，左侧是流程清单（数据库草稿/已发布定义 `/api/definitions` 与目录 JSON 文件 `/api/files` 严格分开显示），支持新建、打开、校验、与线上版本 diff、版本判定预演、版本历史预览/复制回画布、预演/隔离模拟（对话框可填真实组织里的 `start_user`）、发布确认与导出 JSON。
+
+```tsx
+// React 宿主（npm install ./designer 或 file: 本地包）
+import { DefinitionManagerShell } from 'procedo-designer'
+import 'procedo-designer/style.css'
+
+<DefinitionManagerShell apiBase="/designer" mode="edit" height={720} />
+```
+
+```js
+// 免 React 构建页面（script 标签 + 整体拷贝 dist-lib 含 vendor/）
+import { mountDefinitionManager } from '/designer-lib/procedo-designer.es.js'
+const handle = mountDefinitionManager('#admin', { apiBase: '/designer', mode: 'edit' })
+```
+
+- **默认安全只读兜底**：不传 `mode`（或传 `'readonly'`）时写类能力（编辑拓扑/属性/变量/JSON、保存、发布、模拟）全部关闭，只开放查看、版本列表与线上 diff 查看；也可传 `capabilities` 逐项平铺覆盖（没有 admin/developer 角色预设）。开启编辑用 `mode="edit"` 或逐项 `capabilities={{ editTopology: true, ... }}`。
+- **默认受控边界**：编辑器里点「发布」弹确认框后**直接把当前内存 `spec`** 交给 `adapter.publish(spec)`（HTTP 下即 `POST /api/definitions/{code}/publish` body `{spec}`），不再强制先落 `.drafts`；文件来源（`source === 'file'`）不显示「发布」按钮（文件进生产走你们 CI/CD 的 `procedo deploy`）。
+- **真安全在后端，不在前端开关**：`capabilities` 只控制界面按钮与前端 store 守卫，后端 `/api` 本身不做登录鉴权。生产挂载**必须**把鉴权依赖挂在承载设计器路由的那个子 `FastAPI` 上：
+
+```python
+from fastapi import Depends, FastAPI, Header, HTTPException
+from examples.web.app import register_designer_routes
+
+
+def require_admin(x_actor: str | None = Header(default=None)) -> str:
+    if x_actor != "u_admin":  # 换成宿主真实登录态/角色校验
+        raise HTTPException(status_code=403, detail="需要流程管理员权限")
+    return x_actor
+
+
+sub = FastAPI(dependencies=[Depends(require_admin)])  # 挂在这个承载路由的子应用实例上
+register_designer_routes(sub, engine, drafts_dir="./.drafts")
+app.mount("/designer", sub)
+```
+
+> **常见坑**：在**父** `FastAPI(dependencies=[...])` 上挂依赖、再 `app.mount('/designer', 子应用)` 不会保护子应用路由（Starlette Mount 不走父路由器依赖），照那样写会裸奔。请按上例挂在 `sub` 上；前端 `apiBase` 传 `'/designer'`（`/api` 之前的前缀）。
+> 在 `examples/web` 的 `create_app` 里设了 `PROCEDO_DESIGNER_LIB`（或 `designer_lib_dir`）时，可直接打开 `/designer-manager`（加 `?mode=readonly` 预览只读兜底）看效果。
+
+### 场景 3：Agent 对话协同（边聊边看图确认、改完再验收）
+
+宿主对话层持有权威 `{ spec, seq }`，Agent 输出完整流程 JSON 作为候选提交；面板先 `diffSpecs` 展示差异，人决定采用或放弃；生成候选期间画布被手改（`seq` 前进）时，候选自动判过期并**拒绝盲盖**，只有人明确勾选确认后才允许强制覆盖；发布对象是**当前权威稿**而非未采用候选，且需勾选确认（话术：「已经在办的老单子照旧办完，新提的单走新流程」），也可导出 JSON 走 CI/CD。
+
+```tsx
+import { AgentCollabPanel } from 'procedo-designer'
+import 'procedo-designer/style.css'
+
+<AgentCollabPanel initialSpec={starterSpec} apiBase="/designer" publishedBy="u_admin" />
+```
+
+- **纯函数自己组装对话壳**：`createAgentSession` / `submitAgentCandidate` / `applyCanvasEdit` / `evaluateCandidate` / `adoptCandidate` / `discardCandidate` 都是零 React 依赖的纯函数，配合 `<FlowEditor spec={s.spec} onSpecChange={(next) => setS(applyCanvasEdit(s, next))} />` 即可接入你们自己的对话 UI（回调生成时把发起时的 seq 传进候选逻辑核对）。Python 宿主侧同构实现见 `examples/web/agent_session.py` 的 `AgentDraftSession` 与 `deploy_confirmed`。
+- **三条边界不变**：预览/采用只改内存会话，不等于已发布；隔离模拟默认走独立模拟会话引擎（不污染业务库，发起人填真实组织存在的 `start_user` 以免组织函数找不到人误判）；最终发布仍走与 `procedo deploy` 相同的校验与版本判定管线。确认图形预览后，流程若用组织函数，验收仍按 SKILL 挂 `org` 的引擎重跑 `run_scenario`。
+- **窄栏布局适配**：面板外层自带 `procedo-designer procedo-agent-collab` 复合类（仍满足全容器 `.procedo-designer` 作用域铁律）——左会话栏（380px）旁同时挂完整编辑器调色板+属性栏会挤压画布，因此该示例布局默认隐藏内部拖拽调色板、右属性栏收窄到 276px，画布 `min-width: 120px` 兜底；需要完整调色板或自定义双栏比例时，用上面的纯函数自己组合 `<FlowEditor />`。
+- 在 `examples/web` 的 `create_app` 下配置 `PROCEDO_DESIGNER_LIB` 后可直接打开 `/designer-agent` 体验完整交互。
+
+## 九、目录结构速览
 
 ```
 designer/
@@ -278,9 +351,12 @@ designer/
     ├── FormMode.tsx            # 表单模式页面（表单列表、所属模型、挂载表单设计器）
     ├── core/                   # 流程编辑器核心（拍板 1/2）：editorStore.ts 实例级 store 工厂 + EditorProvider
     │                           # 上下文 + contract.ts 公开契约（Adapter/Capabilities/扩展点）+ httpAdapter.ts +
-    │                           # extensions.ts（propertySections/fieldOverrides 装配）+ public-api.ts 公开类型入口 +
+    │                           # extensions.ts（propertySections/fieldOverrides 装配）+ agentSession.ts（seq 会话状态机）+
+    │                           # public-api.ts 公开类型入口 +
     │                           # FlowEditorCore.tsx + components/（画布、节点、右侧 SchemaForm、发布/预演/场景弹窗）
     ├── FlowEditor.tsx          # 公开 React 组件（受控/非受控 spec + DesignerHandle）
+    ├── pkg-entry.ts            # 本地 npm 包 bundler 入口（vite.pkg.config.ts 构建，裸 react external）
+    ├── shells/                 # 定义管理样例壳 DefinitionManagerShell + Agent 对话协同面板 AgentCollabPanel
     ├── vendor-src/             # React 运行时 vendor 包装入口（显式具名导出；scripts/build-vendor.mjs 消费）
     ├── scripts/                # build-vendor.mjs（esbuild splitting + 导出面自检）
     ├── tsconfig.dts.json       # d.ts 生成专用最小工程（只进 public-api.ts 的图）

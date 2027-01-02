@@ -138,9 +138,11 @@ def test_publish_body_spec_records_published_by(tmp_path: Path) -> None:
         json={
             "spec": {
                 **SPEC,
-                "nodes": SPEC["nodes"][:1]
-                + [dict(SPEC["nodes"][1], name="审批二")]
-                + SPEC["nodes"][2:],
+                "nodes": [
+                    *SPEC["nodes"][:1],
+                    dict(SPEC["nodes"][1], name="审批二"),
+                    *SPEC["nodes"][2:],
+                ],
             }
         },
     )

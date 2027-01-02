@@ -3,19 +3,21 @@
  *  「[object Object]」,既看不懂也改不了 —— 多级超时(deadlines)因此在界面上不可配置。 */
 
 import type { JSONSchema } from '../../types'
+import type { FieldOverride } from '../contract'
 import { SchemaForm } from './SchemaForm'
 
 type Props = {
   itemsSchema: JSONSchema
   defs: Record<string, JSONSchema>
   labels?: Record<string, string>
+  overrides?: Record<string, FieldOverride>
   /** 条目内字段的前缀(如 deadlines[].after_minutes),供路径标签解析 */
   basePath?: string
   value: Record<string, unknown>[]
   onChange: (next: Record<string, unknown>[]) => void
 }
 
-export function ObjectArrayField({ itemsSchema, defs, labels, basePath = '', value, onChange }: Props) {
+export function ObjectArrayField({ itemsSchema, defs, labels, overrides, basePath = '', value, onChange }: Props) {
   const setItem = (index: number, next: Record<string, unknown>) => {
     onChange(value.map((item, i) => (i === index ? next : item)))
   }
@@ -42,6 +44,7 @@ export function ObjectArrayField({ itemsSchema, defs, labels, basePath = '', val
             schema={itemsSchema}
             defs={defs}
             labels={labels}
+            overrides={overrides}
             basePath={basePath}
             value={item}
             onChange={(next) => setItem(i, next)}

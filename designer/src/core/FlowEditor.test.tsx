@@ -41,6 +41,7 @@ describe('FlowEditor 挂载契约', () => {
 
     // 核心壳与三件套（画布内容 RF 在 jsdom 下测量为 0 但节点 DOM 仍在）
     expect(document.querySelector('.procedo-designer.designer')).toBeTruthy()
+    expect(document.querySelector('.topbar')).toBeTruthy() // defaultSpec 直入也有顶栏（批 4a 复核修复 defInfo 补齐）
     expect(document.querySelector('.palette')).toBeTruthy() // 编辑态有调色板
     expect(document.querySelector('.right-panel')).toBeTruthy() // 编辑态有右栏
 

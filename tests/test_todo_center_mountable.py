@@ -323,6 +323,8 @@ def test_example_mounts_designer_subapp_and_readonly_view(tmp_path: Path) -> Non
     lib.mkdir()
     (lib / "procedo-designer.es.js").write_text("// lib\n", encoding="utf-8")
     (lib / "procedo-designer.css").write_text("/* lib */\n", encoding="utf-8")
+    (lib / "vendor").mkdir(exist_ok=True)
+    (lib / "vendor" / "react.js").write_text("export default {}\n", encoding="utf-8")
     app = module.create_app(
         str(tmp_path / "tc"), engine=engine, api_prefix="/work", designer_lib_dir=str(lib)
     )
@@ -344,6 +346,8 @@ def test_example_mounts_designer_subapp_and_readonly_view(tmp_path: Path) -> Non
             assert "mode: 'readonly'" in view.text
             assert "/designer-lib/procedo-designer.es.js" in view.text
             assert client.get("/designer-lib/procedo-designer.es.js").status_code == 200
+            # output.paths 相对引用 ./vendor/*.js：/designer-lib 静态目录挂载须能服务 vendor 子路径
+            assert client.get("/designer-lib/vendor/react.js").status_code == 200
 
             # 详情返回实例绑定的定义 code——页面「查看流程图」链接的数据来源
             iid = client.post(

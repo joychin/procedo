@@ -231,16 +231,33 @@ export function createEditorStore(config: EditorStoreConfig): EditorStoreApi {
   const canEdit = (state: EditorState) => hasEditCapability(state.capabilities)
 
   const store = createStore<EditorStore>()((set, get) => {
-    /** 外部整份替换的共用实现：重置撤销栈、不 emit、按需重开校验 */
+    /** 外部整份替换的共用实现：重置撤销栈、不 emit、按需重开校验。
+     *  spec 直入模式未显式给 defInfo 时自动补齐 source='memory' 元信息（否则顶栏不渲染、发布早退）。 */
     const applyExternal = (next: Spec, opts?: { defInfo?: EditorState['defInfo'] }) => {
       const spec = ensureLayout(structuredClone(next))
+      const current = get().defInfo
+      const fallbackInfo: EditorState['defInfo'] =
+        opts?.defInfo !== undefined
+          ? opts.defInfo
+          : current
+            ? current.source === 'memory'
+              ? { ...current, code: spec.code, name: spec.name || spec.code }
+              : current
+            : {
+                code: spec.code,
+                name: spec.name || spec.code,
+                draftVersion: null,
+                publishedVersion: null,
+                source: 'memory',
+                fileName: null,
+              }
       set({
         spec,
         past: [],
         future: [],
         dirty: false,
         dryRun: null,
-        ...(opts?.defInfo !== undefined ? { defInfo: opts.defInfo } : {}),
+        defInfo: fallbackInfo,
       })
       scheduleValidate(get)
     }
@@ -289,7 +306,17 @@ export function createEditorStore(config: EditorStoreConfig): EditorStoreApi {
     return {
     ...initialState,
     ...(config.defaultSpec
-      ? { spec: ensureLayout(structuredClone(config.defaultSpec)) }
+      ? {
+          spec: ensureLayout(structuredClone(config.defaultSpec)),
+          defInfo: {
+            code: config.defaultSpec.code,
+            name: config.defaultSpec.name || config.defaultSpec.code,
+            draftVersion: null,
+            publishedVersion: null,
+            source: 'memory' as const,
+            fileName: null,
+          },
+        }
       : {}),
 
     async bootstrap() {
@@ -841,8 +868,14 @@ export function createEditorStore(config: EditorStoreConfig): EditorStoreApi {
       if (!capabilities.saveDraft) return false // 只读审计无保存路径（防快捷键绕过隐藏按钮）
       if (saveState === 'saving') return false // 在途防重（review P1-2）：Ctrl+S 绕过按钮 disabled，
       // 两次并发保存各携不同 spec，旧响应后到会把 dirty:false 写回——新改动静默丢失
-      if (defInfo.source === 'local' || defInfo.source === 'memory') {
-        // 浏览器本地/受控会话没有落盘通道：导出是唯一出口，别给「已保存」的假象
+      if (defInfo.source === 'memory') {
+        // 内存/受控预览：改动已由 onSpecChange 交给宿主，不在保存/Ctrl+S 时意外下载文件
+        set({ dirty: false })
+        get().showToast('内存预览模式：改动已同步给宿主（如需落盘请点「导出」或让宿主接保存接口）')
+        return true
+      }
+      if (defInfo.source === 'local') {
+        // 浏览器本地打开文件：保存即导出下载
         await get().exportSpec()
         set({ dirty: false })
         return true

@@ -28,14 +28,13 @@
 
 `sdist` 已做瘦身：排除 `designer/node_modules`、`designer/dist`、`designer/.vite`、`*.tsbuildinfo`、
 `__pycache__` 等构建残留，但**保留 `designer/dist-lib`**（预构建库，让不想装 Node 的宿主直接挂载）。
-当前本地 `dist-lib/` 实测共 **9 个文件**（framework 批 3 起）：`procedo-designer.es.js`（约 3.5MB ES Module
-主产物，react 系已重写为 `./vendor/*.js` 相对路径）、`procedo-designer.css`（约 290KB 样式表）、
-`procedo-designer.es.d.ts`（单一自包含声明文件，外部仅引用 react 类型）与 `vendor/` 下 6 个 React 运行时
-分块（react 与 jsx-runtime 共享内部 chunk，杜绝双 React）；体积随依赖浮动，文档不写死字节数。挂载时**目录
-整体拷走**：只读嵌入零 import map；宿主写扩展组件时加 import map 把裸名 `react` 映射到 `vendor/react.js`
+本地 `dist-lib/` 包含：`procedo-designer.es.js`（**免构建主产物**，react 系重写为 `./vendor/*.js` 相对路径）、
+`procedo-designer.pkg.es.js`（**本地 npm 包 bundler 入口**，保留裸 `react` 外部引用、不引用 `./vendor/`）、
+`procedo-designer.css`（共享样式）、`procedo-designer.es.d.ts`（单一自包含声明，外部仅引用 react 类型）与
+`vendor/`（4 个固定入口 JS `react.js` / `jsx-runtime.js` / `react-dom.js` / `react-dom-client.js` 加 hash 共享 chunk，
+数量随依赖浮动不写死）；体积同样不写死。挂载时**目录整体拷走**：只读嵌入零 import map；宿主 script 方式写扩展组件时加 import map 把裸名 `react` 映射到 `vendor/react.js`
 （同一 URL＝同一 React 实例），一页只允许一个 React 主版本。两条消费路径：免 Node 构建（整体拷 `dist-lib/`）
-或本地包 `npm install ./designer`（源码改造/写扩展；`exports`/`types`/peerDependencies 已齐，react/react-dom
-外置）
+或本地包 `npm install ./designer`（包名 `procedo-designer`；默认 `exports["."]` 走 `.pkg.es.js` 而非 script 产物，bundler 与宿主共享同一份 React）
 （具体 `<script type="module">` 与 `<link>` 引入方式见 `examples/todo_center` 或 `mount_designer` 的 `/designer-view` 页面）。
 
 ## 一、取周边资产：`procedo assets fetch`
@@ -229,6 +228,11 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.6.0             #
 - **交互设计器 `designer/`**：React Flow + Ant Design，当前有 **模型设计 | 流程设计 | 表单设计** 三种模式：
   - **模型设计是字段源头**：在模型里定义一次字段（编码/名称/类型/默认值/必填开关/字段规则），表单属于某个模型、流程挂在某个模型上（归属存在模型记录的 `flows` 数组里）。字段流向表单只有「模型 → 表单」一条；**流程定义 JSON 自洽**——流程变量在流程自己的 `variables` 里声明与编辑，挂模型只记归属，把模型字段带进流程变量要走流程设置里「从模型导入字段」的显式动作（映射规则为数值→`number`、逻辑→`boolean`、附件/子表/复选框/下拉多选→`list`、其余→`string`，系统字段不进流程变量，同名变量保留 `sample`；打开流程不再自动对账，framework 化拍板 2027-01-02）；早期中间态里的「同步回流程」按钮及 `SyncFlowButton` / `flowSync.ts` **均已删除**。
   - **表单绑定与运行时产物**：流程节点属性面板用 `FormBindingCard` 绑定表单（写进定义 `properties.form`，内核不新增表单字段类型，零改动）；表单保存/发布时用 `compileForm` 编译出运行时产物 `compiled`（`input` JSON Schema + `form_layout` v1），改模型字段的必填或默认值会在前端触发 `recompileModelForms` **级联重算该模型下所有表单并经后端表单接口落盘**。
+  - **三种典型接入形态（framework 化定位）**：
+    - **只读看图**：`mountProcedoDesigner(el, { apiBase, mode: 'readonly', definitionCode })`，或在实例详情配 `nodeDecorations`（用实例钉住的版本/`definition_snapshot` 取图纸，映射器参考 `examples/web/token_decorations.py`）。
+    - **定义管理样例**：`<DefinitionManagerShell />` / `mountDefinitionManager`（左侧清单区分数据库草稿 `/api/definitions` 与目录文件 `/api/files`；版本历史、线上 diff、版本判定、隔离模拟与发布确认复用同一 `FlowEditorCore`）。**默认 `mode='readonly'` 安全只读兜底**，开编辑传 `mode='edit'` 或逐项 `capabilities`（平铺技术开关，无角色预设）。编辑器内发布确认直接 `adapter.publish(当前内存 spec)`（HTTP body `{spec}` 直发，不强制先落 `.drafts`）；文件来源（`source==='file'`）不提供「发布」按钮，进生产走 CI/CD `procedo deploy`。
+    - **Agent 对话协同**：`<AgentCollabPanel />` / `mountAgentCollabPanel`（TS 纯函数 `createAgentSession` 等）或 Python 宿主侧 `examples/web/agent_session.py`（`AgentDraftSession` / `deploy_confirmed`）。权威 `spec + seq` 在宿主会话；Agent 交完整候选 JSON（带 `base_seq`），采用前 `diffSpecs` 展示差异；生成期间画布手改推进 `seq` 会使候选变 `stale` 并拒绝盲盖，只有人显式确认 `force=True` 才覆盖；发布只发当前权威稿且需显式确认与 `published_by` 归因。
+  - **鉴权必须放后端且挂对位置**：`readonly` / 默认只读只是 UI 开关。管理员写面用带 `dependencies=[Depends(require_admin)]` 的子 `FastAPI` 实例调 `register_designer_routes(sub, engine, ...)` 再 `app.mount('/designer', sub)`——**挂在父应用再 mount 不会保护子应用路由**。可运行免构建示例页（`create_app` 指定 `designer_lib_dir` / `PROCEDO_DESIGNER_LIB` 时）：`/designer-demo`（只读）、`/designer-manager`（管理样例）、`/designer-agent`（对话协同）。
   - **左侧面板开放的控件**：内置白名单 `BASIC_PALETTE_TYPES` 只放 19 种（13 种基础控件 + 6 种布局控件，见 `designer/src/form/spec/index.ts`）；`PalettePanel` 另从插件注册表合并显示 `demoPlugins` 里 **4 个示例插件**（星级评分、金额输入、标签选择、分组说明——不在白名单里但会显示；示例分组说明不绑字段）。早期导出资产里 46 种控件中还有一批只有占位壳、运行时没实现，面板已不再提供（老表单里已有的照常加载渲染）。
 
   后端 API 在 `examples/web/` 的 `register_designer_routes` / `create_designer_app`（`examples/web/app.py`）。不带 `definitions_dir` 的裸 `create_app(db_file=':memory:')` 注册 **23 个 `/api` 路径（28 个 HTTP 操作）**，覆盖：`/api/forms`（含 `/{code}` 与 `/{code}/runtime`——表单 CRUD 5 个操作 + 运行时产物接口 1 个操作，无 `compiled` 时 404 提示先保存）、`/api/models`（模型 CRUD 5 个操作）、`/api/definitions`（草稿 CRUD、发布 `publish`（带 body `spec` 直发当前内存内容不落 `.drafts`、不带 body 走草稿通道，均 `?published_by=` 归因）、版本 `versions`、对比 `diff`、判定 `verdict`、试跑 `simulate` 与剧本 `scenarios/run`（**默认走独立模拟会话引擎**，`simulated` 行不落宿主库；`simulation_engine=engine` 显式恢复直连））、`/api/validate`、`/api/dry-run`、`/api/formula/preview`、`/api/node-kinds`、`/api/catalog`、`/api/handlers`、`/api/directory/summary`、`/api/runtime`、`/api/health`。传 `definitions_dir` 时额外开磁盘模板文件路由（`/api/files`、`/api/files/{file_name}` 与 `/api/definitions/{code}/scenario`，合计 **26 个路径 / 34 个操作**）。草稿是**文件**（`DraftStore` 落 `<草稿目录>/<code>.json`），不是数据库表；详见 `designer/README.md` 与 `examples/web/README.md`。
@@ -239,7 +243,7 @@ procedo scaffold apply ./expense-app --from ./vendor/procedo-0.6.0             #
   `PROCEDO_DESIGNER_LIB` 显式指定（不再按文件位置猜仓库路径，显式给了不存在的目录会直接报错）；参考实现 `examples/todo_center` 的实例详情页带「查看流程图」入口（todo_center 的 `/api/form-model` 与实例详情接口都已消费设计器 `compiled` 表单产物；脚手架模板 `app/main.py` 只有 `/api/form-model` 接了 `compiled`，实例详情接口仍用宿主默认表单字段）。
   三种接法：
   1. **拷源码改造**（推荐要改 UI 时）：`cp -r <sdist>/designer ./designer`（不带 `node_modules`，进去 `npm ci` 后 `npm run dev` 或 `npm run build:lib`）。
-  2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js` 与 `procedo-designer.css` 2 个产物），直接拷贝静态文件或用 `mountProcedoDesigner` 挂载。
+  2. **免 Node 直接用预构建库**：sdist 内已带 `designer/dist-lib/`（含 `procedo-designer.es.js`、`procedo-designer.css`、bundler 入口 `procedo-designer.pkg.es.js`、声明 `.es.d.ts` 和 `vendor/` 目录），直接整体拷贝静态目录或用 `mountProcedoDesigner` 挂载（script 标签只引 `.es.js` 并保留 `vendor/` 相对结构；bundler/React 工程走 `npm install ./designer` 默认入口）。
   3. **脚手架登记**：`scaffold new --with designer` 只把来源写进锁文件并打印取法，后续想升级 designer 再拷新版覆盖你自己的拷贝。
 
 ## 六、共享 UI 基座（`static/pui`，E 归属）

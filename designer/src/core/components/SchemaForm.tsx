@@ -129,7 +129,7 @@ type Props = {
   defs: Record<string, JSONSchema>
   value: Record<string, unknown>
   exclude?: string[]
-  /** 按字段名覆盖默认控件(如 process_code → 定义下拉、reject_target → 节点下拉);仅顶层生效 */
+  /** 按字段路径覆盖默认控件（点路径与 labels/basePath 一致：process_code、timeout.action、deadlines[].action） */
   overrides?: Record<string, FieldOverride>
   /** 属性面板分组元数据(registry ui.form_groups);未分组字段归入「其他」组 */
   groups?: FormGroup[] | null
@@ -175,7 +175,7 @@ export function SchemaForm({ schema, defs, value, exclude = [], groups, labels, 
   const childPath = (key: string) => (basePath ? `${basePath}.${key}` : key)
 
   const renderField = (key: string, sub: JSONSchema) => {
-    const Override = basePath ? undefined : overrides?.[key]
+    const Override = overrides?.[childPath(key)]
     if (Override) {
       return (
         <div key={key} className={`field ${errors?.[key] ? 'has-error' : ''}`}>
@@ -196,6 +196,7 @@ export function SchemaForm({ schema, defs, value, exclude = [], groups, labels, 
       schema={sub}
       defs={defs}
       labels={labels}
+      overrides={overrides}
       required={required.has(key)}
       error={errors?.[key]}
       value={value[key]}
@@ -254,13 +255,14 @@ type FieldProps = {
   schema: JSONSchema
   defs: Record<string, JSONSchema>
   labels?: Record<string, string>
+  overrides?: Record<string, FieldOverride>
   required: boolean
   error?: string
   value: unknown
   onChange: (v: unknown) => void
 }
 
-function SchemaField({ path, name, schema, defs, labels, required, error, value, onChange }: FieldProps) {
+function SchemaField({ path, name, schema, defs, labels, overrides, required, error, value, onChange }: FieldProps) {
   const adapter = useEditorAdapter()
   const { schema: target, nullable } = resolve(schema, defs)
   // 下拉辅助(批 D):handler 名录/目录建议,未命中建议的字段恒空列表
@@ -293,7 +295,7 @@ function SchemaField({ path, name, schema, defs, labels, required, error, value,
     return wrap(
       enabled && typeof value === 'object' && value != null && (
         <div className="nested">
-          <SchemaForm schema={target} defs={defs} labels={labels} basePath={path} value={value as Record<string, unknown>} onChange={(v) => onChange(v)} />
+          <SchemaForm schema={target} defs={defs} labels={labels} overrides={overrides} basePath={path} value={value as Record<string, unknown>} onChange={(v) => onChange(v)} />
         </div>
       ),
       <button
@@ -315,6 +317,7 @@ function SchemaField({ path, name, schema, defs, labels, required, error, value,
           schema={target}
           defs={defs}
           labels={labels}
+          overrides={overrides}
           basePath={path}
           value={(value ?? {}) as Record<string, unknown>}
           onChange={(v) => onChange(v)}
@@ -337,6 +340,7 @@ function SchemaField({ path, name, schema, defs, labels, required, error, value,
           itemsSchema={items}
           defs={defs}
           labels={labels}
+          overrides={overrides}
           basePath={`${path}[]`}
           value={Array.isArray(value) ? (value as Record<string, unknown>[]) : []}
           onChange={onChange}

@@ -14,7 +14,17 @@ import type {
   FlowEditorProps,
   MountOptions,
 } from './core/contract'
-import type { ForwardRefExoticComponent, RefAttributes } from 'react'
+import type { ForwardRefExoticComponent, ReactElement, RefAttributes } from 'react'
+import type {
+  DefinitionManagerHandle,
+  DefinitionManagerShellProps,
+} from './shells/DefinitionManagerShell'
+import type {
+  AgentCandidate,
+  AgentSessionState,
+  CandidateEvaluation,
+} from './core/agentSession'
+import type { AgentCollabPanelProps } from './shells/AgentCollabPanel'
 import type { DraftDiffSummary } from './core/diffSpecs'
 import type { Spec } from './types'
 
@@ -25,6 +35,37 @@ declare function mountProcedoDesigner(el: HTMLElement | string, opts?: MountOpti
 
 /** React 宿主直接使用的组件形态（与 mountProcedoDesigner 同一核心与默认规则） */
 declare const FlowEditor: ForwardRefExoticComponent<FlowEditorProps & RefAttributes<DesignerHandle>>
+
+/** 定义管理样例壳：默认只读安全兜底，列表/版本/差异/预检/隔离模拟/发布确认 */
+declare function DefinitionManagerShell(props: DefinitionManagerShellProps): ReactElement
+
+/** script 标签/非 React 页面的管理样例挂载形式 */
+declare function mountDefinitionManager(
+  el: HTMLElement | string,
+  opts?: DefinitionManagerShellProps,
+): DefinitionManagerHandle
+
+/** Agent 对话协同示例面板（内置 seq 会话与候选 diff / 隔离模拟 / 显式确认发布） */
+declare function AgentCollabPanel(props: AgentCollabPanelProps): ReactElement
+
+declare function mountAgentCollabPanel(
+  el: HTMLElement | string,
+  opts: AgentCollabPanelProps,
+): { unmount(): void }
+
+declare function createAgentSession(initial: Spec, initialSeq?: number): AgentSessionState
+declare function submitAgentCandidate(
+  state: AgentSessionState,
+  candidate: Spec,
+  note?: string,
+): AgentSessionState
+declare function applyCanvasEdit(state: AgentSessionState, nextSpec: Spec): AgentSessionState
+declare function evaluateCandidate(state: AgentSessionState): CandidateEvaluation
+declare function adoptCandidate(
+  state: AgentSessionState,
+  opts?: { force?: boolean },
+): { state: AgentSessionState; adopted: boolean; reason?: string }
+declare function discardCandidate(state: AgentSessionState): AgentSessionState
 
 /** 模式配置单例（embed 用法共享；每次调用从缺省值复位） */
 declare function configureDesigner(
@@ -52,6 +93,16 @@ declare function diffSpecs(base: Spec | null, next: Spec): DraftDiffSummary
 export {
   mountProcedoDesigner,
   FlowEditor,
+  DefinitionManagerShell,
+  mountDefinitionManager,
+  AgentCollabPanel,
+  mountAgentCollabPanel,
+  createAgentSession,
+  submitAgentCandidate,
+  applyCanvasEdit,
+  evaluateCandidate,
+  adoptCandidate,
+  discardCandidate,
   configureDesigner,
   fullCapabilities,
   readonlyCapabilities,
@@ -84,6 +135,16 @@ export type {
   SpecChangeSource,
   VersionSummary,
 } from './core/contract'
+export type {
+  DefinitionManagerHandle,
+  DefinitionManagerShellProps,
+} from './shells/DefinitionManagerShell'
+export type { AgentCollabPanelProps } from './shells/AgentCollabPanel'
+export type {
+  AgentCandidate,
+  AgentSessionState,
+  CandidateEvaluation,
+} from './core/agentSession'
 export type { DraftDiffEntry, DraftDiffSummary } from './core/exports'
 export type {
   ProcessVariable,
