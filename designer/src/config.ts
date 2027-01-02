@@ -8,6 +8,10 @@
 
 export type DesignerMode = 'edit' | 'readonly'
 
+/** 表单设计（表单列表 + 画布设计器）方案未定，先隐藏全部入口；代码保留，改回 true 即可恢复。
+ *  隐藏范围：顶部模式条页签、表单模式面板、模型页里的关联表单与计数、流程节点的任务表单卡。 */
+export const FORM_DESIGN_ENABLED = false
+
 type Config = {
   /** 引擎 API 前缀 = ``/api`` 之前的那段（api.ts 各 URL 自带 /api）。
    *  同域根路径留空；挂在子路径（如宿主把设计器 API 挂在 /designer）传 '/designer'。 */

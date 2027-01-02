@@ -34,6 +34,7 @@ import type { DataItem } from './form/spec/types';
 import { dataItemTypes, getDataItemTypeMeta } from './form/spec';
 import { DataItemPropertiesModal } from './form/dataItems/DataItemPropertiesModal';
 import { api } from './api';
+import { FORM_DESIGN_ENABLED } from './config';
 import { useStore } from './store';
 
 const FIELD_CODE_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -105,7 +106,9 @@ function ModelHome({ onOpen }: { onOpen: (code: string) => void }) {
             模型
           </Typography.Title>
           <Typography.Text type="secondary">
-            模型（业务对象）是字段定义的唯一来源：表单用模型字段搭界面，流程的字段也来自模型（模型驱动）。
+            {FORM_DESIGN_ENABLED
+              ? '模型（业务对象）是字段定义的唯一来源：表单用模型字段搭界面，流程的字段也来自模型（模型驱动）。'
+              : '模型（业务对象）是字段定义的唯一来源：流程的字段来自模型（模型驱动）。'}
           </Typography.Text>
         </div>
         <Space>
@@ -121,7 +124,13 @@ function ModelHome({ onOpen }: { onOpen: (code: string) => void }) {
         pagination={false}
         locale={{
           emptyText: (
-            <Empty description="还没有模型——先建一个业务对象（比如「费用报销单」），表单和流程都从它的字段长出来" />
+            <Empty
+              description={
+                FORM_DESIGN_ENABLED
+                  ? '还没有模型——先建一个业务对象（比如「费用报销单」），表单和流程都从它的字段长出来'
+                  : '还没有模型——先建一个业务对象（比如「费用报销单」），流程的字段从它的字段长出来'
+              }
+            />
           ),
         }}
         dataSource={models}
@@ -129,7 +138,7 @@ function ModelHome({ onOpen }: { onOpen: (code: string) => void }) {
           { title: '名称', render: (_, m) => <a onClick={() => onOpen(m.code)}>{m.name || m.code}</a> },
           { title: '编码', width: 200, render: (_, m) => <Typography.Text code>{m.code}</Typography.Text> },
           { title: '字段', width: 80, render: (_, m) => m.fields.length },
-          { title: '表单', width: 80, render: (_, m) => formCount.get(m.code) ?? 0 },
+          ...(FORM_DESIGN_ENABLED ? [{ title: '表单', width: 80, render: (_: unknown, m: ModelRecord) => formCount.get(m.code) ?? 0 }] : []),
           { title: '流程', width: 80, render: (_, m) => m.flows.length },
           {
             title: '更新时间',
@@ -152,7 +161,7 @@ function ModelHome({ onOpen }: { onOpen: (code: string) => void }) {
                   modal.confirm({
                     title: `删除模型「${m.name || m.code}」`,
                     content:
-                      forms > 0
+                      FORM_DESIGN_ENABLED && forms > 0
                         ? `有 ${forms} 张表单绑定在这个模型上——删除后这些表单的字段来源会失效。确定删除？`
                         : '删除后不可恢复；字段定义一并删除。',
                     okButtonProps: { danger: true },
@@ -324,7 +333,7 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
           <div className="model-detail__desc">
             <Typography.Text type="secondary">{model.description || '暂无说明'}</Typography.Text>
             <Tag color="blue">{fieldCount} 个字段</Tag>
-            <Tag>{boundForms.length} 张表单</Tag>
+            {FORM_DESIGN_ENABLED && <Tag>{boundForms.length} 张表单</Tag>}
             <Tag>{model.flows.length} 个流程</Tag>
           </div>
         </div>
@@ -426,39 +435,41 @@ function ModelDetail({ code, onBack }: { code: string; onBack: () => void }) {
         />
       </div>
 
-      <div className="model-section">
-        <div className="model-section__title">
-          关联表单 <Typography.Text type="secondary">（属于这个模型的表单，字段取自上方字段定义）</Typography.Text>
-        </div>
-        {boundForms.length === 0 ? (
-          <Typography.Text type="secondary">还没有绑定该模型的表单。</Typography.Text>
-        ) : (
-          <div className="model-links">
-            {boundForms.map((record) => (
-              <div key={record.code} className="model-link-row">
-                <Space size={8}>
-                  <span>{record.name || record.code}</span>
-                  <Typography.Text code>{record.code}</Typography.Text>
-                </Space>
-                <Button size="small" onClick={() => openForm(record.code)}>
-                  设计表单
-                </Button>
-              </div>
-            ))}
+      {FORM_DESIGN_ENABLED && (
+        <div className="model-section">
+          <div className="model-section__title">
+            关联表单 <Typography.Text type="secondary">（属于这个模型的表单，字段取自上方字段定义）</Typography.Text>
           </div>
-        )}
-        <Button
-          size="small"
-          icon={<PlusOutlined />}
-          style={{ marginTop: 8 }}
-          onClick={async () => {
-            const sheet = await createForm({ name: `${model.name}表单`, modelCode: code });
-            openForm(sheet.code);
-          }}
-        >
-          新建表单（属于此模型）
-        </Button>
-      </div>
+          {boundForms.length === 0 ? (
+            <Typography.Text type="secondary">还没有绑定该模型的表单。</Typography.Text>
+          ) : (
+            <div className="model-links">
+              {boundForms.map((record) => (
+                <div key={record.code} className="model-link-row">
+                  <Space size={8}>
+                    <span>{record.name || record.code}</span>
+                    <Typography.Text code>{record.code}</Typography.Text>
+                  </Space>
+                  <Button size="small" onClick={() => openForm(record.code)}>
+                    设计表单
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          <Button
+            size="small"
+            icon={<PlusOutlined />}
+            style={{ marginTop: 8 }}
+            onClick={async () => {
+              const sheet = await createForm({ name: `${model.name}表单`, modelCode: code });
+              openForm(sheet.code);
+            }}
+          >
+            新建表单（属于此模型）
+          </Button>
+        </div>
+      )}
 
       <div className="model-section">
         <div className="model-section__title">

@@ -7,6 +7,8 @@
 > 以下汇总 `v0.6.0`（tag commit `5315252`，版本提交 `77859c6` 打在 tag 内）之后合入 `main` 的改动（`git log v0.6.0..HEAD` 共 21 个提交）。
 > 条目按**最终合并后的净效果**描述：中间批曾短暂加入、随后又被后续修正撤掉的实现（如表单字段写回流程的 `SyncFlowButton` / `flowSync.ts`）明确标出已移除，避免误导。此段所有改动均未发布，`API_VERSION="3.0"`、`procedo.api` 公开面 **107** 符号、Alembic 单 head `0013_instance_independent`（15 张 `wf_*` 表）均未变（模型/表单数据一律存 JSON 文件目录，不进运行时库）。
 
+- **设计器暂时隐藏表单设计模式（2027-01-02，未发版）**：表单设计器方案尚未定稿，先隐藏全部入口而不删代码——开关是 `designer/src/config.ts` 的 `FORM_DESIGN_ENABLED = false`，改回 `true` 恢复。隐藏范围：顶部「表单设计」模式页签与表单模式面板、模型页的关联表单区/表单计数/相关文案、流程节点属性面板的任务表单绑定卡（`FormBindingCard`）；表单模式被隐藏时刷新恢复若上次停在表单会落回流程模式，`openForm`/`setMode('form')` 也被守卫。`designer/src/form/` 子树与后端 `examples/web` 的 `/api/forms` 接口原样保留。
+
 - **模型设计第三模式与模型驱动（净效果，`253d328` + `587fda9`）**：
   - 设计器顶部模式条定为 **模型设计｜流程设计｜表单设计**。业务模型是字段定义底座（字段编码/名称/类型/默认值/必填规则 + 4 个不可删系统字段 `isSystem`）；新增后端 `examples/web/model_routes.py` `/api/models` CRUD（落盘 `<definitions_dir>/models/<code>.json`，字段编码校验合法标识符且模型内唯一）。
   - 流程挂在模型上：归属关系存在**模型记录的 `flows` 数组**（流程定义 `extra="forbid"`，不加根字段）；ProcessSettings 选所属模型即按模型字段生成流程变量（`form/data/modelVars.ts::variablesFromModelFields`：数值→number、逻辑→boolean、附件/子表/复选/多选→list、其余→string，系统字段不进、同名 sample 保留）；打开流程自动 `reconcileFlowVarsFromModel` 对账（不一致就地更新标 dirty 并 toast）。挂模型的流程只读展示「流程字段（来自模型）」chips，**移除手写流程变量编辑器与手动「同步模型字段」按钮**（未挂模型时才退回手写变量）；模型详情提供「新建流程（属于此模型）」一键建最简流程并挂模型。

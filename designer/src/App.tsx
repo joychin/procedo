@@ -11,7 +11,7 @@ import zhCN from 'antd/locale/zh_CN'
 import { I18nextProvider } from 'react-i18next'
 import { i18n } from './form/app/i18n'
 import { useStore } from './store'
-import { designerConfig } from './config'
+import { designerConfig, FORM_DESIGN_ENABLED } from './config'
 import { useShell } from './shellStore'
 import { readFlow, writeFlow } from './sessionMemory'
 import { FormMode } from './FormMode'
@@ -110,7 +110,7 @@ function ModeBar() {
   const tabs: Array<{ key: 'model' | 'flow' | 'form'; label: string }> = [
     { key: 'model', label: '模型设计' },
     { key: 'flow', label: '流程设计' },
-    { key: 'form', label: '表单设计' },
+    ...(FORM_DESIGN_ENABLED ? [{ key: 'form' as const, label: '表单设计' }] : []),
   ]
   return (
     <div className="modebar">
@@ -229,9 +229,11 @@ export default function App() {
             <div className={`shell-pane ${mode === 'flow' ? '' : 'is-hidden'}`}>
               <FlowDesigner />
             </div>
-            <div className={`shell-pane ${mode === 'form' ? '' : 'is-hidden'}`}>
-              <FormMode />
-            </div>
+            {FORM_DESIGN_ENABLED && (
+              <div className={`shell-pane ${mode === 'form' ? '' : 'is-hidden'}`}>
+                <FormMode />
+              </div>
+            )}
           </div>
         </I18nextProvider>
       </AntdApp>

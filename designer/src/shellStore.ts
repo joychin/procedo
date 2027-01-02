@@ -8,6 +8,7 @@
  */
 
 import { create } from 'zustand'
+import { FORM_DESIGN_ENABLED } from './config'
 import { readShell, writeShell } from './sessionMemory'
 
 export type ShellMode = 'model' | 'flow' | 'form'
@@ -25,8 +26,10 @@ type ShellState = {
   openModel: (modelCode: string | null) => void
 }
 
-// 刷新恢复：初始值取上次记住的模式/打开对象（没有就落流程空态）
-const initial = readShell()
+// 刷新恢复：初始值取上次记住的模式/打开对象（没有就落流程空态）。
+// 表单模式被隐藏时，上次停在表单的恢复值要落回流程，免得停在一个看不见的模式上。
+const restored = readShell()
+const initial = restored ? { ...restored, mode: restored.mode === 'form' && !FORM_DESIGN_ENABLED ? 'flow' as const : restored.mode } : null
 
 export const useShell = create<ShellState>()((set, get) => {
   const remember = () => {
@@ -38,10 +41,12 @@ export const useShell = create<ShellState>()((set, get) => {
     sheetCode: initial?.sheetCode ?? null,
     modelCode: initial?.modelCode ?? null,
     setMode: (mode) => {
+      if (mode === 'form' && !FORM_DESIGN_ENABLED) return
       set({ mode })
       remember()
     },
     openForm: (sheetCode) => {
+      if (!FORM_DESIGN_ENABLED) return
       set({ mode: 'form', sheetCode })
       remember()
     },

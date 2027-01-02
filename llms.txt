@@ -36,7 +36,7 @@
 - [docs/manual/](docs/manual/README.md)：**内核手册（13 章）**——跑通 / 概念 / 定义 / 发布 / 表达式 / 任务 / 实例 / 异步 / 观测 / 扩展 / 部署 / FAQ / 周边资产
 - [docs/API.md](docs/API.md)：Python `procedo.api` 完整参考（构造与 EngineConfig 字段、runtime/task/repository/history 四服务、消息、超时 Job 与外部 worker Job、`procedo.api` 公开符号、组织目录与表达式、`procedo.contrib` 调用器例子、异常对照、21 个 MCP 工具、40 个 REST 路径模板与 41 个 HTTP 操作清单）
 - [docs/integration.md](docs/integration.md)：集成与部署（15 张表与 6 张目录表边界、Alembic 迁移链与 `PROCEDO_DB` 读取方对照、超时调度、并发/租约与嵌套命令语义、REST/MCP/设计器对接、日志接入、消息常见模式）
-- [designer/README.md](designer/README.md)：三模式设计器前端说明（**模型设计 | 流程设计 | 表单设计**，模型是字段来源、表单编译产物与流程绑定、源码与 `dist-lib` 嵌入方式、样式注入与 token 约束）
+- [designer/README.md](designer/README.md)：设计器前端说明（当前可见 **模型设计 | 流程设计**，表单设计模式暂时隐藏、代码保留；模型是字段来源、表单编译产物与流程绑定、源码与 `dist-lib` 嵌入方式、样式注入与 token 约束）
 - [CHANGELOG.md](CHANGELOG.md)：已发布版本（当前最新 tag `v0.6.0`）与未发布改动（表单/模型设计器、模型驱动单向字段流、Skill 更新、控件面板白名单等）明细
 
 ## 当前版本与公开面速记（改文档或回答接入问题时先看）
@@ -62,5 +62,5 @@
 ## 仓库布局
 
 `procedo/`（内核 + 公开门面 + 官方插件；REST/设计器后端/MCP stdio 壳/DB 目录/待办中心参考实现见 `examples/`）·
-`designer/`（三模式设计器前端源码）· `skills/`（AI 接入引导 Skill）· `scaffold/`（宿主脚手架模板）·
+`designer/`（设计器前端源码：模型/流程设计可见，表单设计暂时隐藏）· `skills/`（AI 接入引导 Skill）· `scaffold/`（宿主脚手架模板）·
 `examples/`（流程模板、场景/演练剧本与参考工程）· `docs/`（手册/API/集成指南/产品文档）· `tests/`（测试与守卫）· `migrations/`（Alembic）

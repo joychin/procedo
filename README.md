@@ -327,11 +327,11 @@ assets matching your installed engine version.
 
 ## Process designer
 
-The repository includes a three-mode web designer under `designer/` (top bar: **Model Design | Flow Design | Form Design**):
+The repository includes a web designer under `designer/` (currently visible top bar: **Model Design | Flow Design**; the Form Design mode is temporarily hidden pending design decisions — code retained, controlled by `FORM_DESIGN_ENABLED` in `designer/src/config.ts`):
 
 - **Model design**: business models define the canonical field set once (code, label, type, default, required rule; 4 built-in system fields that cannot be deleted). Flows and forms belong to models — a flow linked to a model automatically derives/reconciles its flow variables from model fields on open (shown as read-only chips; manual flow-variable editing and the old form-to-flow field push button are gone: fields flow in **one direction only, model → form / flow**). Toggling a model field's required rule cascades and recompiles the `compiled` runtime bundle of every form under that model.
-- **Form design**: each form belongs to a model (`model_code`). The left panel lists model fields; click an unused field to append a bound control to the canvas (clicking an already-placed field selects it). Publishing supports an optional version note (≤100 chars), and version history supports read-only preview and restore-to-draft. Saving compiles `input` (JSON Schema) + `form_layout` via `compileForm`, served to host form renderers (like the to-do center's PUIForm) at `GET /api/forms/{code}/runtime`.
-- **Flow design**: React Flow canvas for node properties, draft-vs-published diff, simulation and scenario runs, plus instance timeline, route decisions, and variable history. Nodes bind a form via `properties.form` (`FormBindingCard` in the property panel supports pick / quick-create / jump-to-design). A flow's link to a model is stored in the **model record's `flows` array** (not as a root field on the flow JSON). Embedded mode defaults to read-only.
+- **Form design** (currently hidden): each form belongs to a model (`model_code`). The left panel lists model fields; click an unused field to append a bound control to the canvas (clicking an already-placed field selects it). Publishing supports an optional version note (≤100 chars), and version history supports read-only preview and restore-to-draft. Saving compiles `input` (JSON Schema) + `form_layout` via `compileForm`, served to host form renderers (like the to-do center's PUIForm) at `GET /api/forms/{code}/runtime`. While hidden, `src/form/` and the backend `/api/forms` endpoints remain intact.
+- **Flow design**: React Flow canvas for node properties, draft-vs-published diff, simulation and scenario runs, plus instance timeline, route decisions, and variable history. Nodes bind a form via `properties.form` (`FormBindingCard` in the property panel supports pick / quick-create / jump-to-design; hidden while form design is hidden). A flow's link to a model is stored in the **model record's `flows` array** (not as a root field on the flow JSON). Embedded mode defaults to read-only.
 
 The designer ships as source. Its reference backend (`examples/web/`) stores definitions, models, and forms as JSON files in directories (such as `models/` and `forms/` under `PROCEDO_DEFINITIONS_DIR`) and uses an in-memory database for trial runs — it **deliberately ignores `PROCEDO_DB`** and never touches your business database.
 
@@ -367,7 +367,7 @@ See [docs/integration.md](docs/integration.md).
 
 - **No auth built in.** User identity, sessions, and permission checks belong to the host.
 - **Not a BPMN engine.** It does not read BPMN XML and does not use BPMN gateway terms.
-- **No turnkey end-user SaaS product.** You get a mountable, copyable to-do center reference (pure JSON routes + external desktop four-view and `/m` mobile pages) and the three-mode designer source to adapt.
+- **No turnkey end-user SaaS product.** You get a mountable, copyable to-do center reference (pure JSON routes + external desktop four-view and `/m` mobile pages) and the designer source to adapt (model/flow design visible; form design temporarily hidden).
 - **No webhooks.** Events are written to the outbox table and pulled by your consumers (in Python via `OutboxConsumer` / `session_factory`).
 - **Python-only extension code.** Custom node behaviors, service-task handlers, org directories, and expression functions are Python callbacks. Non-Python applications integrate via REST, but custom behavior still runs in Python.
 

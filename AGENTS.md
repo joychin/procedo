@@ -129,7 +129,8 @@ procedo/                          wheel 唯一包含的包：内核 + 公开门�
 tests/                 默认套件（definitions/runtime/expr/semantics/suite/edge/pilot/pg + 顶层守卫）与 scripts/
 examples/              流程模板 JSON + scenario/walkthrough 剧本 + 五个参考工程（todo_center、org_directory、
                        rest、web、mcp，各带 tests/，不在默认 testpaths）+ org.yaml + demo 脚本
-designer/              三模式设计器前端（模型设计 | 流程设计 | 表单设计，React Flow + antd + zustand + Vite）
+designer/              设计器前端（当前可见：模型设计 | 流程设计；表单设计通过 config.ts 的 FORM_DESIGN_ENABLED=false 隐藏，
+                       代码保留；React Flow + antd + zustand + Vite）
 scaffold/              脚手架模板 python-fastapi（manifest.json 当前 version="7"；含 pui 纯 CSS 与 static/todo-center）
 skills/approval-workflow/  AI 接入引导 SKILL（SKILL.md + references/engine-mechanics.md + icon.png）
 migrations/            Alembic：链无 0005 文件；单 head 0013_instance_independent（15 张 wf_* 表）
@@ -173,6 +174,7 @@ docs_research/         调研/评审/拍板记录/专项——本地留档，被
 - **依赖与分发**：核心依赖 7 个（pyyaml / pydantic / sqlalchemy / typer / rich / cel-python / jsonschema）；extras 为 `conformance`（pytest + httpx + fastapi）、`jobs`（apscheduler）、`migrations`（alembic）、`callers`（httpx）。wheel 只含 `procedo/`；`examples/` 参考工程、`designer/` 源码、`scaffold/templates/`、`skills/`、`conformance/` 样例、`docs/` 均随 **sdist** 分发（由 `procedo assets fetch` / `procedo scaffold new` 取用；`designer/dist-lib` 由构建钩子打进 sdist）。
 - **`v0.6.0` 之后未发布的主要净变化（详见 `CHANGELOG.md`「未发布」段）**：
   - 设计器并入表单设计器并加第三模式「模型设计」（顺序：模型设计｜流程设计｜表单设计），确立**模型 → 表单/流程**单向字段流：流程挂模型后变量自动对账只读、模型字段变更级联重算表单 `compiled`；中间批加过的 `SyncFlowButton`/`flowSync.ts` 已删除。流程节点用 `properties.form` 绑表单，表单产物 `input` + `form_layout` 供 `GET /api/forms/{code}/runtime` 与待办中心 `/api/form-model`、`/api/instance-detail/{id}` 消费（模板 `/api/form-model` 支持 `?node=`，manifest 升 `7`）。
+  - **表单设计模式暂时隐藏（2027-01-02）**：方案未定，`designer/src/config.ts` 的 `FORM_DESIGN_ENABLED=false` 隐藏顶部「表单设计」页签、表单模式面板、模型页关联表单区/表单计数、流程节点 `FormBindingCard`；`src/form/` 子树与后端 `/api/forms` 原样保留，改回 `true` 恢复。隐藏时 session 恢复落到流程模式。
   - 设计器控件面板白名单 19 个内置项（13 基础 + 6 布局）+ 4 个示例插件追加显示；样式修复（`index.css` 最先 import；margin/padding 归零只限 `.procedo-designer.designer` 子树；antd token 对齐 PUI `#1456f0`）。两条 CSS 铁律细节见 `designer/README.md`「样式与主题」。
   - Skill 更名并瘦身为接入手册（`name: approval-workflow`），补三坑（实装版本双查 / vendor 排除 pytest 收集 / vendor 用完即删）、组织找人确认与大白话规矩、随附 `references/engine-mechanics.md`；并按用户实测反馈修正验收口径（带组织函数流程禁用裸 CLI validate/scenario run，改挂 org 引擎跑 `run_scenario`）、`idempotency_key` 三前提、退回与越权两道闸示例、`evidence` 边界描述；`tests/test_skill_guide.py` 守卫（≤240 行、指针存在、命令真实、无流程定义 JSON、python 块可解析）。
   - 测试方法论第二批：结构矩阵 15 格清零（五张表无未探格）、风暴改按结构矩阵边缘引导、修了两个真缺陷（无来源节点驳回改为干净领域拒绝；子流程实例级 `deadline` 正常物化），探针到 56 条。
