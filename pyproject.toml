@@ -85,7 +85,7 @@ procedo = "procedo.cli.app:app"
 
 [tool.hatch.build.targets.sdist]
 # 周边资产随 sdist 分发，但显式排除前端构建残留（嵌套 .gitignore 在 hatchling 下不生效）；
-# dist-lib 为只读嵌入预构建产物（2 文件约 668K），由 hatch_sdist_hook 现构并 force_include 纳入 sdist（开放项 3 收口）。
+# dist-lib 为嵌入预构建产物（免构建主 ES 包 + 本地包 pkg ES 入口 + CSS + 单一自包含 .es.d.ts + vendor/ React 运行时分块，hash chunk 数浮动不写死），由 hatch_sdist_hook 现构并 force_include 纳入 sdist（开放项 3 收口 + framework 扩展）。
 exclude = [
   "designer/node_modules",
   "designer/dist",

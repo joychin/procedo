@@ -36,7 +36,7 @@ cd designer && npm ci && npm run dev          # 前端 http://localhost:5173，/
 
 CI（`.github/workflows/`，`tests/test_workflows_yaml.py` 守卫 YAML 可解析且 jobs 非空）：
 
-- `gates.yml`：`gates`（Py 3.11/3.12：静态四道门 + 默认套件 + 四个示例套件 + randomized）、`http`（needs_http）、`designer`（vitest + build）、`postgres`（PG16 service + needs_postgres）、`audit`（uv export + pip-audit）。
+- `gates.yml`：`gates`（Py 3.11/3.12：静态四道门 + 默认套件 + 四个示例套件 + randomized）、`http`（needs_http）、`designer`（vitest + build + build:lib 含包入口宿主 React 冒烟）、`postgres`（PG16 service + needs_postgres）、`audit`（uv export + pip-audit）。
 - `publish.yml`：GitHub Release `published`（或手动触发）——`scripts/pypi_readme.py` 把 README 相对链接改为 GitHub 绝对链接（只改发布物），`uv build` 后经 PyPI OIDC 发布（无 token），并推 tag 到 Gitee 镜像（镜像同步也看纪律节）。
 
 ## 本机环境陷阱（都踩过，别再踩）
@@ -129,8 +129,15 @@ procedo/                          wheel 唯一包含的包：内核 + 公开门�
 tests/                 默认套件（definitions/runtime/expr/semantics/suite/edge/pilot/pg + 顶层守卫）与 scripts/
 examples/              流程模板 JSON + scenario/walkthrough 剧本 + 五个参考工程（todo_center、org_directory、
                        rest、web、mcp，各带 tests/，不在默认 testpaths）+ org.yaml + demo 脚本
-designer/              设计器前端（当前可见：模型设计 | 流程设计；表单设计通过 config.ts 的 FORM_DESIGN_ENABLED=false 隐藏，
-                       代码保留；React Flow + antd + zustand + Vite）
+designer/              可嵌入流程编辑器框架 + 独立参考外壳（React Flow + antd + zustand + Vite；独立外壳当前可见
+                       模型设计 | 流程设计，表单设计经 config.ts 的 FORM_DESIGN_ENABLED=false 隐藏、代码保留）；
+                       流程编辑器核心在 designer/src/core/（实例级 store 工厂 + EditorProvider + FlowEditorCore +
+                       contract.ts 冻结 TS 契约 + httpAdapter + extensions.ts 扩展点装配 + agentSession.ts 对话 seq 状态机；
+                       静态守卫 coreBoundary.test.ts）；样例壳在 src/shells/（DefinitionManagerShell 默认只读兜底、
+                       AgentCollabPanel 窄栏收起内部调色板）；双入口分离：src/embed.tsx 免构建主产物用 output.paths
+                       指 ./vendor/*.js；src/pkg-entry.ts + vite.pkg.config.ts 本地包入口保持裸 react/react-dom external
+                       （防 bundler 双 React）；dist-lib 产物 = 主 ES 包 + pkg ES 包 + CSS + 单一自包含 .es.d.ts +
+                       vendor/（4 个固定入口 + hash chunk，chunk 数浮动不写死文件数，build-vendor 自检 + smoke-package 冒烟）
 scaffold/              脚手架模板 python-fastapi（manifest.json 当前 version="7"；含 pui 纯 CSS 与 static/todo-center）
 skills/approval-workflow/  AI 接入引导 SKILL（SKILL.md + references/engine-mechanics.md + icon.png）
 migrations/            Alembic：链无 0005 文件；单 head 0013_instance_independent（15 张 wf_* 表）
@@ -174,11 +181,14 @@ docs_research/         调研/评审/拍板记录/专项——本地留档，被
 - **依赖与分发**：核心依赖 7 个（pyyaml / pydantic / sqlalchemy / typer / rich / cel-python / jsonschema）；extras 为 `conformance`（pytest + httpx + fastapi）、`jobs`（apscheduler）、`migrations`（alembic）、`callers`（httpx）。wheel 只含 `procedo/`；`examples/` 参考工程、`designer/` 源码、`scaffold/templates/`、`skills/`、`conformance/` 样例、`docs/` 均随 **sdist** 分发（由 `procedo assets fetch` / `procedo scaffold new` 取用；`designer/dist-lib` 由构建钩子打进 sdist）。
 - **`v0.6.0` 之后未发布的主要净变化（详见 `CHANGELOG.md`「未发布」段）**：
   - 设计器并入表单设计器并加第三模式「模型设计」（顺序：模型设计｜流程设计｜表单设计），确立**模型 → 表单/流程**单向字段流：流程挂模型后变量自动对账只读、模型字段变更级联重算表单 `compiled`；中间批加过的 `SyncFlowButton`/`flowSync.ts` 已删除。流程节点用 `properties.form` 绑表单，表单产物 `input` + `form_layout` 供 `GET /api/forms/{code}/runtime` 与待办中心 `/api/form-model`、`/api/instance-detail/{id}` 消费（模板 `/api/form-model` 支持 `?node=`，manifest 升 `7`）。
-  - **表单设计模式暂时隐藏（2027-01-02）**：方案未定，`designer/src/config.ts` 的 `FORM_DESIGN_ENABLED=false` 隐藏顶部「表单设计」页签、表单模式面板、模型页关联表单区/表单计数、流程节点 `FormBindingCard`；`src/form/` 子树与后端 `/api/forms` 原样保留，改回 `true` 恢复。隐藏时 session 恢复落到流程模式。
+  - **表单设计模式暂时隐藏（2027-01-02）**：方案未定，`designer/src/config.ts` 的 `FORM_DESIGN_ENABLED=false` 隐藏顶部「表单设计」页签、表单模式面板、模型页关联表单区/表单计数、流程节点 `FormBindingCard`（经外壳 `nodePanel` 注入槽守卫）；`src/form/` 子树与后端 `/api/forms` 原样保留，改回 `true` 恢复。隐藏时 session 恢复落到流程模式。
+  - **designer 框架化批 4a 后复核修复与批 4b（2027-01-02）**：新增定义管理样例壳 `<DefinitionManagerShell />` / `mountDefinitionManager`（默认 `readonly` 兜底，区分 `/api/definitions` 与 `/api/files`）与 Agent 对话协同面板 `<AgentCollabPanel />` / `mountAgentCollabPanel` + TS 纯函数 `agentSession` 状态机 + Python `examples/web/agent_session.py`（`AgentDraftSession` 与 `deploy_confirmed`）；`examples/web` 指定产物目录时挂 `/designer-demo`、`/designer-manager`、`/designer-agent` 三个非 `/api` 便利页（演示页内联脚本有括号平衡与 `node --check` 测试）。修 P0 双 React（本地包默认入口改指裸 react external 的 `.pkg.es.js`，script 主产物保持 `./vendor/` 并另暴露 `./standalone`）与一批 P1（前端发布统一 `body.spec` 直发、纯内存 spec 自动补 `defInfo` 且 saveNow 不下载文件、`fieldOverrides` 嵌套点路径递归、扩展 id 不一致显式抛错、sdist 新鲜度与完整性自检补 `.pkg.es.js`/`react-dom.js`、SKILL/手册/README 同步）。
+  - **designer 框架化批 0+1（2027-01-02）**：流程编辑器核心抽离到 `designer/src/core/`（`createEditorStore` 实例级 store、`EditorProvider`、`FlowEditorCore`、`contract.ts` 冻结 `DesignerAdapter`/平铺 `DesignerCapabilities`/扩展点/`DesignerHandle`、`httpAdapter`）；`mountProcedoDesigner` 扩 `spec`/`defaultSpec`/`onSpecChange`/`adapter`/`capabilities`/`paletteKinds` 参数（旧三行用法与 readonly 缺省不变），新增 `<FlowEditor />` 组件；受控 spec 回声抑制 + 整份替换（修 `applySpecJson` Object.assign 删键残留）；**流程变量不再随模型隐式自动对账**（改「从模型导入字段」显式动作，上条的单向自动对账口径已被推翻）；`examples/web/simulation_engine.py` 隔离模拟引擎装配 + 3 条回归。
   - 设计器控件面板白名单 19 个内置项（13 基础 + 6 布局）+ 4 个示例插件追加显示；样式修复（`index.css` 最先 import；margin/padding 归零只限 `.procedo-designer.designer` 子树；antd token 对齐 PUI `#1456f0`）。两条 CSS 铁律细节见 `designer/README.md`「样式与主题」。
   - Skill 更名并瘦身为接入手册（`name: approval-workflow`），补三坑（实装版本双查 / vendor 排除 pytest 收集 / vendor 用完即删）、组织找人确认与大白话规矩、随附 `references/engine-mechanics.md`；并按用户实测反馈修正验收口径（带组织函数流程禁用裸 CLI validate/scenario run，改挂 org 引擎跑 `run_scenario`）、`idempotency_key` 三前提、退回与越权两道闸示例、`evidence` 边界描述；`tests/test_skill_guide.py` 守卫（≤240 行、指针存在、命令真实、无流程定义 JSON、python 块可解析）。
   - 测试方法论第二批：结构矩阵 15 格清零（五张表无未探格）、风暴改按结构矩阵边缘引导、修了两个真缺陷（无来源节点驳回改为干净领域拒绝；子流程实例级 `deadline` 正常物化），探针到 56 条。
-  - 测试规模基线：默认套件 **2322** 通过，四个示例套件 **330** 通过（org_directory 38 / rest 181 / web 107 / mcp 4）；designer vitest **240** 通过（以上提交前复跑确认；`needs_postgres` 未在无 Docker/PG 环境实测过的不写进保证值）。
+  - **designer 框架化批 2+3（2027-01-02）**：`/publish` 可选 body `spec` 直发（不碰 `.drafts`、`?published_by=` 归因）；宿主挂载形态**模拟默认走独立会话引擎**（`simulation_engine=engine` 恢复直连）；前端组件全面走实例 `DesignerAdapter`、按钮显隐统一读平铺能力表、adapter 方法缺失显式置灰；`dist-lib` 增加 React 外置 `vendor/`（只读嵌入零 import map）与自包含 `.es.d.ts`（随后批 4b 又新增 bundler 包入口 `.pkg.es.js`）；`package.json` 本地包元数据（宿主可 `npm install ./designer`）；实例级扩展点 `extensions`/`fieldOverrides`（数据权限面板官方示例）。
+  - 测试规模基线：默认套件 **2326** 通过，四个示例套件 **349** 通过（org_directory 38 / rest 181 / web 126 / mcp 4）；designer vitest **282** 通过（2027-01-02 `designer-framework` 合并入 `main` 后实测全绿；`needs_postgres` 未在无 Docker/PG 环境实测过的不写进保证值）。
 
 ## 下一步与挂账（只留未完成事项）
 

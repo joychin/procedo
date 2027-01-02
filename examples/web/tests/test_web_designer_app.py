@@ -6,6 +6,9 @@
 
 from __future__ import annotations
 
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -74,9 +77,15 @@ def test_create_app_mounts_lib_only_when_explicit(tmp_path: Path) -> None:
         assert demo.status_code == 200
         assert "mountProcedoDesigner" in demo.text and "apiBase: ''" in demo.text
         assert client.get("/designer-demo?code=leave").status_code == 200
+        manager = client.get("/designer-manager")
+        assert manager.status_code == 200 and "mountDefinitionManager" in manager.text
+        agent = client.get("/designer-agent")
+        assert agent.status_code == 200 and "mountAgentCollabPanel" in agent.text
 
     with TestClient(create_app(db_file=":memory:")) as client:
         assert client.get("/designer-demo").status_code == 404
+        assert client.get("/designer-manager").status_code == 404
+        assert client.get("/designer-agent").status_code == 404
         assert client.get("/designer-lib/procedo-designer.es.js").status_code == 404
 
 
@@ -91,3 +100,56 @@ def test_create_app_rejects_missing_lib_dir(tmp_path: Path) -> None:
     """显式给了不存在的目录＝配置错误，直接报错（静默跳过会让人对着空页面猜）。"""
     with pytest.raises(ProcedoError, match="设计器前端产物目录不存在"):
         create_app(db_file=":memory:", designer_lib_dir=tmp_path / "no_such_lib")
+
+
+def _balanced_js(script: str) -> bool:
+    """忽略字符串字面量后校验 ()/[]/{} 配对平衡（node 缺席环境也能兜住括号多写）。"""
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for ch in script:
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+        elif ch in "([{":
+            stack.append(ch)
+        elif ch in pairs and (not stack or stack.pop() != pairs[ch]):
+            return False
+    return quote is None and not stack
+
+
+def test_demo_pages_inline_scripts_are_valid_javascript(tmp_path: Path) -> None:
+    """免构建演示页内联模块脚本必须语法可执行（node --check + 括号平衡双保险）。
+
+    回归来源：2027-01-02 designer 批 5 Chrome 实测——`_agent_collab_page` 非 f 字符串里写了
+    `}}` 导致内联模块 `SyntaxError: missing ) after argument list`，页面静默不挂载，
+    而原先只断言 HTTP 200 与挂载函数名的测试全绿漏过。
+    """
+    lib = _lib(tmp_path)
+    with TestClient(create_app(db_file=":memory:", designer_lib_dir=lib)) as client:
+        pages = ["/designer-demo", "/designer-manager", "/designer-agent"]
+        scripts: list[tuple[str, str]] = []
+        for url in pages:
+            resp = client.get(url)
+            assert resp.status_code == 200
+            match = re.search(r'<script type="module">(.*?)</script>', resp.text, flags=re.S)
+            assert match is not None, url
+            script = match.group(1)
+            assert _balanced_js(script), f"{url} 内联脚本括号不配对：{script}"
+            scripts.append((url, script))
+
+    node = shutil.which("node")
+    if node is not None:
+        for idx, (url, script) in enumerate(scripts):
+            target = tmp_path / f"page_{idx}.mjs"
+            target.write_text(script, encoding="utf-8")
+            proc = subprocess.run([node, "--check", str(target)], capture_output=True, text=True)
+            assert proc.returncode == 0, f"{url} node --check 失败：{proc.stderr}"

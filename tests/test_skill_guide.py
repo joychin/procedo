@@ -134,6 +134,10 @@ def test_skill_python_snippets_parse() -> None:
         "procedo assets fetch",
         "available_actions",
         "docs/manual/",
+        "designer/README.md",
+        "对话预览",
+        "DefinitionManagerShell",
+        "examples/web/agent_session.py",
     ],
 )
 def test_skill_points_at_the_asset_map(needle: str) -> None:
@@ -170,6 +174,17 @@ def test_skill_org_rules_before_formal_flow() -> None:
         "先写死人名。配一条场景",
     ):
         assert stale not in text, f"默认写死人名/跳过组织的旧指引回流了：{stale}"
+
+    # framework 化（2027-01-02）定位守卫：图形预览是协助确认的通道，不是验收通道；
+    # 旧「三模式/单向字段流/自动对账」口径已废止，回流即打回
+    for rule_needle in (
+        "读回后必须重跑挂 org 校验与 `run_scenario`",
+        "已经在办的老单子照旧办完，新提的单走新流程",
+        "过期不盲盖手改",
+    ):
+        assert rule_needle in text, f"designer 图形预览操作规则缺失：{rule_needle}"
+    for stale2 in ("三模式设计器", "单向字段流", "打开流程时自动对账"):
+        assert stale2 not in text, f"designer 旧定位口径回流了：{stale2}"
 
 
 def test_skill_plain_language_and_question_budget() -> None:
@@ -214,6 +229,7 @@ def test_skill_ships_engine_mechanics_reference() -> None:
 
     ref_text = _REF.read_text(encoding="utf-8")
     assert len(ref_text.splitlines()) <= 320
+    assert "seq 所有权在宿主会话" in ref_text, "速查卡缺少对话协同 seq 所有权与防覆盖段"
     for span in re.findall(r"`([^`\n]+)`", ref_text):
         if "*" in span or "<" in span or ">" in span:
             continue

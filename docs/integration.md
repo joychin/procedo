@@ -157,15 +157,20 @@ uv run procedo tick --db "postgresql+psycopg://user:pw@host:5432/procedo"   # CL
 PROCEDO_DB=postgresql+psycopg://user:pw@host:5432/procedo uv run uvicorn examples.rest.app:app
 ```
 
-> **设计器后端示例（`examples/web`）不连运行时库**：它的引擎是一份进程内临时库，只装本次会话的
-> 模拟/场景执行痕迹（`PROCEDO_DB` 被有意忽略，设了会在启动时提示）。定义的事实源是
-> `PROCEDO_DEFINITIONS_DIR` 指向的 JSON 目录或浏览器里打开的本地文件。要留存会话痕迹，
-> 用 `PROCEDO_DESIGNER_DB` 指向一个**与生产库分开**的专用临时库。
+> **设计器两种部署形态，写哪个库分清楚**：
 >
-> 宿主也可挂载设计器面到自己的 FastAPI（`register_designer_routes(app, engine)`，
-> 与 REST 对称）：扩展（函数/handler/自定义节点）全跟引擎走、零额外配置。注意
-> 模拟实例会写传入引擎的库（simulated 隔离）；自定义扩展走独立进程时用
-> `PROCEDO_SETUP=模块`（四钩子：nodes/org/vocabulary/handlers，见 designer/README）。
+> - **独立进程**（`uvicorn examples.web.app:app`）：引擎是进程内临时库，`PROCEDO_DB` 被有意忽略
+>   （设了启动时提示）。定义事实源是 `PROCEDO_DEFINITIONS_DIR` 指向的 JSON 目录或浏览器本地文件；
+>   要留存会话痕迹用 `PROCEDO_DESIGNER_DB` 指向**与生产库分开**的专用临时库。
+> - **宿主挂载**（`register_designer_routes(app, engine)` / `create_designer_app(engine, ...)`，
+>   与 REST 对称；扩展全跟引擎走、零额外配置）：`validate` / `publish` 作用于传入的主 `engine`
+>   ——`publish` 可带 body `{"spec": ...}` 直发当前内存内容（不碰 `.drafts`），也可不带 body 走
+>   草稿通道；**模拟默认走独立模拟会话引擎**（独立内存库，共享宿主注册表/词汇/目录/handler 名录，
+>   `simulated=True` 行不落宿主库；传 `simulation_engine=engine` 恢复直连——模拟行写传入引擎的库）。
+>   子应用级权限：把设计器路由挂进 `FastAPI(dependencies=[...])` 带管理员依赖的子应用（覆盖全部
+>   `/api` 子路由），不要在无鉴权网关下裸挂写路由；`readonly` 是 UI 开关不是安全边界。
+> - 自定义扩展走独立进程时用 `PROCEDO_SETUP=模块`（四钩子：nodes/org/vocabulary/handlers，
+>   见 designer/README）。
 
 PG 驱动 `psycopg[binary]` 在 dev 依赖组。冒烟套件（方言/并发/迁移链）：
 
@@ -282,7 +287,7 @@ PROCEDO_TEST_PG_URL=postgresql+psycopg://... uv run pytest -m needs_postgres   #
     2. 直接挂进现有 FastAPI：`from examples.web.app import register_designer_routes; register_designer_routes(app, engine)`（可选 `definitions_dir` / `drafts_dir` / `forms_dir` / `models_dir` 等关键字参数）。
     3. 挂成隔离子应用（推荐）：`examples.web.app:create_designer_app(engine)` 返回独立子 `FastAPI`，路由和错误处理器隔离在子树内；`app.mount("/designer", sub_app)` 时前端 `apiBase` 记得传 `"/designer"`（`/api` 之前的部分）。
   - 脚手架模板里更省事：拷过去的 `app/procedo_designer.py` 提供 `mount_designer(app, engine, register_routes=..., lib_dir=..., static_dir=...)`，把子应用、前端静态产物和只读流程图页 `/designer-view?code=<流程编码>` 一起挂好（产物目录与注册函数都到位才在 `BOOT.designer` 下发入口 URL，详情页的「查看流程图 ↗」据此显示）。
-  - 设计器前端 `designer/`：三模式（模型设计 | 流程设计 | 表单设计）源码 + `npm run build:lib` 产出的 `dist-lib/procedo-designer.es.js` 与 `procedo-designer.css`。它定位是**开发与建模工具**；终端用户的审批办理页用待办中心参考实现（见下一条）。
+  - 设计器前端 `designer/`：流程编辑器核心 `<FlowEditor />`（可带 `spec` 独立嵌入、扩展点与自定义 `adapter`）+ 独立管理台外壳（模型设计 | 流程设计 | 表单设计）。`npm run build:lib` 产出免构建 `procedo-designer.es.js`（引用 `./vendor/`）与本地包入口 `procedo-designer.pkg.es.js`（裸 react external），共享 `procedo-designer.css` 与 `.es.d.ts`。`mount_designer` 只挂只读看图页；管理员维护流程定义用 `<DefinitionManagerShell />` / `mountDefinitionManager`（默认只读兜底），Agent 对话确认用 `<AgentCollabPanel />` / `mountAgentCollabPanel`（Python 宿主会话辅助 `examples/web/agent_session.py`）。鉴权依赖必须挂在承载设计器路由的子 `FastAPI(dependencies=[Depends(...)])` 上再 `mount`（挂在父应用再 `mount` 不会保护子应用路由）。设了 `designer_lib_dir` 或 `PROCEDO_DESIGNER_LIB` 时 `create_app` 还提供 `/designer-demo`、`/designer-manager`、`/designer-agent` 三个免构建演示页。定位是**可嵌入的流程编辑器框架与定义管理样例底座**（管理员维护流程定义/草稿；也可嵌入 Agent 对话流程确认面板），终端用户的审批办理页用待办中心参考实现（见下一条）。
 
 - **待办中心与组织目录**：
   - 待办中心参考实现 `examples/todo_center/`：纯 JSON 路由在 `procedo_host.py`（`build_router(..., api_prefix="/api")` 只返回 APIRouter），页面在 `static/todo-center/`（桌面四视图 + `/m` 手机端）。宿主自己的业务单据页、登录态、表单壳由宿主写，再 `app.include_router(...)` 挂载 JSON 接口即可（脚手架默认 `/` 已内置完整页面）。

@@ -159,7 +159,7 @@ install_error_handlers(app)  # 宿主顶层挂一次统一错误体（把 Proced
 | 带组织规则的验收 runner | 自建脚本（如 `scripts/check_flow.py`）+ `run_scenario`（`procedo.api`） | 用已配 `org` 和 `cel_vocabulary` 的 `engine` 校验并跑剧本（脚本见「验收与收尾」第 1 条），别用裸 CLI 验组织函数流程 |
 | 取人（上级/部门/角色） | `procedo.contrib.cel_vocabulary` + 组织目录（`examples/org_directory/` 或自定义端口） | 配齐 `EngineConfig.org` + `expression_functions` 两行（见 `examples/org_directory/README.md`） |
 | 调数据库 / HTTP / 完整新项目 | `procedo.contrib.callers` / `procedo scaffold new` | 调用器是 handler 例子（见 `docs/manual/10-extend.md`）；脚手架模板自带待办页与契约测试 |
-| 流程图轻看 / 三模式设计器 | `procedo graph` / `designer/` + `examples/web/` | Mermaid 只读不可回导；设计器模型→表单/流程单向字段流，`mount_designer` 挂载（见 `designer/README.md`） |
+| 流程图轻看 / 可嵌入设计器 / 对话预览面板 | `procedo graph` / `designer/` + `examples/web/` | designer 三形态：只读看图 / 定义管理样例（DefinitionManagerShell，默认只读，显式开编辑）/ Agent 对话预览（spec 直入、seq 防覆盖）；图形预览后必须读回 JSON 重跑挂 org 验收（挂载与鉴权见 `designer/README.md`，Python 会话辅助见 `examples/web/agent_session.py`） |
 | 契约套件 / 外部系统接入 | `procedo.contrib.conformance` / `examples/rest/`（`/v2`）与 `examples/mcp/` | `procedo conformance run` 验宿主没用歪（见 `docs/manual/13-surrounding-assets.md`）；非 Python 宿主走 REST/MCP |
 
 ## 动手装包与取资产时（工程细节，别念给用户）
@@ -173,7 +173,7 @@ install_error_handlers(app)  # 宿主顶层挂一次统一错误体（把 Proced
 
 ## 把业务规则翻成流程定义（动笔前必读）
 
-procedo 不是 BPMN 引擎，没有「网关」。动笔前先读技能自带 `skills/approval-workflow/references/engine-mechanics.md`（相对 SKILL.md 为 `references/engine-mechanics.md`，随技能分发、不依赖 vendor）。五条铁律：
+procedo 不是 BPMN 引擎，没有「网关」。动笔前先读技能自带 `skills/approval-workflow/references/engine-mechanics.md`（相对 SKILL.md 为 `references/engine-mechanics.md`，随技能分发、不依赖 vendor）。核心铁律：
 
 1. **二选一/多选一用 `branch` 节点**：`"route_mode": "first_match"` + 按顺序排条件边（更严的在前）+ 一条 `"is_default": true` 默认边。普通 `user_task` 条件边是「命中都走」会并发多分支；`branch` 非默认边别裸挂无条件线。
 2. **汇合看目标 `advance_policy`**：`"any"` 任一到即走（取消并行兄弟臂），`"all"` 全到才走。互斥分支绕路汇合配 `any`，并行全办完配 `all`；`end` 缺省 `any` 但多入边必须显式写（漏写出 `advance.missing` 警告）。
@@ -191,6 +191,7 @@ procedo 不是 BPMN 引擎，没有「网关」。动笔前先读技能自带 `s
 | 自动赋值 / 调库调接口带容错 | `assign` / `service_task` + `on_error` 或 `retry` | `docs/manual/03-definition.md` |
 | 子流程 / 按清单展开子流程 | `call_activity`（`wait_for_completion`/`independent`）/ 加 `multi_instance.items` | `docs/manual/08-async.md` |
 | 等消息或等几天 / 无人工同步出结果 / 撤回 | `wait` / `response` 响应契约 / 撤回（讲清重跑代价） | `docs/manual/08-async.md` / `docs/manual/07-instance.md` / `docs/manual/06-tasks.md` |
+| 想看着图确认 / 边聊边改流程 | designer 预览面板（宿主已接入时）：把流程 JSON 交给面板展示，人在图上改完读回最新 JSON | 读回后必须重跑挂 org 校验与 `run_scenario` 再交用户确认；边聊边改按 `seq` 防覆盖——Agent 带 base_seq 交完整 JSON，过期不盲盖手改（机制见 `skills/approval-workflow/references/engine-mechanics.md`）；宿主没接面板就用 `procedo graph` 或文字步骤确认，不硬推 Web 设计器 |
 
 ## 红线（校验拦不住，踩了会出事）
 
@@ -200,7 +201,7 @@ procedo 不是 BPMN 引擎，没有「网关」。动笔前先读技能自带 `s
 4. 超时类要有调度（`engine.jobs.start()` 或 `procedo tick`）；定义只有 JSON（Mermaid 只读），只 import `procedo.api` 和 `procedo.contrib`。
 5. 流程变量只放路由字段、业务单据留业务库（只靠 `instance_id` 关联）；撤回会让下游重跑、外部动作可能执行两次，没想清幂等补偿别开撤回。
 6. 单人写 `assignee`，多人 `assignees` + `multi_instance`；公式人名/组名带引号，正式找人值来自已确认组织规则，不写死个人账号。
-7. 发布前挂 org 的引擎 `engine.repository.assert_deployable(...)` 无 ERROR、剧本用 `run_scenario` 全绿；在途实例按发起时定义快照走，改定义不影响在途、要收场用实例管理动作。
+7. 发布前挂 org 的引擎 `engine.repository.assert_deployable(...)` 无 ERROR、剧本用 `run_scenario` 全绿；在途实例按发起时定义快照走（对用户说「已经在办的老单子照旧办完，新提的单走新流程」），改定义不影响在途、要收场用实例管理动作；**未经用户确认不把对话预览里的流程稿直接发布进生产运行库**（预览态≠已发布版）。
 
 ## 验收与收尾
 

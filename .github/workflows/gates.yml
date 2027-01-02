@@ -85,6 +85,10 @@ jobs:
         run: npm run build
         working-directory: designer
 
+      - name: Build library (dist-lib + vendor + d.ts + package React smoke)
+        run: npm run build:lib
+        working-directory: designer
+
   postgres:
     # PG 冒烟：dialect/流程/并发/迁移通道（needs_postgres 默认排除，CI 显式开门）
     runs-on: ubuntu-latest

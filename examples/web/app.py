@@ -62,21 +62,29 @@ def register_designer_routes(
     drafts_dir: str | Path | None = None,
     forms_dir: str | Path | None = None,
     models_dir: str | Path | None = None,
+    simulation_engine: ProcessEngine | None = None,
 ) -> None:
     """把设计器 /api 面挂进宿主 FastAPI（与 REST 的 register_rest_routes 对称）。
 
     宿主把自己装配好的引擎递进来——自定义函数、handler、节点类型全跟引擎来，
     不需要在本函数再配任何东西（「扩展跟着引擎走，不跟着面走」）。
 
-    三个边界，宿主须知：
+    边界，宿主须知：
 
-    - **模拟实例写宿主库**：设计器的模拟跑在传入引擎上，simulated 实例行落
-      该引擎的库（查询面默认隔离它们）。不想要这行为，就传一个内存引擎进来。
+    - **模拟默认隔离（framework 化拍板 2，2027-01-02）**：``simulate`` /
+      ``scenarios/run`` 默认走**独立模拟会话引擎**（独立内存库，共享宿主的
+      节点注册表 / 词汇端口 / 组织目录 / handler 名录）——模拟的
+      ``simulated=True`` 实例行/任务行**不落宿主生产库**。旧行为（模拟行落
+      传入引擎的库）可显式传 ``simulation_engine=engine`` 复现；也可传自建
+      引擎（如指向专用临时文件的会话引擎）。``validate`` / ``publish`` /
+      部署期校验恒走主 ``engine``（部署期校验需要宿主真实 handler 与目录）。
     - **CORS / 鉴权 / 生命周期不归这里**：宿主应用自己加中间件、自己管理
       ``engine`` 的关闭与 Job 调度。
     - ``definitions_dir`` 给了才挂文件面（读写该目录里的 *.json）；不给则
       定义面走引擎库（宿主库里有定义就能打开）。
     """
+
+    from .simulation_engine import create_simulation_engine
 
     @app.exception_handler(ProcedoError)
     async def _procedo_error(_request: Any, exc: ProcedoError) -> JSONResponse:
@@ -88,6 +96,9 @@ def register_designer_routes(
         return JSONResponse(status_code=status, content={"detail": str(exc)})
 
     app.state.engine = engine
+    app.state.simulation_engine = (
+        simulation_engine if simulation_engine is not None else create_simulation_engine(engine)
+    )
     root = str(Path(definitions_dir).expanduser().resolve()) if definitions_dir else None
     app.state.definitions_dir = root
     # 词汇可见性：装配了什么就报什么（宿主引擎自带 vs 各环境来源）
@@ -109,9 +120,9 @@ def register_designer_routes(
 
     register_definition_routes(app, engine)
     register_preview_routes(app, engine)
-    register_audit_routes(app, engine)
+    register_audit_routes(app, engine, app.state.simulation_engine)
     # 场景脚本随定义文件同住定义目录（<code>.scenario.json）；无目录＝无写面
-    register_scenario_routes(app, engine, root)
+    register_scenario_routes(app, engine, root, app.state.simulation_engine)
     register_meta_routes(app, engine)
     register_runtime_routes(
         app,
@@ -136,6 +147,7 @@ def create_designer_app(
     drafts_dir: str | Path | None = None,
     forms_dir: str | Path | None = None,
     models_dir: str | Path | None = None,
+    simulation_engine: ProcessEngine | None = None,
 ) -> FastAPI:
     """创建可挂载的设计器子应用：``app.mount("/designer", create_designer_app(engine, ...))``。
 
@@ -144,8 +156,9 @@ def create_designer_app(
     错误映射（如 409 ``{"error": ...}``）与 ``app.state.engine`` 不被覆盖。
 
     前端把 ``apiBase`` 配成挂载前缀（如 ``'/designer'``，实际请求 ``/designer/api/...``）。
-    若干边界与 :func:`register_designer_routes` 相同：模拟实例写传入引擎的库；CORS /
-    鉴权 / 生命周期归宿主；``readonly`` 是 UI 模式不是鉴权，写端点须由宿主网关拦截。
+    若干边界与 :func:`register_designer_routes` 相同：模拟默认走独立会话引擎（传
+    ``simulation_engine=engine`` 恢复直连）；CORS / 鉴权 / 生命周期归宿主；
+    ``readonly`` 是 UI 模式不是鉴权，写端点须由宿主网关拦截。
     """
     sub = FastAPI(title="procedo designer API", version=procedo.__version__)
     register_designer_routes(
@@ -156,6 +169,7 @@ def create_designer_app(
         drafts_dir=drafts_dir,
         forms_dir=forms_dir,
         models_dir=models_dir,
+        simulation_engine=simulation_engine,
     )
     return sub
 
@@ -256,6 +270,16 @@ def create_app(
             """三行代码嵌入的只读审计示例（?code=xxx 深链到指定定义）。"""
             return _demo_page(code)
 
+        @app.get("/designer-manager", response_class=HTMLResponse)
+        def designer_manager() -> str:
+            """批 4b 定位 1 管理样例页（?mode=readonly 看默认只读兜底，缺省 edit）。"""
+            return _manager_demo_page()
+
+        @app.get("/designer-agent", response_class=HTMLResponse)
+        def designer_agent() -> str:
+            """批 4b 定位 2 Agent 对话协同示例页（内置初始流程稿）。"""
+            return _agent_collab_page()
+
     jobs_enabled = os.environ.get("PROCEDO_JOBS", "off").lower() not in ("off", "0", "false")
     try:
         job_interval = int(os.environ.get("PROCEDO_JOB_INTERVAL", "30"))
@@ -297,6 +321,65 @@ def _demo_page(code: str | None) -> str:
         '<script type="module">'
         "import { mountProcedoDesigner } from '/designer-lib/procedo-designer.es.js';"
         f"mountProcedoDesigner('#audit', {{ apiBase: '', mode: 'readonly'{deep} }});"
+        "</script></body></html>"
+    )
+
+
+def _manager_demo_page() -> str:
+    """定义管理样例壳免构建演示（非 /api 便利页，不参与 /api 路由契约冻结）。"""
+    return (
+        '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
+        "<title>procedo 流程定义管理样例</title>"
+        '<link rel="stylesheet" href="/designer-lib/procedo-designer.css">'
+        "<style>body{margin:0}#manager{height:100vh;padding:8px;box-sizing:border-box}</style></head><body>"
+        '<div id="manager"></div>'
+        '<script type="module">'
+        "import { mountDefinitionManager } from '/designer-lib/procedo-designer.es.js';"
+        "const mode = location.search.includes('readonly') ? 'readonly' : 'edit';"
+        "mountDefinitionManager('#manager', { apiBase: '', mode });"
+        "</script></body></html>"
+    )
+
+
+def _agent_collab_page() -> str:
+    """Agent 对话协同免构建演示（候选 diff + seq 防覆盖 + 隔离模拟 + 显式确认发布）。"""
+    import json as _json
+
+    starter: dict[str, Any] = {
+        "code": "agent_leave_demo",
+        "name": "请假流程对话预览",
+        "nodes": [
+            {"code": "start", "name": "发起", "kind": "start"},
+            {
+                "code": "approve",
+                "name": "主管审批",
+                "kind": "user_task",
+                "assignee": "'u_boss'",
+            },
+            {"code": "end", "name": "结束", "kind": "end"},
+        ],
+        "flows": [
+            {"source": "start", "target": "approve"},
+            {"source": "approve", "target": "end"},
+        ],
+        "layout": {},
+    }
+    spec_literal = (
+        _json.dumps(starter, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+    return (
+        '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
+        "<title>procedo Agent 对话协同示例</title>"
+        '<link rel="stylesheet" href="/designer-lib/procedo-designer.css">'
+        "<style>body{margin:0}#agent{height:100vh}</style></head><body>"
+        '<div id="agent"></div>'
+        '<script type="module">'
+        "import { mountAgentCollabPanel } from '/designer-lib/procedo-designer.es.js';"
+        f"mountAgentCollabPanel('#agent', {{ initialSpec: {spec_literal}, apiBase: '', "
+        "publishedBy: 'u_admin' });"
         "</script></body></html>"
     )
 

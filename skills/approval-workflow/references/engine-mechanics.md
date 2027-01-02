@@ -239,3 +239,15 @@ WARNING（只提示，发布不拦，但互斥分流不该这么写）；并行�
    - 退回：驳回后断言目标节点出现新待办、原节点已有已办记录未丢（配 `task` 类型 `outcome: "reject"` 断言）。
    测试红了先检查是不是自己对 `all_match` / `advance_policy` / 缺省公式理解有偏差，**不要为求绿把找人函数删成写死人名或把断言改成引擎的错行为**。
 5. **主干与分支都验证通过后**，再按 SKILL「已有应用」第 5–7 步接进宿主的提交、待办和状态回写。
+
+## 草稿、模拟、发布是三件不同的事（designer 面，2027-01-02 起）
+
+给用户配「设计器里看/改/试流程」时别把三件事混成一件事：
+
+1. **预览与草稿不进版本序列**：设计器内存里的 spec 与 `.drafts` 草稿文件都不是引擎的版本状态；`.drafts` 是 examples/web 示例的**服务器本地单机草稿存储**（发布成功即删文件），宿主要多副本/只读文件系统就换自己的草稿通道。
+2. **模拟是真实数据库行但默认落在隔离会话库**：`simulate` / `scenarios/run` 产生的 `simulated=True` 实例与任务是真实行（默认业务查询会排除），宿主挂载形态下**默认走独立模拟会话引擎**（独立内存库，共享宿主注册表/词汇/目录/handler 名录）——不写宿主业务库；`simulation_engine=engine` 显式恢复直连（旧行为）。
+3. **发布才进版本序列**：`POST /api/definitions/{code}/publish` 带 body `{"spec": ...}` 直发当前内存内容（不碰 `.drafts`，`?published_by=` 归因）；不带 body 走草稿通道。它与 CLI `procedo deploy`、宿主进程内 `engine.repository.deploy(...)` 是**同一条校验与版本判定管线**。
+4. 验收口径不变：图形预览和模拟报告都不能替代挂 `org` 引擎的校验与 `run_scenario` 行为断言。剧本步骤 `by` 要填**实际待办办理人**——`manager_of` 命中的上级若配了组织委托，任务会落到受委托人手里（踩坑时看 `report.notes`，会直接报实际办理人是谁）。
+5. **节点附加配置的官方位置与生效时机**：宿主/界面附加配置放节点 `properties`（引擎原样保存，不自动执行业务规则）；`properties` 属版本快照的一部分，随新版本**只对新发起实例生效**，在跑实例按发起时 `definition_snapshot` 执行——要求立即覆盖在跑任务的策略存宿主外部表实时读取，别混两条轨。
+6. **给实例详情配图要取实例钉住的版本**：用实例的 `definition_major`/`definition_revision` 或 `definition_snapshot` 取图纸，不要拿「最新发布版」冒充；进度高亮用宿主映射器产出的纯视觉 `nodeDecorations`（示例 `examples/web/token_decorations.py`），实例处理动作仍走引擎命令面。
+7. **Agent 对话协同的 seq 所有权在宿主会话**：权威 spec 与单调 seq 由宿主对话层保存，不归 designer 全局单例；Agent 每轮基于宿主给的最新 spec 产出**完整**流程 JSON 候选，并带它看到请求时的 `base_seq`（不是完整 JSON 的半截片段不采用）。人在画布手改经 `onSpecChange` 回写宿主并推进 `seq`；候选 `base_seq !== seq` 即过期（stale），默认拒绝采用以防盲盖手改，只有人显式勾选确认后才 `force=True` 覆盖，采用后 `seq` 再 +1（受控 `spec` 外部替换不回吐 `onSpecChange`）。Python 宿主参考 `examples/web/agent_session.py`（`AgentDraftSession` 与 `deploy_confirmed`），前端面板与纯函数见 `designer/README.md`「三种典型接入场景」。

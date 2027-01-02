@@ -241,6 +241,22 @@ engine.config.expression_functions = cel_vocabulary(store)   # 公式词汇—�
 目录不配置时：候选组任务认不了（提示配目录）、`to_admins` 兜底没人接、
 组织词汇调不了——引擎照常跑，只是「按组织找人」的能力缺数据源。
 
+## 前端 designer 的扩展端口
+
+前端有两条与引擎侧不同层的扩展路径，别混：
+
+- **加一种节点类型**：走引擎侧 `NodeRegistry` 注册新 kind + Spec JSON Schema
+  （见上文「自定义节点类型」）——设计器的调色板、右侧属性表单（SchemaForm）
+  与校验**自动跟上**，前端零代码。
+- **给现有节点加业务配置面板 / 换字段控件**：走设计器的实例级
+  `extensions`（`propertySections`：React 组件面板，写节点 `properties.<命名空间>`
+  或经闭包写宿主外部策略接口）与 `fieldOverrides`（接管内置字段控件，键为字段点路径：
+  顶层如 `process_code` / `reject_target`、嵌套如 `timeout.action`、数组项如 `deadlines[].rule`）。
+  实例级自定义校验在 `adapter.validate` 包装里追加返回 `ValidateIssue[]`（`level: 'error'` 会拦截发布确认）。
+  接口、数据双轨（版本快照 vs 外部策略）与官方「数据权限」示例见 `designer/README.md`「实例级扩展点」与手册 13。
+- **整页嵌入形态**：React 宿主从本地包引 `<FlowEditor />` / `<DefinitionManagerShell />` / `<AgentCollabPanel />`；
+  免构建页面用 `mountProcedoDesigner` / `mountDefinitionManager` / `mountAgentCollabPanel`（见 `designer/README.md`「三种典型接入场景」）。
+
 ## 本章小结
 
 - 三层扩展：register_handler（动作）→ 声明式钩子（生命周期小逻辑）→
