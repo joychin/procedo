@@ -137,6 +137,53 @@ def test_skill_keeps_setup_pitfalls() -> None:
         assert needle in text, needle
 
 
+def test_skill_org_rules_before_formal_flow() -> None:
+    """找人规则先对齐再写正式定义；写死人名只许出现在假人演示模式。
+
+    来源：2027-01-02 ZCode 接入 superQE_Bonding「异常闭环」走查反馈——旧版把「登录」当组织、
+    鼓励「先写死人名跑通」，导致 agent 未确认组织规则就抛问卷。
+    """
+    text = _text()
+    for needle in (
+        "先定找人规则",
+        "没跟用户确认「每一步按什么组织规则找人」，不写正式流程定义",
+        "假人演示模式",
+        "流程文档（有先读）",
+        "有登录态和用户表不等于组织架构可用",
+    ):
+        assert needle in text, needle
+    for stale in (
+        "没有登录就先写死几个名字跑通",
+        "先只写死人名",
+        "org 与 expression_functions 两行可以不要",
+        "先写死人名。配一条场景",
+    ):
+        assert stale not in text, f"默认写死人名/跳过组织的旧指引回流了：{stale}"
+
+
+def test_skill_plain_language_and_question_budget() -> None:
+    """对用户禁术语、每轮最多 2 问、首轮不强迫讲接管，且给正反对照示例。
+
+    来源：同 2027-01-02 走查——SKILL 一面说收起 instance_id，一面要求第一次对话就讲
+    「接管 + instance_id」，agent 原样复述给用户并一次抛 3～6 个问题。
+    """
+    text = _text()
+    for needle in (
+        "对人说话的规矩",
+        "禁词与替换说法",
+        "每轮最多问 2 个问题",
+        "「老单子怎么办」不在第一次对话讲",
+        "已经在办的老单子照旧走完，新提的单走新流程",
+        "错误示范",
+        "正确示范",
+    ):
+        assert needle in text, needle
+
+    opening = text.split("## 开场", 1)[1].split("## 对齐流程", 1)[0]
+    for jargon in ("instance_id", "ORM", "JWT", "RBAC"):
+        assert jargon not in opening, f"开场指引不应示范技术词 {jargon}，agent 会复述给用户"
+
+
 def test_surrounding_manual_and_release_notes_exist() -> None:
     """手册第 13 章、根目录 CHANGELOG 与产品地图状态行同步收口。"""
     root = _REPO
