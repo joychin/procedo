@@ -13,16 +13,27 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
+from procedo.api import (
+    EngineConfig,
+    ProcessEngine,
+    StaticOrgDirectory,
+    create_registry,
+    load_definition,
+)
 from procedo.cli.app import app
+from procedo.contrib import cel_vocabulary
+from procedo.definitions.validator import IssueLevel, validate_definition
 
 _REPO = Path(__file__).resolve().parent.parent
 _SKILL = _REPO / "skills" / "approval-workflow" / "SKILL.md"
+_REF = _SKILL.parent / "references" / "engine-mechanics.md"
 _MAX_LINES = 240  # 参考内容回流的警报线
 
 
@@ -182,6 +193,97 @@ def test_skill_plain_language_and_question_budget() -> None:
     opening = text.split("## 开场", 1)[1].split("## 对齐流程", 1)[0]
     for jargon in ("instance_id", "ORM", "JWT", "RBAC"):
         assert jargon not in opening, f"开场指引不应示范技术词 {jargon}，agent 会复述给用户"
+
+
+def test_skill_ships_engine_mechanics_reference() -> None:
+    """SKILL 随目录自带引擎机制速查卡（拷进宿主/技能目录后不依赖 vendor 也能读），且互链一致。
+
+    来源：2027-01-02 评估「agent 能否靠 SKILL 把需求翻成流程定义」——原 SKILL 只给字段名+手册链接，
+    既漏指 `02-concepts.md`，手册又不在 wheel 里且 vendor 指引要求看完即删。
+    """
+    text = _text()
+    assert _REF.is_file(), "缺少随技能分发的 references/engine-mechanics.md"
+    for needle in (
+        "references/engine-mechanics.md",
+        "docs/manual/02-concepts.md",
+        "advance_policy",
+        "disapprove_exit",
+        "收尾再删",
+    ):
+        assert needle in text, needle
+
+    ref_text = _REF.read_text(encoding="utf-8")
+    assert len(ref_text.splitlines()) <= 320
+    for span in re.findall(r"`([^`\n]+)`", ref_text):
+        if "*" in span or "<" in span or ">" in span:
+            continue
+        if span.startswith(("examples/", "docs/")):
+            assert (_REPO / span.rstrip("/")).exists(), f"速查卡指向不存在的路径：{span}"
+
+
+def test_reference_examples_validate_and_route() -> None:
+    """速查卡内嵌 JSON：设计期零 ERROR、无意外 WARNING，且分流/会签/并行行为与文中承诺一致。"""
+    text = _REF.read_text(encoding="utf-8")
+    blocks = re.findall(r"```json\n(.*?)```", text, flags=re.S)
+    assert len(blocks) == 2, f"速查卡应保留 2 份完整 JSON 示例，实得 {len(blocks)}"
+
+    org = StaticOrgDirectory.from_yaml(str(_REPO / "examples" / "org.yaml"))
+    registry = create_registry()
+    engine = ProcessEngine(EngineConfig(org=org, expression_functions=cel_vocabulary(org)))
+    try:
+        defs = []
+        for block in blocks:
+            definition = load_definition(json.loads(block), registry)
+            issues = validate_definition(
+                definition,
+                registry,
+                org_configured=True,
+                expression_functions=cel_vocabulary(org),
+            )
+            assert [i for i in issues if i.level == IssueLevel.ERROR] == []
+            # 只放行一票否决 >=1 的已知提醒 exit.bare_threshold，其余 WARNING（含未知函数）都判失败
+            unexpected = [i for i in issues if i.rule != "exit.bare_threshold"]
+            assert unexpected == [], f"{definition.code} 出现未预期 WARNING：{unexpected}"
+            engine.repository.deploy(definition)
+            defs.append(definition)
+
+        # 示例一：大额进会签，一同意一反对退回 apply 重开新待办；小额走 finance 候选池
+        high = engine.runtime.start_process(
+            defs[0].code, start_user="u_zhang", variables={"amount": 12000}
+        )
+        first_apply = engine.task.list_tasks(instance_id=high, assignee="u_zhang")[0]
+        engine.task.complete(first_apply.id, actor="u_zhang")
+        directors = engine.task.list_tasks(instance_id=high)
+        assert {t.assignee for t in directors} == {"u_dir_a", "u_dir_b"}
+        engine.task.complete(directors[0].id, actor=directors[0].assignee)
+        assert len(engine.task.list_tasks(instance_id=high)) == 1, "一票同意后不应直接通过"
+        engine.task.reject(
+            engine.task.list_tasks(instance_id=high)[0].id, actor="u_dir_b", comment="不同意"
+        )
+        redo = engine.task.list_tasks(instance_id=high)
+        assert len(redo) == 1 and redo[0].activity_code == "apply" and redo[0].id != first_apply.id
+        assert engine.runtime.get_instance(high).state == "running"
+
+        low = engine.runtime.start_process(
+            defs[0].code, start_user="u_zhang", variables={"amount": 8000}
+        )
+        engine.task.complete(engine.task.list_tasks(instance_id=low)[0].id, actor="u_zhang")
+        low_tasks = engine.task.list_tasks(instance_id=low)
+        assert len(low_tasks) == 1 and low_tasks[0].activity_code == "finance"
+
+        # 示例二：只办完一条并行臂时另一条待办不取消、实例不提前完成
+        par = engine.runtime.start_process(defs[1].code, start_user="u_zhang")
+        engine.task.complete(engine.task.list_tasks(instance_id=par)[0].id, actor="u_zhang")
+        arms = engine.task.list_tasks(instance_id=par)
+        assert {t.activity_code for t in arms} == {"safety", "device"}
+        engine.task.complete(arms[0].id, actor=arms[0].assignee)
+        remaining = engine.task.list_tasks(instance_id=par)
+        assert len(remaining) == 1 and remaining[0].activity_code == arms[1].activity_code
+        assert engine.runtime.get_instance(par).state == "running"
+        engine.task.complete(remaining[0].id, actor=remaining[0].assignee)
+        assert engine.runtime.get_instance(par).state == "completed"
+    finally:
+        engine.close()
 
 
 def test_surrounding_manual_and_release_notes_exist() -> None:

@@ -190,6 +190,10 @@ engine.task.withdraw(task_id, actor="u_a", comment="填错了")
 整数乘法写法是刻意的：百分比语义用乘法精确等价（ceil），不引入浮点误差。
 「过半」用 `* 2 >` 的精确式——`* 100 >= * 51` 在分母超过 100 时会与严格过半
 出现一票之差（200 人 101 票严格过半成立、51% 式不成立）。
+注：否决侧写 `task.disapprove_count >= 1`（一票否决）会触发设计期提醒
+`exit.bare_threshold`（该规则本意防同意侧裸人数门槛超过实际人数），属提醒级 WARNING，
+发布只拦 ERROR；`procedo validate` 裸 CLI 会把 WARNING 也判为退出码 1，正式校验用装配好
+组织目录与函数注册表的引擎跑 `engine.repository.assert_deployable` / `pre_deploy_issues`。
 全员的票办完而两侧出口都没达成时（比如绝对门槛没够但没人否决），节点**挂起 +
 故障单**兜底（第 7 章），不会静默卡死。
 否决口径也可以写成变量驱动（如 `amount >= 1000` 即否决）；这种条件在**进入节点时就成立**时，
