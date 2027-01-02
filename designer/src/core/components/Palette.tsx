@@ -1,9 +1,10 @@
 /** 调色板:由 /api/node-kinds 的 ui.palette 生成,点击即添加节点。
  *  单例类型(ui.singleton,如 start)画布上已有时整项置灰——校验要求恰好一个,
- *  入口在源头就断掉,而不是放进来再靠校验报红。 */
+ *  入口在源头就断掉,而不是放进来再靠校验报红。
+ *  paletteKinds（拍板 5）：通用展示过滤，只影响面板出哪些 kind，无角色含义。 */
 
 import { useMemo } from 'react'
-import { useEditor } from '../EditorProvider'
+import { useEditor, usePaletteKinds } from '../EditorProvider'
 import { singletonTaken } from '../specIO'
 import { Icon } from './FlowNodes'
 
@@ -12,10 +13,12 @@ export function Palette() {
   const spec = useEditor((s) => s.spec)
   const metaByKind = useEditor((s) => s.metaByKind)
   const startPaletteDrag = useEditor((s) => s.startPaletteDrag)
+  const paletteKinds = usePaletteKinds()
 
   const groups = useMemo(() => {
     const out = new Map<string, { kind: string; label: string; defaults: Record<string, unknown>; color: string; icon: string }[]>()
     for (const m of meta) {
+      if (paletteKinds && !paletteKinds.has(m.kind)) continue
       for (const item of m.ui.palette ?? []) {
         const category = m.ui.category ?? '其他'
         if (!out.has(category)) out.set(category, [])
@@ -29,7 +32,7 @@ export function Palette() {
       }
     }
     return [...out.entries()]
-  }, [meta])
+  }, [meta, paletteKinds])
 
   return (
     <aside className="palette">

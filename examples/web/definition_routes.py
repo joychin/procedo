@@ -127,17 +127,55 @@ def register_definition_routes(app: FastAPI, engine: ProcessEngine) -> None:
         return {"code": code, "version": version, "status": "draft"}
 
     @app.post("/api/definitions/{code}/publish")
-    def publish(code: str) -> dict[str, Any]:
-        """发布设计器草稿（deploy：校验＋版本判定＋落库＋事件；422＝校验不过）。"""
-        try:
-            verdict = drafts.publish(code, engine)
-        except InvalidDefinition as exc:
-            raise HTTPException(
-                status_code=422,
-                detail={"message": "校验未通过，禁止发布", "issues": issues_payload(exc.issues)},
-            ) from exc
-        except ProcedoError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+    def publish(
+        code: str,
+        body: dict[str, Any] | None = None,
+        published_by: str | None = None,
+    ) -> dict[str, Any]:
+        """发布（deploy：校验＋版本判定＋落库＋事件；422＝校验不过）。
+
+        两种入口（framework 化拍板 2，2027-01-02）：
+
+        - 带 body ``{"spec": <定义 JSON>}``：**当前内存 spec 直发**——解析、
+          校验后直接 ``engine.repository.deploy``，**不读也不写 ``.drafts``**
+          （同 code 旧草稿文件保持不动，语义最简单可预测）；发布的是屏幕上
+          这份内容，不再是服务器上的旧草稿。
+        - 无 body：旧行为——读 ``.drafts`` 草稿发布，成功后删草稿文件。
+
+        ``?published_by=``（或宿主网关注入）作发布归因；缺省 ``designer``。
+        受信部署中宿主应以服务端会话身份为准，避免任何人伪造归因头。
+        """
+        raw_spec = body.get("spec") if isinstance(body, dict) else None
+        if raw_spec is not None:
+            if not isinstance(raw_spec, dict):
+                raise HTTPException(status_code=422, detail="body.spec 必须是流程定义 JSON 对象")
+            spec = {**raw_spec, "code": code}
+            definition = parse_spec(engine, spec)
+            try:
+                verdict = engine.repository.deploy(
+                    definition, published_by=published_by or "designer"
+                )
+            except InvalidDefinition as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "message": "校验未通过，禁止发布",
+                        "issues": issues_payload(exc.issues),
+                    },
+                ) from exc
+        else:
+            try:
+                verdict = drafts.publish(code, engine, published_by=published_by or "designer")
+            except InvalidDefinition as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "message": "校验未通过，禁止发布",
+                        "issues": issues_payload(exc.issues),
+                    },
+                ) from exc
+            except ProcedoError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
         payload = verdict.as_event_payload()
         return {
             "code": code,

@@ -157,15 +157,20 @@ uv run procedo tick --db "postgresql+psycopg://user:pw@host:5432/procedo"   # CL
 PROCEDO_DB=postgresql+psycopg://user:pw@host:5432/procedo uv run uvicorn examples.rest.app:app
 ```
 
-> **设计器后端示例（`examples/web`）不连运行时库**：它的引擎是一份进程内临时库，只装本次会话的
-> 模拟/场景执行痕迹（`PROCEDO_DB` 被有意忽略，设了会在启动时提示）。定义的事实源是
-> `PROCEDO_DEFINITIONS_DIR` 指向的 JSON 目录或浏览器里打开的本地文件。要留存会话痕迹，
-> 用 `PROCEDO_DESIGNER_DB` 指向一个**与生产库分开**的专用临时库。
+> **设计器两种部署形态，写哪个库分清楚**：
 >
-> 宿主也可挂载设计器面到自己的 FastAPI（`register_designer_routes(app, engine)`，
-> 与 REST 对称）：扩展（函数/handler/自定义节点）全跟引擎走、零额外配置。注意
-> 模拟实例会写传入引擎的库（simulated 隔离）；自定义扩展走独立进程时用
-> `PROCEDO_SETUP=模块`（四钩子：nodes/org/vocabulary/handlers，见 designer/README）。
+> - **独立进程**（`uvicorn examples.web.app:app`）：引擎是进程内临时库，`PROCEDO_DB` 被有意忽略
+>   （设了启动时提示）。定义事实源是 `PROCEDO_DEFINITIONS_DIR` 指向的 JSON 目录或浏览器本地文件；
+>   要留存会话痕迹用 `PROCEDO_DESIGNER_DB` 指向**与生产库分开**的专用临时库。
+> - **宿主挂载**（`register_designer_routes(app, engine)` / `create_designer_app(engine, ...)`，
+>   与 REST 对称；扩展全跟引擎走、零额外配置）：`validate` / `publish` 作用于传入的主 `engine`
+>   ——`publish` 可带 body `{"spec": ...}` 直发当前内存内容（不碰 `.drafts`），也可不带 body 走
+>   草稿通道；**模拟默认走独立模拟会话引擎**（独立内存库，共享宿主注册表/词汇/目录/handler 名录，
+>   `simulated=True` 行不落宿主库；传 `simulation_engine=engine` 恢复直连——模拟行写传入引擎的库）。
+>   子应用级权限：把设计器路由挂进 `FastAPI(dependencies=[...])` 带管理员依赖的子应用（覆盖全部
+>   `/api` 子路由），不要在无鉴权网关下裸挂写路由；`readonly` 是 UI 开关不是安全边界。
+> - 自定义扩展走独立进程时用 `PROCEDO_SETUP=模块`（四钩子：nodes/org/vocabulary/handlers，
+>   见 designer/README）。
 
 PG 驱动 `psycopg[binary]` 在 dev 依赖组。冒烟套件（方言/并发/迁移链）：
 

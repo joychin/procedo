@@ -48,6 +48,7 @@ register_designer_routes(app, engine, definitions_dir="./flows")
 ## 2. 数据库边界：故意不碰宿主生产库
 
 - 设计器自己有一个会话引擎，默认是**进程内内存 SQLite**，里面只存发布到设计器会话库的流程版本和 `simulated=True` 的模拟实例记录，进程重启即消失。
+- **宿主挂载形态下模拟默认隔离（2027-01-02 起）**：`create_designer_app(engine, ...)` / `register_designer_routes(app, engine, ...)` 不传 `simulation_engine` 时，`simulate` 与 `scenarios/run` 自动走**独立模拟会话引擎**（独立内存库，共享宿主的节点注册表 / 词汇端口 / 组织目录 / handler 名录）——模拟实例行**不再落宿主生产库**。旧行为可显式传 `simulation_engine=engine` 复现（模拟行写传入引擎的库，文档此前描述的就是这个形态）；`validate` 与 `publish` 恒走主引擎（部署期校验需要宿主真实 handler 与目录实体）。辅助装配见 `examples/web/simulation_engine.py::create_simulation_engine`。
 - **`PROCEDO_DB` 环境变量被本模块故意忽略**——设了也只会在启动时打一行 warning 提示，不会连上去写。这样设计是为了防止设计器的试跑/发布把用户的生产库搞乱。
 - 想保留设计器会话库数据用于排查时，显式设 **`PROCEDO_DESIGNER_DB=/独立路径.sqlite`** 指向一个与生产库分开的文件。
 
@@ -61,6 +62,8 @@ register_designer_routes(app, engine, definitions_dir="./flows")
 | 流程定义模板 JSON（文件模式） | `<definitions_dir>/*.json`（通过 `/api/files` 读写） | 由显式 `definitions_dir` 参数或环境变量 `PROCEDO_DEFINITIONS_DIR` 指定。保存前做装载与设计期校验（有 ERROR 不落盘）；原子写入；自动剥掉 `major` / `revision` / `status` / `version`（版本号交给 `procedo deploy` 判定） |
 | 表单记录（含编译产物 `compiled`） | `<forms_dir>/<code>.json` | 显式 `forms_dir` > `<definitions_dir>/forms/` > 会话库旁 `.forms` > 独立临时目录 |
 | 业务模型记录 | `<models_dir>/<code>.json` | 显式 `models_dir` > `<definitions_dir>/models/` > 会话库旁 `.models` > 独立临时目录 |
+
+> `POST /api/definitions/{code}/publish` 支持两种入口（2027-01-02 起）：带 body `{"spec": <定义 JSON>}` 时**直发当前内存内容**（不读也不写 `.drafts`，`?published_by=` 做归因）；不带 body 走旧行为（读草稿发布、成功删草稿文件）。校验失败一律 422 且不留任何痕迹。
 
 > **只有配置了 `definitions_dir` 才会挂载 `/api/files*` 和场景文件接口**。没配 `definitions_dir` 时 `/api/files` 返回 404（并不是服务坏了），前端「打开流程」对话框走 `/api/definitions` 读写会话草稿和会话库。
 

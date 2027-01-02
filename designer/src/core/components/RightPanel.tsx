@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { conditionSummary } from '../flowElements'
 import { parseEdgeId, type Catalog, type Spec } from '../../types'
 import { sampleVariables } from '../specIO'
-import { useEditor, useEditorAdapter, useEditorShell } from '../EditorProvider'
+import { useEditor, useEditorAdapter, useEditorCapabilities, useEditorShell } from '../EditorProvider'
 import { SchemaForm, requiredFieldErrors } from './SchemaForm'
 import type { FieldOverride } from '../contract'
 import { ProcessSettings } from './ProcessSettings'
@@ -14,16 +14,19 @@ import { Icon } from './FlowNodes'
 export function RightPanel() {
   const tab = useEditor((s) => s.rightTab)
   const setTab = useEditor((s) => s.setRightTab)
+  const caps = useEditorCapabilities()
   return (
     <aside className="right-panel">
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'props'} className={tab === 'props' ? 'on' : ''} onClick={() => setTab('props')}>属性</button>
-        <button role="tab" aria-selected={tab === 'json'} className={tab === 'json' ? 'on' : ''} onClick={() => setTab('json')}>Spec JSON</button>
+        {caps.editRawJson && (
+          <button role="tab" aria-selected={tab === 'json'} className={tab === 'json' ? 'on' : ''} onClick={() => setTab('json')}>Spec JSON</button>
+        )}
         <button role="tab" aria-selected={tab === 'issues'} className={tab === 'issues' ? 'on' : ''} onClick={() => setTab('issues')}>校验<IssueCount /></button>
       </div>
       <div className="panel-body">
         {tab === 'props' && <PropsTab />}
-        {tab === 'json' && <JsonTab />}
+        {tab === 'json' && caps.editRawJson && <JsonTab />}
         {tab === 'issues' && <IssuesTab />}
       </div>
     </aside>

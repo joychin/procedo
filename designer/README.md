@@ -118,6 +118,11 @@ app.mount("/designer", designer_app)   # 前端 mountProcedoDesigner 的 apiBase
 #   drafts_dir=None, forms_dir=None, models_dir=None)
 ```
 
+挂载形态下两个默认行为（2027-01-02 起）：
+
+- **模拟默认隔离**：`simulate` / `scenarios/run` 走独立模拟会话引擎（独立内存库，共享宿主注册表/词汇/目录/handler 名录），`simulated=True` 行不落宿主库；显式传 `simulation_engine=engine` 恢复直连（模拟行写传入引擎的库）。装配辅助：`examples/web/simulation_engine.py::create_simulation_engine(engine, db_file=...)`。
+- **发布可直发**：`POST /api/definitions/{code}/publish` 带 body `{"spec": ...}` 时直接发布当前内存内容（不读不写 `.drafts`，`?published_by=` 归因）；不带 body 走草稿文件通道（旧行为）。
+
 **方式 B：独立进程用环境变量装配**：
 
 ```bash

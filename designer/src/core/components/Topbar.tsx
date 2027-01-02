@@ -1,11 +1,16 @@
-/** 顶栏:返回 / 定义信息 / 生命周期状态 / 保存状态 / 校验与发布动作(只读模式裁剪) */
+/** 顶栏:返回 / 定义信息 / 生命周期状态 / 保存状态 / 校验与发布动作。
+ *  按钮显隐统一读实例能力表（拍板 5）：保存 ← saveDraft、发布 ← publish、
+ *  试运行/场景 ← simulate、其余编辑动作 ← 任一编辑能力；能力开而 adapter
+ *  方法缺失时按钮置灰并说明（当前环境未接入该能力），不假绿。 */
 
 import { useState } from 'react'
-import { useCanEdit, useEditor, useEditorInstance } from '../EditorProvider'
+import { useCanEdit, useEditor, useEditorAdapter, useEditorCapabilities, useEditorInstance } from '../EditorProvider'
 import { ScenarioDialog } from './ScenarioDialog'
 
 export function Topbar() {
   const editor = useEditorInstance()
+  const adapter = useEditorAdapter()
+  const caps = useEditorCapabilities()
   const editable = useCanEdit()
   const defInfo = useEditor((s) => s.defInfo)
   const viewingPublished = useEditor((s) => s.viewingPublished)
@@ -29,6 +34,13 @@ export function Topbar() {
   const [scenarioOpen, setScenarioOpen] = useState(false)
   // 只读(宿主嵌入):审计面——保存/撤销/重排/校验/发布全部隐藏
   const readonly = !editable
+  // 能力开而 adapter 缺方法 = 当前环境未接入：按钮置灰说明，不假绿
+  const saveMissing = caps.saveDraft && defInfo?.source === 'file'
+    ? !adapter.saveFile
+    : caps.saveDraft && defInfo?.source === 'db'
+      ? !adapter.saveDraft
+      : false
+  const publishMissing = caps.publish && !adapter.publish
 
   // 未打开流程:编辑态不渲染顶栏(品牌与模式切换在外壳模式条里,空 header 会留一条白带);
   // 只读嵌入没有模式条,品牌留在这里
@@ -74,21 +86,27 @@ export function Topbar() {
           <button className="icon-btn" onClick={relayout} title="按分层重新排布全部节点">⌗</button>
         </>
       )}
-      <button className="btn" onClick={openDryRun} title="路由预演 + 完整模拟(草稿可跑,证据先于发布)">▶ 试运行</button>
-      <button className="btn" onClick={() => setScenarioOpen(true)} title="场景回归:可复跑脚本 + 断言(与 CI 同一份文件)">🧪 场景</button>
+      {caps.simulate && (
+        <button className="btn" onClick={openDryRun} title="路由预演 + 完整模拟(草稿可跑,证据先于发布)">▶ 试运行</button>
+      )}
+      {caps.simulate && (
+        <button className="btn" onClick={() => setScenarioOpen(true)} title="场景回归:可复跑脚本 + 断言(与 CI 同一份文件)">🧪 场景</button>
+      )}
       {!readonly && (
         <>
           <button
             className={`btn ${dirty ? 'btn-primary' : ''}`}
             onClick={() => void saveNow()}
             // 本地会话的保存＝导出（没有落盘通道），所以不看 dirty——随时可导出
-            disabled={defInfo.source !== 'local' && (!dirty || saveState === 'saving')}
+            disabled={saveMissing || (defInfo.source !== 'local' && (!dirty || saveState === 'saving'))}
             title={
-              defInfo.source === 'file'
-                ? '保存并写回 JSON 文件 (Ctrl+S / Cmd+S)'
-                : defInfo.source === 'local'
-                  ? '导出为 JSON 文件 (Ctrl+S / Cmd+S)——本地会话没有其他落盘通道'
-                  : '保存草稿 (Ctrl+S / Cmd+S)'
+              saveMissing
+                ? '当前环境未接入保存能力（adapter 缺 saveDraft/saveFile）'
+                : defInfo.source === 'file'
+                  ? '保存并写回 JSON 文件 (Ctrl+S / Cmd+S)'
+                  : defInfo.source === 'local'
+                    ? '导出为 JSON 文件 (Ctrl+S / Cmd+S)——本地会话没有其他落盘通道'
+                    : '保存草稿 (Ctrl+S / Cmd+S)'
             }
           >
             {saveState === 'saving'
@@ -117,9 +135,15 @@ export function Topbar() {
             </button>
           )}
           {/* 发布只存在于数据库形态：文件形态下进生产的那一步是 CI/CD 的 deploy；
-              本地打开的 JSON（source=local）没有服务端草稿可发，同样不给入口 */}
-          {runtime.source === 'db' && defInfo.source === 'db' && (
-            <button className="btn btn-primary" onClick={() => setPublishOpen(true)}>
+              本地打开的 JSON（source=local）没有服务端草稿可发，同样不给入口。
+              capabilities.publish 关闭或 adapter.publish 缺失时也不出/置灰 */}
+          {caps.publish && runtime.source === 'db' && defInfo.source === 'db' && (
+            <button
+              className="btn btn-primary"
+              disabled={publishMissing}
+              title={publishMissing ? '当前环境未接入发布能力（adapter 缺 publish）' : undefined}
+              onClick={() => setPublishOpen(true)}
+            >
               {defInfo.publishedVersion != null ? `发布 v${defInfo.publishedVersion + 1}` : '发布 v1'}
             </button>
           )}

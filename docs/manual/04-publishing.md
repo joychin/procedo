@@ -94,6 +94,10 @@ verdict = engine.repository.deploy(definition)   # 再发一次
 verdict.identical_to                    # (1, 1) —— 没有产生 1.2
 ```
 
+设计器有两种发布入口，走**同一条 `deploy` 校验与版本判定管线**（CLI `procedo deploy` 亦然）：
+`POST /api/definitions/{code}/publish` 带 body `spec` 直发当前内存内容（不落 `.drafts`），
+或不带 body 发布服务端草稿；宿主也可在进程内直接调 `engine.repository.deploy(load_definition(spec, engine.config.node_registry))`。
+节点 `properties` 里的附加配置随版本快照：发布后**只对按该版本新发起的实例生效**，在跑实例继续按发起时的 `definition_snapshot` 执行。
 画布坐标挪一挪再发**不算新版本**（layout 不参与哈希）——设计器里拖动节点
 不会污染版本序列。同理，并发部署同一内容撞车由 `(code, major, revision)`
 唯一索引兜底，第二个事务落库失败，不会出现两个 1.1。

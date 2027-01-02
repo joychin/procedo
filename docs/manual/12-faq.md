@@ -184,6 +184,15 @@ R4 拓扑规则看**入边集合**：往中间插节点会改掉后继节点的�
 CLI 各命令的库缺省是**当前工作目录的 `procedo.db`**（可用 `--db` 改）；`PROCEDO_DB`
 只对 REST / MCP 进程与 Alembic 生效（嵌入式引擎不读环境变量，用 `EngineConfig`；
 设计器用 `PROCEDO_DESIGNER_DB`；CLI 不读它）。升级代码后跑 CLI 撞上
+
+### 把设计器 API 挂到自己的 FastAPI 后，发布会写哪、模拟会不会污染业务库？
+
+`register_designer_routes(app, engine)` / `create_designer_app(engine, ...)` 挂载后：
+
+- **发布写主引擎的定义库**：`POST /api/definitions/{code}/publish` 里的 `deploy` 作用于挂进来的主 `engine`——带 body `{"spec": ...}` 直发当前内存内容（不碰 `.drafts`），不带 body 读 `.drafts` 草稿发布。发布不可变、实例钉快照，与 CLI `procedo deploy` 同一条判定管线。
+- **模拟默认不碰业务库**：`simulate` / `scenarios/run` 默认走独立模拟会话引擎（独立内存库；`simulated=True` 的实例/任务行只落那里）。要恢复「模拟行写传入引擎的库」的旧行为，显式传 `simulation_engine=engine`。
+- `/api` 写接口**没有内置鉴权**：把设计器路由挂在带管理员权限依赖的子应用或网关之后（`FastAPI(dependencies=[...])` 层拦截全部子路由），`readonly` 只是界面开关不是安全边界。
+- `PROCEDO_DESIGNER_DB` 只对**独立进程启动 `examples.web`** 生效（会话库落盘位置）；挂载形态不读它。
 「no such column / table」一类错误，九成是旧 schema 的库文件躺在工作目录：
 
 ```bash

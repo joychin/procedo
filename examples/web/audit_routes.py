@@ -1,9 +1,12 @@
 """审计数据面：整图模拟 / 版本面。
 
-``register_audit_routes(app,
-engine)`` 挂端点，无独立状态。资源命名与参数风格对齐已定稿
-的 /v2 面（``GET /definitions/{code}?major=&revision=`` 同义）；全部只读（除模拟
-外零副作用），模拟走内核 simulated 实例。
+``register_audit_routes(app, engine, simulation_engine)`` 挂端点，无独立状态。
+资源命名与参数风格对齐已定稿的 /v2 面（``GET /definitions/{code}?major=&revision=``
+同义）；全部只读（除模拟外零副作用）。
+
+模拟走 **独立模拟会话引擎**（framework 化拍板 2，2027-01-02）：``simulated``
+实例行/任务行落在隔离会话库，不写宿主传入的主引擎库；校验与草稿仍按主
+引擎口径（部署期校验需要宿主真实 handler 与目录实体）。
 
 实例只读面已删除：设计器不连运行时数据库，会话库里的实例只是本次模拟的残留，
 拿到界面上展示只会假装在看生产轨迹。
@@ -23,19 +26,20 @@ from ._helpers import issues_payload, parse_spec
 __all__ = ["register_audit_routes"]
 
 
-def register_audit_routes(app: Any, engine: Any) -> None:
-    """把模拟 / 版本端点挂到应用（engine 为 ProcessEngine）。"""
+def register_audit_routes(app: Any, engine: Any, simulation_engine: Any) -> None:
+    """把模拟 / 版本端点挂到应用（engine=主引擎；simulation_engine=隔离模拟引擎）。"""
 
     @app.post("/api/definitions/{code}/simulate")
     def simulate(
         code: str, body: dict[str, Any], major: int | None = None, revision: int | None = None
     ) -> dict[str, Any]:
-        """整图模拟（草稿主场景）：证据先于发布。
+        """整图模拟（草稿主场景）：证据先于发布，模拟行只落隔离会话库。
 
         body：``{"spec": 定义 JSON（可选——缺省取已保存草稿）, "variables": 样例,
         "controls": 模拟控制面（可选）}``。携带 spec 或取草稿时走**草稿直通**
         （不落定义表，模拟前强制设计期校验，ERROR 拦 422）；``?major=&revision=``
-        则模拟已发布版本（对照线上行为）。controls 三键全可选：
+        则从主引擎取该**已发布版本**的内容，以同内容直通在隔离会话库模拟
+        （对照线上行为且不在主库留行）。controls 三键全可选：
         ``decisions``（全量十词表按序扮演办理人，未覆盖的待办停为「待决策点」）、
         ``stubs``（service_task 桩返回值）、``waits``（等待节点 matched/elapsed 假设）；
         缺省＝机器人全通过。
@@ -73,7 +77,7 @@ def register_audit_routes(app: Any, engine: Any) -> None:
                     status_code=422,
                     detail={"message": "校验未通过，禁止模拟", "issues": issues_payload(errors)},
                 )
-            report = engine.runtime.simulate(
+            report = simulation_engine.runtime.simulate(
                 code,
                 spec=spec,
                 variables=variables,
@@ -81,11 +85,16 @@ def register_audit_routes(app: Any, engine: Any) -> None:
                 start_user=start_user,
             )
         else:
-            report = engine.runtime.simulate(
+            # 已发布版模拟：从主引擎取该版本内容，同内容直通隔离会话库——
+            # 主库零实例行（修前 simulated 行落主库，靠查询面 join 排除）
+            try:
+                spec = engine.repository.get_definition_json(code, major, revision)
+            except ProcedoError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            report = simulation_engine.runtime.simulate(
                 code,
+                spec=spec,
                 variables=variables,
-                major=major,
-                revision=revision,
                 controls=raw_controls,
                 start_user=start_user,
             )

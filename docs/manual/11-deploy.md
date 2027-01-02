@@ -172,8 +172,10 @@ uv run python -m examples.mcp.server    # stdio 形态（源码/sdist 根目录�
   `--deploy` 先发布再跑；`-v` 打印逐步执行表。
 
 另有 web 内部面参考示例（`examples/web/`，流程设计器的后端）与前端设计器
-（`designer/`），那是流程的审阅与模拟测试工具（发布前拿证据、运行后审计回看），
-不属于运行集成面——详见 `designer/README.md`。
+（`designer/`）：可独立运行做图纸编辑 / 审阅 / 试跑，也可作为**定义管理或只读看图
+组件嵌入宿主**（`create_designer_app(engine, ...)`；模拟默认走独立会话引擎，
+`validate`/`publish` 作用于传入的主引擎——写哪个库由宿主装配的路由目标决定）。
+详见 `designer/README.md`。
 
 ## 本章小结
 

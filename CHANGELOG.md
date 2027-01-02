@@ -7,6 +7,12 @@
 > 以下汇总 `v0.6.0`（tag commit `5315252`，版本提交 `77859c6` 打在 tag 内）之后合入 `main` 的改动（`git log v0.6.0..HEAD` 共 21 个提交）。
 > 条目按**最终合并后的净效果**描述：中间批曾短暂加入、随后又被后续修正撤掉的实现（如表单字段写回流程的 `SyncFlowButton` / `flowSync.ts`）明确标出已移除，避免误导。此段所有改动均未发布，`API_VERSION="3.0"`、`procedo.api` 公开面 **107** 符号、Alembic 单 head `0013_instance_independent`（15 张 `wf_*` 表）均未变（模型/表单数据一律存 JSON 文件目录，不进运行时库）。
 
+- **designer 框架化批 2（2027-01-02）：`/publish` 可选 body spec 直发 + 模拟默认隔离 + 前端 adapter/capabilities 全面接管**：
+  - **行为变更（升级者知悉）**：宿主挂载形态下 `simulate` / `scenarios/run` **默认走独立模拟会话引擎**（独立内存库，共享宿主节点注册表/词汇端口/组织目录/handler 名录），`simulated=True` 实例行/任务行不再落宿主传入引擎的库；`simulation_engine=engine` 显式恢复直连。`?major=&revision=` 的已发布版模拟改为「主库取已发布内容 → 隔离会话库同内容直通」，主库零实例行。
+  - `POST /api/definitions/{code}/publish` 新增可选 body `{"spec": ...}`：直发当前内存内容（不读不写 `.drafts`，校验失败 422 且库与草稿目录零痕迹）；不带 body 保持旧行为（读草稿发布、成功删文件）；`?published_by=` 发布归因（缺省 `designer`）。路径与方法集合不变（`test_web_api_surface` 冻结不破）。
+  - 前端组件全面改走实例 `DesignerAdapter`（`api.ts` 仅剩外壳直连层与表单子树复用）；按钮显隐统一读平铺能力表（保存 ← `saveDraft`、发布 ← `publish`、试运行/场景 ← `simulate`、Spec JSON Tab ← `editRawJson`），能力开而 adapter 方法缺失时按钮置灰并说明「当前环境未接入该能力」；`paletteKinds` 调色板过滤落地。
+  - 新增 8 条行为回归（`test_designer_publish_body.py` 直发/不落草稿/失败零痕迹/归因 4 条；`test_designer_isolated_sim_http.py` 默认隔离/场景隔离/显式直连/已发布版隔离 4 条）。
+
 - **designer 框架化批 0+1（2027-01-02，拍板见方案文档）：流程编辑器核心抽离 + 实例级 store + 受控 spec 往返 + 去隐式模型对账**：
   - **行为变更（升级者知悉）**：流程变量不再随模型绑定隐式自动对账——流程定义 JSON 自洽（`variables` 在流程上直接编辑）；挂模型只记归属，模型字段经流程设置「从模型导入字段」显式动作进入流程变量（覆盖式、一条撤销记录可回）。
   - `designer/src/core/` 新增流程编辑器核心：`createEditorStore` 实例级 store 工厂（每挂载独立 spec/撤销栈，旧模块级 `useStore` 单例删除）、`EditorProvider` 上下文、`FlowEditorCore` 组件（顶栏/调色板/画布/右栏/对话框快捷键与关页拦截整体入核）、`contract.ts` 冻结公开 TS 契约（`DesignerAdapter` / 平铺 `DesignerCapabilities` 无角色预设 / `PropertySectionExtension` / `FieldOverride` / `NodeDecoration` / `DesignerHandle` / `diffSpecs` 候选稿对比纯函数）、`createHttpDesignerAdapter`（apiBase 显式注入）。静态守卫 `coreBoundary.test.ts` 禁止 core 引全局单例/表单子树/直接 api。

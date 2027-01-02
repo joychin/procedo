@@ -32,21 +32,29 @@ def scenario_file_name(code: str) -> str:
 
 
 def register_scenario_routes(
-    app: FastAPI, engine: Any, definitions_dir: str | Path | None = None
+    app: FastAPI,
+    engine: Any,
+    definitions_dir: str | Path | None = None,
+    simulation_engine: Any = None,
 ) -> None:
-    """把场景端点挂到应用。``definitions_dir`` 为空＝无落盘位置，写面不注册。"""
+    """把场景端点挂到应用。``definitions_dir`` 为空＝无落盘位置，写面不注册。
+
+    运行走 **隔离模拟引擎**（framework 化拍板 2）：``run_scenario`` 的
+    simulated 行只落隔离会话库，校验口径仍按主引擎（与 simulate 同门槛）。
+    """
     root = root_of(definitions_dir) if definitions_dir else None
+    sim = simulation_engine if simulation_engine is not None else engine
 
     @app.post("/api/definitions/{code}/scenarios/run")
     def run_inline_scenario(code: str, body: dict[str, Any]) -> dict[str, Any]:
-        """直接跑一份脚本（当前编辑中的场景）：body {script, spec?}。零副作用，不需要文件。"""
+        """直接跑一份脚本（当前编辑中的场景）：body {script, spec?}。模拟行只落隔离会话库。"""
         script = body.get("script") if isinstance(body, dict) else None
         raw_spec = body.get("spec") if isinstance(body, dict) else None
         if not isinstance(script, dict):
             raise HTTPException(status_code=422, detail="body 须含 script 对象")
         if raw_spec is not None and not isinstance(raw_spec, dict):
             raise HTTPException(status_code=422, detail="spec 必须是流程定义 JSON 对象")
-        report: dict[str, Any] = _run(engine, code, script, raw_spec)
+        report: dict[str, Any] = _run(engine, sim, code, script, raw_spec)
         return report
 
     if root is None:
@@ -92,8 +100,14 @@ def register_scenario_routes(
         return {"deleted": path.name}
 
 
-def _run(engine: Any, code: str, script: dict[str, Any], spec: dict[str, Any] | None) -> Any:
-    """跑场景（草稿校验门槛与 simulate 同口径）。"""
+def _run(
+    engine: Any,
+    simulation_engine: Any,
+    code: str,
+    script: dict[str, Any],
+    spec: dict[str, Any] | None,
+) -> Any:
+    """跑场景（校验按主引擎，运行落隔离模拟引擎——草稿校验门槛与 simulate 同口径）。"""
 
     from procedo.api import run_scenario
 
@@ -105,5 +119,5 @@ def _run(engine: Any, code: str, script: dict[str, Any], spec: dict[str, Any] | 
                 status_code=422,
                 detail={"message": "校验未通过，禁止场景运行", "issues": issues_payload(errors)},
             )
-        return asdict(run_scenario(engine, code, script, spec=spec))
-    return asdict(run_scenario(engine, code, script))
+        return asdict(run_scenario(simulation_engine, code, script, spec=spec))
+    return asdict(run_scenario(simulation_engine, code, script))
