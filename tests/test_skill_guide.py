@@ -1,4 +1,4 @@
-"""Skill 引导面守卫：skills/procedo-integration/SKILL.md 是给 coding agent 的「接入操作手册」，
+"""Skill 引导面守卫：skills/approval-workflow/SKILL.md 是给 coding agent 的「接入操作手册」，
 不是参考手册。这里钉四件事：
 
 1. 它保持精简——不把流程定义 JSON 与字段表塞回来（定义骨架放 examples/，技术细节放 docs/manual/）；
@@ -22,7 +22,7 @@ from typer.testing import CliRunner
 from procedo.cli.app import app
 
 _REPO = Path(__file__).resolve().parent.parent
-_SKILL = _REPO / "skills" / "procedo-integration" / "SKILL.md"
+_SKILL = _REPO / "skills" / "approval-workflow" / "SKILL.md"
 _MAX_LINES = 240  # 参考内容回流的警报线
 
 
@@ -56,7 +56,7 @@ def test_skill_frontmatter_names_skill_and_triggers() -> None:
     text = _text()
     assert text.startswith("---\n")
     front = text.split("---", 2)[1]
-    assert "name: procedo-integration" in front
+    assert "name: approval-workflow" in front
     assert "description:" in front and "审批" in front and "procedo" in front
 
 

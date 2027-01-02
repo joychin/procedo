@@ -18,7 +18,7 @@ your Python process, or standalone over REST `/v2` and MCP (21 MCP tools).
 
 It is aimed at approval-style workflows — expense, procurement, leave, change requests —
 and is designed to be straightforward for both a developer and a coding agent to read
-and generate. The repository also ships a [Skill](skills/procedo-integration/SKILL.md)
+and generate. The repository also ships a [Skill](skills/approval-workflow/SKILL.md)
 for coding agents (see [Using procedo with a coding agent](#using-procedo-with-a-coding-agent)).
 
 [Manual](docs/manual/README.md) · [API reference](docs/API.md) · [Integration guide](docs/integration.md) · [Changelog](CHANGELOG.md)
@@ -320,8 +320,8 @@ list. Note that CLI help output is currently in Chinese.
 If a coding agent is building your application, the repo includes assets meant to be
 read or copied by the agent:
 
-- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md): an integration
-  playbook — read the host app first, agree the flow with the user in business terms, wire
+- [skills/approval-workflow/SKILL.md](skills/approval-workflow/SKILL.md): an approval
+  workflow playbook — read the host app first, agree the flow with the user in business terms, wire
   the engine with ready-made assets (`examples/`, `procedo.contrib`, the scaffold), and
   verify with scenario scripts. Deep reference lives in `docs/manual/`.
 - [llms.txt](llms.txt): a compact index of the docs and extension points for LLMs.
@@ -333,7 +333,7 @@ read or copied by the agent:
 
 To use it, point the agent at this repository (or clone it locally) and ask for what you
 want in plain terms, for example: "Add expense approval to this app using procedo: over
-5000 needs finance review, reject goes back to the submitter, read skills/procedo-integration/SKILL.md first."
+5000 needs finance review, reject goes back to the submitter, read skills/approval-workflow/SKILL.md first."
 
 Note that non-Python stacks integrate over REST. The Skill, reference app, and designer
 source ship in the repository and in the sdist on PyPI, not in the wheel. If you installed

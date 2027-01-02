@@ -125,7 +125,7 @@ examples/             模板 JSON + 剧本 + 参考工程（todo_center / org_di
 designer/             流程设计器前端（React Flow + zustand + Vite，源码分发；dist-lib 由 hatch_sdist_hook 现构进 sdist）
 scaffold/templates/   python-fastapi 脚手架模板（含 pui 纯 CSS 组件）
 conformance/          契约套件的流程与组织样例（flows/ org.yaml）
-skills/procedo-integration/   AI 接入引导（SKILL.md＝操作手册：接入顺序 / 资产地图 / 能力菜单 / 红线；指针与篇幅守卫 tests/test_skill_guide.py）
+skills/approval-workflow/     AI 接入引导（SKILL.md＝操作手册：接入顺序 / 资产地图 / 能力菜单 / 红线；指针与篇幅守卫 tests/test_skill_guide.py）
 migrations/           Alembic：0001_baseline 与 create_all 同源 … 单 head 0013_instance_independent
 docs/                 manual/(13 章) API.md integration.md product/(范围权威) agents-history.md
 docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档，.gitignore 不入库
@@ -163,7 +163,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   专题设计稿同在 `docs/product/kernel-v2/`。
 - 接口与集成：`docs/API.md`（公开面参考）、`docs/integration.md`（表结构 / 迁移 / 超时调度 / 日志 / 部署）、
   `docs/manual/`（13 章使用者手册）、`llms.txt`（AI 入口索引）。
-- AI 接入引导：`skills/procedo-integration/SKILL.md`（怎么读宿主、跟用户对齐、拿现成资产、验收；字段/语义等技术细节在 `docs/manual/`）。
+- AI 接入引导：`skills/approval-workflow/SKILL.md`（怎么读宿主、跟用户对齐、拿现成资产、验收；字段/语义等技术细节在 `docs/manual/`）。
 - 语义基准来自闭源产品的行为对拍（clean-room：只对齐行为，不搬代码 / 命名；出处材料仅本地留档）。
 
 ## 当前快照（2027-01-01）
@@ -248,7 +248,7 @@ docs_research/        调研 / 评审 / 拍板记录 / 专项——本地留档�
   （描述 0 相对链接、无 `<picture>`）；干净 venv 从官方源 `/simple/` 实装冒烟通过（`__version__=0.6.0`；
   暂停后 `mark_cc_read` 被拒 → 恢复 → 办结走完）。本机用 `uv pip install` 装刚发布的包若报
   「no version of procedo==X」→ 换全新 `UV_CACHE_DIR` + `--index-url https://pypi.org/simple/` 即可。
-- **AI 集成 Skill 改为接入手册（2027-01-01，未发版）**：`skills/procedo-integration/SKILL.md` 从 809 行
+- **AI 集成 Skill 改为接入手册（2027-01-01，未发版）**：`skills/approval-workflow/SKILL.md` 从 809 行
   参考手册瘦身为约 170 行操作指引（先读宿主 → 用业务话对齐 → 已有应用/从零新建两条路 → 资产地图
   examples/contrib/scaffold → 能力菜单 → 红线 → 验收与文档指针）。技术细节归 `docs/manual/`：
   预置调用器边界补进第 10 章、宿主待办六条契约补进第 13 章；`examples/README.md` 的六条契约链接改指第 13 章。

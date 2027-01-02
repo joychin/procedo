@@ -79,7 +79,7 @@
 
 **sdist 现状**（实测 0.3.0，**15M / ~3300 条目**）：已是整仓——`designer` 2789（其中
 **`node_modules` 2751**、`src` 27、**`dist-lib` 2**，其余为配置与文档）、`tests` 234、`procedo` 191、
-`docs` 49、`examples` 21（含 `examples/todo_center`）、`migrations` 11、`skills/procedo-integration` 1、
+`docs` 49、`examples` 21（含 `examples/todo_center`）、`migrations` 11、`skills/approval-workflow` 1、
 `scripts` 1，另有 `uv.lock` / `llms.txt` / `AGENTS.md` / `alembic.ini` / `.github` 等根文件。
 
 **两个必须治理的问题（拍板 9 的前提）**：
@@ -103,7 +103,7 @@ exclude = [
 ```
 
 配套**打包守卫测试**（见 §9）：现构 sdist 后断言「不含 `node_modules` / `dist` / `.vite` /
-`*.tsbuildinfo`」且「含 `examples/todo_center`、`designer/src`、`skills/procedo-integration`、
+`*.tsbuildinfo`」且「含 `examples/todo_center`、`designer/src`、`skills/approval-workflow`、
 （落地后）`scaffold/templates` 与 `conformance`」。`tests/` 与 `docs/` 保留在 sdist（体积小、对
 照抄实现有价值）。
 
@@ -183,7 +183,7 @@ consult / claim / unclaim / add_countersigner / complete_assist / complete_consu
 **为什么不让 agent 自己跑 `pip download --no-binary`**：它会触发构建后端取元数据（依赖网络与
 hatchling），且版本号不该由 agent 拼——版本错配是这条链路最容易出的错。
 
-**SKILL 要写的一节「周边工程怎么取」**（批 5 落地；`skills/procedo-integration/SKILL.md` 现 656 行
+**SKILL 要写的一节「周边工程怎么取」**（批 5 落地；`skills/approval-workflow/SKILL.md` 现 656 行
 无此节）：
 
 - **版本对齐**：资产必须与已装引擎同版本（`assets fetch` 自动保证；手工取用

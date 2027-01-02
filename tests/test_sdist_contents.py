@@ -70,7 +70,7 @@ def test_sdist_contents_and_size(tmp_path: Path) -> None:
         "designer/package.json",
         "designer/dist-lib/procedo-designer.es.js",  # 开放项 3：有意保留预构建产物
         "conformance/org.yaml",
-        "skills/procedo-integration/SKILL.md",
+        "skills/approval-workflow/SKILL.md",
         "procedo/cli/app.py",
         "pyproject.toml",
     ]

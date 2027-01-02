@@ -16,7 +16,7 @@ procedo 是一个 Python 流程引擎。业务流程用 JSON 有向图和 CEL �
 Python 进程，也可以独立部署成 REST `/v2` 服务或 MCP 服务（MCP 21 个工具）。
 
 它主要面向审批类业务——报销、采购、请假、变更申请这类「谁批、按什么条件流转、超时怎么办」
-的流程。仓库里同时提供了一份给 coding agent 用的 [Skill](skills/procedo-integration/SKILL.md)，
+的流程。仓库里同时提供了一份给 coding agent 用的 [Skill](skills/approval-workflow/SKILL.md)，
 让 AI 编码助手读完后能直接生成流程定义并接进应用（见[配合 coding agent 使用](#配合-coding-agent-使用)）。
 
 [内核手册](docs/manual/README.md) · [API 参考](docs/API.md) · [集成与部署指南](docs/integration.md) · [更新日志](CHANGELOG.md)
@@ -295,7 +295,7 @@ CLI 子命令包括无代码演示（`procedo demo`、`procedo demo-full`）、�
 
 如果你正在用 coding agent 写应用，仓库里备好了几份可以直接给它读或拷走改的资产：
 
-- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：接入引导——
+- [skills/approval-workflow/SKILL.md](skills/approval-workflow/SKILL.md)：接入引导——
   先读宿主、跟用户用业务话对齐流程、用现成资产（`examples/`、`procedo.contrib`、脚手架）
   把第一单跑起来、逐项长出会签/分流/驳回/超时，最后用场景脚本验收；技术细节在 `docs/manual/`。
 - [llms.txt](llms.txt)：给模型看的文档与扩展点索引。
@@ -305,7 +305,7 @@ CLI 子命令包括无代码演示（`procedo demo`、`procedo demo-full`）、�
 - [scaffold/](scaffold/)：宿主应用脚手架，用来快速起一个新工程。
 
 用法很简单：把仓库交给 agent（或让它 clone 到本地），直接说需求，例如「用 procedo 给这个
-应用加报销审批：金额超过 5000 走财务复核，驳回退回发起人，先读 skills/procedo-integration/SKILL.md」。
+应用加报销审批：金额超过 5000 走财务复核，驳回退回发起人，先读 skills/approval-workflow/SKILL.md」。
 
 非 Python 技术栈的应用走 REST 接入。注意 Skill、参考实现和设计器源码随仓库与 sdist 分发，
 不在 `pip install procedo` 的 wheel 目录里。如果只用 pip 装了包，可以执行

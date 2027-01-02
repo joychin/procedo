@@ -2,7 +2,7 @@
 
 `docs/product/` 是产品与内核的**范围权威**（改敏感区前先读；与代码注释/其他文档
 冲突时以这里的现行文档为准）。维护者向——使用者请回 `docs/manual/` 与
-[skills/procedo-integration/SKILL.md](../../skills/procedo-integration/SKILL.md)。
+[skills/approval-workflow/SKILL.md](../../skills/approval-workflow/SKILL.md)。
 
 ## 现行范围权威（改范围先看这两篇）
 

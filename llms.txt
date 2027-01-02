@@ -19,7 +19,7 @@
 
 ## AI / coding agent 入口（集成首选）
 
-- [skills/procedo-integration/SKILL.md](skills/procedo-integration/SKILL.md)：**接入引导**（操作手册，
+- [skills/approval-workflow/SKILL.md](skills/approval-workflow/SKILL.md)：**审批工作流接入引导**（操作手册，
   不是参考手册）——先读宿主代码、跟用户用业务话对齐流程、按「已接入 / 从零建」两条路走、
   用资产地图拿现成东西（examples / contrib / 脚手架）、逐项长能力、按红线避坑、用场景脚本验收。
   字段全表与语义细节在 `docs/manual/`。让 agent「给应用加审批流」，先读这个。
